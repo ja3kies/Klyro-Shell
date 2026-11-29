@@ -31,6 +31,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.res.painterResource
 import com.oryn.terminal.R
 import androidx.compose.material3.TextButton
@@ -147,6 +150,15 @@ internal fun KlyroCommandPalette(
         }
     }
 
+    val resultsScroll = rememberLazyListState()
+    LaunchedEffect(query, pinnedOnly, availableOnly) {
+        resultsScroll.scrollToItem(0)
+    }
+    fun clearSearch() {
+        query = ""; info = null; unsafeFeedback = false
+        searchFocus.requestFocus()
+        keyboard?.show()
+    }
     val resultCount = matches.size + pluginMatches.size
 
     KlyroModalTheme {
@@ -200,12 +212,13 @@ internal fun KlyroCommandPalette(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                         label = { Text("Find a shell command") },
+                        leadingIcon = { Icon(painterResource(R.drawable.hugeicons_search_01), null) },
                         placeholder = { Text("pwd, pkg search, exit…") },
                         singleLine = true,
                         trailingIcon = {
                             if (query.isNotEmpty()) {
-                                TextButton(onClick = { query = ""; info = null; unsafeFeedback = false }) {
-                                    Text("Clear")
+                                IconButton(onClick = ::clearSearch) {
+                                    Icon(painterResource(R.drawable.hugeicons_cancel_circle), "Clear search")
                                 }
                             }
                         },
@@ -223,12 +236,15 @@ internal fun KlyroCommandPalette(
                     ) {
                         FilterChip(
                             selected = pinnedOnly,
+                            leadingIcon = if (pinnedOnly) ({
+                                Icon(painterResource(R.drawable.hugeicons_checkmark_circle_01), null,
+                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                            }) else null,
                             onClick = { pinnedOnly = !pinnedOnly },
                             modifier = Modifier.weight(1f)
                                 .heightIn(min = KlyroUiMetrics.minTouch),
                             label = {
-                                Text("Pinned ${pinnedIds.size}/8",
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("Pinned ${pinnedIds.size}/8")
                             },
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                             colors = FilterChipDefaults.filterChipColors(
@@ -240,12 +256,15 @@ internal fun KlyroCommandPalette(
                         )
                         FilterChip(
                             selected = availableOnly,
+                            leadingIcon = if (availableOnly) ({
+                                Icon(painterResource(R.drawable.hugeicons_checkmark_circle_01), null,
+                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                            }) else null,
                             onClick = { availableOnly = !availableOnly },
                             modifier = Modifier.weight(1f)
                                 .heightIn(min = KlyroUiMetrics.minTouch),
                             label = {
-                                Text("Available only",
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("Available only")
                             },
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                             colors = FilterChipDefaults.filterChipColors(
@@ -263,13 +282,14 @@ internal fun KlyroCommandPalette(
                         )
                     }
                     Text(
-                        if (query.isBlank()) "$resultCount commands"
+                        if (resultCount == 1) "1 command"
+                        else if (query.isBlank()) "$resultCount commands"
                         else "$resultCount matching commands",
                         color = colors.muted,
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
-                    if (recentIds.isNotEmpty() && !pinnedOnly) {
+                    if (recentIds.isNotEmpty() && !pinnedOnly && query.isBlank() && !availableOnly) {
                         Row(modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically) {
@@ -283,6 +303,7 @@ internal fun KlyroCommandPalette(
                     }
                     info?.let { KlyroInlineNotice(it, isError = unsafeFeedback) }
                     LazyColumn(
+                        state = resultsScroll,
                         modifier = Modifier.fillMaxWidth()
                             .weight(1f, fill = false)
                             .heightIn(max = KlyroUiMetrics.paletteListMax),
@@ -298,6 +319,13 @@ internal fun KlyroCommandPalette(
                                         else "No matching commands.",
                                         color = colors.muted
                                     )
+                                    if (pinnedOnly && pinnedIds.isEmpty()) {
+                                        Text("Pin a command from the full list to find it here.",
+                                            style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                                    }
+                                    if (query.isNotBlank() && (pinnedOnly || availableOnly)) {
+                                        TextButton(onClick = ::clearSearch) { Text("Clear search only") }
+                                    }
                                     TextButton(onClick = {
                                         query = ""; pinnedOnly = false; availableOnly = false
                                         info = null; unsafeFeedback = false
@@ -311,7 +339,7 @@ internal fun KlyroCommandPalette(
                             item {
                                 Text("Installed plugins", color = colors.muted,
                                     style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 8.dp))
+                                    modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
                             }
                         }
                         items(pluginMatches, key = { "plugin:" + it.label + ":" + it.insert }) { command ->
@@ -354,9 +382,17 @@ internal fun KlyroCommandPalette(
                                             fontFamily = FontFamily.Monospace,
                                             style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Text("Insert", color = colors.accent,
-                                        style = MaterialTheme.typography.labelSmall)
+                                    Icon(painterResource(R.drawable.hugeicons_chevron_right),
+                                        contentDescription = null, tint = colors.muted,
+                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                                 }
+                            }
+                        }
+                        if (pluginMatches.isNotEmpty() && matches.isNotEmpty()) {
+                            item {
+                                Text("Built-in commands", color = colors.muted,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
                             }
                         }
                         items(matches, key = { it.command }) { entry ->
@@ -398,8 +434,10 @@ internal fun KlyroCommandPalette(
                                     horizontalArrangement = Arrangement.spacedBy(
                                         KlyroUiMetrics.spaceMd)
                                 ) {
-                                    Icon(painterResource(R.drawable.hugeicons_terminal),
-                                        contentDescription = null, tint = colors.muted,
+                                    Icon(painterResource(if (!available) R.drawable.hugeicons_information_square
+                                        else R.drawable.hugeicons_terminal),
+                                        contentDescription = null, tint = if (available && entry.caution)
+                                            colors.warningInk else colors.muted,
                                         modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                                     Column(Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(
@@ -412,6 +450,7 @@ internal fun KlyroCommandPalette(
                                             entry.purpose,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.muted,
+                                            overflow = TextOverflow.Ellipsis,
                                             maxLines = 2
                                         )
                                         if (entry.command in pinnedIds || entry.command in recentIds) {

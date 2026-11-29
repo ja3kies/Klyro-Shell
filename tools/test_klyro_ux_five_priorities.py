@@ -44,7 +44,7 @@ class UXFivePriorities(unittest.TestCase):
         self.assertIn(".heightIn(min = KlyroUiMetrics.minTouch)", self.sessions)
 
     def test_search_can_be_cleared(self):
-        self.assertIn('Text("Clear")', self.palette)
+        self.assertIn('R.drawable.hugeicons_cancel_circle), "Clear search"', self.palette)
         self.assertIn('query = ""; info = null', self.palette)
 
     def test_no_results_has_escape(self):
