@@ -204,7 +204,9 @@ class KlyroPluginManager(context: Context) {
 
     fun installBundled(id: String) {
         val item = bundled.firstOrNull { it.id == id } ?: error("Unknown bundled plugin")
-        upsert(item)
+        synchronized(registryLock) {
+            if (installed().none { it.id == id }) upsert(item)
+        }
     }
 
     fun previewManifest(uri: Uri): KlyroPluginRecord {
