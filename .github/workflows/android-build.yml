@@ -512,3 +512,30 @@ jobs:
               --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
               --title "$title" --notes-file release-assets/preview-notes.txt
           fi
+
+  promote-cumulative-preview:
+    needs: publish-preview
+    if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' && github.ref_name != 'integration/senior-release-20261121'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Advance the cumulative Preview and build it for existing installations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: integration/senior-release-20261121
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          current=$(gh api "$api/git/ref/heads/$CHANNEL" --jq .object.sha)
+          relation=$(gh api "$api/compare/$current...$GITHUB_SHA" --jq .status)
+          case "$relation" in
+            ahead)
+              gh api --method PATCH "$api/git/refs/heads/$CHANNEL" -f sha="$GITHUB_SHA" -F force=false >/dev/null
+              ;;
+            identical) ;;
+            *) echo "Branch-only Preview: this commit does not include the cumulative channel."; exit 0 ;;
+          esac
+          # Pushes made with GITHUB_TOKEN do not start a second push workflow.
+          gh workflow run android-build.yml --repo "$GITHUB_REPOSITORY" --ref "$CHANNEL"
