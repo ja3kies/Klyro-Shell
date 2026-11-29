@@ -100,7 +100,7 @@ class UXFivePriorities(unittest.TestCase):
         self.assertIn("liveRegion = LiveRegionMode.Polite", self.shared)
 
     def test_bundled_add_only_opens_confirmation(self):
-        section = self.plugins.split('KlyroPluginManager.bundled.forEach', 1)[1].split('pendingBundledId?.let', 1)[0]
+        section = self.plugins.rsplit('visible.forEachIndexed', 1)[1].split('pendingBundledId?.let', 1)[0]
         self.assertIn('pendingBundledId = plugin.id', section)
         self.assertNotIn('manager.installBundled(plugin.id)', section)
 

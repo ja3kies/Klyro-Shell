@@ -5,6 +5,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.oryn.terminal.ui.motion.klyroPressScale
 import com.oryn.terminal.ui.motion.klyroStaggeredEntrance
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
@@ -37,6 +38,16 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -89,6 +100,17 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
     var previewBusy by remember { mutableStateOf(false) }
     var installed by remember { mutableStateOf<List<KlyroPluginRecord>>(emptyList()) }
     var page by rememberSaveable { mutableStateOf("explore") }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val motionEnabled = rememberHomeMotionEnabled()
+    val searchFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun closeSearch() {
+        keyboard?.hide()
+        searching = false
+        query = ""
+    }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var removeId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingImport by remember { mutableStateOf<KlyroPluginRecord?>(null) }
@@ -203,6 +225,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                 pendingBundledId = null; confirmedBundledId = null; error = null
             }
             removeId != null -> { removeId = null; confirmedRemovalId = null; error = null }
+            searching -> closeSearch()
             else -> onBack()
         }
     }
@@ -261,6 +284,14 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
     val exploreScroll = rememberScrollState()
     val installedScroll = rememberScrollState()
     val pageScroll = if (page == "installed") installedScroll else exploreScroll
+    val catalog = if (page == "installed") installed else KlyroPluginManager.bundled
+    val visible = remember(catalog, query) {
+        val term = query.trim()
+        if (term.isEmpty()) catalog else catalog.filter { pack ->
+            pack.name.contains(term, true) || pack.description.contains(term, true) ||
+                pack.commands.any { it.label.contains(term, true) || it.insert.contains(term, true) }
+        }
+    }
     // Keep navigation in view normally, but retain a full-page scroll escape
     // when a short viewport or large text would leave no room for the list.
     val scrollWholePage = LocalConfiguration.current.screenHeightDp < 600 ||
@@ -288,8 +319,30 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
             Text("Plugins", fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 color = colors.foreground,
                 modifier = Modifier.weight(1f).semantics { heading() })
+            IconButton(onClick = {
+                if (searching) closeSearch() else searching = true
+            }) {
+                Icon(painterResource(if (searching) R.drawable.hugeicons_cancel_circle
+                    else R.drawable.hugeicons_search_01),
+                    if (searching) "Close pack search" else "Search packs", tint = colors.foreground)
+            }
         }
-        Text("Offline packs · commands run only when you choose.",
+        if (searching) {
+            OutlinedTextField(value = query, onValueChange = {
+                query = KlyroTextLimit.takeCodePoints(it, 128)
+            }, modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
+                label = { Text("Find a pack or command") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                trailingIcon = {
+                    if (query.isNotEmpty()) IconButton(onClick = {
+                        query = ""
+                        searchFocus.requestFocus()
+                        keyboard?.show()
+                    }) { Icon(painterResource(R.drawable.hugeicons_cancel_circle), "Clear query") }
+                })
+            LaunchedEffect(Unit) { searchFocus.requestFocus() }
+        } else Text("Offline packs · commands run only when you choose.",
             color = colors.muted, fontSize = 13.sp, lineHeight = 18.sp)
 
         Row(
@@ -321,6 +374,9 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                             enabled = enabled, role = Role.Tab,
                             onClickLabel = "Show $label"
                         ) {
+                            if (selected) scope.launch {
+                                if (motion) pageScroll.animateScrollTo(0) else pageScroll.scrollTo(0)
+                            }
                             page = id
                             error = null
                         }
@@ -360,8 +416,15 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                 ) { Text("Retry") }
             }
+            if (query.isNotBlank() && !registryLoading && !registryReadFailed) {
+                Text(if (visible.size == 1) "1 matching pack" else "${visible.size} matching packs",
+                    color = colors.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                if (visible.isEmpty()) KlyroEmptyState(
+                    title = "No matches", detail = "Try a pack name or a shell command.",
+                    actionLabel = "Show all packs", onAction = ::closeSearch)
+            }
             if (page == "installed") {
-                if (installed.isEmpty() && !registryLoading && !registryReadFailed) {
+                if (query.isBlank() && installed.isEmpty() && !registryLoading && !registryReadFailed) {
                     KlyroEmptyState(
                         title = "Nothing installed yet",
                         detail = "Explore curated packs or import a local JSON manifest.",
@@ -369,13 +432,28 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                         onAction = { page = "explore" }
                     )
                 }
-                installed.forEachIndexed { index, plugin ->
+                visible.forEachIndexed { index, plugin ->
                     Surface(
                         color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
                     ) {
-                        Column(Modifier.fillMaxWidth().klyroStaggeredEntrance(index, "installed-${plugin.id}").padding(KlyroUiMetrics.cardPadding),
+                        Column(Modifier.fillMaxWidth().klyroStaggeredEntrance(index, "installed-${plugin.id}")
+                            .animateContentSize(if (motionEnabled) tween(180) else snap())
+                            .padding(KlyroUiMetrics.cardPadding),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             PluginHeading(plugin, "v${plugin.version} · ${plugin.commands.size} commands")
+                            val expanded = expandedId == plugin.id
+                            TextButton(onClick = { expandedId = if (expanded) null else plugin.id },
+                                modifier = Modifier.semantics {
+                                    stateDescription = if (expanded) "Expanded" else "Collapsed"
+                                }) { Text(if (expanded) "Hide commands" else "View commands") }
+                            if (expanded) SelectionContainer {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    plugin.commands.forEach { command ->
+                                        Text(command.insert, color = colors.foreground,
+                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                                    }
+                                }
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
@@ -413,7 +491,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                     }
                 }
             } else {
-                KlyroPluginManager.bundled.forEachIndexed { index, plugin ->
+                visible.forEachIndexed { index, plugin ->
                     val isInstalled = installed.any { it.id == plugin.id }
                     KlyroExplorePluginCard(
                         plugin = plugin,
@@ -423,7 +501,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                         entranceIndex = index
                     )
                 }
-                Surface(color = colors.chrome,
+                if (query.isBlank()) Surface(color = colors.chrome,
                     shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
                     border = BorderStroke(1.dp, colors.muted.copy(alpha = .2f))) {
                     Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
@@ -507,7 +585,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                             containerColor = colors.accent,
                             contentColor = colors.onAccent
                         )
-                    ) { Text("Add pack") }
+                    ) { if (confirmedBundledId == id) Text("Adding…") else Text("Add pack") }
                 },
                 dismissButton = {
                     TextButton(
@@ -574,7 +652,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                 }, shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent, contentColor = colors.onAccent
-                    )) { Text("Install") }
+                    )) { if (confirmedImportId == record.id) Text("Installing…") else Text("Install") }
             },
             dismissButton = {
                 TextButton(
@@ -619,7 +697,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                         removeId = null
                         confirmedRemovalId = null
                     }
-                }) { Text("Remove") }
+                }) { Text(if (confirmedRemovalId == id) "Removing…" else "Remove") }
             },
             dismissButton = {
                 TextButton(
