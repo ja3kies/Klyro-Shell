@@ -1,6 +1,5 @@
 package com.oryn.terminal.ui
 
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.oryn.terminal.ui.motion.klyroPressScale
@@ -16,6 +15,8 @@ import androidx.activity.compose.BackHandler
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -314,7 +315,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
             ) {
                 Icon(painterResource(R.drawable.hugeicons_arrow_left_01),
                     contentDescription = null, modifier = Modifier.size(20.dp))
-                Text("Home")
+                if (searching) Text("Back") else Text("Home")
             }
             Text("Plugins", fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 color = colors.foreground,
@@ -369,10 +370,11 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                 Surface(
                     modifier = Modifier.weight(1f)
                         .heightIn(min = KlyroUiMetrics.minTouch)
+                        .clip(RoundedCornerShape(tabCorner))
                         .clickable(
                             interactionSource = pressSource, indication = LocalIndication.current,
                             enabled = enabled, role = Role.Tab,
-                            onClickLabel = "Show $label"
+                            onClickLabel = if (selected) "Scroll to top" else "Show $label"
                         ) {
                             if (selected) scope.launch {
                                 if (motion) pageScroll.animateScrollTo(0) else pageScroll.scrollTo(0)
@@ -383,7 +385,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                         .semantics { this.selected = selected },
                     shape = RoundedCornerShape(tabCorner),
                     color = tabColor,
-                    border = if (selected) BorderStroke(1.dp, colors.muted.copy(alpha = .45f)) else null,
+                    border = if (selected) BorderStroke(1.dp, colors.foreground) else null,
                     contentColor = colors.foreground
                 ) {
                     Text(label, color = tabInk, modifier = Modifier.klyroPressScale(pressed, enabled)
@@ -427,7 +429,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                 if (query.isBlank() && installed.isEmpty() && !registryLoading && !registryReadFailed) {
                     KlyroEmptyState(
                         title = "Nothing installed yet",
-                        detail = "Explore curated packs or import a local JSON manifest.",
+                        detail = "Browse offline packs or import a JSON file.",
                         actionLabel = "Explore plugins",
                         onAction = { page = "explore" }
                     )
@@ -506,9 +508,9 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                     border = BorderStroke(1.dp, colors.muted.copy(alpha = .2f))) {
                     Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Local manifest", color = colors.foreground,
+                        Text("Import a pack", color = colors.foreground,
                             fontWeight = FontWeight.SemiBold)
-                        Text("Review and confirm a local JSON command pack (up to 16 KiB). Extensions cannot run JavaScript or execute shell commands.",
+                        Text("Choose a JSON file up to 16 KiB. Review its commands before installing.",
                             color = colors.muted, fontSize = 12.sp)
                         OutlinedButton(
                             onClick = {
@@ -526,7 +528,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                         ) {
                             Icon(painterResource(R.drawable.hugeicons_file_01),
                                 contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(if (previewBusy) "Reading manifest…" else "Import JSON")
+                            Spacer(Modifier.size(8.dp))
+                            Text(if (previewBusy) "Reading file…" else "Choose file")
                         }
                     }
                 }
@@ -554,10 +557,10 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                     ) {
                         Text("${record.commands.size} command suggestions · bundled offline pack",
                             color = colors.muted)
-                        Text("Klyro inserts suggestions into Bash; commands are never run automatically.",
+                        Text("Insert a suggestion in Bash, then press Enter to run it.",
                             color = colors.foreground)
                         record.commands.forEach { command ->
-                            Text(command.insert, color = colors.muted,
+                            Text(command.insert, color = colors.foreground,
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                 fontSize = 12.sp)
                         }
@@ -725,27 +728,24 @@ internal fun KlyroExplorePluginCard(
         BoxWithConstraints(Modifier.fillMaxWidth().klyroStaggeredEntrance(entranceIndex, "explore-${plugin.id}").padding(12.dp)) {
             val stacked = maxWidth < 320.dp || LocalDensity.current.fontScale >= 1.3f
             val addAction: @Composable () -> Unit = {
-                OutlinedButton(
-                    enabled = enabled && !isInstalled,
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).semantics {
-                        contentDescription = if (isInstalled) "${plugin.name} installed"
-                        else "Review and add ${plugin.name}"
-                    },
-                    onClick = onAdd,
-                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = colors.foreground, disabledContentColor = colors.muted
-                    ),
-                    border = BorderStroke(1.dp, colors.muted.copy(
-                        alpha = if (enabled && !isInstalled) .55f else .2f
-                    ))
-                ) {
-                    if (isInstalled) {
+                if (isInstalled) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.semantics(mergeDescendants = true) { }) {
                         Icon(painterResource(R.drawable.hugeicons_checkmark_circle_01),
-                            contentDescription = null, modifier = Modifier.size(16.dp))
+                            contentDescription = null, tint = colors.foreground,
+                            modifier = Modifier.size(16.dp))
                         Spacer(Modifier.size(6.dp))
+                        Text("Installed", color = colors.foreground, fontSize = 13.sp)
                     }
-                    Text(if (isInstalled) "Installed" else "Add")
+                } else {
+                    OutlinedButton(
+                        enabled = enabled, onClick = onAdd,
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).semantics {
+                            contentDescription = "Review and add ${plugin.name}"
+                        },
+                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.foreground)
+                    ) { Text("Review") }
                 }
             }
             if (stacked) {
