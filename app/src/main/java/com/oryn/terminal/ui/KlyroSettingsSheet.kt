@@ -491,7 +491,7 @@ internal fun KlyroSettingsSheet(
                                             ),
                                             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                                                 .semantics { contentDescription = option.label },
-                                            icon = { }
+                                            colors = klyroSegmentColors()
                                         ) {
                                             val label = when (option.id) {
                                                 "system" -> "System"
@@ -963,6 +963,7 @@ internal fun KlyroSettingsSheet(
                         }) {
                             com.oryn.terminal.updates.UpdateChannel.entries.forEachIndexed { index, channel ->
                                 SegmentedButton(
+                                    colors = klyroSegmentColors(),
                                     selected = updateChannel == channel,
                                     enabled = !updateDownloading && !updateChecking,
                                     onClick = {
@@ -1243,3 +1244,13 @@ private fun SettingsBentoTile(
         }
     }
 }
+
+@Composable
+private fun klyroSegmentColors() = SegmentedButtonDefaults.colors(
+    activeContainerColor = LocalKlyroColors.current.sheet,
+    activeContentColor = LocalKlyroColors.current.foreground,
+    activeBorderColor = LocalKlyroColors.current.accent,
+    inactiveContainerColor = LocalKlyroColors.current.tile,
+    inactiveContentColor = LocalKlyroColors.current.muted,
+    inactiveBorderColor = LocalKlyroColors.current.muted.copy(alpha = .35f)
+)

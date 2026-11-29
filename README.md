@@ -214,3 +214,10 @@ The current engineering priority is correctness: a truly independent environment
   <strong>KLYRO SHELL</strong><br>
   <sub>Independent by design. Built for the command line.</sub>
 </p>
+
+### Live Compose editing with HotSwan
+
+Use Gradle 9.4.1 and JDK 17. Install Compose HotSwan 2.3.0 in Android Studio and set
+`klyroHotSwan=true` in your user Gradle properties. Sync, run the local debug
+app, select the device in the HotSwan window, then save a composable. Remove
+the property and rebuild to return to the ordinary debug app.

@@ -1,7 +1,11 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Preview APKs use the debug variant too. Instrument only opted-in local builds.
+if (providers.gradleProperty("klyroHotSwan").orNull == "true" && System.getenv("GITHUB_ACTIONS") != "true") {
+    apply(plugin = "com.github.skydoves.compose.hotswan.compiler")
 }
 
 // A semantic base changes only when the release scope changes. CI builds get
@@ -71,9 +75,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 
     buildFeatures {
         compose = true
