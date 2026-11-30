@@ -9,6 +9,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,7 +74,7 @@ import java.io.File
  * Command discovery, not a second Settings/tools menu. Selecting a command
  * inserts literal text into Bash without Enter; Klyro never auto-executes it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun KlyroCommandPalette(
     installedPrefix: File?,
@@ -104,7 +108,10 @@ internal fun KlyroCommandPalette(
     var query by rememberSaveable { mutableStateOf("") }
     var showingGuide by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showingGuide) {
-        if (!showingGuide) searchFocus.requestFocus()
+        if (!showingGuide) {
+            androidx.compose.runtime.withFrameNanos { }
+            searchFocus.requestFocus()
+        }
     }
     var info by remember { mutableStateOf<String?>(null) }
     var unsafeFeedback by remember { mutableStateOf(false) }
@@ -133,6 +140,7 @@ internal fun KlyroCommandPalette(
         prefs.edit().putString("pinned",
             KlyroCommandQuickAccess.encode(next, KlyroCommandQuickAccess.MAX_PINNED)).apply()
         info = null
+        unsafeFeedback = false
     }
     val matches = remember(query, pinnedIds, recentIds, pinnedOnly, availableOnly, installedPrefix) {
         val ranked = KlyroCommandQuickAccess.rank(
@@ -152,7 +160,7 @@ internal fun KlyroCommandPalette(
 
     val resultsScroll = rememberLazyListState()
     LaunchedEffect(query, pinnedOnly, availableOnly) {
-        resultsScroll.scrollToItem(0)
+        if (resultsScroll.layoutInfo.totalItemsCount > 0) resultsScroll.scrollToItem(0)
     }
     fun clearSearch() {
         query = ""; info = null; unsafeFeedback = false
@@ -229,10 +237,13 @@ internal fun KlyroCommandPalette(
                         color = colors.muted,
                         style = MaterialTheme.typography.bodySmall
                     )
-                    Row(
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val singleColumn = maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.5f
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
+                        maxItemsInEachRow = if (singleColumn) 1 else 2,
                         horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         FilterChip(
                             selected = pinnedOnly,
@@ -240,7 +251,7 @@ internal fun KlyroCommandPalette(
                                 Icon(painterResource(R.drawable.hugeicons_checkmark_circle_01), null,
                                     modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                             }) else null,
-                            onClick = { pinnedOnly = !pinnedOnly },
+                            onClick = { pinnedOnly = !pinnedOnly; info = null; unsafeFeedback = false },
                             modifier = Modifier.weight(1f)
                                 .heightIn(min = KlyroUiMetrics.minTouch),
                             label = {
@@ -260,7 +271,7 @@ internal fun KlyroCommandPalette(
                                 Icon(painterResource(R.drawable.hugeicons_checkmark_circle_01), null,
                                     modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                             }) else null,
-                            onClick = { availableOnly = !availableOnly },
+                            onClick = { availableOnly = !availableOnly; info = null; unsafeFeedback = false },
                             modifier = Modifier.weight(1f)
                                 .heightIn(min = KlyroUiMetrics.minTouch),
                             label = {
@@ -274,6 +285,7 @@ internal fun KlyroCommandPalette(
                                 selectedLabelColor = colors.foreground
                             )
                         )
+                    }
                     }
                     if (availableOnly) {
                         KlyroInlineNotice(
@@ -327,8 +339,8 @@ internal fun KlyroCommandPalette(
                                         TextButton(onClick = ::clearSearch) { Text("Clear search only") }
                                     }
                                     TextButton(onClick = {
-                                        query = ""; pinnedOnly = false; availableOnly = false
-                                        info = null; unsafeFeedback = false
+                                        pinnedOnly = false; availableOnly = false
+                                        clearSearch()
                                     }) {
                                         Text("Show all commands")
                                     }
@@ -400,13 +412,17 @@ internal fun KlyroCommandPalette(
                             Surface(
                                 modifier = Modifier.fillMaxWidth().clickable(
                                     role = Role.Button,
-                                    onClickLabel = if (available) "Insert " + entry.command
-                                        else "Show command requirements",
+                                    onClickLabel = if (available && entry.caution) "Review " + entry.command
+                                        else if (available) "Insert " + entry.command
+                                        else "Show requirements for " + entry.command,
                                     onClick = {
                                         if (available) {
                                             val snippet = KlyroCommandCatalog.safeInsertion(entry)
                                             if (snippet.isNotEmpty()) {
-                                                if (entry.caution) {
+                                                if (!KlyroCommandCatalog.isInstalled(entry, installedPrefix)) {
+                                                    unsafeFeedback = true
+                                                    info = "Command is no longer available. Review its requirements."
+                                                } else if (entry.caution) {
                                                     keyboard?.hide()
                                                     pendingCautionId = entry.command
                                                     pendingCautionCommand = snippet
@@ -414,6 +430,9 @@ internal fun KlyroCommandPalette(
                                                     keyboard?.hide()
                                                     insertCurated(entry.command, snippet)
                                                 }
+                                            } else {
+                                                unsafeFeedback = true
+                                                info = "This command has no safe insertion template."
                                             }
                                         } else {
                                             unsafeFeedback = false
@@ -466,8 +485,8 @@ internal fun KlyroCommandPalette(
                                         Text(
                                             if (!available) "Info" else if (entry.caution)
                                                 "Review" else "Insert",
-                                            color = if (entry.caution) colors.warningInk
-                                                else colors.accent,
+                                            color = if (!available) colors.muted
+                                                else if (entry.caution) colors.warningInk else colors.accent,
                                             style = MaterialTheme.typography.labelSmall
                                         )
                                         TextButton(
@@ -517,7 +536,14 @@ internal fun KlyroCommandPalette(
                             val id = pendingCautionId
                             pendingCautionCommand = null
                             pendingCautionId = null
-                            if (id != null) insertCurated(id, command)
+                            val entry = KlyroCommandCatalog.search("").firstOrNull { it.command == id }
+                            if (entry != null && KlyroCommandCatalog.isInstalled(entry, installedPrefix) &&
+                                KlyroCommandCatalog.safeInsertion(entry) == command) {
+                                insertCurated(entry.command, command)
+                            } else {
+                                unsafeFeedback = true
+                                info = "Command changed or is no longer available. Review it again."
+                            }
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accent, contentColor = colors.onAccent
