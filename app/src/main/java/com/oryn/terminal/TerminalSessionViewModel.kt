@@ -60,7 +60,7 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
     val lastOutputElapsedMs: Map<Long, Long> get() = lastOutputElapsed.toMap()
     fun outputRevision(tabId: Long?): Long = tabId?.let { outputRevisions[it] } ?: 0L
     val tabsWithUnreadOutput: Set<Long> get() = unreadActivity.keys.toSet()
-    val sessions: List<ShellTab> get() = tabs
+    val sessions: List<ShellTab> get() = tabs.toList()
     /** Exited PTYs retain their output until the user closes the tab. */
     val finishedTabIds: Set<Long> get() = tabs.filter { it.exitStatus != null }.map { it.id }.toSet()
     private var nextId = 1L
@@ -154,13 +154,13 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
                 finishTab(tabId, session, exitStatus)
             }
             override fun onNativePasteRequiresConfirmation(text: String) {
-                if (isSessionActive(tabId)) {
+                if (isSessionActive(tabId) && tabs.any { it.id == tabId && it.exitStatus == null }) {
                     check(nextNativePasteRequestId < Long.MAX_VALUE) { "Native paste request ID space exhausted" }
                     pendingNativePaste = NativePasteRequest(tabId, text, nextNativePasteRequestId++)
                 }
             }
             override fun onShellPid(pid: Int) {
-                if (pid > 0 && activeTabId == tabId && tabs.any { it.id == tabId }) {
+                if (pid > 0 && activeTabId == tabId && tabs.any { it.id == tabId && it.exitStatus == null }) {
                     sessionStatus = "Bash session started (PID $pid)."
                 }
             }
@@ -179,9 +179,11 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         workspaceId: String = KlyroWorkspaceCatalog.GENERAL
     ) {
         require(tabs.none { it.id == tabId }) { "Duplicate terminal tab ID" }
-        require(tabId > 0) { "Terminal tab ID must be positive" }
+        require(tabId > 0 && tabId < Long.MAX_VALUE) { "Terminal tab ID must be positive and reservable" }
+        require(tabs.none { it.session === session }) { "Terminal session already attached" }
+        nextId = maxOf(nextId, tabId + 1)
         tabs.add(ShellTab(tabId, session, client, terminalViewClient,
-            title = "Session $tabId", workspaceId = workspaceId))
+            title = "Session $tabId", workspaceId = workspaceId.ifBlank { KlyroWorkspaceCatalog.GENERAL }))
         selectTab(tabId)
         sessionStatus = "Starting private Bash session…"
         sessionFailureMessage = null
@@ -199,7 +201,7 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         activeTabId = id
         updateDiagnosticSession()
         unreadActivity.remove(id)
-        sessionFailureMessage = selected?.exitStatus?.let(::exitMessage)
+        sessionFailureMessage = selected?.exitStatus?.takeIf { it != 0 }?.let(::exitMessage)
         sessionStatus = if (selected?.exitStatus != null) "Shell finished; output retained for inspection." else ""
     }
 
@@ -234,6 +236,7 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         if (activeTabId == id) {
             activeTabId = null
             sessionFailureMessage = null
+            sessionStatus = ""
             tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))?.let { selectTab(it.id) }
         }
         updateDiagnosticSession()
@@ -242,7 +245,7 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
 
     fun closeSession() {
         activeTabId?.let(::closeTab)
-        sessionStatus = "Bash session closed."
+        if (activeTabId == null) sessionStatus = "Bash session closed."
     }
 
     fun clearSessionFailure() {
@@ -265,20 +268,15 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         val index = tabs.indexOfFirst { it.id == id }
         if (index < 0) return
         val entry = tabs[index]
-        if (entry.session !== session) return
+        if (entry.session !== session || entry.exitStatus != null) return
         val wasActive = activeTabId == id
-        if (exitStatus == 0) {
-            closeTab(id)
-            if (wasActive) sessionStatus = "Bash session ended."
-            return
-        }
-        // Keep the exited emulator and final screen; input stays disabled
+        // Keep every exited emulator and final screen until explicit close; input stays disabled
         // because TerminalSession.isRunning() now returns false.
         tabs[index] = entry.copy(exitStatus = exitStatus)
         if (pendingNativePaste?.tabId == id) pendingNativePaste = null
         if (!wasActive) unreadActivity[id] = true
         if (wasActive) {
-            sessionFailureMessage = exitMessage(exitStatus)
+            sessionFailureMessage = if (exitStatus == 0) null else exitMessage(exitStatus)
             sessionStatus = "Shell finished; output retained for inspection."
         }
         notifyRunningPtyInventoryChanged()
