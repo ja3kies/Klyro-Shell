@@ -35,6 +35,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -550,25 +552,25 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                 containerColor = colors.sheet,
                 title = { Text("Add ${record.name}?") },
                 text = {
-                    Column(
-                        Modifier.fillMaxWidth().heightIn(max = 360.dp)
-                            .verticalScroll(rememberScrollState()),
+                    LazyColumn(
+                        Modifier.fillMaxWidth().heightIn(max = 360.dp),
                         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                     ) {
-                        Text("${record.commands.size} command suggestions · bundled offline pack",
-                            color = colors.muted)
-                        Text("Insert a suggestion in Bash, then press Enter to run it.",
-                            color = colors.foreground)
-                        record.commands.forEach { command ->
+                        item {
+                            Text("${record.commands.size} command suggestions · bundled offline pack",
+                                color = colors.muted)
+                        }
+                        item {
+                            Text("Insert a suggestion in Bash, then press Enter to run it.",
+                                color = colors.foreground)
+                        }
+                        items(record.commands) { command ->
                             Text(command.insert, color = colors.foreground,
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                 fontSize = 12.sp)
                         }
-                        if (error != null) {
-                            Text(error.orEmpty(), color = colors.danger,
-                                modifier = Modifier.semantics {
-                                    liveRegion = LiveRegionMode.Polite
-                                })
+                        if (error != null) item {
+                            KlyroInlineNotice(error.orEmpty(), isError = true)
                         }
                     }
                 },
@@ -628,19 +630,22 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
             containerColor = colors.sheet,
             title = { Text("Install ${record.name}?") },
             text = {
-                Column(Modifier.fillMaxWidth().heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState()),
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${record.commands.size} proposed command shortcuts · v${record.version}",
-                        color = colors.muted)
-                    record.commands.forEach { item ->
-                        Text(item.insert, color = colors.foreground,
+                    item {
+                        Text("${record.commands.size} proposed command shortcuts · v${record.version}",
+                            color = colors.muted)
+                    }
+                    items(record.commands) { command ->
+                        Text(command.insert, color = colors.foreground,
                             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                             fontSize = 12.sp)
                     }
-                    Text("Commands are inserted only. Review them before pressing Enter.",
-                        color = colors.warningInk, fontSize = 12.sp)
-                    error?.let { KlyroInlineNotice(it, isError = true) }
+                    item {
+                        Text("Commands are inserted only. Review them before pressing Enter.",
+                            color = colors.warningInk, fontSize = 12.sp)
+                    }
+                    error?.let { message -> item { KlyroInlineNotice(message, isError = true) } }
                 }
             },
             confirmButton = {
