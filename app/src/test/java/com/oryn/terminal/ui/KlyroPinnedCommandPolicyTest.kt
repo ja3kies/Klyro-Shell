@@ -38,4 +38,11 @@ class KlyroPinnedCommandPolicyTest {
         assertTrue(KlyroPinnedCommandPolicy.valid("Build", "é".repeat(4096)))
         assertFalse(KlyroPinnedCommandPolicy.valid("Build", "é".repeat(4097)))
     }
+
+    @Test fun existingAndNewPinsDefaultToInsertion() {
+        val command = pin("a", null)
+        assertFalse(command.runImmediately)
+        assertTrue(command.copy(runImmediately = true).runImmediately)
+        assertFalse(KlyroPinnedCommandPolicy.move(listOf(command), "general", "a", 1).single().runImmediately)
+    }
 }
