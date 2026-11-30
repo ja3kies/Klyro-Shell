@@ -87,8 +87,9 @@ public final class KlyroCommandCatalog {
     public static List<Entry> all() { return ENTRIES; }
 
     public static List<Entry> search(String query) {
-        if (query == null || query.trim().isEmpty()) return ENTRIES;
+        if (query == null) return ENTRIES;
         if (query.codePointCount(0, query.length()) > KlyroCommandSearch.MAX_QUERY_LENGTH) return Collections.emptyList();
+        if (query.trim().isEmpty()) return ENTRIES;
         List<Entry> matching = new ArrayList<>();
         for (Entry entry : ENTRIES) {
             if (KlyroCommandSearch.matches(query, entry.command,
