@@ -241,6 +241,14 @@ fun TerminalPane(
     val keyboardPager = rememberPagerState(pageCount = { 2 })
     val keyboardPagerScope = rememberCoroutineScope()
     val keyboardMotionEnabled = com.oryn.terminal.rememberHomeMotionEnabled()
+    var keyboardDockExpanded by rememberSaveable { mutableStateOf(true) }
+    fun selectDockPage(page: Int) {
+        keyboardDockExpanded = true
+        keyboardPagerScope.launch {
+            if (keyboardMotionEnabled) keyboardPager.animateScrollToPage(page)
+            else keyboardPager.scrollToPage(page)
+        }
+    }
     var clipboardAvailable by remember(session) {
         mutableStateOf(ClipboardTextReader.hasPlainText(clipboardManager))
     }
@@ -631,6 +639,7 @@ fun TerminalPane(
                         R.drawable.hugeicons_terminal
                     ) {
                         showToolsMenu = false
+                        keyboardDockExpanded = true
                         keyboardPagerScope.launch {
                             val page = if (showPinned) 1 else 0
                             if (keyboardMotionEnabled) keyboardPager.animateScrollToPage(page)
@@ -1033,6 +1042,13 @@ fun TerminalPane(
                 }
             }
         }
+        KlyroTerminalKeyDock(
+            expanded = keyboardDockExpanded,
+            selectedPage = keyboardPager.currentPage,
+            motionEnabled = keyboardMotionEnabled,
+            onToggle = { keyboardDockExpanded = !keyboardDockExpanded },
+            onSelectPage = ::selectDockPage
+        ) {
         HorizontalPager(state = keyboardPager, userScrollEnabled = false, modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top) { page ->
             if (page == 1) {
@@ -1067,8 +1083,8 @@ fun TerminalPane(
                 )
             } else if (singleKeyRow) {
             Row(
-                modifier = Modifier.fillMaxWidth().background(TerminalSurface)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 firstRow()
@@ -1076,8 +1092,8 @@ fun TerminalPane(
             }
         } else {
             Column(
-                modifier = Modifier.fillMaxWidth().background(TerminalSurface)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(),
@@ -1088,7 +1104,7 @@ fun TerminalPane(
         }
         }
         Row(
-            modifier = Modifier.fillMaxWidth().background(TerminalSurface),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center
         ) {
             KlyroKeyboardPagerIndicator(
@@ -1097,6 +1113,7 @@ fun TerminalPane(
                 muted = TerminalMuted,
                 motionEnabled = keyboardMotionEnabled
             )
+        }
         }
     }
 
