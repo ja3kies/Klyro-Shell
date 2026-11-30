@@ -24,8 +24,8 @@ internal object KlyroPinnedCommandPolicy {
     }
 
     fun valid(label: String, command: String): Boolean =
-        label.isNotBlank() && KlyroTextLimit.codePointCount(label) <= 40 && label.none { it.isISOControl() } &&
-            command.isNotBlank() && command.toByteArray(Charsets.UTF_8).size <= 8192 &&
+        label.isNotBlank() && Charsets.UTF_8.newEncoder().canEncode(label) && KlyroTextLimit.codePointCount(label) <= 40 && label.none { it.isISOControl() } &&
+            command.isNotBlank() && Charsets.UTF_8.newEncoder().canEncode(command) && command.toByteArray(Charsets.UTF_8).size <= 8192 &&
             command.none { it < ' ' && it !in "\t\r\n" || it in '\u007f'..'\u009f' }
 
     /** Reject a stale editor rather than overwriting a changed or removed pin. */
