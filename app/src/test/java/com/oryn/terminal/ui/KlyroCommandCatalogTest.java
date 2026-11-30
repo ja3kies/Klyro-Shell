@@ -97,4 +97,17 @@ public class KlyroCommandCatalogTest {
         assertTrue(KlyroCommandSearch.matches(query, query, ""));
         assertFalse(KlyroCommandSearch.matches(query + emoji, query + emoji, ""));
     }
+
+    @Test public void searchAcceptsUnicodeWordSeparators() {
+        assertTrue(KlyroCommandSearch.matches("git\u00a0status", "git status", ""));
+        assertTrue(KlyroCommandSearch.matches("git\u202fstatus", "git status", ""));
+        assertTrue(KlyroCommandSearch.matches("\u2003\u00a0", "pwd", ""));
+        assertEquals("git status", KlyroCommandCatalog.search("git\u00a0status").get(0).command);
+    }
+
+    @Test public void oversizedBlankQueriesDoNotBypassTheBudget() {
+        String query = " ".repeat(KlyroCommandSearch.MAX_QUERY_LENGTH + 1);
+        assertFalse(KlyroCommandSearch.matches(query, "pwd", ""));
+        assertTrue(KlyroCommandCatalog.search(query).isEmpty());
+    }
 }
