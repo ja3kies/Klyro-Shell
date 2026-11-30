@@ -1,5 +1,7 @@
 package com.oryn.terminal.ui
 
+import com.oryn.terminal.core.KlyroTextLimit
+
 internal data class KlyroPinnedCommand(
     val id: String, val label: String, val command: String, val workspaceId: String?,
     val runImmediately: Boolean = false
@@ -22,7 +24,7 @@ internal object KlyroPinnedCommandPolicy {
     }
 
     fun valid(label: String, command: String): Boolean =
-        label.isNotBlank() && label.length <= 40 && label.none { it.isISOControl() } &&
+        label.isNotBlank() && KlyroTextLimit.codePointCount(label) <= 40 && label.none { it.isISOControl() } &&
             command.isNotBlank() && command.toByteArray(Charsets.UTF_8).size <= 8192 &&
             command.none { it < ' ' && it !in "\t\r\n" || it in '\u007f'..'\u009f' }
 
