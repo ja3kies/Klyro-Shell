@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -167,12 +169,16 @@ internal fun KlyroPinnedCommandBar(
                         label = { Text("Shell command") }, minLines = 2, maxLines = 5)
                     Text("Runs immediately in the current terminal. Use at an empty Bash prompt.", color = colors.muted,
                         style = MaterialTheme.typography.bodySmall)
-                    listOf(true to "Global", false to workspaceName).forEach { (scope, name) ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { global = scope },
-                            verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = global == scope, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(name)
+                    Column(Modifier.selectableGroup()) {
+                        listOf(true to "Global", false to workspaceName).forEach { (scope, name) ->
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .selectable(selected = global == scope, role = Role.RadioButton,
+                                    onClick = { global = scope }),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = global == scope, onClick = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(name)
+                            }
                         }
                     }
                     error?.let { Text(it, color = colors.danger) }
