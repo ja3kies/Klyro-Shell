@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -238,11 +237,12 @@ internal fun KlyroWorkspaceSheet(
                             Row(
                                 modifier = Modifier.weight(1f)
                                     .heightIn(min = KlyroUiMetrics.workspaceRow)
-                                    .selectable(selected = active, interactionSource = pressSource,
+                                    .clickable(interactionSource = pressSource,
                                         indication = androidx.compose.foundation.LocalIndication.current,
                                         role = Role.RadioButton,
-                                        onClick = { onSelectProject(entry.id) })
-                                    .klyroPressScale(pressed),
+                                        onClickLabel = "Select workspace " + entry.name) {
+                                        onSelectProject(entry.id)
+                                    }.semantics { this.selected = active }.klyroPressScale(pressed),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
