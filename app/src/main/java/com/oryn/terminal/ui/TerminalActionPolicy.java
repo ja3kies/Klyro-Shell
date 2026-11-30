@@ -20,6 +20,14 @@ public final class TerminalActionPolicy {
         return insert.test(text);
     }
 
+    /** Palette templates are single-line literal inserts, never shell submissions. */
+    public static boolean insertCommandIfCurrent(Long expected, Long current, boolean promptAvailable,
+                                                   String template, java.util.function.Predicate<String> insert) {
+        if (template == null || template.trim().isEmpty() || template.indexOf('\t') >= 0
+                || ClipboardPastePolicy.requiresConfirmation(template)) return false;
+        return pasteIfCurrent(expected, current, promptAvailable, template, insert);
+    }
+
     /**
      * Keep the latest bounded output only. Avoid retaining an entire huge PTY
      * scrollback in Compose state and never split a surrogate pair.
