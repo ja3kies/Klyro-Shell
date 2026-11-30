@@ -48,7 +48,7 @@ class KlyroPairABTest(unittest.TestCase):
         self.assertIn('modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)',pane)
         self.assertNotIn('Text("Back to setup"',pane)
         self.assertIn('color = ui.warningContainer',pane)
-        self.assertIn('color = ui.dangerContainer',pane)
+        self.assertIn('color = if (sessionFailureMessage != null) ui.dangerContainer else ui.tile',pane)
         self.assertIn('Text("End session", color = ui.danger',pane)
         root=(ROOT/"app/src/main/java/com/oryn/terminal/MainActivity.kt").read_text()
         self.assertIn("LinearProgressIndicator(",root)
