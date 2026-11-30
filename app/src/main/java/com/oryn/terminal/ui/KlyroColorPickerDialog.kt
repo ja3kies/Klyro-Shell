@@ -207,7 +207,7 @@ internal fun KlyroColorPickerDialog(
                             border = androidx.compose.foundation.BorderStroke(1.dp, colors.muted)
                         ) {}
                     }
-                    if (hexInput.length != 7) {
+                    if (!KlyroHexInput.isComplete(hexInput)) {
                         Text("Enter six hexadecimal digits (0–9, A–F).",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.danger,
@@ -475,8 +475,11 @@ internal fun KlyroColorPickerDialog(
                                 ) {
                                     Surface(
                                         modifier = Modifier.size(24.dp),
-                                        color = Color(AndroidColor.parseColor(favorite.hex)),
-                                        shape = CircleShape
+                                        color = androidx.compose.ui.graphics.lerp(colors.sheet,
+                                            Color(AndroidColor.parseColor(favorite.hex)).copy(alpha = 1f),
+                                            (AndroidColor.parseColor(favorite.hex) ushr 24) / 255f),
+                                        shape = CircleShape,
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.muted)
                                     ) {}
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(favorite.label, maxLines = 1,
@@ -488,7 +491,8 @@ internal fun KlyroColorPickerDialog(
                                     }
                                 }
                                 TextButton(
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                        .semantics { contentDescription = "Edit saved color ${favorite.label}" },
                                     onClick = {
                                         favoriteName = favorite.label
                                         val favArgb = AndroidColor.parseColor(favorite.hex)
@@ -504,7 +508,8 @@ internal fun KlyroColorPickerDialog(
                                     }
                                 ) { Text("Edit") }
                                 TextButton(
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                        .semantics { contentDescription = "Remove saved color ${favorite.label}" },
                                     onClick = { pendingFavoriteDeletionHex = favorite.hex }
                                 ) { Text("Remove", color = colors.danger) }
                             }
