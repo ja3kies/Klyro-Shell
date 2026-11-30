@@ -22,4 +22,20 @@ class KlyroPinnedCommandPolicyTest {
         val commands = listOf(pin("g", null), pin("b", "b"), pin("a", "a"))
         assertEquals(listOf("a", "b", "g"), KlyroPinnedCommandPolicy.move(commands, "a", "a", -1).map { it.id })
     }
+
+    @Test fun duplicateIdsAreRejectedEvenAcrossWorkspaces() {
+        assertFalse(KlyroPinnedCommandPolicy.fits(listOf(pin("same", "a"), pin("same", "b"))))
+    }
+    @Test fun blankIdsAndBlankWorkspaceIdentifiersAreRejected() {
+        assertFalse(KlyroPinnedCommandPolicy.fits(listOf(pin("", null))))
+        assertFalse(KlyroPinnedCommandPolicy.fits(listOf(pin("a", " "))))
+    }
+    @Test fun labelsCannotContainControlCharacters() {
+        assertFalse(KlyroPinnedCommandPolicy.valid("Build\nNow", "pwd"))
+        assertFalse(KlyroPinnedCommandPolicy.valid("Build\u001b", "pwd"))
+    }
+    @Test fun commandBudgetIsMeasuredInUtf8BytesNotUtf16Units() {
+        assertTrue(KlyroPinnedCommandPolicy.valid("Build", "é".repeat(4096)))
+        assertFalse(KlyroPinnedCommandPolicy.valid("Build", "é".repeat(4097)))
+    }
 }
