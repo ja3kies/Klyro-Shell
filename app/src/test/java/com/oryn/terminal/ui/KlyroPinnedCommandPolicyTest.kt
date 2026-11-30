@@ -72,4 +72,10 @@ class KlyroPinnedCommandPolicyTest {
         assertTrue(KlyroPinnedCommandPolicy.valid("😀".repeat(40), "pwd"))
         assertFalse(KlyroPinnedCommandPolicy.valid("😀".repeat(41), "pwd"))
     }
+
+    @Test fun malformedUnicodeCannotSilentlyChangeCommandBytes() {
+        assertFalse(KlyroPinnedCommandPolicy.valid("A", "echo \uD800"))
+        assertFalse(KlyroPinnedCommandPolicy.valid("\uDFFF", "pwd"))
+        assertTrue(KlyroPinnedCommandPolicy.valid("😀".repeat(40), "echo 😀"))
+    }
 }
