@@ -240,8 +240,7 @@ class KlyroPluginManager(context: Context) {
     fun installPreview(record: KlyroPluginRecord) {
         synchronized(registryLock) {
             require(record.id !in bundled.map { it.id }) { "Reserved plugin identifier" }
-            require(record.commands.size in 1..MAX_COMMANDS &&
-                record.commands.all { safeInsertion(it.insert) }) { "Unsafe command template" }
+            require(parse(encode(record)) != null) { "Unsupported manifest or unsafe commands" }
             // Revalidate inside the write lock: a preview can be stale by confirmation time.
             require(installed().none { it.id == record.id }) { "Plugin already installed" }
             upsert(record.copy(enabled = true, source = "local"))
@@ -251,14 +250,17 @@ class KlyroPluginManager(context: Context) {
     fun setEnabled(id: String, enabled: Boolean) {
         synchronized(registryLock) {
             val current = installed()
-            require(current.any { it.id == id }) { "Plugin not installed" }
+            val target = current.firstOrNull { it.id == id } ?: error("Plugin not installed")
+            if (target.enabled == enabled) return
             save(current.map { if (it.id == id) it.copy(enabled = enabled) else it })
         }
     }
 
     fun uninstall(id: String) {
         synchronized(registryLock) {
-            save(installed().filterNot { it.id == id })
+            val current = installed()
+            if (current.none { it.id == id }) return
+            save(current.filterNot { it.id == id })
         }
     }
 }
