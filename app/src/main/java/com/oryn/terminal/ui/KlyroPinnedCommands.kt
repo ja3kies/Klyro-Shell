@@ -17,6 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
@@ -88,7 +92,7 @@ internal fun KlyroPinnedCommandBar(
         editing = command
         editorOpen = true
     }
-    val columns = if (compact) 4 else 2
+    val columns = if (compact && LocalDensity.current.fontScale < 1.3f) 4 else 2
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(4 / columns) { row ->
@@ -103,11 +107,13 @@ internal fun KlyroPinnedCommandBar(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                                         .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
                                         .combinedClickable(
-                                            role = Role.Button, onClickLabel = "Run " + command.label,
+                                            role = Role.Button, onClickLabel = if (canExecute) "Run " + command.label else "Options for " + command.label,
                                             onLongClickLabel = "Options for " + command.label,
-                                            onClick = { onExecute(command) },
+                                            onClick = { if (canExecute) onExecute(command) else menuId = command.id },
                                             onLongClick = { menuId = command.id }
-                                        ).testTag("pinned-command-" + command.id),
+                                        ).semantics {
+                                            if (!canExecute) stateDescription = "Execution unavailable; opens options"
+                                        }.testTag("pinned-command-" + command.id),
                                     // Executable shortcuts are tonal, not primary CTAs.
                                     color = androidx.compose.ui.graphics.lerp(colors.key, colors.accent, .11f),
                                     shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
@@ -164,16 +170,17 @@ internal fun KlyroPinnedCommandBar(
             title = { Text(if (editing == null) "Pin command" else "Edit command") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(label, { label = it.take(40) }, label = { Text("Short label") }, singleLine = true)
-                    OutlinedTextField(command, { if (it.length <= 8192) command = it },
-                        label = { Text("Shell command") }, minLines = 2, maxLines = 5)
+                    OutlinedTextField(label, { label = it.take(40); error = null }, label = { Text("Short label") }, singleLine = true)
+                    OutlinedTextField(command, { if (it.toByteArray(Charsets.UTF_8).size <= 8192) { command = it; error = null } else error = "Command exceeds 8192 UTF-8 bytes." },
+                        label = { Text("Shell command") }, minLines = 2, maxLines = 5,
+                        supportingText = { Text("${command.toByteArray(Charsets.UTF_8).size}/8192 bytes") })
                     Text("Runs immediately in the current terminal. Use at an empty Bash prompt.", color = colors.muted,
                         style = MaterialTheme.typography.bodySmall)
                     Column(Modifier.selectableGroup()) {
                         listOf(true to "Global", false to workspaceName).forEach { (scope, name) ->
                             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                 .selectable(selected = global == scope, role = Role.RadioButton,
-                                    onClick = { global = scope }),
+                                    onClick = { global = scope; error = null }),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 RadioButton(selected = global == scope, onClick = null)
                                 Spacer(Modifier.width(8.dp))
@@ -181,7 +188,7 @@ internal fun KlyroPinnedCommandBar(
                             }
                         }
                     }
-                    error?.let { Text(it, color = colors.danger) }
+                    error?.let { Text(it, color = colors.danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                 }
             },
             confirmButton = {
@@ -213,10 +220,10 @@ internal fun KlyroPinnedCommandBar(
                             Text(item.label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             TextButton(onClick = {
                                 store.save(KlyroPinnedCommandPolicy.move(store.commands, workspaceId, item.id, -1))
-                            }, enabled = index > 0) { Text("Up") }
+                            }, enabled = index > 0, modifier = Modifier.semantics { contentDescription = "Move ${item.label} up" }) { Text("Up") }
                             TextButton(onClick = {
                                 store.save(KlyroPinnedCommandPolicy.move(store.commands, workspaceId, item.id, 1))
-                            }, enabled = index < shown.lastIndex) { Text("Down") }
+                            }, enabled = index < shown.lastIndex, modifier = Modifier.semantics { contentDescription = "Move ${item.label} down" }) { Text("Down") }
                         }
                     }
                 }
