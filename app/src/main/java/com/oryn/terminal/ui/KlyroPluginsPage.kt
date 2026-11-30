@@ -234,7 +234,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
     }
     BackHandler { navigateBack() }
     fun applyChange(action: () -> Unit, onSuccess: () -> Unit = {}) {
-        if (mutationBusy || registryLoading || registryReadFailed) return
+        if (mutationBusy) return
+        if (registryLoading || registryReadFailed) return
         mutationBusy = true
         scope.launch {
             // A confirmed registry transaction must finish even if this
@@ -699,7 +700,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(enabled = item != null && !registryLoading && !mutationBusy && !confirmedMutationPending && !registryReadFailed,
+                TextButton(enabled = item != null && !mutationBusy && !confirmedMutationPending && !registryReadFailed && !registryLoading,
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = colors.danger, disabledContentColor = colors.muted
                     ), onClick = {
