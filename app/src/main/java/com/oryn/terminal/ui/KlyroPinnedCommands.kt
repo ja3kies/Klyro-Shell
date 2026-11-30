@@ -33,26 +33,31 @@ import java.util.UUID
 
 internal class KlyroPinnedCommandStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("klyro_pinned_commands", Context.MODE_PRIVATE)
+    var readFailed by mutableStateOf(false)
+        private set
     var commands by mutableStateOf(read())
         private set
 
+    fun reload() { commands = read() }
+
     private fun read(): List<KlyroPinnedCommand> = runCatching {
         val json = JSONArray(preferences.getString("commands", "[]"))
-        val result = (0 until minOf(json.length(), KlyroPinnedCommandPolicy.MAX_STORED)).mapNotNull { i ->
-            val entry = json.optJSONObject(i) ?: return@mapNotNull null
-            val label = entry.optString("label")
-            val command = entry.optString("command")
-            val id = entry.optString("id")
-            if (id.isBlank() || !KlyroPinnedCommandPolicy.valid(label, command)) null
-            else KlyroPinnedCommand(id, label, command, entry.optString("workspace").takeIf { it.isNotBlank() },
+        check(json.length() <= KlyroPinnedCommandPolicy.MAX_STORED)
+        val result = (0 until json.length()).map { i ->
+            val entry = json.getJSONObject(i)
+            val label = entry.getString("label")
+            val command = entry.getString("command")
+            val id = entry.getString("id")
+            check(KlyroPinnedCommandPolicy.valid(label, command))
+            KlyroPinnedCommand(id, label, command, entry.optString("workspace").takeIf { it.isNotBlank() },
                 runImmediately = entry.optBoolean("runImmediately", false))
-        }.distinctBy { it.id }
-        result.fold(emptyList<KlyroPinnedCommand>()) { accepted, next ->
-            (accepted + next).takeIf(KlyroPinnedCommandPolicy::fits) ?: accepted
         }
-    }.getOrDefault(emptyList())
+        check(KlyroPinnedCommandPolicy.fits(result))
+        result
+    }.onSuccess { readFailed = false }.onFailure { readFailed = true }.getOrDefault(emptyList())
 
     fun save(next: List<KlyroPinnedCommand>): Boolean {
+        if (readFailed) return false
         if (!KlyroPinnedCommandPolicy.fits(next) || next.any { !KlyroPinnedCommandPolicy.valid(it.label, it.command) }) return false
         val json = JSONArray()
         next.forEach {
@@ -60,11 +65,12 @@ internal class KlyroPinnedCommandStore(context: Context) {
                 .put("workspace", it.workspaceId ?: "").put("runImmediately", it.runImmediately))
         }
         preferences.edit().putString("commands", json.toString()).apply()
-        commands = next
+        commands = next.toList()
         return true
     }
 
     fun removeMissingWorkspaces(existingIds: Set<String>) {
+        if (readFailed) return
         val next = commands.filter { it.workspaceId == null || it.workspaceId in existingIds }
         if (next != commands) save(next)
     }
@@ -81,6 +87,13 @@ internal fun KlyroPinnedCommandBar(
     onExecute: (KlyroPinnedCommand) -> Unit
 ) {
     val colors = LocalKlyroColors.current
+    if (store.readFailed) {
+        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+            KlyroInlineNotice("Saved commands could not be read. They have not been overwritten.", isError = true)
+            TextButton(onClick = store::reload) { Text("Retry") }
+        }
+        return
+    }
     val shown = KlyroPinnedCommandPolicy.visible(store.commands, workspaceId)
     var menuId by remember(workspaceId) { mutableStateOf<String?>(null) }
     var editorOpen by remember(workspaceId) { mutableStateOf(false) }
@@ -93,10 +106,12 @@ internal fun KlyroPinnedCommandBar(
         editing = command
         editorOpen = true
     }
-    val columns = if (compact && LocalDensity.current.fontScale < 1.3f) 4 else 2
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val columns = if (compact && maxWidth >= 360.dp && LocalDensity.current.fontScale < 1.3f) 4 else 2
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        repeat(4 / columns) { row ->
+        val visibleSlots = (shown.size + if (shown.size < 4) 1 else 0).coerceAtLeast(1)
+        repeat((visibleSlots + columns - 1) / columns) { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(columns) { col ->
                     val index = row * columns + col
@@ -114,7 +129,8 @@ internal fun KlyroPinnedCommandBar(
                                             onLongClick = { menuId = command.id }
                                         ).semantics {
                                             stateDescription = if (!canExecute) "Terminal unavailable; opens options"
-                                            else if (command.runImmediately) "Run immediately" else "Insert only"
+                                            else (if (command.runImmediately) "Run immediately" else "Insert only") +
+                                                (if (command.workspaceId == null) ", global" else ", workspace")
                                         }.testTag("pinned-command-" + command.id),
                                     // Executable shortcuts are tonal, not primary CTAs.
                                     color = androidx.compose.ui.graphics.lerp(colors.key, colors.accent, .11f),
@@ -126,9 +142,9 @@ internal fun KlyroPinnedCommandBar(
                                         Text(command.label, color = if (canExecute) colors.foreground else colors.muted,
                                             style = MaterialTheme.typography.labelMedium,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text((if (command.workspaceId == null) "Global" else "Workspace") +
-                                            (if (command.runImmediately) " · Run" else " · Insert"),
-                                            color = colors.muted, style = MaterialTheme.typography.labelSmall,
+                                        Text(if (command.runImmediately) "Run now" else "Insert",
+                                            color = if (command.runImmediately) colors.warningInk else colors.muted,
+                                            style = MaterialTheme.typography.labelSmall,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
@@ -163,6 +179,7 @@ internal fun KlyroPinnedCommandBar(
             }
         }
     }
+    }
     KlyroModalTheme {
     if (editorOpen) {
         var label by remember(editing?.id) { mutableStateOf(editing?.label.orEmpty()) }
@@ -170,13 +187,17 @@ internal fun KlyroPinnedCommandBar(
         var global by remember(editing?.id) { mutableStateOf(editing?.workspaceId == null) }
         var runImmediately by remember(editing?.id) { mutableStateOf(editing?.runImmediately ?: false) }
         var error by remember { mutableStateOf<String?>(null) }
+        var inputRejected by remember { mutableStateOf(false) }
         AlertDialog(onDismissRequest = { editorOpen = false }, containerColor = colors.sheet,
             title = { Text(if (editing == null) "Pin command" else "Edit command") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(label, { label = it.take(40); error = null }, label = { Text("Short label") }, singleLine = true)
-                    OutlinedTextField(command, { if (it.toByteArray(Charsets.UTF_8).size <= 8192) { command = it; error = null } else error = "Command exceeds 8192 UTF-8 bytes." },
-                        label = { Text("Shell command") }, minLines = 2, maxLines = 5,
+                    OutlinedTextField(label, { label = it.take(40); error = null },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Short label") }, singleLine = true,
+                        supportingText = { Text("${label.length}/40") })
+                    OutlinedTextField(command, { if (it.toByteArray(Charsets.UTF_8).size <= 8192) { command = it; error = null; inputRejected = false } else { inputRejected = true; error = "Command exceeds 8192 UTF-8 bytes." } },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Shell command") },
+                        isError = inputRejected, minLines = 2, maxLines = 5,
                         supportingText = { Text("${command.toByteArray(Charsets.UTF_8).size}/8192 bytes") })
                     Text("On tap", style = MaterialTheme.typography.titleSmall)
                     Column(Modifier.selectableGroup()) {
@@ -209,16 +230,17 @@ internal fun KlyroPinnedCommandBar(
                         }
                     }
                     error?.let { Text(it, color = colors.danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                    if (inputRejected && error == null) Text("Edit the command to resolve the size limit.", color = colors.danger)
                 }
             },
             confirmButton = {
-                Button(enabled = KlyroPinnedCommandPolicy.valid(label, command), onClick = {
+                Button(enabled = !inputRejected && KlyroPinnedCommandPolicy.valid(label, command), onClick = {
                     val original = editing
                     val item = KlyroPinnedCommand(original?.id ?: UUID.randomUUID().toString(),
                         label.trim(), command, if (global) null else workspaceId, runImmediately)
-                    val next = if (original == null) store.commands + item
-                    else store.commands.map { if (it.id == original.id) item else it }
-                    if (store.save(next)) editorOpen = false
+                    val next = KlyroPinnedCommandPolicy.replace(store.commands, original, item)
+                    if (original != null && original !in store.commands) error = "This command changed. Close and reopen the editor."
+                    else if (next != null && store.save(next)) editorOpen = false
                     else error = "Each workspace can show four commands, including global commands. Remove one or change its scope."
                 }) { Text("Save") }
             }, dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("Cancel") } })
