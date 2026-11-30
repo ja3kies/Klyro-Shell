@@ -18,8 +18,10 @@ class CommandQuickAccessContract(unittest.TestCase):
   self.assertIn('Up to 8 pinned commands.',S)
  def test_only_explicit_caution_acceptance_records_insertion(self):
   self.assertIn('pendingCautionId = entry.command',S)
-  self.assertIn('if (id != null) insertCurated(id, command)',S)
-  self.assertIn('if (id != null) insertCurated(id, command)',S)
+  review=S.split('pendingCautionCommand?.let { command ->',1)[1]
+  self.assertIn('KlyroCommandCatalog.isInstalled(entry, installedPrefix)',review)
+  self.assertIn('KlyroCommandCatalog.safeInsertion(entry) == command',review)
+  self.assertIn('insertCurated(entry.command, command)',review)
   self.assertIn('if (onInsert(snippet))',S)
   self.assertIn('not run automatically',S)
  def test_filter_ready_only_uses_prefix_check(self):
