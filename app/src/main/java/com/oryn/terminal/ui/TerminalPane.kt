@@ -585,7 +585,7 @@ fun TerminalPane(
     }
     // Never reduce key targets below Android's 48dp minimum: scroll narrow rows.
     val singleKeyRow = compact && maxWidth >= 736.dp
-    val canSendKeys = session.isRunning() && session.emulator != null
+    val canSendKeys = session.isRunning() && session.emulator != null && activeTabId !in finishedTabIds
     LaunchedEffect(canSendKeys, viewClient, outputRevision) {
         // Clear sticky modifiers when a PTY exits while a key is held.
         if (!canSendKeys) {
@@ -812,24 +812,27 @@ fun TerminalPane(
             }
         }
 
-        if (sessionFailureMessage != null) {
+        val finishedMessage = sessionFailureMessage ?: if (activeTabId in finishedTabIds)
+            "Session finished. Output is retained until you close this tab." else null
+        if (finishedMessage != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
-                color = ui.dangerContainer,
+                color = if (sessionFailureMessage != null) ui.dangerContainer else ui.tile,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.controlCorner)
             ) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        sessionFailureMessage,
-                        color = ui.danger,
+                        finishedMessage,
+                        color = if (sessionFailureMessage != null) ui.danger else ui.foreground,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(
                         onClick = onReturnHome,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
@@ -842,11 +845,12 @@ fun TerminalPane(
                     ) {
                         Text("Close tab", color = TerminalText, fontSize = 12.sp)
                     }
+                    }
                 }
             }
         }
 
-        if (runtimeHasWarnings && sessionFailureMessage == null && !warningNoteDismissed) {
+        if (runtimeHasWarnings && finishedMessage == null && !warningNoteDismissed) {
             KlyroTerminalRuntimeWarningBanner(
                 onReviewDiagnostics = {
                     initialSettingsSection = "diagnostics"
@@ -1034,11 +1038,12 @@ fun TerminalPane(
                 KlyroPinnedCommandBar(
                     store = pinnedStore, workspaceId = pinnedWorkspaceId,
                     workspaceName = pinnedWorkspaceName, compact = compact,
-                    canExecute = canSendKeys && session.emulator?.isAlternateBufferActive != true,
+                    canExecute = canSendKeys && session.emulator?.isAlternateBufferActive != true &&
+                        tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true,
                     onExecute = execute@{ item ->
                         val emulator = session.emulator
                         val expected = activeTabId
-                        if (expected == null || currentSessionId() != expected || !session.isRunning() ||
+                        if (expected == null || expected in finishedTabIds || currentSessionId() != expected || !session.isRunning() ||
                             emulator == null || emulator.isAlternateBufferActive ||
                             tabJobActivity[expected]?.sample?.hasForegroundJob() == true ||
                             (item.workspaceId != null && item.workspaceId != pinnedWorkspaceId) ||
