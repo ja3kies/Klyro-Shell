@@ -2,7 +2,6 @@ package com.oryn.terminal.ui;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -89,7 +88,7 @@ public final class KlyroCommandCatalog {
 
     public static List<Entry> search(String query) {
         if (query == null || query.trim().isEmpty()) return ENTRIES;
-        if (query.length() > KlyroCommandSearch.MAX_QUERY_LENGTH) return Collections.emptyList();
+        if (query.codePointCount(0, query.length()) > KlyroCommandSearch.MAX_QUERY_LENGTH) return Collections.emptyList();
         List<Entry> matching = new ArrayList<>();
         for (Entry entry : ENTRIES) {
             if (KlyroCommandSearch.matches(query, entry.command,
@@ -112,7 +111,7 @@ public final class KlyroCommandCatalog {
         String command = entry.insertion.trim().split(" ", 2)[0];
         if (!command.matches("[A-Za-z0-9_-]+")) return false;
         File binary = new File(new File(privatePrefix, "bin"), command);
-        return Files.exists(binary.toPath(), LinkOption.NOFOLLOW_LINKS);
+        return Files.isRegularFile(binary.toPath());
     }
 
     public static String safeInsertion(Entry entry) {
