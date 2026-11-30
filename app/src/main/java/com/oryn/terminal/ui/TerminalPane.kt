@@ -119,6 +119,7 @@ import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import com.oryn.terminal.core.OrynPaths
 import com.oryn.terminal.plugins.KlyroPluginManager
+import com.oryn.terminal.plugins.KlyroPluginCommand
 import java.io.File
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
@@ -1039,12 +1040,14 @@ fun TerminalPane(
                     store = pinnedStore, workspaceId = pinnedWorkspaceId,
                     workspaceName = pinnedWorkspaceName, compact = compact,
                     canExecute = canSendKeys && session.emulator?.isAlternateBufferActive != true &&
+                        pendingMultilinePaste == null && nativePasteRequest == null &&
                         tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true,
                     onExecute = execute@{ item ->
                         val emulator = session.emulator
                         val expected = activeTabId
                         if (expected == null || expected in finishedTabIds || currentSessionId() != expected || !session.isRunning() ||
                             emulator == null || emulator.isAlternateBufferActive ||
+                            pendingMultilinePaste != null || nativePasteRequest != null ||
                             tabJobActivity[expected]?.sample?.hasForegroundJob() == true ||
                             (item.workspaceId != null && item.workspaceId != pinnedWorkspaceId) ||
                             pinnedStore.commands.none { it == item }) {
@@ -1657,16 +1660,45 @@ fun TerminalPane(
                     File(context.applicationInfo.nativeLibraryDir)).prefix
             }.getOrNull()
         }
+        val pluginManager = remember(context) { KlyroPluginManager(context) }
+        val pluginScope = rememberCoroutineScope()
+        var pluginRevision by remember(pluginManager) { mutableStateOf(0) }
+        var activePluginCommands by remember(pluginManager) { mutableStateOf<List<KlyroPluginCommand>>(emptyList()) }
+        var pluginRegistryNotice by remember(pluginManager) { mutableStateOf<String?>("Loading plugins…") }
+        var pluginRegistryFailed by remember(pluginManager) { mutableStateOf(false) }
+        DisposableEffect(pluginManager) {
+            val stopObserving = pluginManager.observeRegistry {
+                pluginScope.launch { pluginRevision += 1 }
+            }
+            // Register before reading to avoid missing a concurrent registry update.
+            pluginRevision += 1
+            onDispose { stopObserving() }
+        }
+        LaunchedEffect(pluginManager, pluginRevision) {
+            val result = withContext(Dispatchers.IO) { runCatching { pluginManager.activeCommands() } }
+            activePluginCommands = result.getOrDefault(emptyList())
+            pluginRegistryFailed = result.isFailure
+            pluginRegistryNotice = if (result.isFailure) "Saved plugins could not be loaded. Built-in commands remain available." else null
+        }
         KlyroCommandPalette(
             installedPrefix = privatePrefix,
-            pluginCommands = remember(context) { KlyroPluginManager(context).activeCommands() },
+            pluginCommands = activePluginCommands,
+            pluginRegistryNotice = pluginRegistryNotice,
+            pluginRegistryFailed = pluginRegistryFailed,
+            onRetryPlugins = { pluginRevision += 1 },
+            isPluginCommandActive = pluginManager::isActiveCommand,
             onInsert = { snippet ->
                 // A curated command is pasted, never submitted with Enter.
                 // Full-screen applications retain their own keyboard focus.
                 val emulator = session.emulator
-                if (session.isRunning() && emulator != null &&
-                    !emulator.isAlternateBufferActive) {
-                    TerminalActionPolicy.pasteIfCurrent(activeTabId, currentSessionId(), session.isRunning(), snippet) { emulator.pasteWithResult(it) }
+                val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds &&
+                    emulator != null && !emulator.isAlternateBufferActive &&
+                    pendingMultilinePaste == null && nativePasteRequest == null &&
+                    tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
+                if (promptAvailable && emulator != null) {
+                    TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
+                        emulator.insertPinnedCommandWithResult(it)
+                    }
                 } else {
                     Toast.makeText(context,
                         "Return to the Bash prompt before inserting a command.",
