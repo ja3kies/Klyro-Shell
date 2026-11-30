@@ -49,7 +49,7 @@ class SessionTabActionContract(unittest.TestCase):
         tab = TAB_PATH.read_text()
         for contract in (
             "colors.accent", "colors.key", "KlyroUiMetrics.minTouch",
-            "height(48.dp)", "widthIn(max = 140.dp)", "activityTag",
+            "heightIn(min = 48.dp)", "widthIn(max = 140.dp)", "activityTag",
             "showUnreadOutput", "horizontalArrangement = Arrangement.spacedBy(6.dp)",
             "TextOverflow.Ellipsis",
         ):
