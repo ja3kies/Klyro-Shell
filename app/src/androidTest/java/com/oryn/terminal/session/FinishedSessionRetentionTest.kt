@@ -114,4 +114,26 @@ class FinishedSessionRetentionTest {
         assertEquals(12, session.emulator.mRows)
         assertTrue(session.emulator.screen.transcriptText.contains("retained-fixture-$id"))
     }
+
+    @Test fun successfulExitStaysNeutralWhenReselected() = withModel { model ->
+        val (id, session) = attach(model)
+        model.listenerFor(id).onSessionFinished(session, 0)
+        val (other, _) = attach(model)
+        assertEquals(other, model.activeTabId)
+        model.selectTab(id)
+        assertEquals(id, model.activeTabId)
+        assertNull(model.sessionFailureMessage)
+        assertEquals(0, model.sessions.first { it.id == id }.exitStatus)
+    }
+
+    @Test fun finishedSessionIgnoresLateNativePasteAndPidCallbacks() = withModel { model ->
+        val (id, session) = attach(model)
+        val listener = model.listenerFor(id)
+        listener.onSessionFinished(session, 0)
+        listener.onNativePasteRequiresConfirmation("pwd")
+        listener.onShellPid(1234)
+        assertNull(model.pendingNativePaste)
+        assertTrue(model.sessionStatus.contains("finished"))
+        assertFalse(model.hasRunningPtys())
+    }
 }
