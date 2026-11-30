@@ -1,0 +1,46 @@
+name: Native anti-slop scan
+
+on:
+  push:
+    paths:
+      - 'app/src/main/**'
+      - '.github/workflows/native-unslop.yml'
+  pull_request:
+    paths:
+      - 'app/src/main/**'
+      - '.github/workflows/native-unslop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Scan native UI (advisory baseline)
+        shell: bash
+        run: |
+          set +e
+          npm exec --yes --package=unslop-anything@3.3.0 -- unslop-anything detect --json --platform mobile app/src/main > unslop-report.json
+          status=$?
+          set -e
+          if [[ "$status" != 0 && "$status" != 2 ]]; then
+            echo "::error::Detector failed with exit code $status"
+            exit "$status"
+          fi
+          if [[ "$status" == 2 ]]; then
+            echo "::warning::Anti-slop findings require review; see the report artifact."
+          fi
+          node -e "JSON.parse(require('fs').readFileSync('unslop-report.json', 'utf8'))"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-unslop-report
+          path: unslop-report.json
+          if-no-files-found: warn
