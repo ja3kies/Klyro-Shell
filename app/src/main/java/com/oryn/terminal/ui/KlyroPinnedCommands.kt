@@ -44,7 +44,8 @@ internal class KlyroPinnedCommandStore(context: Context) {
             val command = entry.optString("command")
             val id = entry.optString("id")
             if (id.isBlank() || !KlyroPinnedCommandPolicy.valid(label, command)) null
-            else KlyroPinnedCommand(id, label, command, entry.optString("workspace").takeIf { it.isNotBlank() })
+            else KlyroPinnedCommand(id, label, command, entry.optString("workspace").takeIf { it.isNotBlank() },
+                runImmediately = entry.optBoolean("runImmediately", false))
         }.distinctBy { it.id }
         result.fold(emptyList<KlyroPinnedCommand>()) { accepted, next ->
             (accepted + next).takeIf(KlyroPinnedCommandPolicy::fits) ?: accepted
@@ -56,7 +57,7 @@ internal class KlyroPinnedCommandStore(context: Context) {
         val json = JSONArray()
         next.forEach {
             json.put(JSONObject().put("id", it.id).put("label", it.label).put("command", it.command)
-                .put("workspace", it.workspaceId ?: ""))
+                .put("workspace", it.workspaceId ?: "").put("runImmediately", it.runImmediately))
         }
         preferences.edit().putString("commands", json.toString()).apply()
         commands = next
@@ -107,12 +108,13 @@ internal fun KlyroPinnedCommandBar(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                                         .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
                                         .combinedClickable(
-                                            role = Role.Button, onClickLabel = if (canExecute) "Run " + command.label else "Options for " + command.label,
+                                            role = Role.Button, onClickLabel = if (canExecute) (if (command.runImmediately) "Run " else "Insert ") + command.label else "Options for " + command.label,
                                             onLongClickLabel = "Options for " + command.label,
                                             onClick = { if (canExecute) onExecute(command) else menuId = command.id },
                                             onLongClick = { menuId = command.id }
                                         ).semantics {
-                                            if (!canExecute) stateDescription = "Execution unavailable; opens options"
+                                            stateDescription = if (!canExecute) "Terminal unavailable; opens options"
+                                            else if (command.runImmediately) "Run immediately" else "Insert only"
                                         }.testTag("pinned-command-" + command.id),
                                     // Executable shortcuts are tonal, not primary CTAs.
                                     color = androidx.compose.ui.graphics.lerp(colors.key, colors.accent, .11f),
@@ -124,7 +126,8 @@ internal fun KlyroPinnedCommandBar(
                                         Text(command.label, color = if (canExecute) colors.foreground else colors.muted,
                                             style = MaterialTheme.typography.labelMedium,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(if (command.workspaceId == null) "Global" else "Workspace",
+                                        Text((if (command.workspaceId == null) "Global" else "Workspace") +
+                                            (if (command.runImmediately) " · Run" else " · Insert"),
                                             color = colors.muted, style = MaterialTheme.typography.labelSmall,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
@@ -165,6 +168,7 @@ internal fun KlyroPinnedCommandBar(
         var label by remember(editing?.id) { mutableStateOf(editing?.label.orEmpty()) }
         var command by remember(editing?.id) { mutableStateOf(editing?.command.orEmpty()) }
         var global by remember(editing?.id) { mutableStateOf(editing?.workspaceId == null) }
+        var runImmediately by remember(editing?.id) { mutableStateOf(editing?.runImmediately ?: false) }
         var error by remember { mutableStateOf<String?>(null) }
         AlertDialog(onDismissRequest = { editorOpen = false }, containerColor = colors.sheet,
             title = { Text(if (editing == null) "Pin command" else "Edit command") },
@@ -174,8 +178,24 @@ internal fun KlyroPinnedCommandBar(
                     OutlinedTextField(command, { if (it.toByteArray(Charsets.UTF_8).size <= 8192) { command = it; error = null } else error = "Command exceeds 8192 UTF-8 bytes." },
                         label = { Text("Shell command") }, minLines = 2, maxLines = 5,
                         supportingText = { Text("${command.toByteArray(Charsets.UTF_8).size}/8192 bytes") })
-                    Text("Runs immediately in the current terminal. Use at an empty Bash prompt.", color = colors.muted,
+                    Text("On tap", style = MaterialTheme.typography.titleSmall)
+                    Column(Modifier.selectableGroup()) {
+                        listOf(false to "Insert only", true to "Run immediately").forEach { (run, name) ->
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .selectable(selected = runImmediately == run, role = Role.RadioButton,
+                                    onClick = { runImmediately = run; error = null }),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = runImmediately == run, onClick = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(name)
+                            }
+                        }
+                    }
+                    Text(if (runImmediately) "Runs without further confirmation. Use only at an empty Bash prompt."
+                        else "Inserts the command without Enter. Review it before running.",
+                        color = if (runImmediately) colors.warningInk else colors.muted,
                         style = MaterialTheme.typography.bodySmall)
+                    Text("Scope", style = MaterialTheme.typography.titleSmall)
                     Column(Modifier.selectableGroup()) {
                         listOf(true to "Global", false to workspaceName).forEach { (scope, name) ->
                             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -195,7 +215,7 @@ internal fun KlyroPinnedCommandBar(
                 Button(enabled = KlyroPinnedCommandPolicy.valid(label, command), onClick = {
                     val original = editing
                     val item = KlyroPinnedCommand(original?.id ?: UUID.randomUUID().toString(),
-                        label.trim(), command, if (global) null else workspaceId)
+                        label.trim(), command, if (global) null else workspaceId, runImmediately)
                     val next = if (original == null) store.commands + item
                     else store.commands.map { if (it.id == original.id) item else it }
                     if (store.save(next)) editorOpen = false
