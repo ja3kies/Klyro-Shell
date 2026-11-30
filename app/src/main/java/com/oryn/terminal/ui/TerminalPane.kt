@@ -560,7 +560,7 @@ fun TerminalPane(
             pendingMultilinePaste == null && selectedOutput == null &&
             sessionSheetId == null && renameDialogId == null && shellChooserSourceId == null
     ) {
-        if (activeTabId == null) onReturnHome() else endSessionTargetId = activeTabId
+        onReturnHome()
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -1046,8 +1046,14 @@ fun TerminalPane(
                             Toast.makeText(context, "Return to the current Bash prompt first.", Toast.LENGTH_SHORT).show()
                             return@execute
                         }
-                        if (!emulator.submitPasteWithResult(item.command)) {
-                            Toast.makeText(context, "Command could not be queued. Try again.", Toast.LENGTH_SHORT).show()
+                        val accepted = if (item.runImmediately) emulator.submitPasteWithResult(item.command)
+                            else emulator.insertPinnedCommandWithResult(item.command)
+                        if (!accepted) {
+                            Toast.makeText(context, if (item.runImmediately) "Command could not be queued. Try again."
+                                else "Not inserted. Multiline or tabbed commands need bracketed paste; check your Bash prompt.",
+                                Toast.LENGTH_SHORT).show()
+                        } else if (!item.runImmediately) {
+                            Toast.makeText(context, "Command inserted; press Enter to run", Toast.LENGTH_SHORT).show()
                         }
                     }
                 )
