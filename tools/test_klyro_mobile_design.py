@@ -92,9 +92,9 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         pane = src(UI / "TerminalPane.kt")
         self.assertIn('"termux-setup-storage", "klyro-setup-storage"', catalog)
         self.assertIn('!emulator.isAlternateBufferActive', pane)
-        self.assertIn('TerminalActionPolicy.pasteIfCurrent(activeTabId, currentSessionId(), session.isRunning(), snippet)', pane)
-        self.assertIn("TerminalActionPolicy.pasteIfCurrent(activeTabId, currentSessionId(), session.isRunning(), snippet)", pane)
-        self.assertIn("if (session.isRunning() && emulator != null", pane)
+        self.assertIn('TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet)', pane)
+        self.assertIn("TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet)", pane)
+        self.assertIn("val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds", pane)
         self.assertNotIn('session.write("klyro-setup-storage\\n")', pane)
 
     def test_storage_bridge_uses_saf_and_no_broad_storage_permission(self):
