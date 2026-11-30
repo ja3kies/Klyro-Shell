@@ -234,7 +234,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
     }
     BackHandler { navigateBack() }
     fun applyChange(action: () -> Unit, onSuccess: () -> Unit = {}) {
-        if (mutationBusy) return
+        if (mutationBusy || registryLoading || registryReadFailed) return
         mutationBusy = true
         scope.launch {
             // A confirmed registry transaction must finish even if this
@@ -291,8 +291,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
     val visible = remember(catalog, query) {
         val term = query.trim()
         if (term.isEmpty()) catalog else catalog.filter { pack ->
-            pack.name.contains(term, true) || pack.description.contains(term, true) ||
-                pack.commands.any { it.label.contains(term, true) || it.insert.contains(term, true) }
+            pack.name.contains(term, true) || pack.description.contains(term, true) || pack.id.contains(term, true) ||
+                pack.commands.any { it.label.contains(term, true) || it.insert.contains(term, true) || it.description.contains(term, true) }
         }
     }
     // Keep navigation in view normally, but retain a full-page scroll escape
@@ -437,6 +437,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                     )
                 }
                 visible.forEachIndexed { index, plugin ->
+                    androidx.compose.runtime.key(plugin.id) {
                     Surface(
                         color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
                     ) {
@@ -493,9 +494,11 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                             }
                         }
                     }
+                    }
                 }
             } else {
                 visible.forEachIndexed { index, plugin ->
+                    androidx.compose.runtime.key(plugin.id) {
                     val isInstalled = installed.any { it.id == plugin.id }
                     KlyroExplorePluginCard(
                         plugin = plugin,
@@ -504,6 +507,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                         onAdd = { error = null; pendingBundledId = plugin.id },
                         entranceIndex = index
                     )
+                    }
                 }
                 if (query.isBlank()) Surface(color = colors.chrome,
                     shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
@@ -695,7 +699,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(enabled = item != null && !mutationBusy && !confirmedMutationPending && !registryReadFailed,
+                TextButton(enabled = item != null && !registryLoading && !mutationBusy && !confirmedMutationPending && !registryReadFailed,
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = colors.danger, disabledContentColor = colors.muted
                     ), onClick = {
