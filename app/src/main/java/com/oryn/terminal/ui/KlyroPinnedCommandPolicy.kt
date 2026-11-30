@@ -26,6 +26,22 @@ internal object KlyroPinnedCommandPolicy {
             command.isNotBlank() && command.toByteArray(Charsets.UTF_8).size <= 8192 &&
             command.none { it < ' ' && it !in "\t\r\n" || it in '\u007f'..'\u009f' }
 
+    /** Reject a stale editor rather than overwriting a changed or removed pin. */
+    fun replace(
+        commands: List<KlyroPinnedCommand>,
+        original: KlyroPinnedCommand?,
+        replacement: KlyroPinnedCommand
+    ): List<KlyroPinnedCommand>? {
+        if (!valid(replacement.label, replacement.command)) return null
+        val next = if (original == null) {
+            commands + replacement
+        } else {
+            if (replacement.id != original.id || original !in commands) return null
+            commands.map { if (it.id == original.id) replacement else it }
+        }
+        return next.takeIf(::fits)
+    }
+
     fun move(commands: List<KlyroPinnedCommand>, workspace: String, id: String, direction: Int): List<KlyroPinnedCommand> {
         val shown = visible(commands, workspace)
         val index = shown.indexOfFirst { it.id == id }
