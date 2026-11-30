@@ -67,4 +67,9 @@ class KlyroPinnedCommandPolicyTest {
         assertNull(KlyroPinnedCommandPolicy.replace(emptyList(), null, original.copy(command = "")))
         assertEquals(listOf(original), KlyroPinnedCommandPolicy.replace(emptyList(), null, original))
     }
+
+    @Test fun labelLimitCountsUnicodeCodePoints() {
+        assertTrue(KlyroPinnedCommandPolicy.valid("😀".repeat(40), "pwd"))
+        assertFalse(KlyroPinnedCommandPolicy.valid("😀".repeat(41), "pwd"))
+    }
 }
