@@ -45,4 +45,26 @@ class KlyroPinnedCommandPolicyTest {
         assertTrue(command.copy(runImmediately = true).runImmediately)
         assertFalse(KlyroPinnedCommandPolicy.move(listOf(command), "general", "a", 1).single().runImmediately)
     }
+
+    @Test fun staleEditorCannotOverwriteChangedOrDeletedPin() {
+        val original = pin("a", null)
+        val edited = original.copy(label = "Edited")
+        assertNull(KlyroPinnedCommandPolicy.replace(emptyList(), original, edited))
+        assertNull(KlyroPinnedCommandPolicy.replace(listOf(original.copy(runImmediately = true)), original, edited))
+        assertEquals(listOf(edited), KlyroPinnedCommandPolicy.replace(listOf(original), original, edited))
+    }
+
+    @Test fun replacementMustKeepIdentityAndRespectScopeCapacity() {
+        val original = pin("a", "a")
+        assertNull(KlyroPinnedCommandPolicy.replace(listOf(original), original, original.copy(id = "b")))
+        val full = (1..4).map { pin("b$it", "b") }
+        assertNull(KlyroPinnedCommandPolicy.replace(full + original, original, original.copy(workspaceId = null)))
+    }
+
+    @Test fun newPinRejectsDuplicateIdentityAndInvalidContent() {
+        val original = pin("a", null)
+        assertNull(KlyroPinnedCommandPolicy.replace(listOf(original), null, original))
+        assertNull(KlyroPinnedCommandPolicy.replace(emptyList(), null, original.copy(command = "")))
+        assertEquals(listOf(original), KlyroPinnedCommandPolicy.replace(emptyList(), null, original))
+    }
 }
