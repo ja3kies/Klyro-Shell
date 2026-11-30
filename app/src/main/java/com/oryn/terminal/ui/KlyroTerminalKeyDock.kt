@@ -1,6 +1,10 @@
 package com.oryn.terminal.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
@@ -47,6 +51,13 @@ internal fun KlyroTerminalKeyDock(
         animationSpec = if (motionEnabled) tween(180) else snap(),
         label = "terminalDockTone"
     )
+    val reveal = remember { Animatable(1f) }
+    LaunchedEffect(expanded, motionEnabled) {
+        if (expanded && motionEnabled) {
+            reveal.snapTo(0f)
+            reveal.animateTo(1f, tween(180))
+        } else reveal.snapTo(1f)
+    }
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
             .testTag("terminal-key-dock"),
@@ -110,7 +121,10 @@ internal fun KlyroTerminalKeyDock(
             // Only the chrome tone animates; removing keys frees real viewport space.
             if (expanded) {
                 Spacer(Modifier.height(4.dp))
-                content()
+                Column(Modifier.graphicsLayer {
+                    alpha = reveal.value
+                    translationY = (1f - reveal.value) * 8.dp.toPx()
+                }) { content() }
             }
         }
     }
