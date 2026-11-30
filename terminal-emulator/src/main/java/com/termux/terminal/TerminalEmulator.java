@@ -2416,6 +2416,17 @@ public final class TerminalEmulator {
         return queuePaste(text, false);
     }
 
+    /** Insert a pin without submitting. Raw line breaks/tabs can execute or
+     * trigger shell actions when bracketed paste is disabled. Fail closed. */
+    public boolean insertPinnedCommandWithResult(String text) {
+        if (text == null || text.trim().isEmpty() || isAlternateBufferActive()) return false;
+        if (!isDecsetInternalBitSet(DECSET_BIT_BRACKETED_PASTE_MODE)
+                && (text.indexOf('\r') >= 0 || text.indexOf('\n') >= 0 || text.indexOf('\t') >= 0)) {
+            return false;
+        }
+        return queuePaste(text, false);
+    }
+
     /** Explicit user-owned pinned commands only: one atomic payload including Enter. */
     public boolean submitPasteWithResult(String text) {
         if (text == null || text.trim().isEmpty() || isAlternateBufferActive()) return false;
