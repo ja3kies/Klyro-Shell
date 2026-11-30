@@ -67,6 +67,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.snapshotFlow
 import com.oryn.terminal.LocalHomePatternVisibility
 import com.oryn.terminal.homeSheetPlacedBounds
@@ -332,10 +335,15 @@ internal fun KlyroLicenseDialog(
 ) {
     val colors = LocalKlyroColors.current
     val context = LocalContext.current
-    val license = remember(context, assetPath) {
-        runCatching {
-            context.assets.open(assetPath).bufferedReader().use { it.readText() }
-        }.getOrElse { "Licence unavailable in this build." }
+    val license by produceState<String?>(null, context, assetPath) {
+        value = null
+        value = withContext(Dispatchers.IO) {
+            try {
+                context.assets.open(assetPath).bufferedReader().use { it.readText() }
+            } catch (_: java.io.IOException) {
+                "Licence unavailable in this build."
+            }
+        }
     }
     AlertDialog(
         modifier = Modifier.testTag("klyro-license-dialog"),
@@ -346,8 +354,12 @@ internal fun KlyroLicenseDialog(
         text = {
             Column(Modifier.heightIn(max = KlyroUiMetrics.paletteListMax)
                 .verticalScroll(rememberScrollState())) {
-                Text(license, style = MaterialTheme.typography.bodySmall,
-                    color = colors.foreground)
+                Text(
+                    license ?: "Loading licence…",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.foreground
+                )
             }
         },
         confirmButton = {
