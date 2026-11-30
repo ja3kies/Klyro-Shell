@@ -80,7 +80,11 @@ internal fun KlyroCommandPalette(
     installedPrefix: File?,
     pluginCommands: List<KlyroPluginCommand>,
     onInsert: (String) -> Boolean,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    pluginRegistryNotice: String? = null,
+    pluginRegistryFailed: Boolean = false,
+    onRetryPlugins: () -> Unit = {},
+    isPluginCommandActive: (KlyroPluginCommand) -> Boolean = { it in pluginCommands }
 ) {
     val colors = LocalKlyroColors.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -152,7 +156,7 @@ internal fun KlyroCommandPalette(
     // Plugin templates have no verified executable/dependency status.
     // Do not include them when the user explicitly requests Available.
     val pluginMatches = remember(query, pluginCommands, pinnedOnly, availableOnly) {
-        if (pinnedOnly || availableOnly) emptyList() else pluginCommands.filter { command ->
+        if (pinnedOnly || availableOnly) emptyList() else pluginCommands.distinctBy { it.label to it.insert }.filter { command ->
             KlyroCommandSearch.matches(query, command.label,
                 command.description + " " + command.insert)
         }
@@ -313,6 +317,10 @@ internal fun KlyroCommandPalette(
                                 )) { Text("Clear recent") }
                         }
                     }
+                    if (!pinnedOnly && !availableOnly && pluginRegistryNotice != null) {
+                        KlyroInlineNotice(pluginRegistryNotice, isError = pluginRegistryFailed)
+                        if (pluginRegistryFailed) TextButton(onClick = onRetryPlugins) { Text("Retry plugins") }
+                    }
                     info?.let { KlyroInlineNotice(it, isError = unsafeFeedback) }
                     LazyColumn(
                         state = resultsScroll,
@@ -360,7 +368,11 @@ internal fun KlyroCommandPalette(
                                     role = Role.Button,
                                     onClickLabel = "Insert " + command.label,
                                     onClick = {
-                                        if (KlyroPluginManager.safeInsertion(command.insert)) {
+                                        if (!isPluginCommandActive(command)) {
+                                            unsafeFeedback = true
+                                            info = "This plugin command is no longer available. Refreshing plugins."
+                                            onRetryPlugins()
+                                        } else if (KlyroPluginManager.safeInsertion(command.insert)) {
                                             if (onInsert(command.insert)) {
                                                 keyboard?.hide()
                                                 onDismiss()
