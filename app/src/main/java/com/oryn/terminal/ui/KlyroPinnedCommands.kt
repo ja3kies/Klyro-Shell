@@ -1,6 +1,8 @@
 package com.oryn.terminal.ui
 
 import android.content.Context
+import android.content.SharedPreferences
+import com.oryn.terminal.core.KlyroTextLimit
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -31,8 +33,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-internal class KlyroPinnedCommandStore(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences("klyro_pinned_commands", Context.MODE_PRIVATE)
+internal class KlyroPinnedCommandStore(private val preferences: SharedPreferences) {
+    constructor(context: Context) : this(context.applicationContext.getSharedPreferences("klyro_pinned_commands", Context.MODE_PRIVATE))
+    private var loadedRaw: String? = null
     var readFailed by mutableStateOf(false)
         private set
     var commands by mutableStateOf(read())
@@ -41,30 +44,40 @@ internal class KlyroPinnedCommandStore(context: Context) {
     fun reload() { commands = read() }
 
     private fun read(): List<KlyroPinnedCommand> = runCatching {
-        val json = JSONArray(preferences.getString("commands", "[]"))
+        val raw = preferences.getString("commands", null)
+        val json = JSONArray(raw ?: "[]")
         check(json.length() <= KlyroPinnedCommandPolicy.MAX_STORED)
         val result = (0 until json.length()).map { i ->
             val entry = json.getJSONObject(i)
-            val label = entry.getString("label")
-            val command = entry.getString("command")
-            val id = entry.getString("id")
+            val label = entry.get("label") as String
+            val command = entry.get("command") as String
+            val id = entry.get("id") as String
+            val workspace = if (entry.has("workspace")) entry.get("workspace") as String else ""
+            val runImmediately = if (entry.has("runImmediately")) entry.get("runImmediately") as Boolean else false
             check(KlyroPinnedCommandPolicy.valid(label, command))
-            KlyroPinnedCommand(id, label, command, entry.optString("workspace").takeIf { it.isNotBlank() },
-                runImmediately = entry.optBoolean("runImmediately", false))
+            KlyroPinnedCommand(id, label, command, workspace.takeIf { it.isNotBlank() }, runImmediately)
         }
         check(KlyroPinnedCommandPolicy.fits(result))
+        loadedRaw = raw
         result
     }.onSuccess { readFailed = false }.onFailure { readFailed = true }.getOrDefault(emptyList())
 
     fun save(next: List<KlyroPinnedCommand>): Boolean {
         if (readFailed) return false
+        if (runCatching { preferences.getString("commands", null) != loadedRaw }.getOrDefault(true)) {
+            reload()
+            return false
+        }
         if (!KlyroPinnedCommandPolicy.fits(next) || next.any { !KlyroPinnedCommandPolicy.valid(it.label, it.command) }) return false
         val json = JSONArray()
         next.forEach {
             json.put(JSONObject().put("id", it.id).put("label", it.label).put("command", it.command)
                 .put("workspace", it.workspaceId ?: "").put("runImmediately", it.runImmediately))
         }
-        preferences.edit().putString("commands", json.toString()).apply()
+        if (next == commands) return true
+        val raw = json.toString()
+        preferences.edit().putString("commands", raw).apply()
+        loadedRaw = raw
         commands = next.toList()
         return true
     }
@@ -192,9 +205,9 @@ internal fun KlyroPinnedCommandBar(
             title = { Text(if (editing == null) "Pin command" else "Edit command") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(label, { label = it.take(40); error = null },
+                    OutlinedTextField(label, { label = KlyroTextLimit.takeCodePoints(it, 40); error = null },
                         modifier = Modifier.fillMaxWidth(), label = { Text("Short label") }, singleLine = true,
-                        supportingText = { Text("${label.length}/40") })
+                        supportingText = { Text("${KlyroTextLimit.codePointCount(label)}/40") })
                     OutlinedTextField(command, { if (it.toByteArray(Charsets.UTF_8).size <= 8192) { command = it; error = null; inputRejected = false } else { inputRejected = true; error = "Command exceeds 8192 UTF-8 bytes." } },
                         modifier = Modifier.fillMaxWidth(), label = { Text("Shell command") },
                         isError = inputRejected, minLines = 2, maxLines = 5,
@@ -241,30 +254,42 @@ internal fun KlyroPinnedCommandBar(
                     val next = KlyroPinnedCommandPolicy.replace(store.commands, original, item)
                     if (original != null && original !in store.commands) error = "This command changed. Close and reopen the editor."
                     else if (next != null && store.save(next)) editorOpen = false
-                    else error = "Each workspace can show four commands, including global commands. Remove one or change its scope."
+                    else if (next == null) error = "Each workspace can show four commands, including global commands. Remove one or change its scope."
+                    else error = "Saved commands changed. Review the current list and try again."
                 }) { Text("Save") }
             }, dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("Cancel") } })
     }
     remove?.let { item ->
+        var deleteFailed by remember(item.id) { mutableStateOf(false) }
         AlertDialog(onDismissRequest = { remove = null }, containerColor = colors.sheet,
-            title = { Text("Delete pinned command?") }, text = { Text(item.label) },
-            confirmButton = { TextButton(onClick = { store.save(store.commands.filterNot { it.id == item.id }); remove = null }) {
+            title = { Text("Delete pinned command?") }, text = {
+                Column {
+                    Text(item.label)
+                    if (deleteFailed) KlyroInlineNotice("Command changed or could not be deleted. Cancel and reopen its options.", isError = true)
+                }
+            },
+            confirmButton = { TextButton(enabled = !deleteFailed, onClick = {
+                if (item in store.commands && store.save(store.commands.filterNot { it.id == item.id })) remove = null
+                else deleteFailed = true
+            }) {
                 Text("Delete", color = colors.danger)
             } }, dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })
     }
     if (reorder) {
+        var reorderFailed by remember { mutableStateOf(false) }
         AlertDialog(onDismissRequest = { reorder = false }, containerColor = colors.sheet,
             title = { Text("Reorder commands") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (reorderFailed) KlyroInlineNotice("Commands changed. Review their new order before trying again.", isError = true)
                     shown.forEachIndexed { index, item ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(item.label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             TextButton(onClick = {
-                                store.save(KlyroPinnedCommandPolicy.move(store.commands, workspaceId, item.id, -1))
+                                reorderFailed = !store.save(KlyroPinnedCommandPolicy.move(store.commands, workspaceId, item.id, -1))
                             }, enabled = index > 0, modifier = Modifier.semantics { contentDescription = "Move ${item.label} up" }) { Text("Up") }
                             TextButton(onClick = {
-                                store.save(KlyroPinnedCommandPolicy.move(store.commands, workspaceId, item.id, 1))
+                                reorderFailed = !store.save(KlyroPinnedCommandPolicy.move(store.commands, workspaceId, item.id, 1))
                             }, enabled = index < shown.lastIndex, modifier = Modifier.semantics { contentDescription = "Move ${item.label} down" }) { Text("Down") }
                         }
                     }
