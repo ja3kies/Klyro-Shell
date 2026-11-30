@@ -76,6 +76,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -312,6 +316,10 @@ fun TerminalPane(
     }
     var pendingMultilinePaste by remember(session) { mutableStateOf<TerminalPasteReview?>(null) }
     fun pasteClipboard() {
+        if (pendingMultilinePaste != null) {
+            Toast.makeText(context, "Finish reviewing the current paste first", Toast.LENGTH_SHORT).show()
+            return
+        }
         val emulator = session.emulator
         if (!session.isRunning() || emulator == null) {
             Toast.makeText(context, "Terminal unavailable; start or reopen a session to paste",
@@ -345,6 +353,8 @@ fun TerminalPane(
             if (request.tabId != activeTabId || request.tabId != currentSessionId()) {
                 Toast.makeText(context, "Paste not sent — session changed",
                     Toast.LENGTH_SHORT).show()
+            } else if (pendingMultilinePaste != null) {
+                Toast.makeText(context, "Finish reviewing the current paste first", Toast.LENGTH_SHORT).show()
             } else if (!session.isRunning() || emulator == null) {
                 Toast.makeText(context, "Terminal unavailable; paste cancelled",
                     Toast.LENGTH_SHORT).show()
@@ -416,11 +426,13 @@ fun TerminalPane(
     LaunchedEffect(diagnosticImeBottom) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.IME, diagnosticImeBottom.toLong())
     }
-    // Query changes are debounced. The mutable PTY buffer is read on the UI
-    // thread after the delay, and only the most recent 300 matches are kept.
+    // Debounce query edits, but sample output revisions at a bounded cadence.
+    // Restarting the debounce for each PTY write starves search during continuous output.
+    val latestOutputRevision by rememberUpdatedState(outputRevision)
+    // The mutable PTY buffer is still read only on the UI thread.
     LaunchedEffect(
         showTranscriptSearch, transcriptQuery, findMatchCase, searchPage,
-        outputRevision, session
+        session
     ) {
         if (!showTranscriptSearch || transcriptQuery.isBlank()) {
             searchSnapshot = null
@@ -429,27 +441,37 @@ fun TerminalPane(
         }
         searchingTranscript = true
         delay(170)
-        val emulator = session.emulator
-        val snapshot = if (emulator == null) null else TranscriptSearch.scanPage(
-            emulator.screen, emulator.mColumns, emulator.mRows,
-            transcriptQuery, findMatchCase, searchPage
-        )
-        val previous = if (searchSnapshot?.pageFromNewest == searchPage) {
-            searchSnapshot?.newest?.getOrNull(searchIndex)
-        } else null
-        searchIndex = when {
-            snapshot == null -> 0
-            searchIndex == Int.MAX_VALUE -> snapshot.newest.lastIndex.coerceAtLeast(0)
-            previous != null -> TranscriptSearch.nearestIndex(
-                snapshot.newest, previous.row, previous.logicalOffset
+        var scannedRevision: Long? = null
+        while (true) {
+            val revision = latestOutputRevision
+            if (scannedRevision == revision) {
+                delay(170)
+                continue
+            }
+            scannedRevision = revision
+            val emulator = session.emulator
+            val snapshot = if (emulator == null) null else TranscriptSearch.scanPage(
+                emulator.screen, emulator.mColumns, emulator.mRows,
+                transcriptQuery, findMatchCase, searchPage
             )
-            else -> 0
+            val previous = if (searchSnapshot?.pageFromNewest == searchPage) {
+                searchSnapshot?.newest?.getOrNull(searchIndex)
+            } else null
+            searchIndex = when {
+                snapshot == null -> 0
+                searchIndex == Int.MAX_VALUE -> snapshot.newest.lastIndex.coerceAtLeast(0)
+                previous != null -> TranscriptSearch.nearestIndex(
+                    snapshot.newest, previous.row, previous.logicalOffset
+                )
+                else -> 0
+            }
+            if (snapshot != null && snapshot.pageFromNewest != searchPage) {
+                searchPage = snapshot.pageFromNewest
+            }
+            searchSnapshot = snapshot
+            searchingTranscript = false
+            delay(170)
         }
-        if (snapshot != null && snapshot.pageFromNewest != searchPage) {
-            searchPage = snapshot.pageFromNewest
-        }
-        searchSnapshot = snapshot
-        searchingTranscript = false
     }
     LaunchedEffect(pendingSearch, session, activeTerminalView) {
         val targetRow = pendingSearch ?: return@LaunchedEffect
@@ -469,6 +491,7 @@ fun TerminalPane(
             lastHeight = view.height
         }
         // A detached/closed PTY must never receive a deferred scroll or focus.
+        var found = false
         if (view.isAttachedToWindow && currentSessionId() == activeTabId && view.getCurrentSession() === session) {
             session.emulator?.let { emulator ->
                 val result = TranscriptSearch.scanPage(
@@ -479,6 +502,7 @@ fun TerminalPane(
                     TranscriptSearch.nearestIndex(result.newest, targetRow, targetOffset)
                 )
                 if (selected != null) {
+                    found = true
                     com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SCROLL, selected.row.toLong())
                     view.setTopRow(TranscriptSearch.topRow(
                         selected.row, emulator.mRows, emulator.screen.activeTranscriptRows
@@ -486,6 +510,9 @@ fun TerminalPane(
                     view.invalidate()
                 }
             }
+        }
+        if (!found && currentSessionId() == activeTabId) {
+            Toast.makeText(context, "Search result is no longer available", Toast.LENGTH_SHORT).show()
         }
         // Focus restoration belongs to the modal-aware effect below. Never
         // steal focus from a new dialog opened while the IME was resizing.
@@ -501,22 +528,25 @@ fun TerminalPane(
     var shiftActive by remember(viewClient) { mutableStateOf(viewClient.isShiftDown()) }
     var fnActive by remember(viewClient) { mutableStateOf(viewClient.isFnDown()) }
     var endSessionTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(tabs, endSessionTargetId) {
+        if (endSessionTargetId != null && tabs.none { it.first == endSessionTargetId }) endSessionTargetId = null
+    }
     val showEndSessionConfirmation = endSessionTargetId != null
     var warningNoteDismissed by rememberSaveable(session, runtimeHasWarnings) { mutableStateOf(false) }
 
     LaunchedEffect(
         activeTabId, activeTerminalView, sessionSheetId, renameDialogId,
-        shellChooserSourceId, showWorkspaceSheet, showCommandPalette,
+        shellChooserSourceId, showWorkspaceSheet, showCommandPalette, showToolsMenu,
         showTerminalSettings, showTranscriptSearch, showEndSessionConfirmation,
         selectedOutput, pendingMultilinePaste
     ) {
         if (sessionSheetId == null && renameDialogId == null &&
             shellChooserSourceId == null && !showWorkspaceSheet &&
-            !showCommandPalette && !showTerminalSettings &&
+            !showCommandPalette && !showToolsMenu && !showTerminalSettings &&
             !showTranscriptSearch && !showEndSessionConfirmation &&
             selectedOutput == null && pendingMultilinePaste == null
         ) {
-            activeTerminalView?.let { view ->
+            activeTerminalView?.takeIf { it.isAttachedToWindow && it.getCurrentSession() === session && currentSessionId() == activeTabId }?.let { view ->
                 view.isFocusableInTouchMode = true
                 view.requestFocus()
             }
@@ -530,7 +560,7 @@ fun TerminalPane(
             pendingMultilinePaste == null && selectedOutput == null &&
             sessionSheetId == null && renameDialogId == null && shellChooserSourceId == null
     ) {
-        endSessionTargetId = activeTabId
+        if (activeTabId == null) onReturnHome() else endSessionTargetId = activeTabId
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -615,7 +645,8 @@ fun TerminalPane(
                         initialSettingsSection = "home"
                         showTerminalSettings = true
                     }
-                    KlyroMenuItem("Paste clipboard", R.drawable.hugeicons_clipboard_paste) {
+                    KlyroMenuItem("Paste clipboard", R.drawable.hugeicons_clipboard_paste,
+                         enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null) {
                         showToolsMenu = false
                         pasteClipboard()
                     }
@@ -1003,7 +1034,7 @@ fun TerminalPane(
                 KlyroPinnedCommandBar(
                     store = pinnedStore, workspaceId = pinnedWorkspaceId,
                     workspaceName = pinnedWorkspaceName, compact = compact,
-                    canExecute = canSendKeys,
+                    canExecute = canSendKeys && session.emulator?.isAlternateBufferActive != true,
                     onExecute = execute@{ item ->
                         val emulator = session.emulator
                         val expected = activeTabId
@@ -1371,7 +1402,7 @@ fun TerminalPane(
             shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
             containerColor = ui.sheet,
             onDismissRequest = { showTranscriptSearch = false },
-            title = { Text("Find in terminal", style = MaterialTheme.typography.titleLarge, maxLines = 1) },
+            title = { Text("Find in terminal", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = findContentMax)
@@ -1381,13 +1412,15 @@ fun TerminalPane(
                     OutlinedTextField(
                         value = transcriptQuery,
                         onValueChange = {
-                            transcriptQuery = it.take(128)
+                            transcriptQuery = com.oryn.terminal.core.KlyroTextLimit.takeCodePoints(it, 128)
                             searchIndex = 0
                             searchPage = 0
                             searchSnapshot = null
                         },
                         label = { Text("Find text") },
                         modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                         singleLine = true,
                         trailingIcon = {
                             if (transcriptQuery.isNotEmpty()) {
@@ -1421,7 +1454,8 @@ fun TerminalPane(
                             transcriptQuery.isBlank() -> "Enter text to search"
                             searchingTranscript -> "Searching terminal output…"
                             emulator == null -> "Terminal output unavailable"
-                            snapshot == null || snapshot.totalCount == 0 -> "No matches"
+                            snapshot == null -> "Searching terminal output…"
+                            snapshot.totalCount == 0 -> "No matches"
                             else -> "Match ${snapshot.firstOrdinal + position + 1} of ${snapshot.totalCount}"
                         },
                         color = ui.foreground,
@@ -1550,7 +1584,7 @@ fun TerminalPane(
                             searchPage = 0; searchSnapshot = null
                         }) { Text("Clear search") }
                     }
-                    if (transcriptQuery.length >= 128) {
+                    if (com.oryn.terminal.core.KlyroTextLimit.codePointCount(transcriptQuery) >= 128) {
                         Text("Search text limit reached (128 characters)",
                             color = ui.muted, style = MaterialTheme.typography.bodySmall)
                     }
