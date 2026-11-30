@@ -16,5 +16,6 @@ class InsertSuccessContract(unittest.TestCase):
   self.assertIn('Terminal unavailable for insertion. Retry at the Bash prompt.',P)
   self.assertNotIn('recordInsertion(command.insert)',P)
  def test_empty_results_can_recover_from_both_filters(self):
-  self.assertIn('query = ""; pinnedOnly = false; availableOnly = false',P)
+  self.assertIn('pinnedOnly = false; availableOnly = false\n                                        clearSearch()',P)
+  self.assertIn('query = ""; info = null; unsafeFeedback = false',P)
 if __name__=="__main__":unittest.main()
