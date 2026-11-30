@@ -1,7 +1,8 @@
 package com.oryn.terminal.ui
 
 internal data class KlyroPinnedCommand(
-    val id: String, val label: String, val command: String, val workspaceId: String?
+    val id: String, val label: String, val command: String, val workspaceId: String?,
+    val runImmediately: Boolean = false
 )
 
 internal object KlyroPinnedCommandPolicy {
