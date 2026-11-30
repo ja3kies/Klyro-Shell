@@ -14,12 +14,14 @@ internal object KlyroPinnedCommandPolicy {
     fun fits(commands: List<KlyroPinnedCommand>): Boolean {
         val global = commands.count { it.workspaceId == null }
         return commands.size <= MAX_STORED && global <= MAX_VISIBLE &&
+            commands.all { it.id.isNotBlank() && (it.workspaceId == null || it.workspaceId.isNotBlank()) } &&
+            commands.map { it.id }.distinct().size == commands.size &&
             commands.filter { it.workspaceId != null }.groupingBy { it.workspaceId }.eachCount()
                 .values.all { it + global <= MAX_VISIBLE }
     }
 
     fun valid(label: String, command: String): Boolean =
-        label.isNotBlank() && label.length <= 40 &&
+        label.isNotBlank() && label.length <= 40 && label.none { it.isISOControl() } &&
             command.isNotBlank() && command.toByteArray(Charsets.UTF_8).size <= 8192 &&
             command.none { it < ' ' && it !in "\t\r\n" || it in '\u007f'..'\u009f' }
 
