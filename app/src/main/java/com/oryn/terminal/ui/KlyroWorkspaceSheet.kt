@@ -32,6 +32,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -141,6 +145,10 @@ internal fun KlyroWorkspaceSheet(
     // Measured overflow, not row count, controls scrolling.
     val workspaceScroll = rememberScrollState()
     val editorFocus = remember { FocusRequester() }
+    val editorBringIntoView = remember { BringIntoViewRequester() }
+    val sessionCounts = remember(tabs, tabWorkspaces) {
+        tabs.groupingBy { tabWorkspaces[it.first] ?: KlyroWorkspaceCatalog.GENERAL }.eachCount()
+    }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(selectedId) { workspaceScroll.scrollTo(0) }
     LaunchedEffect(editorId) {
@@ -148,6 +156,7 @@ internal fun KlyroWorkspaceSheet(
             withFrameNanos { }
             editorFocus.requestFocus()
             keyboard?.show()
+            editorBringIntoView.bringIntoView()
         }
     }
     fun editProject(id: String, title: String) {
@@ -206,10 +215,10 @@ internal fun KlyroWorkspaceSheet(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                Column(Modifier.selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)) {
                 entries.forEach { entry ->
-                    val count = tabs.count {
-                        (tabWorkspaces[it.first] ?: KlyroWorkspaceCatalog.GENERAL) == entry.id
-                    }
+                    val count = sessionCounts[entry.id] ?: 0
                     val active = entry.id == selected.id
                     val cardColor by animateColorAsState(if (active) androidx.compose.ui.graphics.lerp(c.tile, c.accent, .11f) else c.tile,
                         if (motionEnabled) tween(200) else snap(), label = "workspace-selection")
@@ -229,12 +238,11 @@ internal fun KlyroWorkspaceSheet(
                             Row(
                                 modifier = Modifier.weight(1f)
                                     .heightIn(min = KlyroUiMetrics.workspaceRow)
-                                    .clickable(interactionSource = pressSource,
+                                    .selectable(selected = active, interactionSource = pressSource,
                                         indication = androidx.compose.foundation.LocalIndication.current,
                                         role = Role.RadioButton,
-                                        onClickLabel = "Select workspace " + entry.name) {
-                                        onSelectProject(entry.id)
-                                    }.semantics { this.selected = active }.klyroPressScale(pressed),
+                                        onClick = { onSelectProject(entry.id) })
+                                    .klyroPressScale(pressed),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
@@ -306,6 +314,7 @@ internal fun KlyroWorkspaceSheet(
                         }
                     }
                 }
+                }
 
                 if (editorId != null) {
                     val editing = !editorId.isNullOrEmpty()
@@ -345,7 +354,7 @@ internal fun KlyroWorkspaceSheet(
                                 supportingText = {
                                     Text("${KlyroWorkspaceCatalog.MAX_NAME_CHARS - editorText.length} characters remaining")
                                 },
-                                modifier = Modifier.fillMaxWidth().focusRequester(editorFocus),
+                                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(editorBringIntoView).focusRequester(editorFocus),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(onDone = { if (canSave) saveWorkspaceEdit() }),
                                 shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
