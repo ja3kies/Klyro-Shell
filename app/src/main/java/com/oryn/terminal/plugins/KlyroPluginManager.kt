@@ -133,10 +133,13 @@ class KlyroPluginManager(context: Context) {
     }
 
     // A LazyColumn key must be unique even if different packs reuse a label.
-    fun activeCommands(): List<KlyroPluginCommand> = runCatching { installed() }
-        .getOrDefault(emptyList())
+    fun activeCommands(): List<KlyroPluginCommand> = installed()
         .filter { it.enabled }.flatMap { it.commands }
         .distinctBy { it.label to it.insert }
+
+    /** Recheck the exact selected command against the current registry at tap time. */
+    fun isActiveCommand(command: KlyroPluginCommand): Boolean =
+        runCatching { activeCommands().any { it == command } }.getOrDefault(false)
 
     private fun parse(json: JSONObject?): KlyroPluginRecord? {
         if (json == null) return null
