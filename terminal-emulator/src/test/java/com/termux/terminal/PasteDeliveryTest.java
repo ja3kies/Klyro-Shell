@@ -42,4 +42,37 @@ public class PasteDeliveryTest extends TerminalTestCase {
         assertFalse(mTerminal.submitPasteWithResult("pwd"));
         assertEquals(0, sink.writeCalls);
     }
+
+    public void testPinnedInsertNeverAppendsEnter() {
+        setupSink();
+        assertTrue(mTerminal.insertPinnedCommandWithResult("pwd"));
+        assertEquals("pwd", sink.getOutputAndClear());
+        assertEquals(1, sink.writeCalls);
+    }
+
+    public void testPinnedInsertRejectsUnbracketedLineBreaksAndTabs() {
+        setupSink();
+        assertFalse(mTerminal.insertPinnedCommandWithResult("echo one\necho two"));
+        assertFalse(mTerminal.insertPinnedCommandWithResult("pwd\r"));
+        assertFalse(mTerminal.insertPinnedCommandWithResult("cd\t"));
+        assertEquals(0, sink.writeCalls);
+    }
+
+    public void testPinnedInsertSupportsBracketedMultilineWithoutSubmit() {
+        setupSink();
+        enterString("\033[?2004h");
+        assertTrue(mTerminal.insertPinnedCommandWithResult("echo one\necho two"));
+        assertEquals("\033[200~echo one\recho two\033[201~", sink.getOutputAndClear());
+        assertEquals(1, sink.writeCalls);
+    }
+
+    public void testPinnedInsertRejectsAlternateBufferAndBackpressure() {
+        setupSink();
+        enterString("\033[?1049h");
+        assertFalse(mTerminal.insertPinnedCommandWithResult("pwd"));
+        enterString("\033[?1049l");
+        sink.accepts = false;
+        assertFalse(mTerminal.insertPinnedCommandWithResult("pwd"));
+        assertEquals(0, sink.writeCalls);
+    }
 }
