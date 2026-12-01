@@ -309,7 +309,7 @@ internal fun KlyroSettingsSheet(
                             KlyroSectionHeading("Preferences")
                             SettingsRowLink("Appearance", "Themes & type", R.drawable.hugeicons_palette) { section = "appearance" }
                             SettingsListDivider()
-                            SettingsRowLink("Keyboard", "Keys & modifiers", R.drawable.ic_klyro_keyboard_keys) { section = "keyboard" }
+                            SettingsRowLink("Keyboard", "Keys & modifiers", R.drawable.hugeicons_keyboard) { section = "keyboard" }
                             SettingsListDivider()
                             SettingsRowLink("Storage", "Files & folders", R.drawable.hugeicons_folder_01) { section = "files" }
                             SettingsListDivider()
