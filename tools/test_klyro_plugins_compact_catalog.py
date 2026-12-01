@@ -28,7 +28,7 @@ class PluginCompactCatalogTest(unittest.TestCase):
         self.assertIn('"${plugin.commands.size} commands"', card)
         self.assertIn('Modifier.weight(1f)', card)
         self.assertNotIn('commands · Offline', card)
-        self.assertIn('OutlinedButton(', card)
+        self.assertIn('KlyroSecondaryButton(', card)
         self.assertIn('Text("Installed", color = colors.foreground', card)
         self.assertIn('Text("Review")', card)
         self.assertNotIn('enabled && !isInstalled', card)
