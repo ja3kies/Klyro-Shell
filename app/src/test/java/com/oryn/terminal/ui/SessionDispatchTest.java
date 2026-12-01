@@ -29,6 +29,15 @@ public class SessionDispatchTest {
     @Test public void confirmedSnapshotDoesNotReadNewClipboard(){String snapshot="echo A\necho B";String clipboardNow="rm -rf ~";assertTrue(paste(1L,1L,true,snapshot));assertEquals(snapshot,sent.get(0));assertNotEquals(clipboardNow,sent.get(0));}
     @Test public void staleCloseCannotSelectCurrentTab(){assertFalse(TerminalActionPolicy.runIfCurrent(1L,2L,true,()->sent.add("closed")));assertTrue(sent.isEmpty());}
     @Test public void closedTargetCannotInvokeDestructiveCallback(){assertFalse(TerminalActionPolicy.runIfCurrent(1L,1L,false,()->sent.add("closed")));}
+    @Test public void finishedCurrentTabCanStillChangeWorkspaceMetadata(){
+        assertTrue(TerminalActionPolicy.runIfCurrentTab(42L,42L,()->sent.add("workspace moved")));
+        assertEquals(Arrays.asList("workspace moved"),sent);
+    }
+    @Test public void staleTabCannotChangeWorkspaceMetadata(){
+        assertFalse(TerminalActionPolicy.runIfCurrentTab(42L,43L,()->sent.add("workspace moved")));
+        assertFalse(TerminalActionPolicy.runIfCurrentTab(null,43L,()->sent.add("workspace moved")));
+        assertTrue(sent.isEmpty());
+    }
     @Test public void ansiControlCannotReachConsumer(){assertFalse(paste(1L,1L,true,"echo\033[31m"));assertTrue(sent.isEmpty());}
     @Test public void malformedUtf16CannotReachConsumer(){assertFalse(paste(1L,1L,true,"bad\ud800"));assertTrue(sent.isEmpty());}
     @Test public void invisibleNewlineCannotReachConsumer(){assertFalse(paste(1L,1L,true,"echo\u2028rm"));assertTrue(sent.isEmpty());}

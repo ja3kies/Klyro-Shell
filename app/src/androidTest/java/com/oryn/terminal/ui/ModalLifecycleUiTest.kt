@@ -494,4 +494,31 @@ class ModalLifecycleUiTest {
         swipeAway(); assertRemovedAndTapUnderlying()
     }
 
+    @Test fun finishedCurrentSessionCanBeMovedToSelectedWorkspace() {
+        var moved = 0
+        host { close ->
+            KlyroWorkspaceSheet(
+                entries = listOf(
+                    KlyroWorkspaceCatalog.Entry("general", "General"),
+                    KlyroWorkspaceCatalog.Entry("project", "Project")
+                ),
+                selectedId = "project",
+                tabs = listOf(7L to "Build"),
+                tabWorkspaces = mapOf(7L to "general"),
+                activeTabId = 7L,
+                finishedTabIds = setOf(7L),
+                onSelectProject = {}, onCreateProject = { true },
+                onRenameProject = { _, _ -> true }, onDeleteProject = {},
+                onAssignCurrentTab = { _ ->
+                    TerminalActionPolicy.runIfCurrentTab(7L, 7L) { moved++ }
+                },
+                onSwitchTab = {}, onNewSession = {},
+                launchingSession = false, runtimeReady = true, onDismiss = close
+            )
+        }
+
+        ui.onNodeWithText("Move current session here").performClick()
+        ui.runOnIdle { assertEquals(1, moved); assertTrue(visible.value) }
+    }
+
 }

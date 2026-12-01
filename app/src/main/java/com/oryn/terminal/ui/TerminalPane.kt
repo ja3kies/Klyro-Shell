@@ -1628,7 +1628,7 @@ fun TerminalPane(
             onDeleteProject = onDeleteWorkspace,
             onAssignCurrentTab = { workspaceId ->
                 val expected = activeTabId
-                TerminalActionPolicy.runIfCurrent(expected, currentSessionId(), session.isRunning()) {
+                TerminalActionPolicy.runIfCurrentTab(expected, currentSessionId()) {
                     expected?.let { onAssignWorkspace(it, workspaceId) }
                 }
             },

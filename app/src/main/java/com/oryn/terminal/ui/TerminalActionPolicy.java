@@ -13,6 +13,13 @@ public final class TerminalActionPolicy {
         return true;
     }
 
+    /** Metadata can still target a retained tab after its shell has exited. */
+    public static boolean runIfCurrentTab(Long expected, Long current, Runnable action) {
+        if (expected == null || expected <= 0 || !expected.equals(current)) return false;
+        action.run();
+        return true;
+    }
+
     public static boolean pasteIfCurrent(Long expected, Long current, boolean running, String text,
                                          java.util.function.Predicate<String> insert) {
         if (!ClipboardPastePolicy.canPaste(text)) return false;

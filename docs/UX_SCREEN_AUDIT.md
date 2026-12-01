@@ -218,6 +218,11 @@ Status vocabulary:
     BackHandler had been removed. The handler is restored so the first Back can
     hide the IME and the next cancels editing without dismissing Workspaces; an
     instrumented regression checks both steps.
+39. **A finished active session could not be moved between workspaces.** The
+    action stayed visible, but its callback required a running shell even though
+    it changes only tab metadata. Assignment now checks current tab identity
+    without requiring a live process; JVM and Compose regressions cover ended,
+    stale, and visible-action paths.
 
 ## Verification split
 
@@ -232,7 +237,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 28 in this follow-up; tracked total is 37/150. Tests,
+- **Distinct UX fixes:** 29 in this follow-up; tracked total is 38/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Developer Tool argument entry:** selecting an argument-taking tool now
   focuses the field, requests the keyboard, and brings it into view. The
@@ -254,6 +259,10 @@ Status vocabulary:
   extended the IME lifecycle test to assert the second Back cancels the draft
   while leaving the sheet open. The regression compiles; device execution is
   still pending.
+- **Finished-session workspace assignment:** tab membership is now guarded by
+  current tab identity rather than shell liveness. A JVM policy regression and
+  a Compose test for the visible move action were added; the instrumented test
+  compiles but has not run on a device.
 - **Python contracts:** 674 tests, all passed on this workspace state.
 - **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped.
 - **Android test compilation:** `:app:compileDebugAndroidTestKotlin` passed;
