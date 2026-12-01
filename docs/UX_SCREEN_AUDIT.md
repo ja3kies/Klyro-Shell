@@ -129,6 +129,11 @@ Status vocabulary:
     the argument form. Its accessible action label now follows the actual step:
     enter arguments, complete a required value, then review. A Compose
     semantics test checks the label at each transition.
+19. **Rejected developer-tool dispatch discarded the typed argument.** The
+    terminal can reject a command after the review step when the prompt or
+    session is no longer ready. Failed dispatch now keeps the argument form
+    and text available for retry; a Compose interaction test covers the error
+    path.
 
 ## Verification split
 
@@ -143,7 +148,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 8 in this follow-up; tracked total is 17/150. Tests,
+- **Distinct UX fixes:** 9 in this follow-up; tracked total is 18/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 493 tests, 0 failures, 0 errors, 1 skipped.

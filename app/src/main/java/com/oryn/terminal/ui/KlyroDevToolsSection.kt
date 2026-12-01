@@ -154,7 +154,10 @@ internal fun KlyroDevToolsSection(
         executionFeedback = if (accepted)
             "Queued in terminal; review shell output. Queued is not a successful shell exit."
         else "Error: terminal is unavailable or rejected the command. Nothing was executed."
-        selectedArgEntry = null; argumentInput = ""
+        if (accepted) {
+            selectedArgEntry = null
+            argumentInput = ""
+        }
     }
 
     fun requestConfirmationOrDispatch(entry: KlyroDevToolEntry, argument: String?) {

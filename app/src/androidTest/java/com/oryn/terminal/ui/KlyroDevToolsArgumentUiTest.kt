@@ -61,6 +61,30 @@ class KlyroDevToolsArgumentUiTest {
         ui.onNodeWithTag("devtool-argument-input").assertTextContains("release build")
     }
 
+    @Test fun rejectedDispatchKeepsTheTypedArgumentForRetry() {
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroDevToolsSection(
+                        devToolEntries = listOf(entry),
+                        availableIds = setOf(entry.id),
+                        onInsertCommand = { _, _ -> false },
+                        onRunCommand = { _, _ -> false }
+                    )
+                }
+            }
+        }
+
+        ui.onNodeWithText("Custom command").performClick()
+        ui.onNodeWithTag("devtool-argument-input").performTextInput("release build")
+        ui.onNodeWithText("Continue").performClick()
+        ui.onNodeWithText("Run command").performClick()
+
+        ui.onNodeWithTag("devtool-argument-input").assertTextContains("release build")
+        ui.onNodeWithText("Error: terminal is unavailable or rejected the command. Nothing was executed.")
+            .assertExists()
+    }
+
     @Test fun argumentToolAnnouncesTheActionThatWillActuallyHappen() {
         ui.setContent {
             CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
