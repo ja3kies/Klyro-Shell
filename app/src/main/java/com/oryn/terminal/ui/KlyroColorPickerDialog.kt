@@ -53,6 +53,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -113,8 +115,12 @@ internal fun KlyroColorPickerDialog(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val smallWindow = LocalConfiguration.current.screenHeightDp < 700 ||
         density.fontScale > 1.15f || WindowInsets.ime.getBottom(density) > 0
-    var hexInput by rememberSaveable(initialArgb) {
-        mutableStateOf("#%06X".format(initialArgb and 0xFFFFFF))
+    var hexValue by rememberSaveable(initialArgb, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue("#%06X".format(initialArgb and 0xFFFFFF)))
+    }
+    val hexInput = hexValue.text
+    fun setHexInput(text: String) {
+        hexValue = TextFieldValue(text, selection = TextRange(text.length))
     }
     fun rgb(): Int = AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness))
     fun argb(): Int =
@@ -124,7 +130,7 @@ internal fun KlyroColorPickerDialog(
         if (w <= 0 || h <= 0) return
         saturation = (x / w).coerceIn(0f, 1f)
         brightness = (1f - y / h).coerceIn(0f, 1f)
-        hexInput = "#%06X".format(rgb() and 0xFFFFFF)
+        setHexInput("#%06X".format(rgb() and 0xFFFFFF))
     }
 
     // Partial HEX input and a pending preset are drafts too, even when HSV is unchanged.
@@ -166,10 +172,19 @@ internal fun KlyroColorPickerDialog(
                                 Text("HEX", style = MaterialTheme.typography.labelSmall,
                                     color = colors.muted)
                                 BasicTextField(
-                                    value = hexInput,
+                                    value = hexValue,
                                     onValueChange = { input ->
                                         pendingPreset = null
-                                        hexInput = KlyroHexInput.sanitize(input)
+                                        val sanitized = KlyroHexInput.sanitize(input.text)
+                                        hexValue = input.copy(
+                                            text = sanitized,
+                                            selection = TextRange(
+                                                KlyroHexInput.cursorOffset(input.text, input.selection.start),
+                                                KlyroHexInput.cursorOffset(input.text, input.selection.end)
+                                            ),
+                                            composition = null
+                                        )
+                                        val hexInput = sanitized
                                         if (KlyroHexInput.isComplete(hexInput)) {
                                             val hsv = FloatArray(3)
                                             AndroidColor.colorToHSV(
@@ -227,25 +242,25 @@ internal fun KlyroColorPickerDialog(
                                     CustomAccessibilityAction("Increase saturation") {
                                         pendingPreset = null
                                         saturation = (saturation + .05f).coerceIn(0f, 1f)
-                                        hexInput = "#%06X".format(rgb() and 0xFFFFFF)
+                                        setHexInput("#%06X".format(rgb() and 0xFFFFFF))
                                         true
                                     },
                                     CustomAccessibilityAction("Decrease saturation") {
                                         pendingPreset = null
                                         saturation = (saturation - .05f).coerceIn(0f, 1f)
-                                        hexInput = "#%06X".format(rgb() and 0xFFFFFF)
+                                        setHexInput("#%06X".format(rgb() and 0xFFFFFF))
                                         true
                                     },
                                     CustomAccessibilityAction("Increase brightness") {
                                         pendingPreset = null
                                         brightness = (brightness + .05f).coerceIn(0f, 1f)
-                                        hexInput = "#%06X".format(rgb() and 0xFFFFFF)
+                                        setHexInput("#%06X".format(rgb() and 0xFFFFFF))
                                         true
                                     },
                                     CustomAccessibilityAction("Decrease brightness") {
                                         pendingPreset = null
                                         brightness = (brightness - .05f).coerceIn(0f, 1f)
-                                        hexInput = "#%06X".format(rgb() and 0xFFFFFF)
+                                        setHexInput("#%06X".format(rgb() and 0xFFFFFF))
                                         true
                                     }
                                 )
@@ -326,7 +341,7 @@ internal fun KlyroColorPickerDialog(
                             onValueChange = {
                                 pendingPreset = null
                                 hue = it
-                                hexInput = "#%06X".format(rgb() and 0xFFFFFF)
+                                setHexInput("#%06X".format(rgb() and 0xFFFFFF))
                             },
                             valueRange = 0f..360f,
                             valueLabel = "${hue.roundToInt()}°",
@@ -350,7 +365,7 @@ internal fun KlyroColorPickerDialog(
                                     saturation = hsv[1]
                                     brightness = hsv[2]
                                     alpha = 1f
-                                    hexInput = "#%06X".format(source and 0xFFFFFF)
+                                    setHexInput("#%06X".format(source and 0xFFFFFF))
                                     pendingPreset = preset.id
                                 },
                                 modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)
@@ -507,7 +522,7 @@ internal fun KlyroColorPickerDialog(
                                         saturation = hsv[1]
                                         brightness = hsv[2]
                                         alpha = (favArgb ushr 24) / 255f
-                                        hexInput = "#%06X".format(favArgb and 0xFFFFFF)
+                                        setHexInput("#%06X".format(favArgb and 0xFFFFFF))
                                         pendingPreset = null
                                         showAdvanced = false
                                     }

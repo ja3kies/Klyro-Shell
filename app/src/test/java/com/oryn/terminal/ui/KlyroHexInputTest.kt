@@ -14,4 +14,17 @@ class KlyroHexInputTest {
         assertFalse(KlyroHexInput.isComplete("#000000FF"))
         assertFalse(KlyroHexInput.isComplete("000000"))
     }
+
+    @Test fun keepsCursorAtSanitizedInsertionPoint() {
+        val raw = "#FFa233"
+        val cursor = KlyroHexInput.cursorOffset(raw, 4)
+        assertEquals("#FFAA23", KlyroHexInput.sanitize(raw.replaceRange(cursor, cursor, "A")))
+        assertEquals(4, cursor)
+    }
+
+    @Test fun cursorOffsetTracksOnlyAcceptedHexDigitsAndClampsToInput() {
+        assertEquals(3, KlyroHexInput.cursorOffset("#F?f", 4))
+        assertEquals(7, KlyroHexInput.cursorOffset("#1234567", 8))
+        assertEquals(1, KlyroHexInput.cursorOffset("#123", -3))
+    }
 }

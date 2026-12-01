@@ -10,5 +10,9 @@ internal object KlyroHexInput {
         }.take(6).uppercase()
         return "#$digits"
     }
+    fun cursorOffset(raw: String, offset: Int): Int =
+        1 + raw.take(offset.coerceIn(0, raw.length)).count {
+            it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F'
+        }.coerceAtMost(6)
     fun isComplete(value: String): Boolean = complete.matches(value)
 }

@@ -9,7 +9,13 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextRange
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,5 +74,19 @@ class KlyroSavedAccentUiTest {
         ui.waitForIdle()
         ui.runOnIdle { assertNull(applied.value) }
         ui.onNodeWithText("Custom accent").assertExists()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun hexInputKeepsInsertionPointWhenSanitizingEachEdit() {
+        ui.setContent {
+            KlyroColorPickerDialog(AndroidColor.parseColor("#FF112233"),
+                onApply = {}, onDismiss = {})
+        }
+        val hex = ui.onNodeWithContentDescription("Hex color value")
+        hex.performTextReplacement("1234")
+        hex.performTextInputSelection(TextRange(2))
+        hex.performTextInput("A")
+        hex.performTextInput("B")
+        hex.assertTextEquals("#1AB234")
     }
 }

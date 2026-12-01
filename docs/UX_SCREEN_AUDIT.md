@@ -176,6 +176,11 @@ Status vocabulary:
     normalized name consistently, closes unchanged input on Done, and preserves
     the unsaved-edit guard for actual changes. A Compose IME regression test is
     added.
+29. **HEX color sanitization did not retain an explicit text selection.** The
+    picker now uses `TextFieldValue` and maps the cursor through ASCII HEX
+    filtering, preserving insertion position while invalid characters are
+    discarded. JVM mapping tests and a Compose interaction regression cover
+    insertion in the middle of a partial value.
 
 ## Verification split
 
@@ -190,10 +195,11 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 18 in this follow-up; tracked total is 27/150. Tests,
+- **Distinct UX fixes:** 19 in this follow-up; tracked total is 28/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
-- **App JVM tests:** 496 tests, 0 failures, 0 errors, 1 skipped.
+- **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped (JUnit XML
+  report total from this verification run).
 - **Kotlin compile:** `:app:compileDebugKotlin` passed.
 - **Instrumented test compile:** `:app:compileDebugAndroidTestKotlin` passed;
   tests were not run because `adb devices -l` listed no device or emulator.
@@ -244,6 +250,8 @@ Status vocabulary:
   issue #13 remain pending.
 - **Session rename:** Compose test covers trailing-whitespace no-op followed
   by IME Done; device IME behavior and Back/outside dismissal remain pending.
+- **HEX editor:** JVM cursor mapping tests and the mid-string Compose test are
+  present; instrumented execution and real keyboard behavior remain pending.
 
 ## Open findings / next priorities
 
