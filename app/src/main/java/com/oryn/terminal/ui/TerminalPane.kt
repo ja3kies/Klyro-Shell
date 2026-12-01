@@ -86,6 +86,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -1084,26 +1085,16 @@ fun TerminalPane(
                     }
                 )
             } else if (singleKeyRow) {
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .padding(horizontal = 2.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                firstRow()
-                secondRow()
+                KlyroTerminalKeyRow(keyCount = 14) {
+                    firstRow()
+                    secondRow()
+                }
+            } else {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    KlyroTerminalKeyRow(keyCount = 7) { firstRow() }
+                    KlyroTerminalKeyRow(keyCount = 7) { secondRow() }
+                }
             }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth()
-                    .padding(horizontal = 2.dp, vertical = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) { firstRow() }
-                Row(modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) { secondRow() }
-            }
-        }
         }
 
         }
@@ -1895,7 +1886,7 @@ internal fun TerminalExtraKey(
     active: Boolean = false,
     enabled: Boolean = true,
     description: String? = null,
-    labelSize: androidx.compose.ui.unit.TextUnit = 12.sp,
+    labelSize: androidx.compose.ui.unit.TextUnit = 11.sp,
     glyph: Int? = null,
     arrow: String? = null,
     modifier: Modifier = Modifier.width(52.dp),
@@ -1930,7 +1921,17 @@ internal fun TerminalExtraKey(
     // neutral tile with its own outline: neither is a warning state.
     val visuals = KlyroShortcutTonePolicy.resolve(colors, tone, keyState)
     val stateInk = visuals.ink
-    val stateBackground = visuals.background
+    val motion = LocalTerminalDockMotion.current
+    val stateBackground by androidx.compose.animation.animateColorAsState(
+        targetValue = visuals.background,
+        animationSpec = if (motion) androidx.compose.animation.core.tween(110) else androidx.compose.animation.core.snap(),
+        label = "keyTone"
+    )
+    val keyScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (held && enabled) .95f else 1f,
+        animationSpec = if (motion) androidx.compose.animation.core.spring(dampingRatio = .82f, stiffness = 750f)
+            else androidx.compose.animation.core.snap(), label = "keyPress"
+    )
     val stateBorder = if (tone == KlyroShortcutTone.PASTE)
         BorderStroke(1.dp, colors.muted.copy(alpha = .24f)) else null
     val keyContents: @Composable () -> Unit = {
@@ -1942,7 +1943,7 @@ internal fun TerminalExtraKey(
                 Icon(
                     painter = painterResource(glyph),
                     contentDescription = null,
-                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall),
+                    modifier = Modifier.size(18.dp),
                     tint = stateInk
                 )
                 if (iconCaption != null) {
@@ -1952,7 +1953,7 @@ internal fun TerminalExtraKey(
                 }
             }
         } else if (arrow != null) {
-            // Thin chevrons, inspired by the reference terminal keyboard.
+            // Actual directional arrows distinguish cursor navigation from disclosure chevrons.
             Canvas(modifier = Modifier.width(22.dp).height(22.dp)) {
                 val w = size.width
                 val h = size.height
@@ -1980,6 +1981,13 @@ internal fun TerminalExtraKey(
                         androidx.compose.ui.geometry.Offset(w * .80f, h * .37f)
                     )
                 }
+                val tail = when (arrow) {
+                    "left" -> androidx.compose.ui.geometry.Offset(w * .85f, h * .50f)
+                    "right" -> androidx.compose.ui.geometry.Offset(w * .15f, h * .50f)
+                    "up" -> androidx.compose.ui.geometry.Offset(w * .50f, h * .85f)
+                    else -> androidx.compose.ui.geometry.Offset(w * .50f, h * .15f)
+                }
+                drawLine(stateInk, tail, tip, strokeWidth = 1.75.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                 ends.forEach { end ->
                     drawLine(
                         color = stateInk, start = end, end = tip,
@@ -1989,44 +1997,14 @@ internal fun TerminalExtraKey(
                 }
             }
         } else {
-            Text(label, fontSize = labelSize, fontFamily = FontFamily.Monospace)
+            Text(label, fontSize = labelSize, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
-    Box(modifier, contentAlignment = Alignment.Center) {
-    if (onLongClick == null) {
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+    Box(modifier.heightIn(min = KlyroUiMetrics.minTouch), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier.fillMaxWidth()
                 .heightIn(min = KlyroUiMetrics.minTouch)
-                .fillMaxWidth()
-                .semantics {
-                    contentDescription = description ?: label
-                    stateDescription = spokenState
-                },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-            contentPadding = PaddingValues(0.dp),
-            interactionSource = interaction,
-            border = null,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.Transparent,
-                contentColor = stateInk,
-                disabledContainerColor = Color.Transparent,
-                disabledContentColor = stateInk
-            )
-        ) {
-            Surface(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 40.dp),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                color = stateBackground, contentColor = stateInk, border = stateBorder) {
-                Box(Modifier.padding(horizontal = 1.dp, vertical = 2.dp), contentAlignment = Alignment.Center) { keyContents() }
-            }
-        }
-    } else {
-        // Own the full gesture for long-press keys: Button's internal click handler
-        // would otherwise double-send a short arrow after the long press.
-        val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
-        Surface(
-            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).fillMaxWidth()
                 .clip(shape)
                 .combinedClickable(
                     interactionSource = interaction,
@@ -2034,27 +2012,27 @@ internal fun TerminalExtraKey(
                     enabled = enabled,
                     role = Role.Button,
                     onClickLabel = description ?: label,
-                    onLongClickLabel = longClickDescription ?: "Long press",
+                    onLongClickLabel = longClickDescription,
                     onLongClick = onLongClick,
                     onClick = onClick
                 )
                 .semantics {
                     contentDescription = description ?: label
                     stateDescription = spokenState
-                },
-            shape = shape,
-            border = null,
-            color = Color.Transparent,
-            contentColor = stateInk
-        ) {
-            Box(Modifier.fillMaxWidth().padding(vertical = 3.dp), contentAlignment = Alignment.Center) {
-                Surface(Modifier.fillMaxWidth().heightIn(min = 40.dp), shape = shape,
-                    color = stateBackground, contentColor = stateInk, border = stateBorder) {
-                    Box(Modifier.padding(horizontal = 1.dp, vertical = 2.dp), contentAlignment = Alignment.Center) { keyContents() }
                 }
+                .padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp)
+                    .graphicsLayer { scaleX = keyScale; scaleY = keyScale },
+                shape = shape, color = stateBackground,
+                contentColor = stateInk, border = stateBorder
+            ) {
+                Box(Modifier.padding(horizontal = 1.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center) { keyContents() }
             }
         }
-    }
     // A brief, visible action hint helps sighted users discover shortcuts.
     // Non-focusable popup does not interrupt the held touch gesture or PTY.
     if (held && enabled) {
