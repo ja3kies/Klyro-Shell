@@ -214,15 +214,11 @@ fun TerminalPane(
     var initialSettingsSection by remember(session) { mutableStateOf("home") }
     var sessionSheetId by remember(session) { mutableStateOf<Long?>(null) }
     var renameDialogId by remember(session) { mutableStateOf<Long?>(null) }
-    var shellChooserSourceId by remember(session) { mutableStateOf<Long?>(null) }
-    // A session can be closed while its sheet/rename/chooser is open.
-    LaunchedEffect(tabs, sessionSheetId, renameDialogId, shellChooserSourceId) {
+    // A session can be closed while its sheet or rename dialog is open.
+    LaunchedEffect(tabs, sessionSheetId, renameDialogId) {
         val availableIds = tabs.map { it.first }.toSet()
         if (sessionSheetId != null && sessionSheetId !in availableIds) sessionSheetId = null
         if (renameDialogId != null && renameDialogId !in availableIds) renameDialogId = null
-        if (shellChooserSourceId != null && shellChooserSourceId !in availableIds) {
-            shellChooserSourceId = null
-        }
     }
     // Clearing the emulator locally does not emit a PTY onTextChanged event.
     // Force the smart Select/Paste button to observe its fresh transcript.
@@ -548,12 +544,12 @@ fun TerminalPane(
 
     LaunchedEffect(
         activeTabId, activeTerminalView, sessionSheetId, renameDialogId,
-        shellChooserSourceId, showWorkspaceSheet, showCommandPalette, showToolsMenu,
+        showWorkspaceSheet, showCommandPalette, showToolsMenu,
         showTerminalSettings, showTranscriptSearch, showEndSessionConfirmation,
         selectedOutput, pendingMultilinePaste
     ) {
         if (sessionSheetId == null && renameDialogId == null &&
-            shellChooserSourceId == null && !showWorkspaceSheet &&
+            !showWorkspaceSheet &&
             !showCommandPalette && !showToolsMenu && !showTerminalSettings &&
             !showTranscriptSearch && !showEndSessionConfirmation &&
             selectedOutput == null && pendingMultilinePaste == null
@@ -570,7 +566,7 @@ fun TerminalPane(
             !showTerminalSettings && !showTranscriptSearch &&
             !showWorkspaceSheet && !showCommandPalette &&
             pendingMultilinePaste == null && selectedOutput == null &&
-            sessionSheetId == null && renameDialogId == null && shellChooserSourceId == null
+            sessionSheetId == null && renameDialogId == null
     ) {
         onReturnHome()
     }
@@ -1347,7 +1343,7 @@ fun TerminalPane(
                     sessionSheetId = null
                     renameDialogId = id
                 },
-                onChooseShell = {
+                onNewTerminal = {
                     sessionSheetId = null
                     // Bash is the only verified shell in Klyro's private runtime;
                     // don't insert an extra one-item sheet before creating it.
@@ -1379,21 +1375,6 @@ fun TerminalPane(
             )
         }
     }
-    shellChooserSourceId?.let { sourceId ->
-        KlyroChooseShellSheet(
-            onBack = {
-                shellChooserSourceId = null
-                sessionSheetId = sourceId
-            },
-            onNewBash = {
-                shellChooserSourceId = null
-                onNewTab()
-            },
-            canStartBash = tabs.size < 8 && !launchingBash,
-            launchingBash = launchingBash
-        )
-    }
-
     if (showTranscriptSearch) {
         val findContentMax = if (LocalConfiguration.current.screenHeightDp < 700)
             KlyroUiMetrics.findDialogCompactMax else KlyroUiMetrics.findDialogContentMax

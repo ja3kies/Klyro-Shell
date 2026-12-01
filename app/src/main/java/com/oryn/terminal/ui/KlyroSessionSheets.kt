@@ -59,7 +59,7 @@ internal fun KlyroSessionSheet(
     activityDetail: String? = null,
     onDismiss: () -> Unit,
     onRename: () -> Unit,
-    onChooseShell: () -> Unit,
+    onNewTerminal: () -> Unit,
     canCreateSession: Boolean = true,
     launchingBash: Boolean = false,
     onActivate: () -> Unit,
@@ -123,7 +123,7 @@ internal fun KlyroSessionSheet(
                     Column {
                         KlyroActionRow("Rename", R.drawable.hugeicons_pen_01, onRename)
                         KlyroActionRow("New terminal", R.drawable.hugeicons_plus_sign,
-                            onChooseShell,
+                            onNewTerminal,
                             trailing = true, enabled = canCreateSession,
                             subtitle = if (launchingBash) "Starting Bash…" else
                                 if (canCreateSession) null else "Maximum 8 sessions")
@@ -245,71 +245,5 @@ internal fun KlyroRenameSessionDialog(
     LaunchedEffect(requester) {
         requester.requestFocus()
         keyboard?.show()
-    }
-}
-
-/** Only Bash is offered until another shell is verified in the isolated runtime. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun KlyroChooseShellSheet(
-    onBack: () -> Unit,
-    onNewBash: () -> Unit,
-    canStartBash: Boolean = true,
-    launchingBash: Boolean = false
-) {
-    val colors = LocalKlyroColors.current
-    KlyroModalTheme {
-        KlyroSheet(onDismissRequest = onBack) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.sheetGutter)
-                    .padding(bottom = KlyroUiMetrics.spaceXl),
-                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.sectionGap)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                ) {
-                    TextButton(
-                        onClick = onBack,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                            .semantics { contentDescription = "Back to session" }
-                    ) {
-                        Icon(painterResource(R.drawable.hugeicons_arrow_left_01),
-                            contentDescription = null,
-                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                    }
-                    KlyroSheetTitle("Choose shell")
-                }
-                Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .heightIn(min = KlyroUiMetrics.minTouch)
-                            .clickable(enabled = canStartBash, role = Role.Button,
-                                onClickLabel = if (launchingBash) "Starting Bash…"
-                                    else if (canStartBash) "Start a Bash terminal"
-                                    else "Maximum 8 sessions reached", onClick = onNewBash)
-                            .semantics {
-                                role = Role.Button
-                                if (!canStartBash) stateDescription = "Unavailable"
-                            }
-                            .padding(KlyroUiMetrics.spaceLg),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
-                    ) {
-                        Icon(painterResource(R.drawable.hugeicons_terminal),
-                            contentDescription = null,
-                            tint = if (canStartBash) colors.accent else colors.muted,
-                            modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
-                        Column {
-                            Text("bash", fontWeight = FontWeight.SemiBold)
-                            Text(if (canStartBash) "/bin/bash" else if (launchingBash)
-                                "Starting Bash…" else "Maximum 8 sessions. Close a terminal first.",
-                                color = colors.muted,
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-        }
     }
 }

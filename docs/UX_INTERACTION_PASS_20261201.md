@@ -13,7 +13,7 @@
 
 | Journey / action | Before observed cost | After | Status |
 |---|---:|---:|---|
-| Create a new terminal from session options | open session sheet → New terminal → review one-item `KlyroChooseShellSheet` containing only Bash → choose Bash | open session sheet → New terminal | **Implemented**; extra sheet removed. `canCreateSession`, session cap, and `launchingBash` are still enforced. Existing `KlyroChooseShellSheet` remains available to other callers. |
+| Create a new terminal from session options | open session sheet → New terminal → review one-item `KlyroChooseShellSheet` containing only Bash → choose Bash | open session sheet → New terminal | **Implemented**; extra sheet and its unreachable state path are removed. `canCreateSession`, session cap, and `launchingBash` remain enforced. Compose tests cover dispatch and the session-cap disabled state; execution still requires Android. |
 | Safe first command | locate Command Palette → Welcome guide → find `pwd` → insert → find Enter | `Try pwd` inserts literal `pwd`; user still presses Enter | Existing `KlyroFirstCommandPolicy`; not auto-run. |
 | Rename session | open manage → rename → edit → Save/Cancel | unchanged | Existing `KlyroRenameSessionDialog`, `rememberSaveable`, Unicode-safe validation, IME action. |
 | Return Home / resume | Home/Back → Return to terminal and/or Current session | unchanged | Existing; duplicate Home resume affordance noted unresolved. |
@@ -26,7 +26,7 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 ## Unresolved interaction friction (not claimed solved)
 
 1. Home still has both a primary resume action and a current-session card targeting the same session.
-2. `KlyroChooseShellSheet` remains in source for callers, although KlyroSessionSheet no longer uses it; Bash-only messaging should eventually be removed if no caller remains.
+2. The chooser composable had no remaining caller after the direct-flow change; it and its stale state/focus bookkeeping were removed. The callback now names the actual action (`onNewTerminal`).
 3. Three session-close confirmations remain separate implementations.
 4. `onClose`, `closeBash`, `closeSession`, and other unused callbacks remain.
 5. `KlyroPinnedCommands` uses immediate per-step reorder saving; no atomic undo/cancel redesign was implemented.

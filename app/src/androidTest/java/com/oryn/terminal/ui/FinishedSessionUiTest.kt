@@ -15,7 +15,7 @@ class FinishedSessionUiTest {
         ui.setContent {
             MaterialTheme {
                 KlyroSessionSheet(sessionId = 7, sessionName = "Finished", isActive = true,
-                    sessionRunning = false, onDismiss = {}, onRename = {}, onChooseShell = {},
+                    sessionRunning = false, onDismiss = {}, onRename = {}, onNewTerminal = {},
                     onActivate = {}, onCloseSession = { removals++ })
             }
         }
@@ -27,5 +27,32 @@ class FinishedSessionUiTest {
         ui.onNodeWithContentDescription("Close terminal").performClick()
         ui.onNodeWithText("Close session").performClick()
         ui.runOnIdle { assertEquals(1, removals) }
+    }
+
+    @Test fun newTerminalStartsDirectlyFromSessionActions() {
+        var creations = 0
+        ui.setContent {
+            MaterialTheme {
+                KlyroSessionSheet(sessionId = 7, sessionName = "Build", isActive = true,
+                    onDismiss = {}, onRename = {}, onNewTerminal = { creations++ },
+                    onActivate = {}, onCloseSession = {})
+            }
+        }
+
+        ui.onNodeWithContentDescription("New terminal").performClick()
+        ui.runOnIdle { assertEquals(1, creations) }
+    }
+
+    @Test fun newTerminalActionIsDisabledAtSessionLimit() {
+        ui.setContent {
+            MaterialTheme {
+                KlyroSessionSheet(sessionId = 7, sessionName = "Build", isActive = true,
+                    onDismiss = {}, onRename = {}, onNewTerminal = {}, canCreateSession = false,
+                    onActivate = {}, onCloseSession = {})
+            }
+        }
+
+        ui.onNodeWithContentDescription("New terminal. Maximum 8 sessions")
+            .assertIsNotEnabled()
     }
 }

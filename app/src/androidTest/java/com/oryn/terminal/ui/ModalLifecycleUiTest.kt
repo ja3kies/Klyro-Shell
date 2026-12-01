@@ -172,7 +172,7 @@ class ModalLifecycleUiTest {
     @Test fun sessionActionsSwipeDoesNotCloseSession() {
         var terminated=0
         host { close -> KlyroSessionSheet(sessionId=42,sessionName="Fixture",isActive=true,
-            onDismiss=close,onRename={},onChooseShell={},onActivate={},onCloseSession={terminated++}) }
+            onDismiss=close,onRename={},onNewTerminal={},onActivate={},onCloseSession={terminated++}) }
         swipeAway(); assertRemovedAndTapUnderlying(); assertEquals(0,terminated)
     }
     @Test fun paletteGuideSwipeClosesWholePalette() {
@@ -286,7 +286,7 @@ class ModalLifecycleUiTest {
     @Test fun sessionConfirmationCancelThenSwipeNeverTerminates() {
         var terminated=0
         host { close -> KlyroSessionSheet(sessionId=42,sessionName="Fixture",isActive=true,
-            onDismiss=close,onRename={},onChooseShell={},onActivate={},onCloseSession={terminated++}) }
+            onDismiss=close,onRename={},onNewTerminal={},onActivate={},onCloseSession={terminated++}) }
         ui.onNodeWithContentDescription("Close terminal").performClick()
         ui.onNodeWithText("Keep session").performClick()
         swipeAway(); assertRemovedAndTapUnderlying();assertEquals(0,terminated)

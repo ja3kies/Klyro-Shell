@@ -44,7 +44,7 @@ Status vocabulary:
 | 7 | Terminal — command palette | Search, Pinned/Installed filters, recent insertions, caution review. Pin is now a compact toggle icon with a filled/outline state instead of a full-width “Pin/Unpin” text button on every row. | Implemented + source-tested | `KlyroCommandPalette`; quick-access JVM tests; device pending |
 | 7b | Command Palette — Developer tools | Concurrent feature work (not part of this structural pass): categorised Termux developer commands with argument entry, availability, favourites, explicit confirm for state-changing commands, and insert-only delivery. A cancelled confirmation keeps the typed argument, and a rejected dispatch keeps the picker open for retry. | Implemented + JVM-tested + Compose test | `KlyroDevToolsCatalog`, `KlyroDevToolsBridge`, `KlyroDevToolsSection`; 26+ JVM tests; `KlyroDevToolsArgumentUiTest`; device pending |
 | 8 | Workspaces — list and session management | Edit mode used a rotating/jittering row animation and duplicated rename/close behind a global mode. Removed. Every session row now has a direct 48 dp actions menu (Rename, Close session) with the existing close confirmation. | Implemented + source-tested | `KlyroWorkspaceSheet`; mobile-design contract; device pending |
-| 9 | Sessions — action sheet, rename, choose shell | Opening a tab's overflow focuses that session; destructive close and shell switch keep confirmation. | Implemented | `KlyroSessionSheets`; source tests; device pending |
+| 9 | Sessions — action sheet, rename, new terminal | Opening a tab's overflow focuses that session; destructive close keeps confirmation; new terminal starts directly without a one-option shell chooser. | Tested in Compose source; Android execution pending | `KlyroSessionSheets`, `FinishedSessionUiTest`; device pending |
 | 10 | Terminal — select/paste/search | Selection is read-only and copied explicitly; multiline paste is reviewed; FIND keeps the last query and shows match position. | Implemented | `TerminalActionPolicy`, `TranscriptSearch`; JVM tests; device pending |
 | 11 | Settings — Home / Appearance / Keyboard / Storage / Privacy / Diagnostics / About | Bottom sheet with section navigation, inline theme previews, font controls, storage grants, diagnostics, licenses. Shared modal geometry and 48 dp actions. System Back and the visible Back control both walk one level up (`freeze` → Diagnostics, section → Settings home) before closing. | Implemented + JVM/source-tested | `KlyroSettingsSheet`, `KlyroSettingsBackPolicyTest`; device pending |
 | 12 | Plugins — Explore / Installed / detail / install | Two intents are separated by tabs, install requires explicit confirmation, and plugin state is restored on return. | Implemented + source-tested | `KlyroPluginsPage`; plugin UX contracts; device pending |
@@ -110,9 +110,7 @@ Status vocabulary:
    TalkBack focus traversal.
 5. Re-check workspace session menus at 200% font and after closing the last
    session in a workspace.
-6. `KlyroChooseShellSheet` currently offers exactly one shell (bash) and is
-   reached only through the per-session “New terminal” row, while the tab-strip
-   “+” starts Bash in one tap. This is a one-option chooser adding a step to a
-   secondary path. Resolve by either giving it a real second choice or folding
-   the action into the primary new-terminal route; do not delete it without
-   updating `docs/CYCLE_02_UX_FIVE_PRIORITIES.md` (UX02-07) and its contracts.
+6. **Resolved in the current direct-create flow:** the per-session “New
+   terminal” action now starts Bash directly, matching the tab-strip “+”. The
+   unused one-option chooser and its stale state/focus guards were removed;
+   Compose regression coverage checks dispatch and disabled-at-cap semantics.

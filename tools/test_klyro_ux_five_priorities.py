@@ -37,11 +37,11 @@ class UXFivePriorities(unittest.TestCase):
     def test_session_rename_rejects_blank_inputs(self):
         self.assertIn("cleanedName.isNotBlank()", self.sessions)
 
-    def test_shell_selection_has_role_and_hit_target(self):
-        self.assertIn('onClickLabel = if (launchingBash) "Starting Bash…"', self.sessions)
-        self.assertIn('else if (canStartBash) "Start a Bash terminal"', self.sessions)
-        self.assertIn('canStartBash: Boolean = true', self.sessions)
-        self.assertIn(".heightIn(min = KlyroUiMetrics.minTouch)", self.sessions)
+    def test_new_terminal_skips_the_one_option_shell_chooser(self):
+        self.assertNotIn("KlyroChooseShellSheet", self.sessions + self.terminal)
+        self.assertIn('KlyroActionRow("New terminal"', self.sessions)
+        self.assertIn("onNewTerminal", self.sessions)
+        self.assertIn("canCreateSession = tabs.size < 8 && !launchingBash", self.terminal)
 
     def test_search_can_be_cleared(self):
         self.assertIn('R.drawable.hugeicons_cancel_circle), "Clear search"', self.palette)
