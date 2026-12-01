@@ -143,9 +143,9 @@ internal class KlyroUpdateRepository(private val context: Context) {
             sourceBranch = manifest.optString("branch").takeIf(String::isNotBlank),
             commitSha = manifest.optString("commitSha").takeIf { it.matches(Regex("[0-9a-f]{40}")) },
             builtAt = manifest.optString("builtAt").take(40).takeIf(String::isNotBlank),
-            notesScope = manifest.optString("notesScope").takeIf { it in setOf("sincePrevious", "recentHistory") },
+            notesScope = manifest.optString("notesScope").takeIf { channel == UpdateChannel.PREVIEW && it in setOf("sincePrevious", "recentHistory") },
             notesBaseSha = manifest.optString("notesBaseSha").takeIf { it.matches(Regex("[0-9a-f]{40}")) },
-            changeCount = manifest.optInt("changeCount", -1).takeIf { it >= 0 },
+            changeCount = manifest.optInt("changeCount", -1).takeIf { channel == UpdateChannel.PREVIEW && it >= 0 },
             runId = manifest.optString("runId").takeIf { it.matches(Regex("[0-9]{1,20}")) }
         )
         return when {
@@ -158,6 +158,9 @@ internal class KlyroUpdateRepository(private val context: Context) {
     fun download(candidate: KlyroUpdateCandidate, onProgress: (Long, Long) -> Unit): File {
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
         if (!updatesDir.isDirectory) throw UpdateException("Update cache is unavailable")
+        // Keep recently handed-off APKs available to Android; remove abandoned old transfers.
+        val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+        updatesDir.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { it.delete() }
         val requiredSpace = candidate.artifactSize.takeIf { it > 0 } ?: KlyroUpdatePolicy.MAX_APK_BYTES
         if (updatesDir.usableSpace < requiredSpace + 8L * 1024 * 1024)
             throw UpdateException("Not enough free storage for this update. Free some space and retry.")
@@ -173,6 +176,10 @@ internal class KlyroUpdateRepository(private val context: Context) {
             throw failure
         }
         try {
+            if (candidate.artifactSize > 0 && source.length() != candidate.artifactSize) {
+                throw UpdateException("APK size differs from the published build. Refresh and retry.",
+                    stalePreview = candidate.channel == UpdateChannel.PREVIEW)
+            }
         candidate.expectedDigest?.let { expected ->
             val normalized = KlyroUpdatePolicy.normalizeDigest(expected)
                 ?: throw UpdateException("GitHub returned an invalid SHA-256 digest")
@@ -295,6 +302,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
         try {
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000
+            connection.useCaches = false
+            connection.setRequestProperty("Cache-Control", "no-cache")
             connection.setRequestProperty("User-Agent", "Klyro-Shell-Updater")
             connection.connect()
             if (connection.responseCode !in 200..299) {
