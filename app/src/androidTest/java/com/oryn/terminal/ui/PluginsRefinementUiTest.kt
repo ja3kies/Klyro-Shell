@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -118,6 +119,43 @@ class PluginsRefinementUiTest {
                 .exceptionOrNull() is IllegalStateException)
             assertEquals(manifest, preferences.getString("manifest", null))
             assertTrue(manager.activeCommands().isEmpty())
+        }
+    }
+
+    @Test fun removingAndReinstallingPluginDoesNotRestoreStaleExpansion() {
+        val plugin = KlyroPluginManager.bundled.first()
+        ui.setContent {
+            CompositionLocalProvider(LocalContext provides isolatedContext) {
+                MaterialTheme { KlyroPluginsPage(onBack = {}) }
+            }
+        }
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithContentDescription("Review and add ${plugin.name}")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNodeWithContentDescription("Review and add ${plugin.name}").performClick()
+        ui.onNodeWithText("Add pack").performClick()
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithText("Installed (1)").fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNodeWithText("Installed (1)").performClick()
+        ui.onNodeWithText("View commands").performClick()
+        ui.onNodeWithText("Hide commands").assertIsDisplayed()
+
+        ui.onNodeWithContentDescription("Remove ${plugin.name}").performClick()
+        ui.onNodeWithText("Remove").performClick()
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithText("Nothing installed yet").fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNodeWithText("Explore").performClick()
+        ui.onNodeWithContentDescription("Review and add ${plugin.name}").performClick()
+        ui.onNodeWithText("Add pack").performClick()
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithText("Installed (1)").fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNodeWithText("View commands").assertIsDisplayed()
+        ui.runOnIdle {
+            assertTrue(ui.onAllNodesWithText("Hide commands").fetchSemanticsNodes().isEmpty())
         }
     }
 }

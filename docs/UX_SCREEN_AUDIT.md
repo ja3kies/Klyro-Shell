@@ -156,6 +156,11 @@ Status vocabulary:
     control now requests Android's `KEYBOARD_TAP` feedback; long-press stays
     distinct. A Compose test records the platform constant and confirms one key
     dispatch. Physical haptic strength remains device-dependent.
+25. **Removed plugins retained their expanded-row ID.** Reinstalling a plugin
+    with the same stable ID could reopen its command list unexpectedly. The
+    registry reconciliation now clears expansion only after a successful read
+    confirms the ID is absent. A Compose install/expand/remove/reinstall flow
+    is added; execution remains pending Android.
 
 ## Verification split
 
@@ -170,7 +175,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 14 in this follow-up; tracked total is 23/150. Tests,
+- **Distinct UX fixes:** 15 in this follow-up; tracked total is 24/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 496 tests, 0 failures, 0 errors, 1 skipped.
@@ -213,6 +218,9 @@ Status vocabulary:
   unread and its removal after read; it still needs device execution.
 - **Terminal shortcut haptics:** instrumented test verifies `KEYBOARD_TAP` and
   one dispatch; device vibration strength/feel remains unverified.
+- **Plugin expansion:** regression test compiles through the real review/install
+  and remove/reinstall UI path; it is not executable here without an Android
+  test device.
 
 ## Open findings / next priorities
 

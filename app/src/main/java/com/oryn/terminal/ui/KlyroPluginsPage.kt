@@ -186,9 +186,10 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
         }
     }
     LaunchedEffect(installed, registryLoading, registryReadFailed,
-        pendingBundledId, confirmedBundledId, confirmedImportId, confirmedRemovalId) {
+        pendingBundledId, confirmedBundledId, confirmedImportId, confirmedRemovalId, expandedId) {
         if (registryLoading || registryReadFailed) return@LaunchedEffect
         val installedIds = installed.map { it.id }.toSet()
+        if (expandedId != null && expandedId !in installedIds) expandedId = null
         val bundledId = pendingBundledId
         val confirmedBundle = confirmedBundledId
         val importedId = confirmedImportId
