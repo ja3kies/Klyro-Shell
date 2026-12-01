@@ -21,7 +21,8 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
         select = self.pane.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
         self.assertIn("hugeicons_clipboard_paste", paste)
         self.assertIn("pasteClipboard()", paste)
-        self.assertIn("hugeicons_clipboard_list", select)
+        self.assertIn('TerminalExtraKey("SELECT"', select)
+        self.assertNotIn("glyph =", select)
         self.assertIn("selectTerminalOutput(expectedSelection = true)", select)
         self.assertNotIn("pasteClipboard()", select)
 
