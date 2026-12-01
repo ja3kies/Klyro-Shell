@@ -17,7 +17,10 @@ class TouchAndNarrationUX(unittest.TestCase):
   self.assertIn('role = Role.Tab',TAB)
   self.assertIn('selected = active',TAB)
  def test_shortcuts_announce_states_not_internal_enum_names(self):
-  self.assertEqual(2,S.count('stateDescription = spokenState'))
+  self.assertEqual(1,S.count('stateDescription = spokenState'))
+  self.assertIn('.combinedClickable(',S)
+  self.assertIn('.heightIn(min = KlyroUiMetrics.minTouch)',S)
+  self.assertIn('onLongClick = onLongClick',S)
   self.assertNotIn('keyState.name.lowercase()',S)
   for word in ('"Unavailable"','"Selection available"','"Clipboard available"','"Active"'):
    self.assertIn(word,S)
