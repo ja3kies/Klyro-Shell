@@ -31,7 +31,7 @@ internal data class KlyroUpdateCandidate(
 
 internal sealed interface UpdateLookup {
     data class Available(val candidate: KlyroUpdateCandidate) : UpdateLookup
-    data object Current : UpdateLookup
+    data class Current(val latest: KlyroUpdateCandidate) : UpdateLookup
     data class AheadOfChannel(val latest: KlyroUpdateCandidate) : UpdateLookup
     data object NonePublished : UpdateLookup
 }
@@ -40,15 +40,16 @@ internal sealed interface UpdateLookup {
 internal fun newestPreview(global: UpdateLookup, branch: UpdateLookup): UpdateLookup =
     listOf(global, branch).filterIsInstance<UpdateLookup.Available>()
         .maxByOrNull { it.candidate.version.code }
-        ?: if (global == UpdateLookup.Current || branch == UpdateLookup.Current) UpdateLookup.Current
-        else listOf(global, branch).filterIsInstance<UpdateLookup.AheadOfChannel>()
+        ?: listOf(global, branch).filterIsInstance<UpdateLookup.Current>()
+            .maxByOrNull { it.latest.version.code }
+        ?: listOf(global, branch).filterIsInstance<UpdateLookup.AheadOfChannel>()
             .maxByOrNull { it.latest.version.code } ?: UpdateLookup.NonePublished
 
 /** Read user-facing notes without exposing the legacy technical release body. */
 internal fun previewUserNotes(notes: String?, legacyBody: String): String {
     val text = notes?.trim()?.takeIf { it.isNotEmpty() } ?: legacyBody.trim()
     if (text.isBlank() || text.startsWith("Signed Android build for ")) {
-        return "Maintenance and reliability update. Detailed release notes are not available for this build."
+        return "Detailed release notes are not available for this build."
     }
     return text.lineSequence().joinToString("\n") { line ->
         if (line.startsWith("- ")) "• " + line.drop(2) else line
@@ -88,7 +89,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
             latest.exceptionOrNull()?.let { throw it }
         }
         // Do not announce that the device is current if one source failed.
-        if (best == UpdateLookup.Current || best is UpdateLookup.AheadOfChannel) {
+        if (best is UpdateLookup.Current || best is UpdateLookup.AheadOfChannel) {
             local.exceptionOrNull()?.let { throw it }
             latest.exceptionOrNull()?.let { throw it }
         }
@@ -150,7 +151,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
         return when {
             KlyroUpdatePolicy.isNewer(installed, published.version) -> UpdateLookup.Available(published)
             published.version.code < installed.code -> UpdateLookup.AheadOfChannel(published)
-            else -> UpdateLookup.Current
+            else -> UpdateLookup.Current(published)
         }
     }
 
@@ -177,7 +178,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
                 ?: throw UpdateException("GitHub returned an invalid SHA-256 digest")
             if (sha256(source) != normalized) {
                 source.delete()
-                throw UpdateException("Downloaded file failed SHA-256 verification")
+                throw UpdateException("Downloaded file failed SHA-256 verification. Check again for the current build.",
+                    stalePreview = candidate.channel == UpdateChannel.PREVIEW)
             }
         }
         } catch (failure: Throwable) {
