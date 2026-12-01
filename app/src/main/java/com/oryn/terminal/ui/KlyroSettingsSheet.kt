@@ -472,6 +472,27 @@ internal fun KlyroSettingsSheet(
                                     }
                                 }
                             }
+                            KlyroAppearanceGroup("Terminal controls") {
+                                val glassEnabled = rememberTerminalDockGlass()
+                                val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .heightIn(min = KlyroUiMetrics.minTouch)
+                                        .toggleable(glassEnabled, role = Role.Switch,
+                                            onValueChange = dockPreferences::setGlassEnabled),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Glass key bar", color = colors.foreground,
+                                            style = MaterialTheme.typography.bodyMedium)
+                                        Text("Use translucent terminal controls.", color = colors.muted,
+                                            style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Switch(checked = glassEnabled, onCheckedChange = null,
+                                        modifier = Modifier.clearAndSetSemantics { })
+                                }
+                            }
                             KlyroAppearanceGroup("Terminal text") {
                                 val displayedFontSize = KlyroTerminalFonts.normalizeSize(fontSizeSp)
                                 val fontSizeLabel = displayedFontSize.toInt().toString()
