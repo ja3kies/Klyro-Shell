@@ -139,6 +139,11 @@ Status vocabulary:
     types, explains the conflict inline, and disables Save. JVM and Compose
     regressions cover duplicate, normalized, and self-rename cases; the Compose
     test is compiled but still needs Android execution.
+21. **Compose motion ignored two Android animation scales.** The shared motion
+    gate observed only animator duration; zero window or transition scale did
+    not stop Klyro's decorative motion. It now observes all three Android
+    scales and disables motion if any is zero. A JVM policy test covers each
+    scale and invalid input; device settings-change behavior remains untested.
 
 ## Verification split
 
@@ -153,7 +158,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 10 in this follow-up; tracked total is 19/150. Tests,
+- **Distinct UX fixes:** 11 in this follow-up; tracked total is 20/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 493 tests, 0 failures, 0 errors, 1 skipped.
@@ -186,6 +191,9 @@ Status vocabulary:
   `:app:compileDebugAndroidTestKotlin` passed with the duplicate-name
   interaction test. Instrumented execution remains blocked by the unavailable
   Android device.
+- **Reduced-motion settings:** JVM policy test verifies that each zero Android
+  animation scale disables Klyro motion. Activity observer response to live
+  setting changes remains pending device validation.
 
 ## Open findings / next priorities
 

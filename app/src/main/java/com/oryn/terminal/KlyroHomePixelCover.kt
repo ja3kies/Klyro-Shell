@@ -214,10 +214,19 @@ internal val LocalKlyroMotionEnabled = compositionLocalOf<Boolean?> { null }
 internal fun rememberHomeMotionEnabled(): Boolean {
     LocalKlyroMotionEnabled.current?.let { return it }
     val context = LocalContext.current
+    val motionSettings = remember {
+        listOf(
+            Settings.Global.WINDOW_ANIMATION_SCALE,
+            Settings.Global.TRANSITION_ANIMATION_SCALE,
+            Settings.Global.ANIMATOR_DURATION_SCALE
+        )
+    }
     fun readMotionEnabled() = runCatching {
-        Settings.Global.getFloat(
-            context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
-        ) > 0f
+        klyroSystemMotionEnabled(
+            Settings.Global.getFloat(context.contentResolver, motionSettings[0], 1f),
+            Settings.Global.getFloat(context.contentResolver, motionSettings[1], 1f),
+            Settings.Global.getFloat(context.contentResolver, motionSettings[2], 1f)
+        )
     }.getOrDefault(false)
     var enabled by remember(context) { mutableStateOf(readMotionEnabled()) }
     DisposableEffect(context) {
@@ -226,10 +235,11 @@ internal fun rememberHomeMotionEnabled(): Boolean {
                 enabled = readMotionEnabled()
             }
         }
-        context.contentResolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-            false, observer
-        )
+        motionSettings.forEach { setting ->
+            context.contentResolver.registerContentObserver(
+                Settings.Global.getUriFor(setting), false, observer
+            )
+        }
         // Close the read/register race without waiting for a second change.
         enabled = readMotionEnabled()
         onDispose { context.contentResolver.unregisterContentObserver(observer) }
