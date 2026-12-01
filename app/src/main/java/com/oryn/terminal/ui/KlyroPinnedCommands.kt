@@ -176,17 +176,18 @@ internal fun KlyroPinnedCommandBar(
                                     }
                                 }
                             }
-                            index == shown.size -> OutlinedButton(
+                            index == shown.size -> KlyroSecondaryButton(
                                 onClick = { edit(null) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                                     .testTag("add-pinned-command")
                                     .semantics { contentDescription = "Add pinned command" },
-                                border = BorderStroke(1.dp, colors.muted.copy(alpha = .55f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
-                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                                accentAction = true,
                                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
                             ) {
-                                Text("+ Add", style = MaterialTheme.typography.labelMedium,
+                                Icon(painterResource(R.drawable.hugeicons_plus_sign), contentDescription = null,
+                                    modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Add", style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             else -> Unit
