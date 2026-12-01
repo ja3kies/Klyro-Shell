@@ -16,7 +16,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.semantics.SemanticsActions
 import com.oryn.terminal.plugins.KlyroDevToolArgumentKind
 import com.oryn.terminal.plugins.KlyroDevToolEntry
@@ -238,6 +240,7 @@ class KlyroDevToolsArgumentUiTest {
         ui.onNodeWithTag("devtool-argument-input").performTextInput("release")
 
         assertFalse(row.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+        row.performTouchInput { click() }
         ui.runOnIdle { assertEquals(0, dispatches) }
         ui.onNodeWithTag("devtool-argument-submit").performClick()
         ui.runOnIdle { assertEquals(1, dispatches) }
