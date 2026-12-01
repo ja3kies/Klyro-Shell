@@ -42,12 +42,13 @@ internal fun KlyroTerminalKeyDock(
     motionEnabled: Boolean,
     onToggle: () -> Unit,
     onSelectPage: (Int) -> Unit,
+    glassEnabled: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colors = LocalKlyroColors.current
     val shape = RoundedCornerShape(22.dp)
     val progress by animateFloatAsState(
-        targetValue = if (expanded) 1f else 0f,
+        targetValue = if (!glassEnabled) 1f else if (expanded) .90f else .80f,
         animationSpec = if (motionEnabled) tween(180) else snap(),
         label = "terminalDockTone"
     )
@@ -62,7 +63,7 @@ internal fun KlyroTerminalKeyDock(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
             .testTag("terminal-key-dock"),
         shape = shape,
-        color = colors.chrome.copy(alpha = .80f + .10f * progress),
+        color = colors.chrome.copy(alpha = progress),
         border = BorderStroke(1.dp, colors.foreground.copy(alpha = .12f))
     ) {
         Column(Modifier.fillMaxWidth().padding(6.dp)) {
@@ -87,7 +88,7 @@ internal fun KlyroTerminalKeyDock(
                                 .testTag("terminal-dock-page-" + index),
                             shape = RoundedCornerShape(14.dp),
                             color = if (selected) lerp(colors.key, colors.accent, .20f)
-                                else colors.terminal.copy(alpha = .42f)
+                                else colors.terminal.copy(alpha = if (glassEnabled) .42f else 1f)
                         ) {
                             Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.Center) {
@@ -106,7 +107,7 @@ internal fun KlyroTerminalKeyDock(
                             stateDescription = if (expanded) "Expanded" else "Collapsed"
                         },
                     shape = RoundedCornerShape(14.dp),
-                    color = if (expanded) colors.key.copy(alpha = .85f)
+                    color = if (expanded) colors.key.copy(alpha = if (glassEnabled) .85f else 1f)
                         else lerp(colors.key, colors.accent, .20f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
