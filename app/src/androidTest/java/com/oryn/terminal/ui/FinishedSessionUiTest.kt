@@ -3,6 +3,7 @@ package com.oryn.terminal.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -54,5 +55,47 @@ class FinishedSessionUiTest {
 
         ui.onNodeWithContentDescription("New terminal. Maximum 8 sessions")
             .assertIsNotEnabled()
+    }
+
+    @Test fun workspaceCloseExplainsFinishedOutputWillBeDiscarded() {
+        ui.setContent {
+            MaterialTheme {
+                KlyroWorkspaceSheet(
+                    entries = listOf(KlyroWorkspaceCatalog.Entry("general", "General")),
+                    selectedId = "general", tabs = listOf(7L to "Build"),
+                    finishedTabIds = setOf(7L), tabWorkspaces = emptyMap(), activeTabId = 7L,
+                    onSelectProject = {}, onCreateProject = { true },
+                    onRenameProject = { _, _ -> true }, onDeleteProject = {},
+                    onAssignCurrentTab = {}, onSwitchTab = {}, onCloseTab = {}, onDismiss = {}
+                )
+            }
+        }
+
+        ui.onNodeWithContentDescription("Session actions for Build").performClick()
+        ui.onNodeWithText("Close session").performClick()
+        ui.onNodeWithText(
+            "The process has exited. Closing this tab discards its retained output. Other sessions remain open."
+        ).assertExists()
+    }
+
+    @Test fun workspaceCloseWarnsWhenShellIsStillRunning() {
+        ui.setContent {
+            MaterialTheme {
+                KlyroWorkspaceSheet(
+                    entries = listOf(KlyroWorkspaceCatalog.Entry("general", "General")),
+                    selectedId = "general", tabs = listOf(7L to "Build"),
+                    tabWorkspaces = emptyMap(), activeTabId = 7L,
+                    onSelectProject = {}, onCreateProject = { true },
+                    onRenameProject = { _, _ -> true }, onDeleteProject = {},
+                    onAssignCurrentTab = {}, onSwitchTab = {}, onCloseTab = {}, onDismiss = {}
+                )
+            }
+        }
+
+        ui.onNodeWithContentDescription("Session actions for Build").performClick()
+        ui.onNodeWithText("Close session").performClick()
+        ui.onNodeWithText(
+            "Closing a session stops its shell and any running commands. Other sessions remain open."
+        ).assertExists()
     }
 }

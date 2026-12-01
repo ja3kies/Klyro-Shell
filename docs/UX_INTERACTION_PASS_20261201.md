@@ -2,6 +2,15 @@
 
 **Scope:** product-design review of Klyro Home, terminal, workspaces, sessions, command palette/Developer Tools, pinned commands, settings/plugins, and shared sheets. **This is not a claim of visual screenshot inspection or on-device validation.**
 
+## Distinct UX fixes tracked toward 150
+
+The active continuation began at 9/150. Two distinct findings have since been
+fixed: the one-choice shell picker inserted a needless step, and Workspace
+close confirmation described a finished tab as though it would stop a live
+process while omitting that retained output would be discarded. Current
+demonstrated count: **11/150**. Test-contract maintenance and CI repair are not
+counted as UX fixes.
+
 ## Evidence available
 
 - Source-level audit of Compose controls, `DropdownMenu`, sheets/dialogs, `combinedClickable`, keyboard gestures, `BackHandler`, `ModalDismissal`, `KlyroUiComponents`, and `KlyroUiMetrics`.
@@ -17,7 +26,7 @@
 | Safe first command | locate Command Palette → Welcome guide → find `pwd` → insert → find Enter | `Try pwd` inserts literal `pwd`; user still presses Enter | Existing `KlyroFirstCommandPolicy`; not auto-run. |
 | Rename session | open manage → rename → edit → Save/Cancel | unchanged | Existing `KlyroRenameSessionDialog`, `rememberSaveable`, Unicode-safe validation, IME action. |
 | Return Home / resume | Home/Back → Return to terminal and/or Current session | unchanged | Existing; duplicate Home resume affordance noted unresolved. |
-| Close session | manage → Close session → confirm | unchanged | Existing confirmation and retained-output explanation. |
+| Close session | manage → Close session → confirm | Workspace close now distinguishes a running shell from a finished tab and states that retained output will be discarded. | Compose regression test added; execution still requires Android. |
 | Pinned run-now | `runImmediately` could submit multiline/tabbed content | only single-line padded-free safe commands | Existing safety hardening. |
 | Workspace save/cancel | inline editor with blocked external dismissal | unchanged | Existing; pinned drafts now equivalently protected. |
 
@@ -27,14 +36,22 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 
 1. Home still has both a primary resume action and a current-session card targeting the same session.
 2. The chooser composable had no remaining caller after the direct-flow change; it and its stale state/focus bookkeeping were removed. The callback now names the actual action (`onNewTerminal`).
-3. Three session-close confirmations remain separate implementations.
+3. Three session-close confirmations remain separate implementations; the workspace confirmation now uses the correct live/finished consequence, but shared dialog consolidation is deferred until the action semantics are aligned.
 4. `onClose`, `closeBash`, `closeSession`, and other unused callbacks remain.
 5. `KlyroPinnedCommands` uses immediate per-step reorder saving; no atomic undo/cancel redesign was implemented.
-6. `KlyroTerminalSessionTab` still has `indication=null`, no pressed state, and no explicit unavailable semantic; keyboard focus remains.
+6. `KlyroTerminalSessionTab` deliberately suppresses ripple through the app's quiet-touch theme; its scale modifier reflects press and its border reflects keyboard focus. This is not a missing pressed state. Physical perception and disabled-state semantics are not validated here.
 7. `KlyroPinnedCommandPolicy` cannot verify that Bash readline is empty before `runImmediately`.
 8. Native keyboard/IME, `pasteWithResult`, `inputRejectedWhilePaused`, and lifecycle findings from source audit need on-device validation; no terminal-emulator changes were made in this pass.
 9. No runtime screenshots, Gfxinfo, TalkBack traces, task-completion timing, or heuristic scoring can be claimed.
 10. `KlyroUiComponents` and `KlyroSheet` have broad APIs; not every screen was migrated to a new shared control.
+
+## Verification for the continued fixes
+
+- Python regression suite: **674 tests passed**.
+- JVM unit tests: **494 tests, 0 failures, 0 errors, 1 skipped**.
+- `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin`: **passed**.
+- Compose interaction tests were compiled, not executed; no Android device is
+  attached. Physical visual, TalkBack, and touch validation remains pending.
 
 ## Concrete next design work
 

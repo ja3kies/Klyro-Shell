@@ -1826,7 +1826,8 @@ private fun OrynTerminalApp(
         CompositionLocalProvider(LocalHomePatternVisibility provides homePatternVisibility) {
             KlyroWorkspaceSheet(
                 entries = workspaces, selectedId = selectedWorkspaceId,
-                tabs = tabs, tabWorkspaces = tabWorkspaces, activeTabId = null,
+                tabs = tabs, finishedTabIds = finishedTabIds,
+                tabWorkspaces = tabWorkspaces, activeTabId = null,
                 onSelectProject = onSelectWorkspace, onCreateProject = onCreateWorkspace,
                 onRenameProject = onRenameWorkspace, onDeleteProject = onDeleteWorkspace,
                 onAssignCurrentTab = {},

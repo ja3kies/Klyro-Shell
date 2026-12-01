@@ -76,6 +76,7 @@ internal fun KlyroWorkspaceSheet(
     entries: List<KlyroWorkspaceCatalog.Entry>,
     selectedId: String,
     tabs: List<Pair<Long, String>>,
+    finishedTabIds: Set<Long> = emptySet(),
     tabWorkspaces: Map<Long, String>,
     activeTabId: Long?,
     onSelectProject: (String) -> Unit,
@@ -488,7 +489,9 @@ internal fun KlyroWorkspaceSheet(
             if (target != null) AlertDialog(
                 onDismissRequest = { closeSessionId = null },
                 title = { Text("Close ${target.second.ifBlank { "session" }}?") },
-                text = { Text("Closing a session stops its shell and any running commands.") },
+                text = { Text(if (id in finishedTabIds)
+                    "The process has exited. Closing this tab discards its retained output. Other sessions remain open."
+                    else "Closing a session stops its shell and any running commands. Other sessions remain open.") },
                 confirmButton = { TextButton(onClick = { onCloseTab(id); closeSessionId = null },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text("Close session", color = c.danger)

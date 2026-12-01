@@ -1619,6 +1619,7 @@ fun TerminalPane(
             entries = workspaces,
             selectedId = selectedWorkspaceId,
             tabs = tabs,
+            finishedTabIds = finishedTabIds,
             tabWorkspaces = tabWorkspaces,
             activeTabId = activeTabId,
             onSelectProject = onSelectWorkspace,
