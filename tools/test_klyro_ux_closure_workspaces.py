@@ -18,8 +18,9 @@ class WorkspaceUXClosure(unittest.TestCase):
   self.assertIn('lastAssignedWorkspaceId = selected.id',W)
   self.assertIn('tabWorkspaces[activeTabId] == selected.id',W)
   self.assertIn('KlyroInlineNotice("Current terminal moved to',W)
- def test_shell_chooser_back_has_accessible_label(self):
-  self.assertIn('contentDescription = "Back to session"',S)
+ def test_session_sheet_creates_new_terminal_without_nested_chooser(self):
+  self.assertIn('KlyroActionRow("New terminal"',S)
+  self.assertNotIn('KlyroChooseShellSheet',S)
  def test_orphaned_confirmations_have_timeout_recovery(self):
   self.assertIn('delay(10_000L)',P)
   self.assertIn('if (stuck) {',P)

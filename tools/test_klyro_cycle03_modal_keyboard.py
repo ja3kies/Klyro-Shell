@@ -129,11 +129,13 @@ class CycleThreeUX(unittest.TestCase):
         self.assertIn("pendingImport = null; pendingImportUri = null; error = null", self.plugins)
         self.assertIn("removeId = null; error = null", self.plugins)
 
-    def test_shell_picker_uses_standard_spacing(self):
-        self.assertIn("Arrangement.spacedBy(KlyroUiMetrics.sectionGap)", self.sessions)
+    def test_session_sheet_keeps_new_terminal_action(self):
+        self.assertIn('KlyroActionRow("New terminal"', self.sessions)
+        self.assertIn("onNewTerminal", self.sessions)
 
-    def test_shell_picker_back_is_touch_accessible(self):
-        self.assertIn("modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)", self.sessions)
+    def test_session_sheet_actions_use_shared_touch_targets(self):
+        self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)",
+                      (UI / "KlyroUiComponents.kt").read_text())
 
 
 if __name__ == "__main__":

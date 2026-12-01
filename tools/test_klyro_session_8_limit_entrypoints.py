@@ -15,15 +15,17 @@ class SessionLimitConsistency(unittest.TestCase):
   self.assertIn('canCreateSession = tabs.size < 8',T)
   self.assertIn('enabled = canCreateSession',S)
   self.assertIn('"Maximum 8 sessions"',S)
- def test_shell_chooser_disables_command_at_limit(self):
-  self.assertIn('canStartBash = tabs.size < 8',T)
-  self.assertIn('.clickable(enabled = canStartBash',S)
-  self.assertIn('Maximum 8 sessions. Close a terminal first.',S)
- def test_chooser_dismiss_navigates_to_previous_sheet(self):
-  self.assertIn('KlyroSheet(onDismissRequest = onBack)',S)
-  self.assertIn('sessionSheetId = sourceId',T)
+ def test_direct_new_terminal_action_disables_at_limit(self):
+  self.assertIn('canCreateSession = tabs.size < 8 && !launchingBash',T)
+  self.assertIn('enabled = canCreateSession',S)
+  self.assertIn('"Maximum 8 sessions"',S)
+  self.assertIn('onNewTerminal = {',T)
+  self.assertIn('onNewTab()',T)
+ def test_removed_chooser_has_no_stale_state_or_focus_guard(self):
+  self.assertNotIn('KlyroChooseShellSheet',S+T)
+  self.assertNotIn('shellChooserSourceId',T)
  def test_stale_session_modals_released(self):
-  self.assertIn('LaunchedEffect(tabs, sessionSheetId, renameDialogId, shellChooserSourceId)',T)
+  self.assertIn('LaunchedEffect(tabs, sessionSheetId, renameDialogId)',T)
   self.assertIn('if (renameDialogId != null && renameDialogId !in availableIds)',T)
   self.assertIn('if (sessionSheetId != null && sessionSheetId !in availableIds)',T)
 if __name__=="__main__":unittest.main()
