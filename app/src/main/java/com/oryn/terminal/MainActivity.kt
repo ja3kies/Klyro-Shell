@@ -628,7 +628,11 @@ class MainActivity : ComponentActivity() {
                     onCreateWorkspace = { workspaceStore.create(it) != null },
                     onRenameWorkspace = { id, name -> workspaceStore.rename(id, name) },
                     onDeleteWorkspace = { id ->
-                        if (workspaceStore.delete(id)) terminalState.resetWorkspace(id)
+                        if (!workspaceStore.delete(id)) false
+                        else {
+                            terminalState.resetWorkspace(id)
+                            true
+                        }
                     },
                     onAssignWorkspace = { tabId, workspaceId ->
                         if (workspaceStore.entries.any { it.id == workspaceId }) {
@@ -1198,7 +1202,7 @@ private fun OrynTerminalApp(
     onSelectWorkspace: (String) -> Unit,
     onCreateWorkspace: (String) -> Boolean,
     onRenameWorkspace: (String, String) -> Boolean,
-    onDeleteWorkspace: (String) -> Unit,
+    onDeleteWorkspace: (String) -> Boolean,
     onAssignWorkspace: (Long, String) -> Unit,
     currentSessionId: () -> Long?,
     onSelectTab: (Long) -> Unit,

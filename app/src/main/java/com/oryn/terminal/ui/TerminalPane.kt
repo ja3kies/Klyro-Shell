@@ -163,7 +163,7 @@ fun TerminalPane(
     onSelectWorkspace: (String) -> Unit,
     onCreateWorkspace: (String) -> Boolean,
     onRenameWorkspace: (String, String) -> Boolean,
-    onDeleteWorkspace: (String) -> Unit,
+    onDeleteWorkspace: (String) -> Boolean,
     onAssignWorkspace: (Long, String) -> Unit,
     diagnosticReport: String,
     onRecheck: () -> Unit,

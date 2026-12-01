@@ -7,7 +7,10 @@ class WorkspaceDeletionTargetTest(unittest.TestCase):
         block=S.split("deletingId?.let { id ->",1)[1]
         self.assertIn("it.id != KlyroWorkspaceCatalog.GENERAL",block)
         self.assertIn("enabled = target != null",block)
-        self.assertIn("if (target != null) { onDeleteProject(id); deletingId = null }",block)
+        self.assertIn("if (target != null)",block)
+        self.assertIn("if (onDeleteProject(id)) deletingId = null else deleteFailed = true",block)
+        self.assertIn("Workspace update failed. Check it is still listed before retrying.",block)
+        self.assertIn("liveRegion = LiveRegionMode.Polite",block)
         self.assertIn("Workspace no longer available",block)
     def test_confirmation_is_still_required(self):
         self.assertIn('title = { Text("Delete " + name + "?") }',S)

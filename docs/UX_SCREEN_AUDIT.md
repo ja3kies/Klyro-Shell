@@ -43,7 +43,7 @@ Status vocabulary:
 | 6 | Terminal — pinned commands | Four executable slots per workspace, insert/run-now distinction, per-slot options, add/edit/delete/reorder. Run-now previews the exact command, warns about existing Bash input and closes if its target session changes. | Implemented + JVM/source-tested + Compose tests compiled | `KlyroPinnedCommand*`; policy and run-review tests; Android execution pending |
 | 7 | Terminal — command palette | Search, Pinned/Installed filters, recent insertions, caution review. Pin is now a compact toggle icon with a filled/outline state instead of a full-width “Pin/Unpin” text button on every row. | Implemented + source-tested | `KlyroCommandPalette`; quick-access JVM tests; device pending |
 | 7b | Command Palette — Developer tools | Concurrent feature work (not part of this structural pass): categorised Termux developer commands with argument entry, availability, favourites, explicit confirm for state-changing commands, and insert-only delivery. A cancelled confirmation keeps the typed argument, and a rejected dispatch keeps the picker open for retry. | Implemented + JVM-tested + Compose test | `KlyroDevToolsCatalog`, `KlyroDevToolsBridge`, `KlyroDevToolsSection`; 26+ JVM tests; `KlyroDevToolsArgumentUiTest`; device pending |
-| 8 | Workspaces — list and session management | Edit mode used a rotating/jittering row animation and duplicated rename/close behind a global mode. Removed. Every session row has a direct 48 dp actions menu; its close confirmation distinguishes live process termination from discarding finished output. | Compose test added; Android execution pending | `KlyroWorkspaceSheet`, `FinishedSessionUiTest`; device pending |
+| 8 | Workspaces — list and session management | Edit mode used a rotating/jittering row animation and duplicated rename/close behind a global mode. Removed. Session close distinguishes live process termination from discarding finished output. Failed workspace deletion now preserves the catalog and keeps a retryable, announced dialog. | JVM failure-path test passed; Compose UI test compiled, execution pending | `KlyroWorkspaceSheet`, `KlyroWorkspaceStore`, workspace regression tests; device pending |
 | 9 | Sessions — action sheet, rename, new terminal | Opening a tab's overflow focuses that session; destructive close keeps confirmation; new terminal starts directly without a one-option shell chooser. | Tested in Compose source; Android execution pending | `KlyroSessionSheets`, `FinishedSessionUiTest`; device pending |
 | 10 | Terminal — select/paste/search | Selection is read-only and copied explicitly; multiline paste is reviewed; FIND keeps the last query and shows match position. | Implemented | `TerminalActionPolicy`, `TranscriptSearch`; JVM tests; device pending |
 | 11 | Settings — Home / Appearance / Keyboard / Storage / Privacy / Diagnostics / About | Bottom sheet with section navigation, inline theme previews, font controls, storage grants, diagnostics, licenses. Shared modal geometry and 48 dp actions. System Back and the visible Back control both walk one level up (`freeze` → Diagnostics, section → Settings home) before closing. | Implemented + JVM/source-tested | `KlyroSettingsSheet`, `KlyroSettingsBackPolicyTest`; device pending |
@@ -89,6 +89,10 @@ Status vocabulary:
    is not exposed to Klyro, so the exact command and a warning appear before
    sending payload plus Enter. Cancel dispatches nothing; changing target
    session closes the review. Insert-only pins stay one-tap.
+10. **Workspace deletion reports persistence failure.** Mutations publish a
+    copied catalog only after `SharedPreferences.commit()` succeeds. A failed
+    delete keeps the sheet open, shows a retry message, and announces the error
+    as a polite live region.
 
 ## Verification split
 
@@ -97,7 +101,7 @@ Status vocabulary:
 | Python source contracts | **674 tests, OK** |
 | Kotlin compile (`:app:compileDebugKotlin`) | **BUILD SUCCESSFUL** |
 | Android test compile (`:app:compileDebugAndroidTestKotlin`) | **BUILD SUCCESSFUL** |
-| JVM unit tests (`:app:testDebugUnitTest`) | **491 tests, 0 failures, 0 errors, 1 skipped** |
+| JVM unit tests (`:app:testDebugUnitTest`) | **495 tests, 0 failures, 0 errors, 1 skipped** |
 | Android Lint (`:app:lintDebug`) | **BUILD SUCCESSFUL — 0 errors, 71 warnings** (UseKtx 33, UnusedResources 20, GradleDependency 6, remaining single-instance advisories) |
 | Compose instrumented tests | Added/updated; require an emulator or device |
 | Screenshot / TalkBack / large-font / rotation | **Blocked** — no device attached; APK is ARM64-only and the hosted x86 emulator cannot load its native libraries |

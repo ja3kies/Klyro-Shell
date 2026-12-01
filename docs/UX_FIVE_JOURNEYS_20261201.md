@@ -78,6 +78,7 @@
 - `KlyroWorkspaceStore` now uses synchronous `commit`.
 - `readFailed`, `writeFailed`, `lastError`, and nullable raw-read handling are exposed.
 - `create`/`rename`/`delete`/`select` no longer return success when persistence fails.
+- Failed writes restore the previous records and active workspace before exposing failure; the UI keeps a retryable confirmation.
 - No silent successful save when commit fails.
 
 ### Pinned-command draft safety
@@ -91,10 +92,12 @@
 
 Run in this worktree with `ANDROID_HOME=/data/data/com.termux/files/home/android-sdk`:
 
-1. `gradle :app:compileDebugKotlin` — passed.
-2. `gradle :app:testDebugUnitTest` — passed before Python contract adjustments; rerun full `gradle test` below in final verification.
-3. `python3 -m unittest discover -s tools -p 'test_*.py'` — **674 tests, OK**.
-4. `git diff --check` — to be rerun final.
+1. `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin` — passed.
+2. `:app:testDebugUnitTest` — **495 tests, 0 failures, 0 errors, 1 skipped**.
+3. Targeted `KlyroWorkspaceStoreTransactionTest` — **1 test passed**.
+4. `python3 -m unittest discover -s tools -p 'test_*.py'` — **674 tests, OK**.
+5. `git diff --check` — passed.
+6. Workspace Compose tests compiled; no attached Android device, so they were not executed.
 
 ## Evidence-based unresolved friction
 
@@ -102,10 +105,10 @@ These were identified but not claimed as fully solved:
 
 1. **No process-death session snapshot/restore.** `KlyroSessionService` is `START_NOT_STICKY`; no tab/order/rename/workspace/output snapshot is persisted. Recovery is honest new-session creation, not resumed work. A future safe feature must not replay commands or claim PTY restoration.
 2. **No retained-output export before close.** Closing discards output; `CLEAR` discards scrollback. No undo/session archive.
-3. **No shell-readline-empty proof.** `KlyroJobProbe` detects foreground process, not typed input. `runImmediately` pins still need stronger guard or explicit confirmation.
-4. **Three close-confirm paths remain.** `KlyroSessionSheet`, `TerminalPane`, and `KlyroWorkspaceSheet` need consolidation. `KlyroWorkspaceSheet` close copy still cannot distinguish all retained/finished cases.
-5. **Workspace pinned pruning timing.** `KlyroPinnedCommandStore.removeMissingWorkspaces` is called by `TerminalPane`, not immediately on workspace deletion from Home. `KlyroWorkspaceStore.writeFailed` is not yet surfaced in `KlyroWorkspaceSheet`.
-6. **Home IA still has duplicate resume affordances.** Primary action + current-session card both open the same tab. A demonstrably better single-path redesign remains; this change preserves existing validated layout rather than removing it.
+3. **No shell-readline-empty proof.** `KlyroJobProbe` detects foreground process, not typed input. Run-now pins now preview the exact command and require confirmation, but cannot prove Bash input is empty.
+4. **Three close-confirm paths remain.** `KlyroSessionSheet`, `TerminalPane`, and `KlyroWorkspaceSheet` still have separate implementations. The workspace sheet now distinguishes running shells from retained finished output.
+5. **Workspace pinned pruning timing.** `KlyroPinnedCommandStore.removeMissingWorkspaces` is called by `TerminalPane`, not immediately on workspace deletion from Home. Workspace store mutations now publish state only after persistence succeeds, and the delete sheet exposes failure with retry.
+6. **Home resume reachability needs device validation.** The active session summary and standalone Resume action are now one contextual card; physical reachability remains unverified.
 7. **Workspace filtering.** Selecting a workspace does not filter the global tab strip; pinned commands use active-tab workspace. No per-session workspace move from Home.
 8. **Lifecycle global.** `TerminalSessionViewModel` is process-global rather than `ViewModelStore`-owned; `onCleared`/`closeAllSessions`/output-batch close are not reliably invoked. No change made because lifecycle ownership needs device validation.
 9. **Accessibility needs device verification.** Semantics and 48dp targets are extensive, but tab indication, TalkBack order, large-font, narrow-screen, dark/light, and system-Back behavior require instrumented screenshots/accessibility checks on Android.

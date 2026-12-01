@@ -2,6 +2,8 @@ package com.oryn.terminal.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import org.junit.Assert.assertEquals
@@ -65,7 +67,7 @@ class FinishedSessionUiTest {
                     selectedId = "general", tabs = listOf(7L to "Build"),
                     finishedTabIds = setOf(7L), tabWorkspaces = emptyMap(), activeTabId = 7L,
                     onSelectProject = {}, onCreateProject = { true },
-                    onRenameProject = { _, _ -> true }, onDeleteProject = {},
+                    onRenameProject = { _, _ -> true }, onDeleteProject = { true },
                     onAssignCurrentTab = {}, onSwitchTab = {}, onCloseTab = {}, onDismiss = {}
                 )
             }
@@ -86,7 +88,7 @@ class FinishedSessionUiTest {
                     selectedId = "general", tabs = listOf(7L to "Build"),
                     tabWorkspaces = emptyMap(), activeTabId = 7L,
                     onSelectProject = {}, onCreateProject = { true },
-                    onRenameProject = { _, _ -> true }, onDeleteProject = {},
+                    onRenameProject = { _, _ -> true }, onDeleteProject = { true },
                     onAssignCurrentTab = {}, onSwitchTab = {}, onCloseTab = {}, onDismiss = {}
                 )
             }
@@ -97,5 +99,41 @@ class FinishedSessionUiTest {
         ui.onNodeWithText(
             "Closing a session stops its shell and any running commands. Other sessions remain open."
         ).assertExists()
+    }
+
+    @Test fun failedWorkspaceDeleteKeepsDialogOpenAndAnnouncesRetryGuidance() {
+        var attempts = 0
+        var deletionSucceeds = false
+        ui.setContent {
+            MaterialTheme {
+                KlyroWorkspaceSheet(
+                    entries = listOf(
+                        KlyroWorkspaceCatalog.Entry("general", "General"),
+                        KlyroWorkspaceCatalog.Entry("project", "Project")
+                    ),
+                    selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(),
+                    activeTabId = null, onSelectProject = {}, onCreateProject = { true },
+                    onRenameProject = { _, _ -> true },
+                    onDeleteProject = { attempts++; deletionSucceeds },
+                    onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = {}
+                )
+            }
+        }
+
+        ui.onNodeWithContentDescription("Options for Project").performClick()
+        ui.onNodeWithText("Delete").performClick()
+        ui.onNodeWithText("Delete", useUnmergedTree = true).performClick()
+        val failure = ui.onNodeWithText(
+            "Workspace update failed. Check it is still listed before retrying."
+        )
+        failure.assertExists()
+        assertEquals(LiveRegionMode.Polite,
+            failure.fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
+        ui.runOnIdle { assertEquals(1, attempts) }
+
+        deletionSucceeds = true
+        ui.onNodeWithText("Delete", useUnmergedTree = true).performClick()
+        ui.onAllNodesWithText("Delete Project?").assertCountEquals(0)
+        ui.runOnIdle { assertEquals(2, attempts) }
     }
 }

@@ -58,7 +58,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -82,7 +84,7 @@ internal fun KlyroWorkspaceSheet(
     onSelectProject: (String) -> Unit,
     onCreateProject: (String) -> Boolean,
     onRenameProject: (String, String) -> Boolean,
-    onDeleteProject: (String) -> Unit,
+    onDeleteProject: (String) -> Boolean,
     onAssignCurrentTab: (String) -> Unit,
     onSwitchTab: (Long) -> Unit,
     onRenameTab: (Long, String) -> Unit = { _, _ -> },
@@ -504,6 +506,7 @@ internal fun KlyroWorkspaceSheet(
         }
 
         deletingId?.let { id ->
+            var deleteFailed by remember(id) { mutableStateOf(false) }
             val target = entries.firstOrNull {
                 it.id == id && it.id != KlyroWorkspaceCatalog.GENERAL
             }
@@ -515,12 +518,19 @@ internal fun KlyroWorkspaceSheet(
                 title = { Text("Delete " + name + "?") },
                 text = {
                     Text(if (target == null) "Workspace no longer available. Cancel this action."
-                        else "Its sessions return to General. Workspace-only pinned commands are removed. No shell or files are deleted.")
+                        else if (deleteFailed) "Workspace update failed. Check it is still listed before retrying."
+                        else "Its sessions return to General. Workspace-only pinned commands are removed. No shell or files are deleted.",
+                        modifier = if (deleteFailed) Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            else Modifier)
                 },
                 confirmButton = {
                     TextButton(
                         enabled = target != null,
-                        onClick = { if (target != null) { onDeleteProject(id); deletingId = null } },
+                        onClick = {
+                            if (target != null) {
+                                if (onDeleteProject(id)) deletingId = null else deleteFailed = true
+                            }
+                        },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) {
                         Text("Delete", color = c.danger)

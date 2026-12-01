@@ -4,15 +4,19 @@
 
 ## Distinct UX fixes tracked toward 150
 
-The active continuation began at 9/150. Five distinct findings have since been
+The active continuation began at 9/150. Seven distinct findings have since been
 fixed: the one-choice shell picker inserted a needless step; Workspace close
 confirmation described a finished tab as though it would stop a live process
 while omitting that retained output would be discarded; Home exposed two
 clickable paths to the same active tab; a run-now pin could submit unseen text
 already present at the Bash prompt without a final review; and a pending run
-review was not bound to the session that opened it. Run-now pins now show the
-exact command, warn about Readline input and close the review if the target
-session changes. Current demonstrated count: **14/150**.
+review was not bound to the session that opened it; workspace deletion hid
+write failures while the store changed its in-memory catalog before commit;
+and the deletion confirmation closed even when persistence failed. Run-now
+pins now show the exact command, warn about Readline input and close the review
+if the target session changes. Workspace mutations publish candidate state
+only after persistence succeeds, and failed deletion remains retryable. Current
+demonstrated count: **16/150**.
 Test-contract maintenance and CI repair are not counted as UX fixes.
 
 ## Evidence available
@@ -52,7 +56,7 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 ## Verification for the continued fixes
 
 - Python regression suite: **674 tests passed**.
-- JVM unit tests: **494 tests, 0 failures, 0 errors, 1 skipped**.
+- JVM unit tests: **495 tests, 0 failures, 0 errors, 1 skipped**.
 - `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin`: **passed**.
 - Compose interaction tests were compiled, not executed; no Android device is
   attached. Physical visual, TalkBack, and touch validation remains pending.
@@ -78,6 +82,24 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 - **Limit:** This reduces accidental execution but cannot prove the Bash input
   line is empty. The dispatch path still rechecks terminal/session readiness;
   a physical interaction test is pending.
+
+## Workspace deletion failure
+
+- **Finding:** `KlyroWorkspaceSheet` discarded the delete dialog regardless of
+  the callback result. `KlyroWorkspaceStore` mutated its shared catalog before
+  `SharedPreferences.Editor.commit()` succeeded; failed commits therefore
+  left the visible in-memory list inconsistent with persisted workspace data.
+- **Change:** Workspace store mutations now edit a candidate catalog and
+  publish it only after persistence succeeds. Delete callbacks return success;
+  the sheet keeps the confirmation open with a retry message on failure.
+- **Evidence:** Added a JVM regression using a failing `SharedPreferences`
+  commit and Compose coverage for failed delete followed by successful retry.
+  The JVM transaction test passed (1 test); Python contracts passed (674
+  tests); main and Android test sources compiled; `git diff --check` passed.
+  Compose tests compiled but were not executed because no Android device is
+  attached.
+- **Limit:** Compose interaction was not physically executed; storage failure
+  and process interruption still need device validation.
 
 ## Concrete next design work
 

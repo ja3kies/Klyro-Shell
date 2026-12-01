@@ -42,7 +42,7 @@ class TerminalSessionManagementRouteUiTest {
                         tabsWithUnreadOutput = emptySet(), finishedTabIds = emptySet(),
                         jobSessions = mapOf(8L to session), lastOutputElapsedMs = emptyMap(),
                         onSelectWorkspace = {}, onCreateWorkspace = { true },
-                        onRenameWorkspace = { _, _ -> true }, onDeleteWorkspace = {},
+                        onRenameWorkspace = { _, _ -> true }, onDeleteWorkspace = { true },
                         onAssignWorkspace = { _, _ -> }, diagnosticReport = "Fixture", onRecheck = {},
                         currentSessionId = { 8L }, onSelectTab = {}, onRenameTab = { _, _ -> },
                         onCloseTab = {}, onNewTab = {}, onReturnHome = {}, onImportFile = {},
