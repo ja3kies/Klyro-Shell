@@ -1012,7 +1012,7 @@ fun TerminalPane(
             }
         }
         val selectKey: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("SELECT", active = selectedOutput != null, description = "Select terminal output",
+            TerminalExtraKey("SELECT", description = "Select terminal output", active = selectedOutput != null,
                 modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSelect) {
                 selectTerminalOutput(expectedSelection = true)
             }
@@ -1046,7 +1046,7 @@ fun TerminalPane(
             }
         }
         val findKey: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("FIND", active = showTranscriptSearch, description = "Find in terminal output",
+            TerminalExtraKey("FIND", description = "Find in terminal output", active = showTranscriptSearch,
                 modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSelect) {
                 // Keep the previous query for successive searches in this session.
                 findDockOutput()
