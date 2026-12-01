@@ -93,6 +93,7 @@ import com.oryn.terminal.ui.KlyroUiMetrics
 import com.oryn.terminal.ui.KlyroSettingsSheet
 import com.oryn.terminal.ui.KlyroWorkspaceSheet
 import com.oryn.terminal.ui.KlyroTerminalFonts
+import com.oryn.terminal.ui.KlyroHomeRecentSessionCard
 import com.oryn.terminal.ui.KlyroBrandChoice
 import com.oryn.terminal.ui.LocalKlyroColors
 import androidx.core.view.WindowInsetsControllerCompat
@@ -1543,36 +1544,7 @@ private fun OrynTerminalApp(
                 }
 
                 recentSession?.let { recent ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(KlyroUiMetrics.cardCorner))
-                            .clickable(role = Role.Button, onClickLabel = "Resume " + recent.title) {
-                                resumeHomeTab(recent.id)
-                            },
-                        color = ui.tile,
-                        shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
-                    ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Current session", color = ui.muted,
-                                style = MaterialTheme.typography.labelMedium)
-                            Row(verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Icon(painterResource(R.drawable.hugeicons_terminal), null, tint = ui.accent,
-                                    modifier = Modifier.size(24.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(recent.title, color = ui.foreground,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(recentDirectory ?: recent.workspace, color = ui.muted,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (recent.finished) Text("Output retained", color = ui.muted,
-                                        style = MaterialTheme.typography.labelSmall)
-                                }
-                                Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = ui.muted,
-                                    modifier = Modifier.size(20.dp))
-                            }
-                        }
-                    }
+                    KlyroHomeRecentSessionCard(recent, recentDirectory)
                 }
                 // Workspaces is a top-level destination, so it must stay
                 // reachable from Home even before a second workspace exists.

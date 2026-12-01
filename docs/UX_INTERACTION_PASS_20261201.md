@@ -7,8 +7,10 @@
 The active continuation began at 9/150. Two distinct findings have since been
 fixed: the one-choice shell picker inserted a needless step, and Workspace
 close confirmation described a finished tab as though it would stop a live
-process while omitting that retained output would be discarded. Current
-demonstrated count: **11/150**. Test-contract maintenance and CI repair are not
+process while omitting that retained output would be discarded. A third
+finding was that the current-session summary was a second clickable path to
+the same active tab as “Return to terminal”; it is now informational. Current
+demonstrated count: **12/150**. Test-contract maintenance and CI repair are not
 counted as UX fixes.
 
 ## Evidence available
@@ -25,7 +27,7 @@ counted as UX fixes.
 | Create a new terminal from session options | open session sheet → New terminal → review one-item `KlyroChooseShellSheet` containing only Bash → choose Bash | open session sheet → New terminal | **Implemented**; extra sheet and its unreachable state path are removed. `canCreateSession`, session cap, and `launchingBash` remain enforced. Compose tests cover dispatch and the session-cap disabled state; execution still requires Android. |
 | Safe first command | locate Command Palette → Welcome guide → find `pwd` → insert → find Enter | `Try pwd` inserts literal `pwd`; user still presses Enter | Existing `KlyroFirstCommandPolicy`; not auto-run. |
 | Rename session | open manage → rename → edit → Save/Cancel | unchanged | Existing `KlyroRenameSessionDialog`, `rememberSaveable`, Unicode-safe validation, IME action. |
-| Return Home / resume | Home/Back → Return to terminal and/or Current session | unchanged | Existing; duplicate Home resume affordance noted unresolved. |
+| Return Home / resume | Home/Back → Return to terminal and/or clickable Current session card | Home/Back → Return to terminal; Current session remains a non-clickable summary | Compose regression checks summary content and absence of click action; execution still requires Android. |
 | Close session | manage → Close session → confirm | Workspace close now distinguishes a running shell from a finished tab and states that retained output will be discarded. | Compose regression test added; execution still requires Android. |
 | Pinned run-now | `runImmediately` could submit multiline/tabbed content | only single-line padded-free safe commands | Existing safety hardening. |
 | Workspace save/cancel | inline editor with blocked external dismissal | unchanged | Existing; pinned drafts now equivalently protected. |
@@ -34,7 +36,7 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 
 ## Unresolved interaction friction (not claimed solved)
 
-1. Home still has both a primary resume action and a current-session card targeting the same session.
+1. Home now has one resume action. The current-session card only summarizes the active terminal and retained-output state.
 2. The chooser composable had no remaining caller after the direct-flow change; it and its stale state/focus bookkeeping were removed. The callback now names the actual action (`onNewTerminal`).
 3. Three session-close confirmations remain separate implementations; the workspace confirmation now uses the correct live/finished consequence, but shared dialog consolidation is deferred until the action semantics are aligned.
 4. `onClose`, `closeBash`, `closeSession`, and other unused callbacks remain.
@@ -55,7 +57,7 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 
 ## Concrete next design work
 
-- Collapse Home resume to one primary action.
+- Validate the Home summary/CTA hierarchy and touch perception on a physical Android device.
 - Extract one session-close API used by session sheet, terminal banner, and workspace sheet.
 - Add atomic reorder with undo.
 - Add press/hover state and explicit semantics to session tabs.
