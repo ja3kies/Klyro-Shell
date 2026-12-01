@@ -31,6 +31,10 @@ Klyro design system and adapt its patterns instead of introducing a second UI.
   list max 420dp; scroll internally instead of occupying more than the viewport.
 - Keyboard-open sheets use imePadding, and edge-to-edge is handled by the
   root app and Material 3 sheets. No extra hardcoded top status bar padding.
+- Secondary actions use the shared tonal button, with no decorative gray ring.
+  Keep borders only when they convey selection, keyboard focus, a meaningful
+  input boundary, or the boundary of a color preview. Press feedback is distinct
+  from persistent selection and unavailable actions remain visually muted.
 - Do not force large full-width CTAs for selection operations. Use semantic
   segmented controls, accent swatches, slider, list rows and contextual menus.
 - Dialogs are reserved for destructive confirmations, short rename inputs or
