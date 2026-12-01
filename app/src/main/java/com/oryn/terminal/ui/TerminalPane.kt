@@ -1044,6 +1044,7 @@ fun TerminalPane(
                     canExecute = canSendKeys && session.emulator?.isAlternateBufferActive != true &&
                         pendingMultilinePaste == null && nativePasteRequest == null &&
                         tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true,
+                    targetSessionId = activeTabId,
                     onExecute = execute@{ item ->
                         val emulator = session.emulator
                         val expected = activeTabId

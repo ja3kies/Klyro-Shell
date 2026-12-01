@@ -99,6 +99,7 @@ internal fun KlyroPinnedCommandBar(
     workspaceName: String,
     compact: Boolean,
     canExecute: Boolean,
+    targetSessionId: Long?,
     onExecute: (KlyroPinnedCommand) -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -116,6 +117,7 @@ internal fun KlyroPinnedCommandBar(
     var editing by remember(workspaceId) { mutableStateOf<KlyroPinnedCommand?>(null) }
     var reorder by remember(workspaceId) { mutableStateOf(false) }
     var remove by remember(workspaceId) { mutableStateOf<KlyroPinnedCommand?>(null) }
+    var pendingRun by remember(workspaceId, targetSessionId) { mutableStateOf<KlyroPinnedCommand?>(null) }
 
     fun edit(command: KlyroPinnedCommand?) {
         menuId = null
@@ -139,13 +141,17 @@ internal fun KlyroPinnedCommandBar(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                                         .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
                                         .combinedClickable(
-                                            role = Role.Button, onClickLabel = if (canExecute) (if (command.runImmediately) "Run " else "Insert ") + command.label else "Options for " + command.label,
+                                            role = Role.Button, onClickLabel = if (canExecute) (if (command.runImmediately) "Review and run " else "Insert ") + command.label else "Options for " + command.label,
                                             onLongClickLabel = "Options for " + command.label,
-                                            onClick = { if (canExecute) onExecute(command) else menuId = command.id },
+                                            onClick = {
+                                                if (!canExecute) menuId = command.id
+                                                else if (command.runImmediately) pendingRun = command
+                                                else onExecute(command)
+                                            },
                                             onLongClick = { menuId = command.id }
                                         ).semantics {
                                             stateDescription = if (!canExecute) "Terminal unavailable; opens options"
-                                            else (if (command.runImmediately) "Run immediately" else "Insert only") +
+                                            else (if (command.runImmediately) "Review before run" else "Insert only") +
                                                 (if (command.workspaceId == null) ", global" else ", workspace")
                                         }.testTag("pinned-command-" + command.id),
                                     // Executable shortcuts are tonal, not primary CTAs.
@@ -158,7 +164,7 @@ internal fun KlyroPinnedCommandBar(
                                         Text(command.label, color = if (canExecute) colors.foreground else colors.muted,
                                             style = MaterialTheme.typography.labelMedium,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(if (command.runImmediately) "Run now" else "Insert",
+                                        Text(if (command.runImmediately) "Review & run" else "Insert",
                                             color = if (command.runImmediately) colors.warningInk else colors.muted,
                                             style = MaterialTheme.typography.labelSmall,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -231,7 +237,7 @@ internal fun KlyroPinnedCommandBar(
                             }
                         }
                     }
-                    Text(if (runImmediately) "Runs without further confirmation. Use only at an empty Bash prompt. Multi-line, tabbed and malformed commands cannot use Run immediately."
+                    Text(if (runImmediately) "Each run needs confirmation. Use only at an empty Bash prompt; Klyro cannot detect text already entered there. Multi-line and tabbed commands are not allowed."
                         else "Inserts the command without Enter. Review it before running.",
                         color = if (runImmediately) colors.warningInk else colors.muted,
                         style = MaterialTheme.typography.bodySmall)
@@ -310,6 +316,54 @@ internal fun KlyroPinnedCommandBar(
                 }
             }, confirmButton = { TextButton(onClick = { reorder = false },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Done") } })
+    }
+    pendingRun?.let { command ->
+        AlertDialog(
+            onDismissRequest = { pendingRun = null },
+            containerColor = colors.sheet,
+            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+            title = { Text("Run ${command.label}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                    Text("Klyro cannot detect text already entered at the Bash prompt. The command may join it and run.")
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 120.dp)
+                            .verticalScroll(rememberScrollState()),
+                        color = colors.tile,
+                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                    ) {
+                        Text(
+                            command.command,
+                            modifier = Modifier.padding(KlyroUiMetrics.spaceSm),
+                            color = colors.foreground,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                        )
+                    }
+                    if (!canExecute) KlyroInlineNotice(
+                        "Terminal is no longer ready. Cancel and return to the Bash prompt.",
+                        isError = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = canExecute,
+                    onClick = {
+                        if (canExecute && pendingRun == command) {
+                            pendingRun = null
+                            onExecute(command)
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                ) { Text("Run command") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRun = null },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
     }
 }

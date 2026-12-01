@@ -40,7 +40,7 @@ Status vocabulary:
 | 3 | Home — runtime status card | Recheck, technical details, warnings, repair entry stay in the card; repair is gated while live sessions exist. | Implemented + source-tested | MainActivity + `KlyroRuntimeRepairPolicy`; device pending |
 | 4 | Terminal — tab strip and chrome | The old pinned-command route was an overflow item plus a 12 dp non-interactive dot row. A labelled **Pinned/Keys** switch now lives in the always-visible tab strip; the dot row is removed, so the terminal viewport is not reduced. The label and icon name the page currently shown, matching `selected`. | Implemented + Compose test | `KlyroKeyboardModeSwitch`, `KlyroKeyboardModeSwitchUiTest`; device pending |
 | 5 | Terminal — extra key rows | ESC/TAB/CTRL/ALT/SHIFT/FN, smart ALL, arrows/END/FIND/CLEAR; compact height uses one scrollable row to preserve PTY height. | Implemented | `TerminalExtraKey`; key-layout contract; device pending |
-| 6 | Terminal — pinned commands | Four executable slots per workspace, insert/run-now distinction, per-slot options, add/edit/delete/reorder. Reached through the persistent Keys/Pinned switch. | Implemented + JVM/source-tested | `KlyroPinnedCommand*`; policy tests; device pending |
+| 6 | Terminal — pinned commands | Four executable slots per workspace, insert/run-now distinction, per-slot options, add/edit/delete/reorder. Run-now previews the exact command, warns about existing Bash input and closes if its target session changes. | Implemented + JVM/source-tested + Compose tests compiled | `KlyroPinnedCommand*`; policy and run-review tests; Android execution pending |
 | 7 | Terminal — command palette | Search, Pinned/Installed filters, recent insertions, caution review. Pin is now a compact toggle icon with a filled/outline state instead of a full-width “Pin/Unpin” text button on every row. | Implemented + source-tested | `KlyroCommandPalette`; quick-access JVM tests; device pending |
 | 7b | Command Palette — Developer tools | Concurrent feature work (not part of this structural pass): categorised Termux developer commands with argument entry, availability, favourites, explicit confirm for state-changing commands, and insert-only delivery. A cancelled confirmation keeps the typed argument, and a rejected dispatch keeps the picker open for retry. | Implemented + JVM-tested + Compose test | `KlyroDevToolsCatalog`, `KlyroDevToolsBridge`, `KlyroDevToolsSection`; 26+ JVM tests; `KlyroDevToolsArgumentUiTest`; device pending |
 | 8 | Workspaces — list and session management | Edit mode used a rotating/jittering row animation and duplicated rename/close behind a global mode. Removed. Every session row has a direct 48 dp actions menu; its close confirmation distinguishes live process termination from discarding finished output. | Compose test added; Android execution pending | `KlyroWorkspaceSheet`, `FinishedSessionUiTest`; device pending |
@@ -85,6 +85,10 @@ Status vocabulary:
 8. **Cancelling a developer-tool confirmation keeps the typed argument.** The
    picker is cleared only after `dispatch()` actually queues the command, so a
    Cancel no longer forces the user to retype paths or task names.
+9. **Run-now pins require a session-bound final review.** Bash Readline input
+   is not exposed to Klyro, so the exact command and a warning appear before
+   sending payload plus Enter. Cancel dispatches nothing; changing target
+   session closes the review. Insert-only pins stay one-tap.
 
 ## Verification split
 

@@ -4,15 +4,16 @@
 
 ## Distinct UX fixes tracked toward 150
 
-The active continuation began at 9/150. Two distinct findings have since been
-fixed: the one-choice shell picker inserted a needless step, and Workspace
-close confirmation described a finished tab as though it would stop a live
-process while omitting that retained output would be discarded. A third
-finding was that the current-session summary was a second clickable path to
-the same active tab as “Return to terminal”; the two are now one contextual
-resume action. Current
-demonstrated count: **12/150**. Test-contract maintenance and CI repair are not
-counted as UX fixes.
+The active continuation began at 9/150. Five distinct findings have since been
+fixed: the one-choice shell picker inserted a needless step; Workspace close
+confirmation described a finished tab as though it would stop a live process
+while omitting that retained output would be discarded; Home exposed two
+clickable paths to the same active tab; a run-now pin could submit unseen text
+already present at the Bash prompt without a final review; and a pending run
+review was not bound to the session that opened it. Run-now pins now show the
+exact command, warn about Readline input and close the review if the target
+session changes. Current demonstrated count: **14/150**.
+Test-contract maintenance and CI repair are not counted as UX fixes.
 
 ## Evidence available
 
@@ -55,6 +56,28 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 - `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin`: **passed**.
 - Compose interaction tests were compiled, not executed; no Android device is
   attached. Physical visual, TalkBack, and touch validation remains pending.
+
+## Run-now pin review
+
+- **Finding:** `TerminalEmulator.submitPasteWithResult()` atomically appends
+  the pinned payload and carriage return. Neither it nor the UI can inspect
+  Bash Readline's current input buffer. Existing guidance said to use an empty
+  prompt, but the tile still executed on its first tap.
+- **Change:** The tile now opens a confirmation containing the exact command
+  and the prompt-combination warning. Cancel sends nothing; confirmation
+  dispatches once. The confirmation belongs to the opening session and is
+  removed if that session changes. Insert-only pins keep their one-tap
+  insertion behavior.
+- **Evidence:** Added Compose tests for cancel/no-dispatch and confirm/one
+  dispatch, plus stale-review dismissal on session change.
+  `:app:compileDebugKotlin` and
+  `:app:compileDebugAndroidTestKotlin` passed; the targeted JVM policy suite
+  passed (15 tests), all Python contracts passed (674 tests), and
+  `git diff --check` passed. No device is attached, so Compose interactions
+  were compiled but not run.
+- **Limit:** This reduces accidental execution but cannot prove the Bash input
+  line is empty. The dispatch path still rechecks terminal/session readiness;
+  a physical interaction test is pending.
 
 ## Concrete next design work
 
