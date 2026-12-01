@@ -66,8 +66,9 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-57 | Developer Tools | Fixed-choice arguments expose only valid option chips; selecting an option continues into explicit confirmation without a freeform field | Compose selection-to-confirmation test (instrumented execution pending) |
 | UX02-58 | Developer Tools / Import | CHOICE entries without options are rejected during manifest import instead of becoming arbitrary freeform arguments | JVM manifest regression |
 | UX02-59 | Developer Tools / Argument entry | Once an argument picker is open, tapping unused card space cannot dispatch the command; the explicit Continue button remains the dispatch path | Compose interaction regression (compiled; device execution pending) |
+| UX02-60 | Workspaces / Back navigation | First Back dismisses the IME; the next Back cancels the unsaved inline workspace draft without dismissing the protected sheet | Compose + Android Back interaction regression (compiled; device execution pending) |
 
-**Scope warning:** this is a source-level change ledger, not evidence that all 59 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
+**Scope warning:** this is a source-level change ledger, not evidence that all 60 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
 
 ## Release gates
 1. Run all Python, app JVM, terminal-emulator JVM and lint checks on the final cycle commit.

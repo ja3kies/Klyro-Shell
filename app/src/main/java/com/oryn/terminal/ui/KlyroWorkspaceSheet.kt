@@ -109,6 +109,11 @@ internal fun KlyroWorkspaceSheet(
         if (closeSessionId != null && tabs.none { it.first == closeSessionId }) closeSessionId = null
         if (sessionMenuId != null && tabs.none { it.first == sessionMenuId }) sessionMenuId = null
     }
+    // Back cancels the inline draft; it must not be swallowed by the protected sheet.
+    BackHandler(enabled = editorId != null && deletingId == null && menuId == null) {
+        editorId = null
+        editorError = false
+    }
     // Menus can outlive their backing workspace after a deletion.
     LaunchedEffect(entries, menuId) {
         if (menuId != null && entries.none { it.id == menuId }) menuId = null

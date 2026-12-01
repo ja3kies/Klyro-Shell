@@ -464,4 +464,34 @@ class ModalLifecycleUiTest {
         ui.onNodeWithText("Cancel").performClick(); swipeAway(); assertRemovedAndTapUnderlying()
     }
 
+    @Test fun secondBackCancelsWorkspaceEditorWithoutDismissingSheet() {
+        host { close -> KlyroWorkspaceSheet(entries=listOf(KlyroWorkspaceCatalog.Entry("general","General")),
+            selectedId="general",tabs=emptyList(),tabWorkspaces=emptyMap(),activeTabId=null,
+            onSelectProject={},onCreateProject={true},onRenameProject={_,_->true},onDeleteProject={},
+            onAssignCurrentTab={},onSwitchTab={},onNewSession={},
+            launchingSession=false,runtimeReady=true,onDismiss=close) }
+        ui.onNodeWithText("New").performClick()
+        ui.onNodeWithText("Workspace name").performClick()
+        try {
+            ui.waitUntil(5000) {
+                androidx.core.view.ViewCompat.getRootWindowInsets(ui.activity.window.decorView)
+                    ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+            }
+        } catch (_: androidx.compose.ui.test.ComposeTimeoutException) {
+            org.junit.Assume.assumeTrue("Software IME must be available",false)
+        }
+        ui.onNodeWithText("Workspace name").performTextInput("Discard this draft")
+        val back = InstrumentationRegistry.getInstrumentation().uiAutomation
+        back.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        ui.waitForIdle()
+        ui.onNodeWithText("Discard this draft").assertExists()
+
+        back.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        ui.waitForIdle()
+        ui.onNodeWithText("New workspace").assertDoesNotExist()
+        ui.onNodeWithText("Workspaces").assertExists()
+        ui.runOnIdle { assertTrue(visible.value); assertEquals(0, closes) }
+        swipeAway(); assertRemovedAndTapUnderlying()
+    }
+
 }

@@ -213,6 +213,11 @@ Status vocabulary:
     could run an argument command without using the visible Continue button.
     The card action is now removed while its argument picker is open; an
     instrumented regression verifies that only Continue dispatches it.
+38. **Android Back stopped navigating out of workspace editing.** The sheet
+    disables its own Back dismissal while a draft is open, but its inline-editor
+    BackHandler had been removed. The handler is restored so the first Back can
+    hide the IME and the next cancels editing without dismissing Workspaces; an
+    instrumented regression checks both steps.
 
 ## Verification split
 
@@ -227,7 +232,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 27 in this follow-up; tracked total is 36/150. Tests,
+- **Distinct UX fixes:** 28 in this follow-up; tracked total is 37/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Developer Tool argument entry:** selecting an argument-taking tool now
   focuses the field, requests the keyboard, and brings it into view. The
@@ -245,6 +250,10 @@ Status vocabulary:
   second, less-visible dispatch target; only its explicit Continue button can
   deliver the configured command. The Compose regression compiles but has not
   been executed on Android.
+- **Workspace editor Back:** restored the prior editor-level Back behavior and
+  extended the IME lifecycle test to assert the second Back cancels the draft
+  while leaving the sheet open. The regression compiles; device execution is
+  still pending.
 - **Python contracts:** 674 tests, all passed on this workspace state.
 - **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped.
 - **Android test compilation:** `:app:compileDebugAndroidTestKotlin` passed;
