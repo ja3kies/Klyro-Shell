@@ -164,7 +164,7 @@ internal fun KlyroSettingsSheet(
     var updateInstalling by remember { mutableStateOf(false) }
     var updateLastChecked by remember { mutableStateOf<Long?>(null) }
     var updateInstallMessage by remember { mutableStateOf<String?>(null) }
-    val updateBusy = updateChecking || updateDownloading || updateInstalling
+    fun isUpdateBusy() = updateChecking || updateDownloading || updateInstalling
     var updateProgress by remember { mutableFloatStateOf(0f) }
     var updateDownloadJob by remember { mutableStateOf<Job?>(null) }
     var downloadedUpdate by remember { mutableStateOf<java.io.File?>(null) }
@@ -232,7 +232,7 @@ internal fun KlyroSettingsSheet(
             com.oryn.terminal.BuildConfig.VERSION_CODE.toLong(), version)
     }
     fun checkForUpdates() {
-        if (updateBusy) return
+        if (isUpdateBusy()) return
         val requestedChannel = updateChannel
         updateChecking = true
         updateError = null
@@ -975,7 +975,7 @@ internal fun KlyroSettingsSheet(
                             installMessage = updateInstallMessage,
                             stale = updateStalePreview,
                             onChannel = { channel ->
-                                if (updateChannel != channel && !updateBusy) {
+                                if (updateChannel != channel && !isUpdateBusy()) {
                                     updateChannel = channel
                                     updatePreferences.edit().putString("channel", channel.storageValue).apply()
                                     updateResult = null
@@ -992,7 +992,7 @@ internal fun KlyroSettingsSheet(
                             onAction = action@{
                                 val candidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate
                                     ?: return@action
-                                if (updateBusy || updateStalePreview) return@action
+                                if (isUpdateBusy() || updateStalePreview) return@action
                                 updateError = null
                                 updateInstallMessage = null
                                 val readyFile = downloadedUpdate
