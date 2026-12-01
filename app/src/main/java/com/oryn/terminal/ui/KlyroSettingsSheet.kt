@@ -39,7 +39,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
@@ -452,11 +451,8 @@ internal fun KlyroSettingsSheet(
                                                     .semantics {
                                                         contentDescription = "Choose custom accent"
                                                     },
-                                                color = Color.Transparent,
-                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                                border = BorderStroke(
-                                                    1.dp, colors.muted.copy(alpha = .35f)
-                                                )
+                                                color = colors.key,
+                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                                             ) {
                                                 Row(
                                                     modifier = Modifier.padding(
@@ -664,8 +660,8 @@ internal fun KlyroSettingsSheet(
                                                     illustrationPrefs.edit().putString("kind", option.name).apply()
                                                 }.semantics { selected = active },
                                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                            color = if (active) colors.sheet else Color.Transparent,
-                                            border = BorderStroke(1.dp, if (active) colors.accent else colors.muted.copy(alpha = .24f))
+                                            color = if (active) androidx.compose.ui.graphics.lerp(colors.key, colors.accent, .12f) else colors.key,
+                                            border = if (active) BorderStroke(1.dp, colors.accent) else null
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(KlyroUiMetrics.spaceSm),
@@ -747,18 +743,13 @@ internal fun KlyroSettingsSheet(
                                 }
                             }
                         }
-                        OutlinedButton(
+                        KlyroSecondaryButton(
                             onClick = onResetModifiers,
                             enabled = activeModifiers.isNotEmpty(),
                             modifier = Modifier.fillMaxWidth().heightIn(
                                 min = KlyroUiMetrics.minTouch
                             ),
-                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = colors.foreground,
-                                disabledContentColor = colors.muted
-                            ),
-                            border = BorderStroke(1.dp, colors.muted.copy(alpha = .35f))
+                            accentAction = false
                         ) {
                             Text(if (activeModifiers.isEmpty()) "All modifiers released"
                                 else "Release active modifiers")
@@ -885,12 +876,10 @@ internal fun KlyroSettingsSheet(
                             Text(if (verifyingRuntime) "Checking environment…" else "Recheck environment")
                         }
                         KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
-                            OutlinedButton(
+                            KlyroSecondaryButton(
                                 onClick = onCopyDiagnostic,
                                 modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.foreground),
-                                border = BorderStroke(1.dp, colors.muted.copy(alpha = .35f))
+                                accentAction = false
                             ) {
                                 Icon(painterResource(R.drawable.hugeicons_clipboard_list),
                                     contentDescription = null,
@@ -898,12 +887,10 @@ internal fun KlyroSettingsSheet(
                                 Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
                                 Text("Copy")
                             }
-                            OutlinedButton(
+                            KlyroSecondaryButton(
                                 onClick = onShareDiagnostic,
                                 modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.foreground),
-                                border = BorderStroke(1.dp, colors.muted.copy(alpha = .35f))
+                                accentAction = false
                             ) {
                                 Icon(painterResource(R.drawable.hugeicons_upload_01),
                                     contentDescription = null,
