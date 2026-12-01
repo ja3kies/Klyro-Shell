@@ -26,7 +26,8 @@ internal data class KlyroUpdateCandidate(
     val notesScope: String? = null,
     val notesBaseSha: String? = null,
     val changeCount: Int? = null,
-    val runId: String? = null
+    val runId: String? = null,
+    val partialCheck: Boolean = false
 )
 
 internal sealed interface UpdateLookup {
@@ -93,7 +94,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
             local.exceptionOrNull()?.let { throw it }
             latest.exceptionOrNull()?.let { throw it }
         }
-        return best
+        return if (best is UpdateLookup.Available && (local.isFailure || latest.isFailure))
+            best.copy(candidate = best.candidate.copy(partialCheck = true)) else best
     }
 
     private fun checkRelease(
