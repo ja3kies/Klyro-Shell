@@ -79,19 +79,21 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertIn("fun selectTerminalOutput(expectedSelection: Boolean)", self.pane)
         self.assertIn("pasteClipboard()", self.pane)
 
-    def test_all_paste_icon_matches_paste_action(self):
-        self.assertIn("else R.drawable.hugeicons_clipboard_paste", self.pane)
-        self.assertIn('else "Paste clipboard"', self.pane)
+    def test_paste_icon_matches_paste_action(self):
+        self.assertIn("glyph = R.drawable.hugeicons_clipboard_paste", self.pane)
+        self.assertIn('description = "Paste clipboard"', self.pane)
 
-    def test_all_select_icon_matches_select_action(self):
+    def test_select_icon_matches_select_action(self):
         self.assertIn("R.drawable.hugeicons_clipboard_list", self.pane)
-        self.assertIn('"Select terminal output; hold to paste clipboard"', self.pane)
+        self.assertIn('"Select terminal output"', self.pane)
 
-    def test_all_disabled_only_if_both_actions_unavailable(self):
-        self.assertIn("TerminalActionPolicy.canUseSmartKey(canSelect, canSendKeys)", self.pane)
+    def test_select_and_paste_have_independent_availability(self):
+        self.assertIn("enabled = canSelect", self.pane)
+        self.assertIn("enabled = canSendKeys && pendingMultilinePaste == null && nativePasteRequest == null", self.pane)
 
-    def test_all_reports_active_selection(self):
-        self.assertIn("active = selectedOutput != null", self.pane)
+    def test_paste_has_no_sticky_active_state(self):
+        paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        self.assertNotIn("active =", paste)
 
     def test_end_has_direct_touch_target(self):
         self.assertIn('TerminalExtraKey("END", description = "Go to end of line"', self.pane)
@@ -114,8 +116,8 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
     def test_clipboard_listener_is_disposed(self):
         self.assertIn("removePrimaryClipChangedListener(listener)", self.pane)
 
-    def test_no_redundant_paste_key(self):
-        self.assertNotIn('TerminalExtraKey(\n                "PASTE"', self.pane)
+    def test_one_dedicated_paste_key(self):
+        self.assertEqual(self.pane.count('TerminalExtraKey("PASTE"'), 1)
 
     def test_shortcut_has_four_visual_states(self):
         for state in ("ACTIVE", "HOLD", "INACTIVE", "DEFAULT"):
