@@ -160,6 +160,11 @@ internal fun KlyroSettingsSheet(
     var updateStalePreview by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<com.oryn.terminal.updates.UpdateLookup?>(null) }
     var updateDownloading by remember { mutableStateOf(false) }
+    var updateVerifying by remember { mutableStateOf(false) }
+    var updateInstalling by remember { mutableStateOf(false) }
+    var updateLastChecked by remember { mutableStateOf<Long?>(null) }
+    var updateInstallMessage by remember { mutableStateOf<String?>(null) }
+    val updateBusy = updateChecking || updateDownloading || updateInstalling
     var updateProgress by remember { mutableFloatStateOf(0f) }
     var updateDownloadJob by remember { mutableStateOf<Job?>(null) }
     var downloadedUpdate by remember { mutableStateOf<java.io.File?>(null) }
@@ -219,7 +224,7 @@ internal fun KlyroSettingsSheet(
     }
     // System Back is an external dismissal; the labelled Settings button navigates internally.
     val canDismissSheet = !showColorPicker && !showFontLicense &&
-        !showHugeiconsLicense && !showIllustrationLicense && !brandUpdating
+        !showHugeiconsLicense && !showIllustrationLicense && !brandUpdating && !updateInstalling
     BackHandler(enabled = canDismissSheet) { onDismiss() }
     val version = com.oryn.terminal.BuildConfig.VERSION_NAME
     val installedUpdateVersion = remember {
@@ -227,22 +232,33 @@ internal fun KlyroSettingsSheet(
             com.oryn.terminal.BuildConfig.VERSION_CODE.toLong(), version)
     }
     fun checkForUpdates() {
-        if (updateChecking || updateDownloading) return
+        if (updateBusy) return
+        val requestedChannel = updateChannel
         updateChecking = true
         updateError = null
         updateStalePreview = false
-        updateResult = null
-        downloadedUpdate?.delete()
-        downloadedUpdate = null
+        updateInstallMessage = null
+        val oldCandidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate
         scope.launch {
             try {
-                updateResult = withContext(Dispatchers.IO) {
+                val result = withContext(Dispatchers.IO) {
                     com.oryn.terminal.updates.KlyroUpdateRepository(context).check(
-                        updateChannel,
+                        requestedChannel,
                         installedUpdateVersion
                     )
                 }
+                if (requestedChannel != updateChannel) return@launch
+                val newCandidate = (result as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate
+                if (oldCandidate != newCandidate) {
+                    downloadedUpdate?.delete()
+                    downloadedUpdate = null
+                }
+                updateResult = result
+                updateLastChecked = System.currentTimeMillis()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
+                updateStalePreview = true
                 updateError = failure.message ?: "Could not check for updates. Try again."
             } finally { updateChecking = false }
         }
@@ -944,176 +960,116 @@ internal fun KlyroSettingsSheet(
                         ) { showIllustrationLicense = true }
                     }
                     "updates" -> {
-                        KlyroSectionHeading("App updates", "Updates are checked inside Klyro.")
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics {
-                            contentDescription = "Update channel"
-                        }) {
-                            com.oryn.terminal.updates.UpdateChannel.entries.forEachIndexed { index, channel ->
-                                SegmentedButton(
-                                    colors = klyroSegmentColors(),
-                                    selected = updateChannel == channel,
-                                    enabled = !updateDownloading && !updateChecking,
-                                    onClick = {
-                                        if (updateChannel != channel) {
-                                            updateChannel = channel
-                                            updatePreferences.edit().putString("channel", channel.storageValue).apply()
-                                            updateResult = null
-                                            downloadedUpdate?.delete()
-                                            downloadedUpdate = null
-                                        }
-                                    },
-                                    shape = SegmentedButtonDefaults.itemShape(index,
-                                        com.oryn.terminal.updates.UpdateChannel.entries.size),
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                ) { Text(channel.label) }
-                            }
-                        }
-                        Surface(color = colors.tile,
-                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
-                            Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                                Text("Installed version", color = colors.muted,
-                                    style = MaterialTheme.typography.labelMedium)
-                                Text("$version · ARM64", color = colors.foreground,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold)
-                                Text(if (updateChannel == com.oryn.terminal.updates.UpdateChannel.STABLE)
-                                    "Stable releases · signed APK" else "Preview · cumulative signed updates",
-                                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        when (val result = updateResult) {
-                            is com.oryn.terminal.updates.UpdateLookup.Available -> Surface(
-                                color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
-                            ) {
-                                Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                                    Text("Update available", color = colors.readyInk,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold)
-                                    Text(result.candidate.version.name, color = colors.foreground,
-                                        style = MaterialTheme.typography.bodyLarge)
-                                    result.candidate.sourceBranch?.takeIf {
-                                        result.candidate.channel == com.oryn.terminal.updates.UpdateChannel.PREVIEW
-                                    }?.let { source ->
-                                        if (source != com.oryn.terminal.updates.KlyroUpdatePolicy.branchOrMain(
-                                                com.oryn.terminal.BuildConfig.UPDATE_BRANCH)) {
-                                            KlyroInlineNotice("This Preview switches to the cumulative update channel and may not contain all installed features.")
-                                        }
+                        KlyroUpdateCenter(
+                            installedVersion = version,
+                            channel = updateChannel,
+                            result = updateResult,
+                            checking = updateChecking,
+                            downloading = updateDownloading,
+                            verifying = updateVerifying,
+                            installing = updateInstalling,
+                            progress = updateProgress,
+                            lastChecked = updateLastChecked,
+                            downloaded = downloadedUpdate != null,
+                            error = updateError,
+                            installMessage = updateInstallMessage,
+                            stale = updateStalePreview,
+                            onChannel = { channel ->
+                                if (updateChannel != channel && !updateBusy) {
+                                    updateChannel = channel
+                                    updatePreferences.edit().putString("channel", channel.storageValue).apply()
+                                    updateResult = null
+                                    updateLastChecked = null
+                                    updateError = null
+                                    updateStalePreview = false
+                                    updateInstallMessage = null
+                                    downloadedUpdate?.delete()
+                                    downloadedUpdate = null
+                                }
+                            },
+                            onRefresh = ::checkForUpdates,
+                            onCancel = { updateDownloadJob?.cancel() },
+                            onAction = action@{
+                                val candidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate
+                                    ?: return@action
+                                if (updateBusy || updateStalePreview) return@action
+                                updateError = null
+                                updateInstallMessage = null
+                                val readyFile = downloadedUpdate
+                                if (readyFile != null) {
+                                    updateInstalling = true
+                                    scope.launch {
+                                        try {
+                                            val action = com.oryn.terminal.updates.KlyroUpdateInstaller.install(
+                                                context, readyFile, candidate)
+                                            updateInstallMessage = when (action) {
+                                                com.oryn.terminal.updates.InstallAction.PermissionRequired ->
+                                                    "Allow installs from Klyro in Android settings, then return and tap Install."
+                                                com.oryn.terminal.updates.InstallAction.Started ->
+                                                    "Confirm the update in Android. Klyro is not updated until installation succeeds."
+                                            }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (failure: Exception) {
+                                            if (failure is com.oryn.terminal.updates.UpdateException) {
+                                                readyFile.delete()
+                                                downloadedUpdate = null
+                                            }
+                                            updateError = failure.message ?: "Installation could not start."
+                                        } finally { updateInstalling = false }
                                     }
-                                    if (result.candidate.notes.isNotBlank()) {
-                                        Text("What's new", color = colors.foreground,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold)
-                                        Text(result.candidate.notes.take(2_000), color = colors.muted,
-                                            style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    if (updateDownloading) {
-                                        LinearProgressIndicator(progress = { updateProgress },
-                                            modifier = Modifier.fillMaxWidth(), color = colors.accent)
-                                        Text(if (updateProgress > 0f)
-                                            "Downloading ${(updateProgress * 100).toInt()}%" else "Preparing secure download…",
-                                            color = colors.muted,
-                                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                                        TextButton(onClick = { updateDownloadJob?.cancel() },
-                                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                            Text("Cancel download", color = colors.muted)
-                                        }
-                                    }
-                                    Button(
-                                        onClick = {
-                                            val readyFile = downloadedUpdate
-                                            if (readyFile != null) {
-                                                try {
-                                                    val action = com.oryn.terminal.updates.KlyroUpdateInstaller.install(
-                                                        context, readyFile, result.candidate)
-                                                    if (action == com.oryn.terminal.updates.InstallAction.PermissionRequired)
-                                                        updateError = "Allow Klyro to install updates in Android settings, then tap Install again."
-                                                } catch (failure: Exception) {
-                                                    if (failure is com.oryn.terminal.updates.UpdateException) {
-                                                        downloadedUpdate?.delete()
-                                                        downloadedUpdate = null
-                                                    }
-                                                    updateStalePreview = (failure as? com.oryn.terminal.updates.UpdateException)
-                                                        ?.stalePreview == true
-                                                    updateError = failure.message ?: "The APK could not be verified."
-                                                }
-                                            } else if (!updateDownloading) {
-                                                updateDownloading = true
-                                                updateProgress = 0f
-                                                updateError = null
-                                                updateStalePreview = false
-                                                updateDownloadJob = scope.launch {
-                                                    var unverifiedDownload: java.io.File? = null
-                                                    try {
-                                                        val file = withContext(Dispatchers.IO) {
-                                                            com.oryn.terminal.updates.KlyroUpdateRepository(context)
-                                                                .download(result.candidate) { received, total ->
-                                                                    if (updateDownloadJob?.isActive == false)
-                                                                        throw CancellationException("Download cancelled")
-                                                                    if (total > 0) updateProgress = (received.toFloat() / total).coerceIn(0f, 1f)
-                                                                }
-                                                        }
-                                                        unverifiedDownload = file
-                                                        withContext(Dispatchers.IO) {
-                                                            com.oryn.terminal.updates.KlyroUpdateInstaller.validate(
-                                                                context, file, result.candidate)
-                                                        }
-                                                        downloadedUpdate = file
-                                                        unverifiedDownload = null
-                                                    } catch (failure: CancellationException) {
-                                                        unverifiedDownload?.delete()
-                                                        updateError = "Download cancelled. You can try again."
-                                                    } catch (failure: Exception) {
-                                                        unverifiedDownload?.delete()
-                                                        updateStalePreview = (failure as? com.oryn.terminal.updates.UpdateException)
-                                                            ?.stalePreview == true
-                                                        updateError = failure.message ?: "Download or verification failed."
-                                                    } finally {
-                                                        updateDownloading = false
-                                                        updateDownloadJob = null
-                                                    }
+                                } else {
+                                    updateDownloading = true
+                                    updateProgress = 0f
+                                    updateDownloadJob = scope.launch {
+                                        var unverifiedDownload: java.io.File? = null
+                                        try {
+                                            val counters = java.util.concurrent.atomic.AtomicLong(0)
+                                            val expected = java.util.concurrent.atomic.AtomicLong(candidate.artifactSize)
+                                            val reporter = launch {
+                                                while (true) {
+                                                    val total = expected.get()
+                                                    if (total > 0) updateProgress =
+                                                        (counters.get().toFloat() / total).coerceIn(0f, 1f)
+                                                    kotlinx.coroutines.delay(120)
                                                 }
                                             }
-                                        },
-                                        enabled = !updateDownloading && !updateStalePreview,
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
-                                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent,
-                                            contentColor = colors.onAccent)
-                                    ) {
-                                        Text(when {
-                                            updateDownloading -> "Downloading…"
-                                            downloadedUpdate != null -> "Install update"
-                                            else -> "Download update"
-                                        })
+                                            try {
+                                                withContext(Dispatchers.IO) {
+                                                    val downloadContext = kotlin.coroutines.coroutineContext
+                                                    unverifiedDownload = com.oryn.terminal.updates.KlyroUpdateRepository(context)
+                                                        .download(candidate) { received, total ->
+                                                            if (downloadContext[Job]?.isActive == false)
+                                                                throw CancellationException("Download cancelled")
+                                                            counters.set(received)
+                                                            if (total > 0) expected.set(total)
+                                                        }
+                                                }
+                                            } finally { reporter.cancel() }
+                                            updateVerifying = true
+                                            updateProgress = 1f
+                                            val file = checkNotNull(unverifiedDownload)
+                                            withContext(Dispatchers.IO) {
+                                                com.oryn.terminal.updates.KlyroUpdateInstaller.validate(context, file, candidate)
+                                            }
+                                            downloadedUpdate = file
+                                            unverifiedDownload = null
+                                        } catch (cancelled: CancellationException) {
+                                            updateError = "Download cancelled. You can try again."
+                                            throw cancelled
+                                        } catch (failure: Exception) {
+                                            updateStalePreview = (failure as? com.oryn.terminal.updates.UpdateException)?.stalePreview == true
+                                            updateError = failure.message ?: "Download or verification failed."
+                                        } finally {
+                                            unverifiedDownload?.delete()
+                                            updateDownloading = false
+                                            updateVerifying = false
+                                            updateDownloadJob = null
+                                        }
                                     }
                                 }
                             }
-                            com.oryn.terminal.updates.UpdateLookup.Current -> KlyroInlineNotice(
-                                "Klyro is up to date on the ${updateChannel.label} channel.")
-                            com.oryn.terminal.updates.UpdateLookup.NonePublished -> KlyroInlineNotice(
-                                if (updateChannel == com.oryn.terminal.updates.UpdateChannel.STABLE)
-                                    "No Stable release is published yet. Preview builds may be available on the Preview channel."
-                                else "No signed Preview build has been published yet.")
-                            null -> if (updateChecking) KlyroInlineNotice("Checking ${updateChannel.label} updates…")
-                        }
-                        updateError?.let { error ->
-                            KlyroInlineNotice(error, isError = true)
-
-                        }
-                        OutlinedButton(
-                            onClick = ::checkForUpdates,
-                            enabled = !updateChecking && !updateDownloading,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
-                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.foreground),
-                            border = BorderStroke(1.dp, colors.muted.copy(alpha = .35f))
-                        ) { Text(when {
-                            updateChecking -> "Checking…"
-                            updateStalePreview -> "Find a newer Preview"
-                            else -> "Check for updates"
-                        }) }
+                        )
                     }
                 }
                 }
