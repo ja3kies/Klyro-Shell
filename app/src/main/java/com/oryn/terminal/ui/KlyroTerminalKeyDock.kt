@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -18,7 +17,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected
 import com.oryn.terminal.R
 import androidx.compose.runtime.Composable
@@ -31,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -123,7 +120,7 @@ internal fun KlyroTerminalKeyDock(
                     KlyroKeyboardMorph(expanded, motionEnabled,
                         tint = if (expanded) colors.muted else colors.accent)
                 }
-                // A quiet center marker balances the icon-only controls; no fake drag handle.
+                // Leave the central area empty instead of introducing a nonfunctional handle.
                 Spacer(Modifier.weight(1f))
                 IconButton(
                     onClick = { onSelectPage(if (selectedPage == 1) 0 else 1) },
@@ -131,7 +128,7 @@ internal fun KlyroTerminalKeyDock(
                         .testTag("terminal-dock-pins")
                         .semantics { selected = selectedPage == 1 }
                 ) {
-                    Icon(painterResource(R.drawable.hugeicons_pin),
+                    Icon(painterResource(R.drawable.ic_klyro_dock_pin),
                         contentDescription = if (selectedPage == 1) "Show terminal keys" else "Show pinned commands",
                         tint = if (selectedPage == 1) colors.accent else colors.muted,
                         modifier = Modifier.size(20.dp))
