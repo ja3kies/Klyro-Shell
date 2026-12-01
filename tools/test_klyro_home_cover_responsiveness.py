@@ -26,7 +26,10 @@ class HomeCoverResponsivenessTest(unittest.TestCase):
         self.assertNotIn("BitmapFactory", COVER)
 
     def test_reduced_motion_is_observed_and_observer_is_released(self):
-        self.assertIn("Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)", COVER)
+        self.assertIn("Settings.Global.WINDOW_ANIMATION_SCALE", COVER)
+        self.assertIn("Settings.Global.TRANSITION_ANIMATION_SCALE", COVER)
+        self.assertIn("Settings.Global.ANIMATOR_DURATION_SCALE", COVER)
+        self.assertIn("motionSettings.forEach", COVER)
         self.assertIn("registerContentObserver", COVER)
         self.assertIn("unregisterContentObserver", COVER)
 
