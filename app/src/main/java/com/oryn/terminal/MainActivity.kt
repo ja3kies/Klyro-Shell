@@ -1810,7 +1810,7 @@ private fun OrynTerminalApp(
                             KlyroHomeNavigationTile(
                                 title = "Plugins",
                                 description = "Extend your commands",
-                                iconRes = R.drawable.ic_klyro_plugins,
+                                iconRes = R.drawable.hugeicons_puzzle,
                                 emphasized = true,
                                 horizontal = compactTiles,
                                 pressed = pluginsPressed,
@@ -1839,7 +1839,7 @@ private fun OrynTerminalApp(
                             KlyroHomeNavigationTile(
                                 title = "Plugins",
                                 description = "Extend your commands",
-                                iconRes = R.drawable.ic_klyro_plugins,
+                                iconRes = R.drawable.hugeicons_puzzle,
                                 emphasized = true,
                                 horizontal = compactTiles,
                                 pressed = pluginsPressed,
