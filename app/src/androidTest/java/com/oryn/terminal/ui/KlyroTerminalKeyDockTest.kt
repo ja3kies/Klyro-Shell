@@ -1,6 +1,10 @@
 package com.oryn.terminal.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
@@ -35,5 +39,36 @@ class KlyroTerminalKeyDockTest {
         ui.onNodeWithContentDescription("Collapse terminal keys").assertExists()
         ui.onNodeWithTag("terminal-dock-page-0").performClick()
         ui.onNodeWithText("Fixture key").assertExists()
+    }
+
+    @Test fun narrowDockKeepsEveryKeyReachableAt48Dp() {
+        ui.setContent {
+            MaterialTheme {
+                Box(Modifier.width(300.dp)) {
+                    KlyroTerminalKeyRow(7) {
+                        repeat(7) { index ->
+                            TerminalExtraKey("K$index", modifier = Modifier.weight(1f),
+                                description = "Fixture key $index", onClick = {})
+                        }
+                    }
+                }
+            }
+        }
+        ui.onNodeWithContentDescription("Fixture key 0").assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+        ui.onNodeWithContentDescription("Fixture key 6").performScrollTo().assertIsDisplayed()
+            .assertWidthIsAtLeast(48.dp)
+    }
+
+    @Test fun switcherSelectionAndToggleHaveAccessibleTargets() {
+        ui.setContent {
+            MaterialTheme {
+                KlyroTerminalKeyDock(true, 1, false, {}, {}) { Text("Fixture content") }
+            }
+        }
+        ui.onNodeWithTag("terminal-dock-page-1").assertIsSelected().assertHeightIsAtLeast(48.dp)
+        ui.onNodeWithTag("terminal-dock-page-0").assertIsNotSelected()
+        ui.onNodeWithTag("terminal-dock-toggle").assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
     }
 }
