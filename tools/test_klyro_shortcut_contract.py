@@ -32,14 +32,14 @@ class ShortcutRegressionContracts(unittest.TestCase):
         self.assertNotIn("only at an idle Klyro prompt", PANE)
 
     def test_paste_available_when_selection_mode_appears(self):
-        self.assertIn("onLongClick = {", PANE)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, true)", PANE)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, false)", PANE)
-        self.assertIn("longClickDescription = \"Paste clipboard\"", PANE)
-        self.assertIn("!longPress", POLICY)
+        paste = PANE.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        select = PANE.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
+        self.assertIn("pasteClipboard()", paste)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", select)
+        self.assertNotIn("pasteClipboard()", select)
 
     def test_clipboard_read_is_not_based_on_stale_cached_state(self):
-        self.assertIn("TerminalActionPolicy.canUseSmartKey(canSelect, canSendKeys)", PANE)
+        self.assertIn("enabled = canSendKeys && pendingMultilinePaste == null && nativePasteRequest == null", PANE)
         self.assertIn("ClipboardTextReader.readPlainText(clipboardManager)", PANE)
 
     def test_more_menu_always_offers_explicit_paste(self):
