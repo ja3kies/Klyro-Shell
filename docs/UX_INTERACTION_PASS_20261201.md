@@ -1,0 +1,46 @@
+# Klyro interaction-usability pass
+
+**Scope:** product-design review of Klyro Home, terminal, workspaces, sessions, command palette/Developer Tools, pinned commands, settings/plugins, and shared sheets. **This is not a claim of visual screenshot inspection or on-device validation.**
+
+## Evidence available
+
+- Source-level audit of Compose controls, `DropdownMenu`, sheets/dialogs, `combinedClickable`, keyboard gestures, `BackHandler`, `ModalDismissal`, `KlyroUiComponents`, and `KlyroUiMetrics`.
+- Existing screenshots `docs/validation/ui-refinement-20261116/home-before.png` and `plugins-explore-before.png` (864×1939 PNG; sRGB; no image-content inspection is possible in this model).
+- Klyro robot smoke report generated at `/data/data/com.termux/files/usr/tmp/opencode/klyro-ux` (`klyro_ui_robot.py --mode smoke`); result: **0 assertions, 0 warnings beyond unavailable evidence, 0 screenshots**, no Gfxinfo, no installed-APK/source match, and an explicit `NON VÉRIFIÉE` notice. This is not runtime usability evidence.
+- No emulator/attached Android device and no TalkBack session was available. No fabricated interaction traces or before/after measurements are reported.
+
+## Before → after: frequent interaction costs
+
+| Journey / action | Before observed cost | After | Status |
+|---|---:|---:|---|
+| Create a new terminal from session options | open session sheet → New terminal → review one-item `KlyroChooseShellSheet` containing only Bash → choose Bash | open session sheet → New terminal | **Implemented**; extra sheet removed. `canCreateSession`, session cap, and `launchingBash` are still enforced. Existing `KlyroChooseShellSheet` remains available to other callers. |
+| Safe first command | locate Command Palette → Welcome guide → find `pwd` → insert → find Enter | `Try pwd` inserts literal `pwd`; user still presses Enter | Existing `KlyroFirstCommandPolicy`; not auto-run. |
+| Rename session | open manage → rename → edit → Save/Cancel | unchanged | Existing `KlyroRenameSessionDialog`, `rememberSaveable`, Unicode-safe validation, IME action. |
+| Return Home / resume | Home/Back → Return to terminal and/or Current session | unchanged | Existing; duplicate Home resume affordance noted unresolved. |
+| Close session | manage → Close session → confirm | unchanged | Existing confirmation and retained-output explanation. |
+| Pinned run-now | `runImmediately` could submit multiline/tabbed content | only single-line padded-free safe commands | Existing safety hardening. |
+| Workspace save/cancel | inline editor with blocked external dismissal | unchanged | Existing; pinned drafts now equivalently protected. |
+
+No aesthetic redesign is claimed; Klyro’s validated visual identity and design tokens are preserved.
+
+## Unresolved interaction friction (not claimed solved)
+
+1. Home still has both a primary resume action and a current-session card targeting the same session.
+2. `KlyroChooseShellSheet` remains in source for callers, although KlyroSessionSheet no longer uses it; Bash-only messaging should eventually be removed if no caller remains.
+3. Three session-close confirmations remain separate implementations.
+4. `onClose`, `closeBash`, `closeSession`, and other unused callbacks remain.
+5. `KlyroPinnedCommands` uses immediate per-step reorder saving; no atomic undo/cancel redesign was implemented.
+6. `KlyroTerminalSessionTab` still has `indication=null`, no pressed state, and no explicit unavailable semantic; keyboard focus remains.
+7. `KlyroPinnedCommandPolicy` cannot verify that Bash readline is empty before `runImmediately`.
+8. Native keyboard/IME, `pasteWithResult`, `inputRejectedWhilePaused`, and lifecycle findings from source audit need on-device validation; no terminal-emulator changes were made in this pass.
+9. No runtime screenshots, Gfxinfo, TalkBack traces, task-completion timing, or heuristic scoring can be claimed.
+10. `KlyroUiComponents` and `KlyroSheet` have broad APIs; not every screen was migrated to a new shared control.
+
+## Concrete next design work
+
+- Collapse Home resume to one primary action.
+- Extract one session-close API used by session sheet, terminal banner, and workspace sheet.
+- Add atomic reorder with undo.
+- Add press/hover state and explicit semantics to session tabs.
+- Verify shell readline state before run-now pins.
+- Run device screenshots, TalkBack, large-font, narrow-screen, one-handed reachability, keyboard/system-Back, and interaction-cost studies.
