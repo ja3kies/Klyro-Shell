@@ -9,11 +9,10 @@ import android.graphics.Typeface
 import android.os.SystemClock
 import android.widget.EditText
 import android.widget.Toast
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -245,7 +244,6 @@ fun TerminalPane(
     var keyboardDockExpanded by rememberSaveable { mutableStateOf(true) }
     val keyboardDockGlass = rememberTerminalDockGlass()
     val compactDock = rememberTerminalDockCompact()
-    val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
     fun selectDockPage(page: Int) {
         keyboardDockExpanded = true
         keyboardPagerScope.launch {
@@ -1004,50 +1002,36 @@ fun TerminalPane(
                 toggleDockFn()
             }
         }
-        val smartKey: @Composable RowScope.() -> Unit = {
-            // Avoid materializing the ENTIRE scrollback on every PTY output
-            // revision. pkg/apt may print thousands of lines; previously each
-            // UI recomposition copied and trimmed up to 50k transcript rows
-            // on the main thread, causing noticeable freezes when opening
-            // Settings or returning to the terminal. Only the visible screen
-            // needs to be scanned unless older scrollback already exists.
-            TerminalExtraKey(
-                "ALL",
-                description = if (canSelect) "Select terminal output; hold to paste clipboard"
-                    else "Paste clipboard",
-                glyph = if (canSelect) R.drawable.hugeicons_clipboard_list
-                    else R.drawable.hugeicons_clipboard_paste,
+        val pasteKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("PASTE", description = "Paste clipboard",
+                glyph = R.drawable.hugeicons_clipboard_paste,
                 modifier = Modifier.weight(1f), darkChrome = darkChrome,
-                iconCaption = if (canSelect) "SELECT" else "PASTE",
-                tone = if (canSelect) KlyroShortcutTone.SELECT else KlyroShortcutTone.PASTE,
-                active = selectedOutput != null,
-                // Do not disable Paste based on cached clipboard access.
-                // Android may publish the clipboard after an IME/Activity focus
-                // transition; validate actual content only at tap time.
-                enabled = TerminalActionPolicy.canUseSmartKey(canSelect, canSendKeys),
-                longClickDescription = "Paste clipboard",
-                onLongClick = {
-                    selectTerminalOutput(TerminalActionPolicy.shouldSelect(canSelect, true))
-                }
-            ) {
-                selectTerminalOutput(TerminalActionPolicy.shouldSelect(canSelect, false))
+                enabled = canSendKeys && pendingMultilinePaste == null && nativePasteRequest == null) {
+                pasteClipboard()
+            }
+        }
+        val selectKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("SELECT", description = "Select terminal output",
+                glyph = R.drawable.hugeicons_clipboard_list,
+                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSelect) {
+                selectTerminalOutput(expectedSelection = true)
             }
         }
         val leftKey: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("←", description = "Left arrow", arrow = "left", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
+            TerminalExtraKey("←", description = "Left arrow", glyph = R.drawable.hugeicons_arrow_left_02, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
                 longClickDescription = "Go to start of line",
                 onLongClick = { write(session, TerminalNavigationPolicy.horizontalLongPress(false,
                     session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive)) }
             ) { write(session, TerminalNavigationPolicy.arrow('D', controlActive, altActive, shiftActive)) }
         }
         val upKey: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("↑", description = "Up arrow", arrow = "up", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('A', controlActive, altActive, shiftActive)) }
+            TerminalExtraKey("↑", description = "Up arrow", glyph = R.drawable.hugeicons_arrow_up_02, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('A', controlActive, altActive, shiftActive)) }
         }
         val downKey: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("↓", description = "Down arrow", arrow = "down", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('B', controlActive, altActive, shiftActive)) }
+            TerminalExtraKey("↓", description = "Down arrow", glyph = R.drawable.hugeicons_arrow_down_02, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('B', controlActive, altActive, shiftActive)) }
         }
         val rightKey: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("→", description = "Right arrow", arrow = "right", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
+            TerminalExtraKey("→", description = "Right arrow", glyph = R.drawable.hugeicons_arrow_right_02, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
                 longClickDescription = "Go to end of line",
                 onLongClick = { write(session, TerminalNavigationPolicy.horizontalLongPress(true,
                     session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive)) }
@@ -1062,14 +1046,14 @@ fun TerminalPane(
             }
         }
         val findKey: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("FIND", description = "Find in terminal output", modifier = Modifier.weight(1f), darkChrome = darkChrome) {
+            TerminalExtraKey("FIND", description = "Find in terminal output", glyph = R.drawable.hugeicons_search_01, modifier = Modifier.weight(1f), darkChrome = darkChrome) {
                 // Keep the previous query for successive searches in this session.
                 findDockOutput()
             }
         }
         val clearKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("CLEAR", description = "Clear scrollback; preserve current screen and input", glyph = R.drawable.hugeicons_eraser,
-                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = session.emulator != null) {
+                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = session.emulator != null && session.emulator?.isAlternateBufferActive != true) {
                 clearDockOutput()
             }
         }
@@ -1091,13 +1075,10 @@ fun TerminalPane(
             }
         }
         val firstRow: @Composable RowScope.() -> Unit = {
-            escapeKey(); tabKey()
-            if (compactDock) { homeKey(); upKey(); lineEndKey(); pageUpKey(); findKey() }
-            else { ctrlKey(); altKey(); shiftKey(); fnKey(); smartKey() }
+            escapeKey(); tabKey(); ctrlKey(); altKey(); homeKey(); lineEndKey(); pasteKey()
         }
         val secondRow: @Composable RowScope.() -> Unit = {
-            if (compactDock) { ctrlKey(); altKey(); leftKey(); downKey(); rightKey(); pageDownKey(); smartKey() }
-            else { leftKey(); upKey(); downKey(); rightKey(); lineEndKey(); findKey(); clearKey() }
+            shiftKey(); fnKey(); leftKey(); upKey(); downKey(); rightKey(); clearKey()
         }
         KlyroTerminalKeyDock(
             expanded = keyboardDockExpanded,
@@ -1107,28 +1088,33 @@ fun TerminalPane(
             onSelectPage = ::selectDockPage,
             glassEnabled = keyboardDockGlass,
             compact = compactDock,
-            wideRow = singleKeyRow,
-            moreContent = { dismiss ->
-                DropdownMenuItem(text = { Text(if (compactDock) "Expanded key layout" else "Compact key layout") },
-                    onClick = { dismiss(); dockPreferences.setCompactEnabled(!compactDock) })
-                DropdownMenuItem(text = { Text(if (shiftActive) "Release Shift" else "Shift") },
-                    enabled = canSendKeys, onClick = { dismiss(); toggleDockShift() })
-                DropdownMenuItem(text = { Text(if (fnActive) "Release Fn" else "Function keys (Fn)") },
-                    enabled = canSendKeys, onClick = { dismiss(); toggleDockFn() })
-                DropdownMenuItem(text = { Text("Select output") }, enabled = canSelect,
-                    onClick = { dismiss(); selectTerminalOutput(expectedSelection = true) })
-                DropdownMenuItem(text = { Text("Clear scrollback") }, enabled = session.emulator != null,
-                    onClick = { dismiss(); clearDockOutput() })
-                DropdownMenuItem(text = { Text("Find in terminal") },
-                    onClick = { dismiss(); findDockOutput() })
-            }
+            wideRow = singleKeyRow
         ) {
-        HorizontalPager(state = keyboardPager, userScrollEnabled = false, modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top) { page ->
+        HorizontalPager(state = keyboardPager, userScrollEnabled = true, modifier = Modifier.fillMaxWidth(),
+            beyondViewportPageCount = 1, verticalAlignment = Alignment.CenterVertically) { page ->
             if (page == 1) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 116.dp)
+                    .drawBehind {
+                        val x = size.width / 2f
+                        drawLine(ui.muted.copy(alpha = .22f),
+                            androidx.compose.ui.geometry.Offset(x, 6.dp.toPx()),
+                            androidx.compose.ui.geometry.Offset(x, size.height - 6.dp.toPx()),
+                            strokeWidth = 1.dp.toPx())
+                    }.padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Extra keys", color = ui.muted, style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
+                        KlyroTerminalKeyRow(keyCount = 2) { pageUpKey(); pageDownKey() }
+                        KlyroTerminalKeyRow(keyCount = 2) { findKey(); selectKey() }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Pinned commands", color = ui.muted, style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
                 KlyroPinnedCommandBar(
                     store = pinnedStore, workspaceId = pinnedWorkspaceId,
-                    workspaceName = pinnedWorkspaceName, compact = compact,
+                    workspaceName = pinnedWorkspaceName, compact = false, splitDock = true,
                     canExecute = canSendKeys && session.emulator?.isAlternateBufferActive != true &&
                         pendingMultilinePaste == null && nativePasteRequest == null &&
                         tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true,
@@ -1155,13 +1141,15 @@ fun TerminalPane(
                         }
                     }
                 )
+                    }
+                }
             } else if (singleKeyRow) {
                 KlyroTerminalKeyRow(keyCount = 14) {
                     firstRow()
                     secondRow()
                 }
             } else {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Column(Modifier.fillMaxWidth().heightIn(min = 116.dp), verticalArrangement = Arrangement.Center) {
                     KlyroTerminalKeyRow(keyCount = 7) { firstRow() }
                     KlyroTerminalKeyRow(keyCount = 7) { secondRow() }
                 }
@@ -1959,7 +1947,6 @@ internal fun TerminalExtraKey(
     description: String? = null,
     labelSize: androidx.compose.ui.unit.TextUnit = 11.sp,
     glyph: Int? = null,
-    arrow: String? = null,
     modifier: Modifier = Modifier.width(52.dp),
     darkChrome: Boolean = true,
     longClickDescription: String? = null,
@@ -1988,11 +1975,10 @@ internal fun TerminalExtraKey(
             KlyroShortcutTone.NEUTRAL -> "Ready"
         }
     }
-    // Neutral shortcuts by default. SELECT is a subtle accent, PASTE is a
-    // neutral tile with its own outline: neither is a warning state.
+    // Only persistent modifier states receive accent; actions remain neutral.
     val visuals = KlyroShortcutTonePolicy.resolve(colors, tone, keyState)
     val flat = LocalTerminalDockFlat.current
-    val stateInk = if (flat && active && enabled) colors.accent else visuals.ink
+    val stateInk = if (active && enabled) colors.accent else visuals.ink
     val motion = LocalTerminalDockMotion.current
     val stateBackground by androidx.compose.animation.animateColorAsState(
         targetValue = if (flat && !held && !active) Color.Transparent else visuals.background,
@@ -2000,7 +1986,7 @@ internal fun TerminalExtraKey(
         label = "keyTone"
     )
     val keyScale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (held && enabled) .95f else 1f,
+        targetValue = if (held && enabled) .88f else 1f,
         animationSpec = if (motion) androidx.compose.animation.core.spring(dampingRatio = .82f, stiffness = 750f)
             else androidx.compose.animation.core.snap(), label = "keyPress"
     )
@@ -2022,50 +2008,6 @@ internal fun TerminalExtraKey(
                     Text(iconCaption, fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1, color = stateInk)
-                }
-            }
-        } else if (arrow != null) {
-            // Actual directional arrows distinguish cursor navigation from disclosure chevrons.
-            Canvas(modifier = Modifier.width(22.dp).height(22.dp)) {
-                val w = size.width
-                val h = size.height
-                val tip = when (arrow) {
-                    "left" -> androidx.compose.ui.geometry.Offset(w * .32f, h * .50f)
-                    "right" -> androidx.compose.ui.geometry.Offset(w * .68f, h * .50f)
-                    "up" -> androidx.compose.ui.geometry.Offset(w * .50f, h * .32f)
-                    else -> androidx.compose.ui.geometry.Offset(w * .50f, h * .68f)
-                }
-                val ends = when (arrow) {
-                    "left" -> listOf(
-                        androidx.compose.ui.geometry.Offset(w * .63f, h * .20f),
-                        androidx.compose.ui.geometry.Offset(w * .63f, h * .80f)
-                    )
-                    "right" -> listOf(
-                        androidx.compose.ui.geometry.Offset(w * .37f, h * .20f),
-                        androidx.compose.ui.geometry.Offset(w * .37f, h * .80f)
-                    )
-                    "up" -> listOf(
-                        androidx.compose.ui.geometry.Offset(w * .20f, h * .63f),
-                        androidx.compose.ui.geometry.Offset(w * .80f, h * .63f)
-                    )
-                    else -> listOf(
-                        androidx.compose.ui.geometry.Offset(w * .20f, h * .37f),
-                        androidx.compose.ui.geometry.Offset(w * .80f, h * .37f)
-                    )
-                }
-                val tail = when (arrow) {
-                    "left" -> androidx.compose.ui.geometry.Offset(w * .85f, h * .50f)
-                    "right" -> androidx.compose.ui.geometry.Offset(w * .15f, h * .50f)
-                    "up" -> androidx.compose.ui.geometry.Offset(w * .50f, h * .85f)
-                    else -> androidx.compose.ui.geometry.Offset(w * .50f, h * .15f)
-                }
-                drawLine(stateInk, tail, tip, strokeWidth = 1.75.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                ends.forEach { end ->
-                    drawLine(
-                        color = stateInk, start = end, end = tip,
-                        strokeWidth = 1.75.dp.toPx(),
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round
-                    )
                 }
             }
         } else {
@@ -2102,7 +2044,13 @@ internal fun TerminalExtraKey(
                 contentColor = stateInk, border = stateBorder
             ) {
                 Box(Modifier.padding(horizontal = 1.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center) { keyContents() }
+                    contentAlignment = Alignment.Center) {
+                    keyContents()
+                    if (active && enabled) {
+                        Box(Modifier.align(Alignment.BottomCenter).size(width = 10.dp, height = 2.dp)
+                            .background(colors.accent, androidx.compose.foundation.shape.RoundedCornerShape(50)))
+                    }
+                }
             }
         }
     // A brief, visible action hint helps sighted users discover shortcuts.
