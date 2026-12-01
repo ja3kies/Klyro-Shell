@@ -56,10 +56,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -78,6 +80,7 @@ internal fun KlyroWorkspaceSheet(
     tabs: List<Pair<Long, String>>,
     tabWorkspaces: Map<Long, String>,
     activeTabId: Long?,
+    finishedTabIds: Set<Long> = emptySet(),
     onSelectProject: (String) -> Unit,
     onCreateProject: (String) -> Boolean,
     onRenameProject: (String, String) -> Boolean,
@@ -421,7 +424,10 @@ internal fun KlyroWorkspaceSheet(
                                 ) {
                                     onSwitchTab(id)
                                     onDismiss()
-                                },
+                                }.semantics {
+                                    stateDescription = if (id in finishedTabIds)
+                                        "Shell exited" else "Shell running"
+                                }.testTag("workspace-session-$id"),
                             color = c.tile,
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                         ) {
@@ -442,6 +448,10 @@ internal fun KlyroWorkspaceSheet(
                                 if (current) {
                                     Text("Current", color = c.accent,
                                         style = MaterialTheme.typography.labelMedium)
+                                }
+                                if (id in finishedTabIds) {
+                                    Text("Finished", color = c.muted,
+                                        style = MaterialTheme.typography.labelSmall)
                                 }
                                 Box {
                                     IconButton(

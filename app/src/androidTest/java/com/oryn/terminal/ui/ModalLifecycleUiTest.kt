@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -182,6 +183,29 @@ class ModalLifecycleUiTest {
         ui.onNodeWithText("New Bash terminal").performScrollTo().performClick()
 
         assertRemovedAndTapUnderlying { assertFalse(visible.value); assertEquals(1, starts) }
+    }
+
+    @Test fun workspaceSessionListDistinguishesExitedShellsVisuallyAndAccessibly() {
+        host { close ->
+            KlyroWorkspaceSheet(
+                entries = listOf(KlyroWorkspaceCatalog.Entry("general", "General")),
+                selectedId = "general",
+                tabs = listOf(7L to "Build", 8L to "Debug"),
+                tabWorkspaces = mapOf(7L to "general", 8L to "general"),
+                activeTabId = 7L,
+                finishedTabIds = setOf(8L),
+                onSelectProject = {}, onCreateProject = { true },
+                onRenameProject = { _, _ -> true }, onDeleteProject = {},
+                onAssignCurrentTab = {}, onSwitchTab = {}, onNewSession = {},
+                launchingSession = false, runtimeReady = true, onDismiss = close
+            )
+        }
+
+        ui.onNodeWithTag("workspace-session-8").assertTextContains("Finished")
+        assertEquals("Shell exited", ui.onNodeWithTag("workspace-session-8")
+            .fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        assertEquals("Shell running", ui.onNodeWithTag("workspace-session-7")
+            .fetchSemanticsNode().config[SemanticsProperties.StateDescription])
     }
 
     @Test fun emptyWorkspaceDoesNotOfferBashBeforeRuntimeVerification() {

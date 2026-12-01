@@ -189,6 +189,10 @@ Status vocabulary:
     error and “Find a newer Preview” prompt could remain visible after choosing
     another channel. Channel selection now clears channel-specific errors and
     stale-preview state before the next check.
+32. **Workspace session rows hid whether a shell had exited.** Terminal tabs
+    already tracked exited sessions, but the workspace list showed only the
+    session name and current marker. It now shows a Finished label and exposes
+    “Shell exited” or “Shell running” as state for assistive technology.
 
 ## Verification split
 
@@ -203,9 +207,9 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 21 in this follow-up; tracked total is 30/150. Tests,
+- **Distinct UX fixes:** 22 in this follow-up; tracked total is 31/150. Tests,
   cleanup, and validation gaps do not increment the count.
-- **Python contracts:** 673 tests, all passed.
+- **Python contracts:** 674 tests, all passed.
 - **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped (JUnit XML
   report total from this verification run).
 - **Kotlin compile:** `:app:compileDebugKotlin` passed.
@@ -265,6 +269,8 @@ Status vocabulary:
   pending.
 - **Update channel switch:** source-contract test covers stale-error and expired
   Preview state reset; real network/channel behavior remains unverified.
+- **Workspace session state:** Compose regression covers visible and semantic
+  states for live and exited shells; instrumented execution is pending.
 
 ## Open findings / next priorities
 

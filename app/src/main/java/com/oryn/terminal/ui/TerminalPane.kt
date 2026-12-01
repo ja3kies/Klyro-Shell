@@ -1621,6 +1621,7 @@ fun TerminalPane(
             tabs = tabs,
             tabWorkspaces = tabWorkspaces,
             activeTabId = activeTabId,
+            finishedTabIds = finishedTabIds,
             onSelectProject = onSelectWorkspace,
             onCreateProject = onCreateWorkspace,
             onRenameProject = onRenameWorkspace,

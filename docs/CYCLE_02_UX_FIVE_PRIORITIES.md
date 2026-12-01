@@ -60,8 +60,9 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-51 | Appearance / HEX color input | Sanitizing HEX keystrokes now preserves the caret, so consecutive edits in the middle stay at the insertion point | Compose interaction regression inserts two characters mid-value; JVM tests cover cursor mapping (instrumented execution pending) |
 | UX02-52 | Command Palette / Developer Tools | The empty-command message no longer contradicts a matching Developer Tool result | Compose UI test searches a unique tool and asserts its result appears without the empty state (instrumented execution pending) |
 | UX02-53 | Settings / App updates | Changing update channels clears stale errors and the old Preview-expired prompt instead of showing feedback for the previous channel | Update UI state contract covers both resets; physical network/channel flow pending |
+| UX02-54 | Workspaces / Sessions | The session list now distinguishes exited shells from live shells visually and in accessibility state | Compose test verifies the finished label and both state descriptions (instrumented execution pending) |
 
-**Scope warning:** this is a source-level change ledger, not evidence that all 53 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
+**Scope warning:** this is a source-level change ledger, not evidence that all 54 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
 
 ## Release gates
 1. Run all Python, app JVM, terminal-emulator JVM and lint checks on the final cycle commit.
