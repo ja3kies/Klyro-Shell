@@ -201,10 +201,10 @@ Status vocabulary:
     invalid argument produced an error, changing the field or cancelling entry
     did not clear it. Both actions now clear stale feedback; Compose interaction
     tests cover correction and cancellation.
-35. **Fixed-choice tool entry opened the software keyboard.** The JDK selector
-    accepts only predefined versions, yet selecting it focused the text field
-    and opened the IME. Fixed-choice entries now leave focus on their choice
-    controls; a Compose regression checks the choices and unfocused text field.
+35. **Fixed-choice tool entry offered an invalid freeform field and opened the
+    software keyboard.** The JDK selector accepts only predefined versions.
+    Fixed-choice entries now show only the options, avoiding rejected input and
+    the IME; a Compose regression selects an option through confirmation.
 
 ## Verification split
 
@@ -228,9 +228,9 @@ Status vocabulary:
 - **Developer Tool validation:** editing an argument or cancelling entry now
   removes stale validation text; Compose interaction tests cover both paths and
   await device execution.
-- **Fixed-choice Developer Tools:** selecting an enumerated argument no longer
-  focuses the text field or requests the IME; its Compose regression compiles
-  with the suite and awaits device execution.
+- **Fixed-choice Developer Tools:** enumerated arguments now render only their
+  options; the Compose regression checks selection through confirmation. Device
+  execution remains pending.
 - **Python contracts:** 674 tests, all passed on this workspace state.
 - **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped.
 - **Android test compilation:** `:app:compileDebugAndroidTestKotlin` passed;

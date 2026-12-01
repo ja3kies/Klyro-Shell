@@ -106,7 +106,7 @@ class KlyroDevToolsArgumentUiTest {
         ui.onNodeWithText("Error: enter a valid argument before continuing.").assertDoesNotExist()
     }
 
-    @Test fun fixedChoicePickerDoesNotMoveFocusToTheTextField() {
+    @Test fun fixedChoicePickerUsesOptionsWithoutShowingFreeformInput() {
         val choiceEntry = entry.copy(
             id = "jdk-choice",
             label = "Switch JDK",
@@ -131,6 +131,9 @@ class KlyroDevToolsArgumentUiTest {
         ui.onNodeWithText("17").assertExists()
         ui.onNodeWithText("21").assertExists()
         ui.onNodeWithTag("devtool-argument-input").assertDoesNotExist()
+        ui.onNodeWithText("17").performClick()
+        ui.onNodeWithText("Continue").performClick()
+        ui.onNodeWithText("Confirm Switch JDK").assertExists()
     }
 
     @Test fun cancellingConfirmationKeepsTheTypedArgument() {

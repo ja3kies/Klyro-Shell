@@ -63,7 +63,7 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-54 | Workspaces / Sessions | The session list now distinguishes exited shells from live shells visually and in accessibility state | Compose test verifies the finished label and both state descriptions (instrumented execution pending) |
 | UX02-55 | Developer Tools | Selecting an argument-taking tool focuses its input, opens the keyboard, and brings it into view so typing can begin immediately | Compose focus-and-entry interaction test (instrumented execution pending) |
 | UX02-56 | Developer Tools | Correcting or cancelling invalid argument entry clears stale validation feedback | Compose correction and cancel interaction tests (instrumented execution pending) |
-| UX02-57 | Developer Tools | A fixed-choice argument picker keeps focus on its choices instead of opening the software keyboard | Compose fixed-choice focus regression (instrumented execution pending) |
+| UX02-57 | Developer Tools | Fixed-choice arguments expose only valid option chips; selecting an option continues into explicit confirmation without a freeform field | Compose selection-to-confirmation test (instrumented execution pending) |
 
 **Scope warning:** this is a source-level change ledger, not evidence that all 57 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
 

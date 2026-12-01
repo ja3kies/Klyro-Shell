@@ -409,7 +409,10 @@ private fun ArgumentPicker(entry: KlyroDevToolEntry, value: String, onValueChang
         }
         bringIntoViewRequester.bringIntoView()
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(
+        modifier = Modifier.bringIntoViewRequester(bringIntoViewRequester),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
         if (entry.argumentChoices.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 entry.argumentChoices.forEach { choice ->
@@ -420,14 +423,15 @@ private fun ArgumentPicker(entry: KlyroDevToolEntry, value: String, onValueChang
                 }
             }
         }
-        OutlinedTextField(value = value, onValueChange = onValueChange,
-            label = { Text(entry.argumentHint.ifBlank { "argument" }) },
-            supportingText = { Text(if (entry.requiresArgument) "Required" else "Optional") },
-            isError = entry.requiresArgument && value.isBlank(), singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                .bringIntoViewRequester(bringIntoViewRequester)
-                .focusRequester(focusRequester)
-                .testTag("devtool-argument-input"),
-            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner))
+        if (!fixedChoices) {
+            OutlinedTextField(value = value, onValueChange = onValueChange,
+                label = { Text(entry.argumentHint.ifBlank { "argument" }) },
+                supportingText = { Text(if (entry.requiresArgument) "Required" else "Optional") },
+                isError = entry.requiresArgument && value.isBlank(), singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    .focusRequester(focusRequester)
+                    .testTag("devtool-argument-input"),
+                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner))
+        }
     }
 }
