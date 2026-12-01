@@ -97,6 +97,7 @@ internal fun KlyroPinnedCommandBar(
     workspaceName: String,
     compact: Boolean,
     canExecute: Boolean,
+    splitDock: Boolean = false,
     onExecute: (KlyroPinnedCommand) -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -120,9 +121,11 @@ internal fun KlyroPinnedCommandBar(
         editorOpen = true
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val columns = if (compact && maxWidth >= 360.dp && LocalDensity.current.fontScale < 1.3f) 4 else 2
-    Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val columns = if (splitDock && (maxWidth < 104.dp || LocalDensity.current.fontScale >= 1.5f)) 1
+    else if (compact && maxWidth >= 360.dp && LocalDensity.current.fontScale < 1.3f) 4 else 2
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (splitDock) 0.dp else 6.dp,
+        vertical = if (splitDock) 0.dp else 4.dp),
+        verticalArrangement = Arrangement.spacedBy(if (splitDock) 0.dp else 4.dp)) {
         val visibleSlots = (shown.size + if (shown.size < 4) 1 else 0).coerceAtLeast(1)
         repeat((visibleSlots + columns - 1) / columns) { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -146,10 +149,11 @@ internal fun KlyroPinnedCommandBar(
                                                 (if (command.workspaceId == null) ", global" else ", workspace")
                                         }.testTag("pinned-command-" + command.id),
                                     // Executable shortcuts are tonal, not primary CTAs.
-                                    color = androidx.compose.ui.graphics.lerp(colors.key, colors.accent, .11f),
+                                    color = if (splitDock) colors.key.copy(alpha = .46f)
+                                        else androidx.compose.ui.graphics.lerp(colors.key, colors.accent, .11f),
                                     shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                                 ) {
-                                    Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    Column(Modifier.padding(horizontal = if (splitDock) 4.dp else 8.dp, vertical = if (splitDock) 4.dp else 6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center) {
                                         Text(command.label, color = if (canExecute) colors.foreground else colors.muted,
