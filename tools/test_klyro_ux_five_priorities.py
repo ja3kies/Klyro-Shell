@@ -35,7 +35,8 @@ class UXFivePriorities(unittest.TestCase):
         self.assertIn("Maximum 32 characters.", self.sessions)
 
     def test_session_rename_rejects_blank_inputs(self):
-        self.assertIn("value.text.trim().isNotBlank()", self.sessions)
+        self.assertIn("normalizedName.isNotBlank()", self.sessions)
+        self.assertIn("if (normalizedName.isBlank()) return", self.sessions)
 
     def test_direct_new_bash_action_uses_shared_button_semantics(self):
         self.assertIn('KlyroActionRow("New Bash terminal"', self.sessions)

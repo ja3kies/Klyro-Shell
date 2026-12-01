@@ -171,6 +171,11 @@ Status vocabulary:
     the theme. The effect now keys only on navigation and theme. A Compose
     pixel test checks the backdrop color. GitHub issue #13 remains open pending
     Pixel portrait/landscape verification.
+28. **A whitespace-only session rename disabled Save but also blocked Back and
+    outside dismissal; IME Done silently did nothing.** Rename now compares the
+    normalized name consistently, closes unchanged input on Done, and preserves
+    the unsaved-edit guard for actual changes. A Compose IME regression test is
+    added.
 
 ## Verification split
 
@@ -185,7 +190,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 17 in this follow-up; tracked total is 26/150. Tests,
+- **Distinct UX fixes:** 18 in this follow-up; tracked total is 27/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 496 tests, 0 failures, 0 errors, 1 skipped.
@@ -237,6 +242,8 @@ Status vocabulary:
 - **Status-bar surface:** Compose pixel test covers the production inset
   backdrop; the Pixel 9 status/navigation inset and icon contrast checks for
   issue #13 remain pending.
+- **Session rename:** Compose test covers trailing-whitespace no-op followed
+  by IME Done; device IME behavior and Back/outside dismissal remain pending.
 
 ## Open findings / next priorities
 

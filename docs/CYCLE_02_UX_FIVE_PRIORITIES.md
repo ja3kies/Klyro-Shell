@@ -56,8 +56,9 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-47 | Plugins | Removing a plugin clears its expanded-command state, so reinstalling the same pack starts collapsed | End-to-end Compose flow covers review, install, expand, remove and reinstall (compiled; device execution pending) |
 | UX02-48 | Home / Accessibility | Runtime-status card content-size motion snaps when system motion is disabled | Compose clock test checks immediate target size through the production motion modifier (compiled; device execution pending) |
 | UX02-49 | System bars / Home | Home illustration no longer paints over the status-bar surface; system icon style no longer resynchronizes on every animated color frame | Compose pixel test checks the status inset backdrop color (compiled; device execution pending) |
+| UX02-50 | Session rename | A whitespace-only edit is treated as unchanged consistently; IME Done dismisses instead of silently doing nothing, and Back/outside dismissal stays available | Compose interaction regression covers a trailing-space edit followed by IME Done (compiled; device execution pending) |
 
-**Scope warning:** this is a source-level change ledger, not evidence that all 49 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
+**Scope warning:** this is a source-level change ledger, not evidence that all 50 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
 
 ## Release gates
 1. Run all Python, app JVM, terminal-emulator JVM and lint checks on the final cycle commit.

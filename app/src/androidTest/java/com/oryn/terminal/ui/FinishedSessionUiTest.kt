@@ -57,6 +57,25 @@ class FinishedSessionUiTest {
         ui.runOnIdle { assertEquals(name, saved) }
     }
 
+    @Test fun renameDoneClosesWhenTrimmedNameHasNoChange() {
+        var saved: String? = null
+        var dismissed = 0
+        ui.setContent {
+            MaterialTheme {
+                KlyroRenameSessionDialog(name = "Build", onSave = { saved = it },
+                    onDismiss = { dismissed++ })
+            }
+        }
+
+        ui.onNode(hasSetTextAction()).performTextReplacement("Build ")
+        ui.onNode(hasSetTextAction()).performImeAction()
+
+        ui.runOnIdle {
+            assertEquals(null, saved)
+            assertEquals(1, dismissed)
+        }
+    }
+
     @Test fun finishedTabRemovalExplainsTranscriptLossAndRequiresConfirmation() {
         var removals = 0
         ui.setContent {

@@ -175,18 +175,20 @@ internal fun KlyroRenameSessionDialog(
     }
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val canSave = value.text.trim().isNotBlank() && value.text.trim() != name
+    val normalizedName = value.text.trim()
+    val hasNameChanges = normalizedName != name
+    val canSave = normalizedName.isNotBlank() && hasNameChanges
     fun saveRename() {
-        if (!canSave) return
+        if (normalizedName.isBlank()) return
         keyboard?.hide()
-        onSave(value.text.trim())
+        if (hasNameChanges) onSave(normalizedName) else onDismiss()
     }
     val colors = LocalKlyroColors.current
     KlyroModalTheme {
         AlertDialog(
-            onDismissRequest = { if (value.text == name) onDismiss() },
+            onDismissRequest = { if (!hasNameChanges) onDismiss() },
             properties = androidx.compose.ui.window.DialogProperties(
-                dismissOnBackPress = value.text == name, dismissOnClickOutside = value.text == name),
+                dismissOnBackPress = !hasNameChanges, dismissOnClickOutside = !hasNameChanges),
             shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             containerColor = colors.sheet,
             title = { Text("Rename terminal", fontWeight = FontWeight.Bold) },
