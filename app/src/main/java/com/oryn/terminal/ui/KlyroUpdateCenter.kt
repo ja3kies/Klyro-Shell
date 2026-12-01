@@ -125,6 +125,11 @@ internal fun KlyroUpdateCenter(
                 }
             }
         }
+        if (candidate?.channel == UpdateChannel.PREVIEW && candidate.sourceBranch != null &&
+            candidate.sourceBranch != com.oryn.terminal.updates.KlyroUpdatePolicy.branchOrMain(
+                com.oryn.terminal.BuildConfig.UPDATE_BRANCH)) {
+            KlyroInlineNotice("This update switches to the cumulative Preview and may not contain all installed features.")
+        }
         error?.let { KlyroInlineNotice(it, isError = true) }
         installMessage?.let { KlyroInlineNotice(it) }
         if (candidate != null && !stale) {
@@ -177,7 +182,8 @@ private fun UpdateReleaseDetails(
         "sincePrevious" -> "Compared with the preceding published build" +
             (candidate.notesBaseSha?.let { " · " + it.take(7) } ?: "") + ". Not a comparison with your installed version."
         "recentHistory" -> "Recent source history. The previous publication could not be established."
-        else -> "Legacy release notes. The exact change range is not available."
+        else -> if (candidate.channel == UpdateChannel.STABLE) "Notes published with this Stable release."
+            else "Legacy release notes. The exact change range is not available."
     }
     Text(context, color = colors.muted, style = MaterialTheme.typography.bodySmall)
     candidate.changeCount?.let {
