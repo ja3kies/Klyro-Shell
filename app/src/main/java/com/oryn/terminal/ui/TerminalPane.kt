@@ -1689,6 +1689,21 @@ isPluginCommandActive = pluginManager::isActiveCommand,
                     .filter { KlyroDevToolsCatalog.isAvailable(it, listOf(privatePrefix)) }
                     .map { it.id }.toSet()
             },
+            devToolFavoriteIds = remember(context) {
+                val prefs = context.getSharedPreferences("klyro_devtools_favorites", Context.MODE_PRIVATE)
+                prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
+            },
+            onToggleDevToolFavorite = { id ->
+                val prefs = context.getSharedPreferences("klyro_devtools_favorites", Context.MODE_PRIVATE)
+                val current = prefs.getStringSet("favorites", emptySet())?.toMutableSet() ?: mutableSetOf()
+                if (!current.remove(id)) current.add(id)
+                prefs.edit().putStringSet("favorites", current).apply()
+            },
+            onDevToolUnavailableFeedback = { entry ->
+                Toast.makeText(context,
+                    "${entry.label} is not available. Install it in Termux first.",
+                    Toast.LENGTH_SHORT).show()
+            },
             onInsertDevTool = { entry, argument ->
                 val snippet = entry.buildInsertion(argument)
                 val emulator = session.emulator

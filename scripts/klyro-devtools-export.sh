@@ -7,32 +7,30 @@ set -euo pipefail
 SCHEMA="klyro-devtools-v1"
 
 declare -A COMMANDS=(
-  ["dev-maintain"]="Maintenance|Run maintenance tasks on the development environment|true|wrench"
-  ["dev-update"]="Maintenance|Update installed developer tools and packages|true|refresh"
-  ["dev-doctor"]="Maintenance|Check development environment health|false|stethoscope"
-  ["dev-backup"]="Maintenance|Create a backup of the current workspace|true|archive"
-  ["dev-space"]="System|Show disk usage for development directories|false|storage"
-  ["dev-sync"]="Sync|Synchronize local repositories with remotes|true|cloud_upload"
-  ["dev-projects"]="Projects|Display all known development projects|false|folder"
-  ["dev-status"]="Projects|Show git status across active projects|false|git_branch"
-  ["dev-find"]="Search|Search for files across dev directories|false|search"
-  ["pj"]="Projects|Jump to a project directory|false|folder_open"
-  ["dev"]="Aliases|Enter the development shell|false|terminal"
-  ["dev-ai"]="AI|Launch the AI coding assistant|false|cpu"
-  ["oc-project"]="Projects|Switch OpenShift project|false|cloud"
-  ["oc"]="Aliases|OpenShift CLI command|false|cloud"
-  ["klyro"]="Aliases|Launch or manage Klyro terminal|false|terminal"
-  ["noma"]="Aliases|Run the noma utility|false|tool"
-  ["oryn"]="Aliases|Run Oryn command-line tools|false|terminal"
-  ["jdk"]="System|Display or switch JDK version|false|coffee"
-  ["gw"]="Aliases|Gradle wrapper shortcut|false|build"
-  ["gs"]="Aliases|Git status shortcut|false|git_branch"
-  ["gd"]="Aliases|Git diff shortcut|false|git_diff"
-  ["gl"]="Aliases|Git log shortcut|false|git_log"
-  ["dev-help"]="System|Show help for developer commands|false|help"
+  ["dev-maintain"]="Maintenance|Run maintenance tasks on the development environment|true|wrench|"
+  ["dev-update"]="Maintenance|Update installed developer tools and packages|true|refresh|"
+  ["dev-doctor"]="Maintenance|Check development environment health|false|stethoscope|"
+  ["dev-backup"]="Maintenance|Create a backup of the current workspace|true|archive|"
+  ["dev-space"]="System|Show disk usage for development directories|false|storage|"
+  ["dev-sync"]="Sync|Synchronize local repositories with remotes|true|cloud_upload|"
+  ["dev-projects"]="Projects|Display all known development projects|false|folder|"
+  ["dev-status"]="Projects|Show git status across active projects|false|git_branch|"
+  ["dev-find"]="Search|Search for files across dev directories|false|search|pattern"
+  ["pj"]="Projects|Jump to a project directory|false|folder_open|project-name"
+  ["dev"]="Aliases|Enter the development shell|false|terminal|"
+  ["dev-ai"]="AI|Launch the AI coding assistant|false|cpu|"
+  ["oc-project"]="Projects|Switch OpenShift project|false|cloud|project-name"
+  ["oc"]="Aliases|OpenShift CLI command|false|cloud|subcommand"
+  ["klyro"]="Aliases|Launch or manage Klyro terminal|false|terminal|"
+  ["noma"]="Aliases|Run the noma utility|false|tool|"
+  ["oryn"]="Aliases|Run Oryn command-line tools|false|terminal|"
+  ["jdk"]="System|Display or switch JDK version|false|coffee|version"
+  ["gw"]="Aliases|Gradle wrapper shortcut|false|build|task"
+  ["gs"]="Aliases|Git status shortcut|false|git_branch|"
+  ["gd"]="Aliases|Git diff shortcut|false|git_diff|"
+  ["gl"]="Aliases|Git log shortcut|false|git_log|"
+  ["dev-help"]="System|Show help for developer commands|false|help|"
 )
-
-REQUIRES_ARG=("dev-find" "pj" "oc-project" "oc" "jdk" "gw")
 
 is_available() {
   command -v "$1" >/dev/null 2>&1
@@ -53,15 +51,12 @@ for cmd in "${!COMMANDS[@]}"; do
     continue
   fi
 
-  IFS='|' read -r category description state_changing icon <<< "${COMMANDS[$cmd]}"
+  IFS='|' read -r category description state_changing icon arg_hint <<< "${COMMANDS[$cmd]}"
 
   requires_arg=false
-  for ra in "${REQUIRES_ARG[@]}"; do
-    if [[ "$ra" == "$cmd" ]]; then
-      requires_arg=true
-      break
-    fi
-  done
+  if [[ -n "$arg_hint" ]]; then
+    requires_arg=true
+  fi
 
   if [[ "$first" == true ]]; then
     first=false
@@ -77,7 +72,7 @@ for cmd in "${!COMMANDS[@]}"; do
       "description": $(json_escape "$description"),
       "category": $(json_escape "$category"),
       "requiresArgument": $requires_arg,
-      "argumentHint": "",
+      "argumentHint": $(json_escape "$arg_hint"),
       "stateChanging": $state_changing,
       "icon": $(json_escape "$icon")
     }

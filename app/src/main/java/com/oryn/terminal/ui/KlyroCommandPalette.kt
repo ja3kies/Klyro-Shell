@@ -91,7 +91,10 @@ internal fun KlyroCommandPalette(
     devToolEntries: List<KlyroDevToolEntry> = emptyList(),
     devToolAvailableIds: Set<String> = emptySet(),
     onInsertDevTool: (KlyroDevToolEntry, String?) -> Boolean = { _, _ -> false },
-    onConfirmDevTool: (KlyroDevToolEntry) -> Unit = {}
+    onConfirmDevTool: (KlyroDevToolEntry) -> Unit = {},
+    devToolFavoriteIds: Set<String> = emptySet(),
+    onToggleDevToolFavorite: (String) -> Unit = {},
+    onDevToolUnavailableFeedback: (KlyroDevToolEntry) -> Unit = {}
 ) {
     val colors = LocalKlyroColors.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -169,15 +172,6 @@ internal fun KlyroCommandPalette(
         }
     }
 
-    val resultsScroll = rememberLazyListState()
-    LaunchedEffect(query, pinnedOnly, availableOnly) {
-        if (resultsScroll.layoutInfo.totalItemsCount > 0) resultsScroll.scrollToItem(0)
-    }
-    fun clearSearch() {
-        query = ""; info = null; unsafeFeedback = false
-        searchFocus.requestFocus()
-        keyboard?.show()
-    }
     val filteredDevTools = remember(query, devToolEntries) {
         if (showingGuide || devToolEntries.isEmpty()) emptyList()
         else if (query.isBlank()) devToolEntries
@@ -185,6 +179,15 @@ internal fun KlyroCommandPalette(
             KlyroCommandSearch.matches(query, entry.label,
                 "${entry.description} ${entry.category}")
         }
+    }
+    val resultsScroll = rememberLazyListState()
+    LaunchedEffect(query, pinnedOnly, availableOnly, filteredDevTools.size) {
+        if (resultsScroll.layoutInfo.totalItemsCount > 0) resultsScroll.scrollToItem(0)
+    }
+    fun clearSearch() {
+        query = ""; info = null; unsafeFeedback = false
+        searchFocus.requestFocus()
+        keyboard?.show()
     }
     val resultCount = matches.size + pluginMatches.size + filteredDevTools.size
 
@@ -554,8 +557,11 @@ internal fun KlyroCommandPalette(
                 KlyroDevToolsSection(
                     devToolEntries = filteredDevTools,
                     availableIds = devToolAvailableIds,
+                    favoriteIds = devToolFavoriteIds,
+                    onToggleFavorite = onToggleDevToolFavorite,
                     onInsertCommand = onInsertDevTool,
                     onRequestConfirmation = onConfirmDevTool,
+                    onUnavailableFeedback = onDevToolUnavailableFeedback,
                     modifier = Modifier.fillMaxWidth()
                 )
             }

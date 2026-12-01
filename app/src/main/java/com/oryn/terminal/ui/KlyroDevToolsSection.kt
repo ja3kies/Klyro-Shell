@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -40,6 +41,28 @@ import com.oryn.terminal.R
 import com.oryn.terminal.plugins.KlyroDevToolEntry
 import com.oryn.terminal.plugins.KlyroDevToolsCatalog
 
+private fun devToolIconRes(iconName: String): Int = when (iconName) {
+    "wrench" -> R.drawable.hugeicons_wrench_01
+    "refresh" -> R.drawable.hugeicons_reload
+    "stethoscope" -> R.drawable.hugeicons_stethoscope
+    "archive" -> R.drawable.hugeicons_archive
+    "storage" -> R.drawable.hugeicons_database_01
+    "cloud_upload" -> R.drawable.hugeicons_cloud_upload
+    "cloud" -> R.drawable.hugeicons_cloud
+    "folder" -> R.drawable.hugeicons_folder_01
+    "folder_open" -> R.drawable.hugeicons_folder_open
+    "git_branch" -> R.drawable.hugeicons_git_branch
+    "git_diff" -> R.drawable.hugeicons_git_compare
+    "git_log" -> R.drawable.hugeicons_history_01
+    "search" -> R.drawable.hugeicons_search_01
+    "cpu" -> R.drawable.hugeicons_cpu
+    "coffee" -> R.drawable.hugeicons_coffee_01
+    "build" -> R.drawable.hugeicons_hammer_01
+    "tool" -> R.drawable.hugeicons_tool_01
+    "help" -> R.drawable.hugeicons_help_circle
+    else -> R.drawable.hugeicons_terminal
+}
+
 /**
  * Developer tools section within the command palette. Displays categorized,
  * searchable commands imported from external manifests or bundled definitions.
@@ -51,8 +74,11 @@ import com.oryn.terminal.plugins.KlyroDevToolsCatalog
 internal fun KlyroDevToolsSection(
     devToolEntries: List<KlyroDevToolEntry>,
     availableIds: Set<String>,
+    favoriteIds: Set<String>,
+    onToggleFavorite: (String) -> Unit,
     onInsertCommand: (KlyroDevToolEntry, String?) -> Boolean,
     onRequestConfirmation: (KlyroDevToolEntry) -> Unit,
+    onUnavailableFeedback: (KlyroDevToolEntry) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalKlyroColors.current
@@ -64,9 +90,11 @@ internal fun KlyroDevToolsSection(
         devToolEntries.map { it.category }.distinct().sorted()
     }
 
-    val filtered = remember(devToolEntries, categoryFilter) {
-        if (categoryFilter == null) devToolEntries
+    val filtered = remember(devToolEntries, categoryFilter, favoriteIds) {
+        val base = if (categoryFilter == null) devToolEntries
         else devToolEntries.filter { it.category == categoryFilter }
+        val (fav, rest) = base.partition { it.id in favoriteIds }
+        fav + rest
     }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
@@ -131,7 +159,10 @@ internal fun KlyroDevToolsSection(
                                 else if (stateChanging) "Review ${entry.label}"
                                 else "Insert ${entry.label}",
                             onClick = {
-                                if (!isAvailable) return@clickable
+                                if (!isAvailable) {
+                                    onUnavailableFeedback(entry)
+                                    return@clickable
+                                }
                                 if (entry.requiresArgument && selectedArgEntry != entry.id) {
                                     selectedArgEntry = entry.id
                                     argumentInput = ""
@@ -161,7 +192,7 @@ internal fun KlyroDevToolsSection(
                                 horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
                             ) {
                                 Icon(
-                                    painterResource(R.drawable.hugeicons_terminal),
+                                    painterResource(devToolIconRes(entry.icon)),
                                     contentDescription = null,
                                     tint = if (!isAvailable) colors.warningInk else colors.muted,
                                     modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
@@ -180,6 +211,25 @@ internal fun KlyroDevToolsSection(
                                 if (!isAvailable) {
                                     Text("Unavailable", color = colors.muted,
                                         style = MaterialTheme.typography.labelSmall)
+                                }
+                                val isFav = entry.id in favoriteIds
+                                IconToggleButton(
+                                    checked = isFav,
+                                    onCheckedChange = { onToggleFavorite(entry.id) },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = if (isFav)
+                                            "Unfavorite ${entry.label}" else "Favorite ${entry.label}"
+                                    }
+                                ) {
+                                    Icon(
+                                        painterResource(
+                                            if (isFav) R.drawable.ic_klyro_pin_filled
+                                            else R.drawable.ic_klyro_pin
+                                        ),
+                                        contentDescription = null,
+                                        tint = if (isFav) colors.accent else colors.muted,
+                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                                    )
                                 }
                             }
                             if (needsArg) {
