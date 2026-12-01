@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,13 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.oryn.terminal.R
 
 internal val LocalTerminalDockMotion = staticCompositionLocalOf { false }
 
@@ -174,10 +171,8 @@ internal fun KlyroTerminalKeyDock(
                             if (expanded) colors.key.copy(alpha = if (glassEnabled) .85f else 1f)
                             else lerp(colors.key, colors.accent, .20f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_klyro_keyboard_keys),
-                            contentDescription = null,
-                            tint = if (expanded) colors.foreground else colors.accent,
-                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                            KlyroKeyboardMorph(expanded = expanded, motionEnabled = motionEnabled,
+                                tint = if (expanded) colors.foreground else colors.accent)
                         }
                     }
                 }
