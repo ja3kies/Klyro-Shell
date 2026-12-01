@@ -42,7 +42,7 @@ Status vocabulary:
 | 5 | Terminal — extra key rows | ESC/TAB/CTRL/ALT/SHIFT/FN, smart ALL, arrows/END/FIND/CLEAR; compact height uses one scrollable row to preserve PTY height. | Implemented | `TerminalExtraKey`; key-layout contract; device pending |
 | 6 | Terminal — pinned commands | Four executable slots per workspace, insert/run-now distinction, per-slot options, add/edit/delete/reorder. Reached through the persistent Keys/Pinned switch. | Implemented + JVM/source-tested | `KlyroPinnedCommand*`; policy tests; device pending |
 | 7 | Terminal — command palette | Search, Pinned/Installed filters, recent insertions, caution review. Pin is now a compact toggle icon with a filled/outline state instead of a full-width “Pin/Unpin” text button on every row. | Implemented + source-tested | `KlyroCommandPalette`; quick-access JVM tests; device pending |
-| 7b | Command Palette — Developer tools | Concurrent feature work (not part of this structural pass): categorised Termux developer commands with argument entry, availability, favourites, explicit confirm for state-changing commands, and insert-only delivery. | Implemented + JVM-tested | `KlyroDevToolsCatalog`, `KlyroDevToolsBridge`, `KlyroDevToolsSection`; 26+ JVM tests; device pending |
+| 7b | Command Palette — Developer tools | Concurrent feature work (not part of this structural pass): categorised Termux developer commands with argument entry, availability, favourites, explicit confirm for state-changing commands, and insert-only delivery. A cancelled confirmation keeps the typed argument, and a rejected dispatch keeps the picker open for retry. | Implemented + JVM-tested + Compose test | `KlyroDevToolsCatalog`, `KlyroDevToolsBridge`, `KlyroDevToolsSection`; 26+ JVM tests; `KlyroDevToolsArgumentUiTest`; device pending |
 | 8 | Workspaces — list and session management | Edit mode used a rotating/jittering row animation and duplicated rename/close behind a global mode. Removed. Every session row now has a direct 48 dp actions menu (Rename, Close session) with the existing close confirmation. | Implemented + source-tested | `KlyroWorkspaceSheet`; mobile-design contract; device pending |
 | 9 | Sessions — action sheet, rename, choose shell | Opening a tab's overflow focuses that session; destructive close and shell switch keep confirmation. | Implemented | `KlyroSessionSheets`; source tests; device pending |
 | 10 | Terminal — select/paste/search | Selection is read-only and copied explicitly; multiline paste is reviewed; FIND keeps the last query and shows match position. | Implemented | `TerminalActionPolicy`, `TranscriptSearch`; JVM tests; device pending |
@@ -90,10 +90,11 @@ Status vocabulary:
 
 | Layer | Result |
 |---|---|
-| Python source contracts | **673 tests, OK** |
+| Python source contracts | **674 tests, OK** |
 | Kotlin compile (`:app:compileDebugKotlin`) | **BUILD SUCCESSFUL** |
-| JVM unit tests (`:app:testDebugUnitTest`) | **487 tests, 0 failures, 0 errors, 1 skipped** |
-| Android Lint (`:app:lintDebug`) | Pending final run |
+| Android test compile (`:app:compileDebugAndroidTestKotlin`) | **BUILD SUCCESSFUL** |
+| JVM unit tests (`:app:testDebugUnitTest`) | **491 tests, 0 failures, 0 errors, 1 skipped** |
+| Android Lint (`:app:lintDebug`) | **BUILD SUCCESSFUL — 0 errors, 71 warnings** (UseKtx 33, UnusedResources 20, GradleDependency 6, remaining single-instance advisories) |
 | Compose instrumented tests | Added/updated; require an emulator or device |
 | Screenshot / TalkBack / large-font / rotation | **Blocked** — no device attached; APK is ARM64-only and the hosted x86 emulator cannot load its native libraries |
 

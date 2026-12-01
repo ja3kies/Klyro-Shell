@@ -45,7 +45,7 @@ class KlyroDevToolsArgumentUiTest {
             }
         }
 
-        ui.onNodeWithText("Custom command").performClick()
+        ui.onNodeWithTag("devtool-entry-custom-tool").performClick()
         ui.onNodeWithTag("devtool-argument-input").performTextInput("release build")
         ui.onNodeWithText("Continue").performClick()
         ui.onNodeWithTag("devtool-confirm-cancel").performClick()
