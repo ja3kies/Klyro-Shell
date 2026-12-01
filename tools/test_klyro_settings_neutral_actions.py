@@ -9,7 +9,8 @@ class SecondarySettingsHierarchyTest(unittest.TestCase):
         self.assertIn("contentColor = colors.foreground",block)
         self.assertIn("enabled = activeModifiers.isNotEmpty()",block)
     def test_settings_decorative_icons_neutral(self):
-        fragment=S.split('private fun SettingsBentoTile',1)[1]
-        self.assertIn("tint = colors.muted",fragment)
-        self.assertNotIn("tint = colors.accent",fragment)
+        fragment=S.split('private fun SettingsRowLink',1)[1].split('private fun SettingsListDivider',1)[0]
+        self.assertIn("KlyroActionRow(",fragment)
+        self.assertIn("iconWell = false",fragment)
+        self.assertNotIn("colors.accent",fragment)
 if __name__=="__main__": unittest.main()
