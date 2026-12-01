@@ -2,6 +2,13 @@ package com.oryn.terminal.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.launch
+import org.junit.Assert.assertEquals
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -83,5 +90,38 @@ class KlyroTerminalKeyDockTest {
         ui.onNodeWithTag("terminal-key-dock").assertWidthIsEqualTo(350.dp)
         ui.onNodeWithTag("terminal-dock-pins").assertDoesNotExist()
         ui.onNodeWithTag("terminal-dock-more").assertDoesNotExist()
+    }
+
+    @Test fun swipeMovesToSecondaryPageWithoutSendingAKey() {
+        var taps = 0
+        ui.setContent {
+            MaterialTheme {
+                val pager = rememberPagerState(pageCount = { 2 })
+                val scope = rememberCoroutineScope()
+                Box(Modifier.width(350.dp)) {
+                    KlyroTerminalKeyDock(true, pager.currentPage, false, {},
+                        onSelectPage = { page -> scope.launch { pager.scrollToPage(page) } }) {
+                        HorizontalPager(pager, modifier = Modifier.fillMaxWidth().height(116.dp)
+                            .testTag("fixture-pager"), userScrollEnabled = true) { page ->
+                            if (page == 0) {
+                                KlyroTerminalKeyRow(7) {
+                                    repeat(7) { index ->
+                                        TerminalExtraKey("K$index", modifier = Modifier.weight(1f),
+                                            onClick = { taps++ })
+                                    }
+                                }
+                            } else Text("Extra keys and pins fixture")
+                        }
+                    }
+                }
+            }
+        }
+        ui.onNodeWithTag("fixture-pager").performTouchInput { swipeLeft() }
+        ui.onNodeWithText("Extra keys and pins fixture").assertIsDisplayed()
+        ui.onNodeWithTag("terminal-dock-page-1").assertIsSelected()
+        ui.runOnIdle { assertEquals(0, taps) }
+        ui.onNodeWithTag("fixture-pager").performTouchInput { swipeRight() }
+        ui.onNodeWithTag("terminal-dock-page-0").assertIsSelected()
+        ui.runOnIdle { assertEquals(0, taps) }
     }
 }
