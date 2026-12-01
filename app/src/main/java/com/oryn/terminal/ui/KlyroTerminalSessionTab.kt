@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -100,8 +99,12 @@ internal fun KlyroTerminalSessionTab(
             ) {
                 if (showUnreadOutput && !active) {
                     Box(
-                        Modifier.size(7.dp).background(colors.accent, CircleShape)
-                    )
+                        Modifier.background(colors.sheet, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text("NEW", color = colors.foreground, fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
                 }
                 Text(
                     safeTitle,

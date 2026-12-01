@@ -5,12 +5,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
@@ -81,6 +82,14 @@ class KlyroTerminalSessionTabUiTest {
         assertTrue(semantics[SemanticsActions.CustomActions].any { it.label == "Manage session" })
         assertEquals("Select session", semantics[SemanticsActions.OnClick].label)
         assertEquals("Manage session", semantics[SemanticsActions.OnLongClick].label)
+    }
+
+    @Test fun unreadOutputUsesVisibleLabelAndClearsWhenRead() {
+        showTab(active = false, unread = true, onSelect = {}, onManage = {})
+        ui.onNodeWithText("NEW").assertExists()
+
+        showTab(active = false, unread = false, onSelect = {}, onManage = {})
+        ui.onNodeWithText("NEW").assertDoesNotExist()
     }
 
     @Test fun tabKeepsMinimumTouchAreaForSmallTitles() {

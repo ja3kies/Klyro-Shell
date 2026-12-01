@@ -148,6 +148,10 @@ Status vocabulary:
     Existing favorites may share the default name “Custom”; use, edit, and remove
     actions now append the saved HEX value to their accessible names. JVM and
     Compose semantics tests cover duplicate labels without changing stored names.
+23. **Unread session output relied on a color dot alone.** Inactive tabs now
+    show a text “NEW” badge until selected, while preserving the
+    existing TalkBack state description. A Compose regression checks badge
+    presence and removal; Android execution remains pending.
 
 ## Verification split
 
@@ -162,10 +166,10 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 12 in this follow-up; tracked total is 21/150. Tests,
+- **Distinct UX fixes:** 13 in this follow-up; tracked total is 22/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
-- **App JVM tests:** 493 tests, 0 failures, 0 errors, 1 skipped.
+- **App JVM tests:** 496 tests, 0 failures, 0 errors, 1 skipped.
 - **Kotlin compile:** `:app:compileDebugKotlin` passed.
 - **Instrumented test compile:** `:app:compileDebugAndroidTestKotlin` passed;
   tests were not run because `adb devices -l` listed no device or emulator.
@@ -201,6 +205,8 @@ Status vocabulary:
 - **Saved-color accessibility:** JVM verifies distinct accessible names for
   duplicate labels; Compose semantics test checks the actual picker actions.
   The test is compiled but not yet executed on Android.
+- **Unread session badge:** instrumented test checks the visible label while
+  unread and its removal after read; it still needs device execution.
 
 ## Open findings / next priorities
 
