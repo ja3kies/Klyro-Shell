@@ -121,8 +121,8 @@ class KlyroHomeMotionUiTest {
         ui.mainClock.autoAdvance = false
         ui.setContent {
             Box(Modifier.width(100.dp)
-                .height(if (expanded.value) 120.dp else 40.dp)
                 .klyroAnimateContentSize(motionEnabled = false)
+                .height(if (expanded.value) 120.dp else 40.dp)
                 .testTag("content-size"))
         }
         ui.waitForIdle()
@@ -132,6 +132,28 @@ class KlyroHomeMotionUiTest {
         val expandedHeight = ui.onNodeWithTag("content-size").fetchSemanticsNode().boundsInRoot.height
 
         assertTrue(expandedHeight > initial)
+        assertEquals(120f * ui.activity.resources.displayMetrics.density, expandedHeight, 1f)
+    }
+
+    @Test fun contentSizeAnimatesWhenMotionIsEnabled() {
+        val expanded = mutableStateOf(false)
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            Box(Modifier.width(100.dp)
+                .klyroAnimateContentSize(motionEnabled = true)
+                .height(if (expanded.value) 120.dp else 40.dp)
+                .testTag("content-size"))
+        }
+        ui.waitForIdle()
+        val initial = ui.onNodeWithTag("content-size").fetchSemanticsNode().boundsInRoot.height
+        ui.runOnIdle { expanded.value = true }
+        ui.mainClock.advanceTimeBy(16)
+        val intermediate = ui.onNodeWithTag("content-size").fetchSemanticsNode().boundsInRoot.height
+
+        assertTrue(intermediate > initial)
+        assertTrue(intermediate < 120f * ui.activity.resources.displayMetrics.density)
+        ui.mainClock.advanceTimeBy(500)
+        val expandedHeight = ui.onNodeWithTag("content-size").fetchSemanticsNode().boundsInRoot.height
         assertEquals(120f * ui.activity.resources.displayMetrics.density, expandedHeight, 1f)
     }
 

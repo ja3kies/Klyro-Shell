@@ -226,7 +226,8 @@ Status vocabulary:
   and remove/reinstall UI path; it is not executable here without an Android
   test device.
 - **Home status-card motion:** Compose test checks immediate size after expand
-  when motion is disabled; instrumented execution is pending.
+  when motion is disabled and an intermediate frame when motion is enabled;
+  instrumented execution is pending.
 
 ## Open findings / next priorities
 
