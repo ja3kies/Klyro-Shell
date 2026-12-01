@@ -5,7 +5,7 @@ real UI interaction.
 """
 from pathlib import Path
 import unittest
-from klyro_version_contract import assert_supported_klyro_version
+from tools.klyro_version_contract import assert_supported_klyro_version
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app/src/main/java/com/oryn/terminal"
