@@ -8,6 +8,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -46,7 +53,7 @@ internal fun KlyroTerminalKeyDock(
     content: @Composable () -> Unit
 ) {
     val colors = LocalKlyroColors.current
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(19.dp)
     val progress by animateFloatAsState(
         targetValue = if (!glassEnabled) 1f else if (expanded) .90f else .80f,
         animationSpec = if (motionEnabled) tween(180) else snap(),
@@ -64,37 +71,56 @@ internal fun KlyroTerminalKeyDock(
             .testTag("terminal-key-dock"),
         shape = shape,
         color = colors.chrome.copy(alpha = progress),
-        border = BorderStroke(1.dp, colors.foreground.copy(alpha = .12f))
+        border = BorderStroke(0.5.dp, colors.foreground.copy(alpha = if (glassEnabled) .14f else .05f))
     ) {
-        Column(Modifier.fillMaxWidth().padding(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val selection by animateFloatAsState(
+                    targetValue = selectedPage.coerceIn(0, 1).toFloat(),
+                    animationSpec = if (motionEnabled) spring(dampingRatio = .86f, stiffness = 650f) else snap(),
+                    label = "terminalDockSegment"
+                )
+                val trackColor = colors.terminal.copy(alpha = if (glassEnabled) .65f else 1f)
+                val selectedColor = lerp(colors.key, colors.accent, .20f)
                 Row(
-                    Modifier.clip(RoundedCornerShape(16.dp))
-                        .selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    Modifier.widthIn(max = 164.dp).weight(1f, fill = false)
+                        .selectableGroup()
+                        .drawBehind {
+                            // A 32dp visual track inside a 48dp touch region.
+                            val h = 32.dp.toPx().coerceAtMost(size.height)
+                            val y = (size.height - h) / 2f
+                            val inset = 3.dp.toPx()
+                            drawRoundRect(trackColor, Offset(0f, y), Size(size.width, h),
+                                CornerRadius(h / 2))
+                            val w = (size.width / 2f - inset * 2).coerceAtLeast(0f)
+                            drawRoundRect(selectedColor,
+                                Offset(inset + size.width / 2f * selection.coerceIn(0f, 1f), y + inset),
+                                Size(w, (h - inset * 2).coerceAtLeast(0f)),
+                                CornerRadius((h - inset * 2) / 2))
+                        },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     listOf("Keys", "Pins").forEachIndexed { index, label ->
                         val selected = selectedPage == index
-                        Surface(
-                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                .clip(RoundedCornerShape(14.dp))
+                        val ink by animateColorAsState(
+                            targetValue = if (selected) colors.foreground else colors.muted,
+                            animationSpec = if (motionEnabled) tween(150) else snap(),
+                            label = "terminalDockLabel"
+                        )
+                        Box(
+                            modifier = Modifier.weight(1f)
+                                .heightIn(min = KlyroUiMetrics.minTouch)
+                                .clip(RoundedCornerShape(24.dp))
                                 .selectable(selected = selected, role = Role.Tab,
                                     onClick = { onSelectPage(index) })
                                 .testTag("terminal-dock-page-" + index),
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (selected) lerp(colors.key, colors.accent, .20f)
-                                else colors.terminal.copy(alpha = if (glassEnabled) .42f else 1f)
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center) {
-                                Text(label, style = MaterialTheme.typography.labelLarge,
-                                    color = colors.foreground)
-                            }
+                            Text(label, style = MaterialTheme.typography.labelMedium, color = ink)
                         }
                     }
                 }
@@ -107,21 +133,25 @@ internal fun KlyroTerminalKeyDock(
                             stateDescription = if (expanded) "Expanded" else "Collapsed"
                         },
                     shape = RoundedCornerShape(14.dp),
-                    color = if (expanded) colors.key.copy(alpha = if (glassEnabled) .85f else 1f)
-                        else lerp(colors.key, colors.accent, .20f)
+                    color = androidx.compose.ui.graphics.Color.Transparent
                 ) {
                     Box(contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(34.dp).background(
+                            if (expanded) colors.key.copy(alpha = if (glassEnabled) .85f else 1f)
+                            else lerp(colors.key, colors.accent, .20f), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center) {
                         Icon(painterResource(R.drawable.ic_klyro_keyboard_keys),
                             contentDescription = null,
                             tint = if (expanded) colors.foreground else colors.accent,
-                            modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
+                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                        }
                     }
                 }
             }
             // Commit the PTY geometry once, not on every animation frame.
             // Only the chrome tone animates; removing keys frees real viewport space.
             if (expanded) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(1.dp))
                 Column(Modifier.graphicsLayer {
                     alpha = reveal.value
                     translationY = (1f - reveal.value) * 8.dp.toPx()
