@@ -38,10 +38,13 @@ class KlyroThreePassAdversarialAudit(unittest.TestCase):
     def test_pass_two_shortcuts_preserve_selection_without_accidental_paste(self):
         terminal = READ(UI / "TerminalPane.kt")
         actions = terminal.split("val escapeKey:", 1)[1].split("val firstRow:", 1)[0]
-        self.assertIn('"ALL",\n                description = if (canSelect) "Select terminal output; hold to paste clipboard"', actions)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, false)", actions)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, true)", actions)
-        self.assertNotIn('"PASTE", description = "Paste clipboard text"', actions)
+        paste = actions.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        select = actions.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
+        self.assertIn('glyph = R.drawable.hugeicons_clipboard_paste', paste)
+        self.assertIn("pasteClipboard()", paste)
+        self.assertIn('glyph = R.drawable.hugeicons_clipboard_list', select)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", select)
+        self.assertNotIn("pasteClipboard()", select)
         self.assertIn("pasteClipboard()", terminal)
         self.assertNotIn('KlyroMenuItem("Select output"', terminal)
         selection = terminal.split("fun selectTerminalOutput(expectedSelection: Boolean)", 1)[1].split(
