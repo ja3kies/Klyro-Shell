@@ -39,7 +39,7 @@ class ShortcutRegressionContracts(unittest.TestCase):
         self.assertNotIn("pasteClipboard()", select)
 
     def test_clipboard_read_is_not_based_on_stale_cached_state(self):
-        self.assertIn("enabled = canSendKeys && pendingMultilinePaste == null && nativePasteRequest == null", PANE)
+        self.assertIn("enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null && nativePasteRequest == null", PANE)
         self.assertIn("ClipboardTextReader.readPlainText(clipboardManager)", PANE)
 
     def test_more_menu_always_offers_explicit_paste(self):
