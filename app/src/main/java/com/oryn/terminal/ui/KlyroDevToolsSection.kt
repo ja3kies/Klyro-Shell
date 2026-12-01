@@ -56,9 +56,9 @@ internal fun KlyroDevToolsSection(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalKlyroColors.current
-    var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
-    var argumentInput by rememberSaveable { mutableStateOf("") }
-    var selectedArgEntry by rememberSaveable { mutableStateOf<String?>(null) }
+    var categoryFilter by remember { mutableStateOf<String?>(null) }
+    var argumentInput by remember { mutableStateOf("") }
+    var selectedArgEntry by remember { mutableStateOf<String?>(null) }
 
     val categories = remember(devToolEntries) {
         devToolEntries.map { it.category }.distinct().sorted()

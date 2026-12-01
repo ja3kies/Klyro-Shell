@@ -1709,14 +1709,16 @@ isPluginCommandActive = pluginManager::isActiveCommand,
             },
             onConfirmDevTool = { entry ->
                 val snippet = entry.template
-                val emulator = session.emulator
-                val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds &&
-                    emulator != null && !emulator.isAlternateBufferActive &&
-                    pendingMultilinePaste == null && nativePasteRequest == null &&
-                    tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
-                if (promptAvailable) {
-                    TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
-                        emulator.insertPinnedCommandWithResult(it)
+                if (KlyroDevToolsCatalog.isSafeTemplate(snippet)) {
+                    val emulator = session.emulator
+                    val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds &&
+                        emulator != null && !emulator.isAlternateBufferActive &&
+                        pendingMultilinePaste == null && nativePasteRequest == null &&
+                        tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
+                    if (promptAvailable) {
+                        TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
+                            emulator.insertPinnedCommandWithResult(it)
+                        }
                     }
                 }
             },

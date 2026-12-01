@@ -178,7 +178,15 @@ internal fun KlyroCommandPalette(
         searchFocus.requestFocus()
         keyboard?.show()
     }
-    val resultCount = matches.size + pluginMatches.size
+    val filteredDevTools = remember(query, devToolEntries) {
+        if (showingGuide || devToolEntries.isEmpty()) emptyList()
+        else if (query.isBlank()) devToolEntries
+        else devToolEntries.filter { entry ->
+            KlyroCommandSearch.matches(query, entry.label,
+                "${entry.description} ${entry.category}")
+        }
+    }
+    val resultCount = matches.size + pluginMatches.size + filteredDevTools.size
 
     KlyroModalTheme {
         KlyroSheet(onDismissRequest = onDismiss,
@@ -542,23 +550,14 @@ internal fun KlyroCommandPalette(
                     }
                 }
             }
-            if (devToolEntries.isNotEmpty() && !showingGuide) {
-                val filteredDevTools = remember(query, devToolEntries) {
-                    if (query.isBlank()) devToolEntries
-                    else devToolEntries.filter { entry ->
-                        KlyroCommandSearch.matches(query, entry.label,
-                            "${entry.description} ${entry.category}")
-                    }
-                }
-                if (filteredDevTools.isNotEmpty()) {
-                    KlyroDevToolsSection(
-                        devToolEntries = filteredDevTools,
-                        availableIds = devToolAvailableIds,
-                        onInsertCommand = onInsertDevTool,
-                        onRequestConfirmation = onConfirmDevTool,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+            if (filteredDevTools.isNotEmpty()) {
+                KlyroDevToolsSection(
+                    devToolEntries = filteredDevTools,
+                    availableIds = devToolAvailableIds,
+                    onInsertCommand = onInsertDevTool,
+                    onRequestConfirmation = onConfirmDevTool,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
         pendingCautionCommand?.let { command ->
