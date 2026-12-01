@@ -6,11 +6,11 @@ class DeadSessionKeyboardTest(unittest.TestCase):
  def test_character_and_navigation_actions_are_disabled_on_exit(self):
   keys=S.split("val escapeKey:",1)[1].split("val firstRow:",1)[0]
   self.assertIn("val canSendKeys = session.isRunning() && session.emulator != null",S)
-  self.assertEqual(14,keys.count("enabled = canSendKeys"))
+  self.assertEqual(15,keys.count("enabled = canSendKeys"))
  def test_post_mortem_find_and_copy_remain_available(self):
   keys=S.split("val escapeKey:",1)[1].split("val firstRow:",1)[0]
-  for label in ('"ALL"','"FIND"','"CLEAR"'):
+  for label in ('"SELECT"','"FIND"','"CLEAR"'):
    self.assertIn(label, keys)
-  self.assertIn("enabled = TerminalActionPolicy.canUseSmartKey(canSelect, canSendKeys)",keys)
+  self.assertIn("enabled = canSelect",keys)
   self.assertIn("TerminalActionPolicy.hasCopyableOutput",S)
 if __name__=="__main__":unittest.main()
