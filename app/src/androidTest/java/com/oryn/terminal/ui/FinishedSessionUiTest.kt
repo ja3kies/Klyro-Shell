@@ -40,6 +40,23 @@ class FinishedSessionUiTest {
         ui.onNodeWithText("Maximum 8 sessions").assertExists()
     }
 
+    @Test fun sessionRenameAccepts32UnicodeCodePointsAndSavesTheWholeName() {
+        val name = "x".repeat(31) + "😀"
+        var saved: String? = null
+        ui.setContent {
+            MaterialTheme {
+                KlyroRenameSessionDialog(name = "Build", onSave = { saved = it }, onDismiss = {})
+            }
+        }
+
+        ui.onNode(hasSetTextAction()).performTextInput(name)
+        ui.onNode(hasSetTextAction()).assertTextEquals(name)
+        ui.onNode(hasSetTextAction()).performTextInput("y")
+        ui.onNode(hasSetTextAction()).assertTextEquals(name)
+        ui.onNodeWithText("Save").performClick()
+        ui.runOnIdle { assertEquals(name, saved) }
+    }
+
     @Test fun finishedTabRemovalExplainsTranscriptLossAndRequiresConfirmation() {
         var removals = 0
         ui.setContent {

@@ -195,7 +195,7 @@ internal fun KlyroRenameSessionDialog(
                     value = value,
                     onValueChange = {
                         val cleaned = it.text.replace("\n", "").replace("\r", "")
-                        if (cleaned.length <= 32) {
+                        if (cleaned.codePointCount(0, cleaned.length) <= 32) {
                             value = it.copy(
                                 text = cleaned,
                                 selection = TextRange(

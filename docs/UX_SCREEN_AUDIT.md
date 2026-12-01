@@ -106,6 +106,11 @@ Status vocabulary:
     now use Unicode code points, so emoji remain intact and use one slot each.
     The JVM regression test covers clipping at the limit, remaining count, and
     normalized formatting characters.
+14. **Session rename enforced a different Unicode limit from the session
+    model.** Its input guard used `String.length`, rejecting names that the
+    shared catalog accepts. The guard now counts code points; an instrumented
+    regression test checks accepted input, rejects the 33rd point, and verifies
+    that Save forwards the complete name.
 
 ## Verification split
 
@@ -120,7 +125,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 3 in this follow-up; tracked total is 12/150. Tests,
+- **Distinct UX fixes:** 4 in this follow-up; tracked total is 13/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 491 tests, 0 failures, 0 errors, 1 skipped.
@@ -141,6 +146,10 @@ Status vocabulary:
   The instrumented test was compiled but not executed because no device is
   attached. `:app:lintDebug` passed with 0 errors and 54 warnings; native NDK
   configure/build tasks were excluded for the Termux `aarch64` host.
+- **Session rename Unicode follow-up:** added a Compose test for the 32-point
+  limit and Save callback. `:app:compileDebugAndroidTestKotlin` passed with it;
+  it was not run because no Android device is attached. Updated the Python
+  source contract to assert the code-point rule; all 673 Python tests pass.
 
 ## Open findings / next priorities
 
