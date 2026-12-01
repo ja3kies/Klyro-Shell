@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -115,11 +115,11 @@ internal fun KlyroDevToolsSection(
                 color = colors.muted, style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(8.dp))
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                items(filtered, key = { "devtool:" + it.id }) { entry ->
+                filtered.forEach { entry ->
                     val isAvailable = entry.id in availableIds
                     val needsArg = entry.requiresArgument && selectedArgEntry == entry.id
                     val stateChanging = entry.stateChanging
