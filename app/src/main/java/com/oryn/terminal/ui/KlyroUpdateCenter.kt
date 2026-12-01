@@ -46,6 +46,7 @@ internal fun KlyroUpdateCenter(
     val busy = checking || downloading || installing
     val candidate = (result as? UpdateLookup.Available)?.candidate
     val published = candidate ?: (result as? UpdateLookup.AheadOfChannel)?.latest
+        ?: (result as? UpdateLookup.Current)?.latest
     var expanded by remember(published?.version?.code, published?.commitSha) { mutableStateOf(false) }
     var linkError by remember { mutableStateOf(false) }
     fun openRelease(url: String) {
@@ -88,7 +89,7 @@ internal fun KlyroUpdateCenter(
             candidate != null && downloaded -> "Ready to install"
             candidate != null -> "Update available"
             result is UpdateLookup.AheadOfChannel -> "Installed version is newer"
-            result == UpdateLookup.Current -> "Up to date"
+            result is UpdateLookup.Current -> "Up to date"
             result == UpdateLookup.NonePublished -> "No release published"
             error != null -> "Check failed"
             else -> "Check for updates"
@@ -96,7 +97,7 @@ internal fun KlyroUpdateCenter(
         Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(status, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                color = if (!busy && !stale && (candidate != null || result == UpdateLookup.Current))
+                color = if (!busy && !stale && (candidate != null || result is UpdateLookup.Current))
                     colors.readyInk else colors.foreground)
             published?.let {
                 Text(it.version.name, color = colors.foreground, style = MaterialTheme.typography.bodyLarge)
@@ -186,10 +187,14 @@ private fun UpdateReleaseDetails(
         .filter { it.isNotBlank() }.toList()
     if (lines.isEmpty()) Text("No release notes available.", color = colors.muted,
         style = MaterialTheme.typography.bodySmall)
-    (if (expanded) lines else lines.take(5)).forEach { line ->
-        Text(line, color = colors.foreground, style = MaterialTheme.typography.bodyMedium)
+    // Prefer actual product changes; keep all build commits available on demand.
+    val product = lines.filterNot { it.startsWith("test:") || it.startsWith("test(") ||
+        it.startsWith("docs:") || it.startsWith("docs(") || it.startsWith("chore:") ||
+        it.startsWith("chore(") || it.startsWith("ci:") || it.startsWith("ci(") }
+    (if (expanded) lines else product.ifEmpty { lines }.take(5)).forEach { line ->
+        Text("• " + line, color = colors.foreground, style = MaterialTheme.typography.bodyMedium)
     }
-    if (lines.size > 5) TextButton(onClick = onExpand,
+    if (lines.size > 5 || product.isNotEmpty() && product.size != lines.size) TextButton(onClick = onExpand,
         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
         Text(if (expanded) "Show less" else "Show all changes (${lines.size})", color = colors.foreground)
     }
