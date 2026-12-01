@@ -12,11 +12,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.semantics.SemanticsActions
 import com.oryn.terminal.plugins.KlyroDevToolArgumentKind
 import com.oryn.terminal.plugins.KlyroDevToolEntry
 import com.oryn.terminal.plugins.KlyroDevToolExecution
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertEquals
 
 /** A cancelled confirmation must not consume an argument the user typed. */
 class KlyroDevToolsArgumentUiTest {
@@ -57,6 +59,32 @@ class KlyroDevToolsArgumentUiTest {
         // The picker stays open with the argument intact, so the user can
         // review or retry without retyping it.
         ui.onNodeWithTag("devtool-argument-input").assertTextContains("release build")
+    }
+
+    @Test fun argumentToolAnnouncesTheActionThatWillActuallyHappen() {
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroDevToolsSection(
+                        devToolEntries = listOf(entry),
+                        availableIds = setOf(entry.id),
+                        onInsertCommand = { _, _ -> true },
+                        onRunCommand = { _, _ -> true }
+                    )
+                }
+            }
+        }
+
+        val tool = ui.onNodeWithText("Custom command")
+        assertEquals("Enter arguments for Custom command",
+            tool.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+
+        tool.performClick()
+
+        assertEquals("Review Custom command",
+            tool.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        ui.onNodeWithTag("devtool-argument-input").assertExists()
+        ui.onNodeWithText("Confirm Custom command").assertDoesNotExist()
     }
 
     @Test fun favoriteButtonDoesNotDispatchItsContainingTool() {

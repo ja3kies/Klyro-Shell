@@ -257,7 +257,10 @@ internal fun KlyroDevToolsSection(
                     modifier = Modifier.fillMaxWidth().clickable(
                         role = Role.Button,
                         onClickLabel = if (!isAvailable) "Requirements for ${entry.label}"
-                            else if (stateChanging) "Review ${entry.label}" else "${entry.execution.label} ${entry.label}",
+                            else if (entry.hasArgumentPicker && selectedArgEntry != entry.id)
+                                "Enter arguments for ${entry.label}"
+                            else if (stateChanging) "Review ${entry.label}"
+                            else "${entry.execution.label} ${entry.label}",
                         onClick = { onEntryClicked(entry) }
                     ).semantics {
                         stateDescription = buildString {

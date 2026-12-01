@@ -124,6 +124,11 @@ Status vocabulary:
     controls. Compose interaction tests assert exactly one response and that a
     long press still does not dispatch the short key; device execution remains
     pending.
+18. **Developer tools announced the wrong first action for argument commands.**
+    The row said “Review” or “Insert” although its first activation only opens
+    the argument form. Its accessible action label now says “Enter arguments”
+    until that form is open; a Compose semantics test checks the label before
+    and after activation.
 
 ## Verification split
 
@@ -138,7 +143,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 7 in this follow-up; tracked total is 16/150. Tests,
+- **Distinct UX fixes:** 8 in this follow-up; tracked total is 17/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 493 tests, 0 failures, 0 errors, 1 skipped.
