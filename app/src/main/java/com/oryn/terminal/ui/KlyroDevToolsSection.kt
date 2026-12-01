@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,16 +31,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -383,10 +390,19 @@ private fun Chip(label: String, selected: Boolean, modifier: Modifier = Modifier
             selectedContainerColor = colors.accent.copy(alpha = .17f), selectedLabelColor = colors.foreground))
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ArgumentPicker(entry: KlyroDevToolEntry, value: String, onValueChange: (String) -> Unit) {
     val colors = LocalKlyroColors.current
+    val focusRequester = remember(entry.id) { FocusRequester() }
+    val bringIntoViewRequester = remember(entry.id) { BringIntoViewRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(entry.id) {
+        androidx.compose.runtime.withFrameNanos { }
+        focusRequester.requestFocus()
+        keyboard?.show()
+        bringIntoViewRequester.bringIntoView()
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (entry.argumentChoices.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -403,6 +419,8 @@ private fun ArgumentPicker(entry: KlyroDevToolEntry, value: String, onValueChang
             supportingText = { Text(if (entry.requiresArgument) "Required" else "Optional") },
             isError = entry.requiresArgument && value.isBlank(), singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                .bringIntoViewRequester(bringIntoViewRequester)
+                .focusRequester(focusRequester)
                 .testTag("devtool-argument-input"),
             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner))
     }

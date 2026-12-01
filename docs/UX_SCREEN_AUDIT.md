@@ -193,6 +193,10 @@ Status vocabulary:
     already tracked exited sessions, but the workspace list showed only the
     session name and current marker. It now shows a Finished label and exposes
     “Shell exited” or “Shell running” as state for assistive technology.
+33. **Developer Tool argument entry required a second tap before typing.** The
+    first tap revealed the argument field without focusing it. The field now
+    receives focus, opens the keyboard, and scrolls into view when selected;
+    a Compose test checks immediate focus and text entry.
 
 ## Verification split
 
@@ -207,11 +211,17 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 22 in this follow-up; tracked total is 31/150. Tests,
+- **Distinct UX fixes:** 23 in this follow-up; tracked total is 32/150. Tests,
   cleanup, and validation gaps do not increment the count.
-- **Python contracts:** 674 tests, all passed.
-- **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped (JUnit XML
-  report total from this verification run).
+- **Developer Tool argument entry:** selecting an argument-taking tool now
+  focuses the field, requests the keyboard, and brings it into view. The
+  Compose focus-and-entry test compiles; its runtime execution still needs an
+  Android device.
+- **Python contracts:** 674 tests, all passed on this workspace state.
+- **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped.
+- **Android test compilation:** `:app:compileDebugAndroidTestKotlin` passed;
+  tests were not executed because `adb devices -l` found no device/emulator.
+- **Diff validation:** `git diff --check` passed.
 - **Kotlin compile:** `:app:compileDebugKotlin` passed.
 - **Instrumented test compile:** `:app:compileDebugAndroidTestKotlin` passed;
   tests were not run because `adb devices -l` listed no device or emulator.

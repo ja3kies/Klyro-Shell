@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -39,6 +40,25 @@ class KlyroDevToolsArgumentUiTest {
         stateChanging = true,
         execution = KlyroDevToolExecution.CONFIRM_RUN
     )
+
+    @Test fun openingArgumentPickerFocusesInputForImmediateTyping() {
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroDevToolsSection(
+                        devToolEntries = listOf(entry),
+                        availableIds = setOf(entry.id),
+                        onInsertCommand = { _, _ -> true },
+                        onRunCommand = { _, _ -> true }
+                    )
+                }
+            }
+        }
+
+        ui.onNodeWithText("Custom command").performClick()
+        ui.onNodeWithTag("devtool-argument-input").assertIsFocused().performTextInput("release")
+        ui.onNodeWithTag("devtool-argument-input").assertTextContains("release")
+    }
 
     @Test fun cancellingConfirmationKeepsTheTypedArgument() {
         ui.setContent {
