@@ -7,6 +7,7 @@ import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.graphics.Typeface
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.widget.EditText
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
@@ -93,6 +94,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -1994,6 +1996,7 @@ internal fun TerminalExtraKey(
 ) {
     val colors = LocalKlyroColors.current
     val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
     val tooltipOffset = with(LocalDensity.current) { (-60).dp.roundToPx() }
     val interaction = remember { MutableInteractionSource() }
     val held by interaction.collectIsPressedAsState()
@@ -2083,7 +2086,7 @@ internal fun TerminalExtraKey(
     if (onLongClick == null) {
         Button(
             onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 onClick()
             },
             enabled = enabled,
@@ -2126,7 +2129,7 @@ internal fun TerminalExtraKey(
                         onLongClick()
                     },
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         onClick()
                     }
                 )

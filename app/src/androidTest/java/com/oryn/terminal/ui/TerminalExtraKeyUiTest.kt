@@ -1,24 +1,36 @@
 package com.oryn.terminal.ui
+import android.content.Context
+import android.view.HapticFeedbackConstants
+import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.*
 import org.junit.Assert.*
 
 class TerminalExtraKeyUiTest {
- @get:Rule val ui=createComposeRule()
+ @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
 
  private class RecordingHapticFeedback : HapticFeedback {
   val events = mutableListOf<HapticFeedbackType>()
   override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
    events += hapticFeedbackType
+  }
+ }
+ private class RecordingView(context: Context) : View(context) {
+  val hapticEvents = mutableListOf<Int>()
+  override fun performHapticFeedback(feedbackConstant: Int): Boolean {
+   hapticEvents += feedbackConstant
+   return true
   }
  }
 
@@ -28,18 +40,18 @@ class TerminalExtraKeyUiTest {
   ui.onNodeWithContentDescription("Test escape").performClick()
   ui.runOnIdle { assertEquals(1,taps) }
  }
- @Test fun tapDispatchesOneLightHapticAlongsideTheKey() {
+ @Test fun tapUsesKeyboardHapticAndDispatchesKeyOnce() {
   var taps=0
-  val haptics=RecordingHapticFeedback()
+  val view=RecordingView(ui.activity)
   ui.setContent {
-   CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+   CompositionLocalProvider(LocalView provides view) {
     MaterialTheme { TerminalExtraKey(label="Esc",description="Test escape",onClick={taps++}) }
    }
   }
   ui.onNodeWithContentDescription("Test escape").performClick()
   ui.runOnIdle {
    assertEquals(1,taps)
-   assertEquals(listOf(HapticFeedbackType.TextHandleMove),haptics.events)
+   assertEquals(listOf(HapticFeedbackConstants.KEYBOARD_TAP),view.hapticEvents)
   }
  }
  @Test fun longPressDoesNotAlsoSendShortKey() {

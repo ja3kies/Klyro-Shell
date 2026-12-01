@@ -152,6 +152,10 @@ Status vocabulary:
     show a text “NEW” badge until selected, while preserving the
     existing TalkBack state description. A Compose regression checks badge
     presence and removal; Android execution remains pending.
+24. **Terminal shortcut taps used a text-selection haptic.** The shared key
+    control now requests Android's `KEYBOARD_TAP` feedback; long-press stays
+    distinct. A Compose test records the platform constant and confirms one key
+    dispatch. Physical haptic strength remains device-dependent.
 
 ## Verification split
 
@@ -166,7 +170,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 13 in this follow-up; tracked total is 22/150. Tests,
+- **Distinct UX fixes:** 14 in this follow-up; tracked total is 23/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 496 tests, 0 failures, 0 errors, 1 skipped.
@@ -207,6 +211,8 @@ Status vocabulary:
   The test is compiled but not yet executed on Android.
 - **Unread session badge:** instrumented test checks the visible label while
   unread and its removal after read; it still needs device execution.
+- **Terminal shortcut haptics:** instrumented test verifies `KEYBOARD_TAP` and
+  one dispatch; device vibration strength/feel remains unverified.
 
 ## Open findings / next priorities
 

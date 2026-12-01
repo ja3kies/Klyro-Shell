@@ -52,8 +52,9 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-43 | Motion / Accessibility | Home and UI motion now stop when any window, transition, or animator scale is zero; observer watches all three settings | JVM motion-policy regression (setting observer requires device validation) |
 | UX02-44 | Color picker / Accessibility | Use, edit, and remove actions include the saved HEX value so same-named colors remain distinguishable to screen readers | JVM naming rule + Compose semantics test (compiled; device execution pending) |
 | UX02-45 | Terminal sessions | Inactive tabs use a readable “NEW” badge for unread output instead of a color-only dot; badge clears when read | Compose interaction regression (compiled; device execution pending) |
+| UX02-46 | Terminal shortcuts | Tap haptics use Android's keyboard-tap feedback instead of the text-selection-handle effect; long-press feedback remains distinct | Compose test verifies platform feedback constant and single key dispatch (compiled; device execution pending) |
 
-**Scope warning:** this is a source-level change ledger, not evidence that all 45 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
+**Scope warning:** this is a source-level change ledger, not evidence that all 46 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
 
 ## Release gates
 1. Run all Python, app JVM, terminal-emulator JVM and lint checks on the final cycle commit.
