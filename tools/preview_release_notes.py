@@ -22,8 +22,8 @@ def notes_for(head, previous=None):
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
             base = previous
     revision = f"{base}..{head}" if base else head
-    count = int(git("rev-list", "--count", "--no-merges", revision))
-    rows = git("log", "--no-merges", f"--max-count={LIMIT}", "--format=%H%x09%s", revision)
+    count = int(git("rev-list", "--count", revision))
+    rows = git("log", f"--max-count={LIMIT}", "--format=%H%x09%s", revision)
     changes = []
     for row in rows.splitlines():
         sha, _, subject = row.partition("\t")
