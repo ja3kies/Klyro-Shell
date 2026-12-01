@@ -133,7 +133,7 @@ internal fun KlyroSessionSheet(
                 }
                 Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner)) {
                     Column {
-                        KlyroActionRow("Close terminal", R.drawable.hugeicons_cancel_circle,
+                        KlyroActionRow("Close session", R.drawable.hugeicons_cancel_circle,
                             onClick = { closeTargetId = sessionId }, destructive = true)
                     }
                 }
@@ -183,7 +183,9 @@ internal fun KlyroRenameSessionDialog(
     }
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val canSave = value.text.trim().isNotBlank() && value.text.trim() != name
+    val cleanedName = com.oryn.terminal.workspace.KlyroWorkspaceCatalog.cleanName(value.text.trim())
+    val canSave = cleanedName.isNotBlank() &&
+        cleanedName != com.oryn.terminal.workspace.KlyroWorkspaceCatalog.cleanName(name)
     fun saveRename() {
         if (!canSave) return
         keyboard?.hide()
@@ -202,8 +204,10 @@ internal fun KlyroRenameSessionDialog(
                 OutlinedTextField(
                     value = value,
                     onValueChange = {
-                        val cleaned = it.text.replace("\n", "").replace("\r", "")
-                        if (cleaned.length <= 32) {
+                        val cleaned = com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+                            .cleanName(it.text.replace("\n", "").replace("\r", ""))
+                        if (cleaned.codePointCount(0, cleaned.length) <=
+                            com.oryn.terminal.workspace.KlyroWorkspaceCatalog.MAX_NAME_CHARS) {
                             value = it.copy(
                                 text = cleaned,
                                 selection = TextRange(

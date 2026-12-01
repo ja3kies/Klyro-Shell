@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,7 +78,7 @@ internal class KlyroPinnedCommandStore(private val preferences: SharedPreference
         }
         if (next == commands) return true
         val raw = json.toString()
-        preferences.edit().putString("commands", raw).apply()
+        if (!preferences.edit().putString("commands", raw).commit()) return false
         loadedRaw = raw
         commands = next.toList()
         return true
@@ -111,7 +112,7 @@ internal fun KlyroPinnedCommandBar(
     }
     val shown = KlyroPinnedCommandPolicy.visible(store.commands, workspaceId)
     var menuId by remember(workspaceId) { mutableStateOf<String?>(null) }
-    var editorOpen by remember(workspaceId) { mutableStateOf(false) }
+    var editorOpen by rememberSaveable(workspaceId) { mutableStateOf(false) }
     var editing by remember(workspaceId) { mutableStateOf<KlyroPinnedCommand?>(null) }
     var reorder by remember(workspaceId) { mutableStateOf(false) }
     var remove by remember(workspaceId) { mutableStateOf<KlyroPinnedCommand?>(null) }
@@ -197,13 +198,15 @@ internal fun KlyroPinnedCommandBar(
     }
     KlyroModalTheme {
     if (editorOpen) {
-        var label by remember(editing?.id) { mutableStateOf(editing?.label.orEmpty()) }
-        var command by remember(editing?.id) { mutableStateOf(editing?.command.orEmpty()) }
-        var global by remember(editing?.id) { mutableStateOf(editing?.workspaceId == null) }
-        var runImmediately by remember(editing?.id) { mutableStateOf(editing?.runImmediately ?: false) }
+        var label by rememberSaveable(editing?.id) { mutableStateOf(editing?.label.orEmpty()) }
+        var command by rememberSaveable(editing?.id) { mutableStateOf(editing?.command.orEmpty()) }
+        var global by rememberSaveable(editing?.id) { mutableStateOf(editing?.workspaceId == null) }
+        var runImmediately by rememberSaveable(editing?.id) { mutableStateOf(editing?.runImmediately ?: false) }
         var error by remember { mutableStateOf<String?>(null) }
         var inputRejected by remember { mutableStateOf(false) }
-        AlertDialog(onDismissRequest = { editorOpen = false }, containerColor = colors.sheet,
+        val dirty = label != editing?.label.orEmpty() || command != editing?.command.orEmpty() ||
+            global != (editing?.workspaceId == null) || runImmediately != (editing?.runImmediately ?: false)
+        AlertDialog(onDismissRequest = { if (!dirty) editorOpen = false }, containerColor = colors.sheet,
             shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = { Text(if (editing == null) "Pin command" else "Edit command") },
             text = {
@@ -228,7 +231,7 @@ internal fun KlyroPinnedCommandBar(
                             }
                         }
                     }
-                    Text(if (runImmediately) "Runs without further confirmation. Use only at an empty Bash prompt."
+                    Text(if (runImmediately) "Runs without further confirmation. Use only at an empty Bash prompt. Multi-line, tabbed and malformed commands cannot use Run immediately."
                         else "Inserts the command without Enter. Review it before running.",
                         color = if (runImmediately) colors.warningInk else colors.muted,
                         style = MaterialTheme.typography.bodySmall)
@@ -245,12 +248,14 @@ internal fun KlyroPinnedCommandBar(
                             }
                         }
                     }
+                    if (dirty) KlyroInlineNotice("Save or Cancel this edit before closing. Changed fields are kept until you choose.")
                     error?.let { Text(it, color = colors.danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     if (inputRejected && error == null) Text("Edit the command to resolve the size limit.", color = colors.danger)
                 }
             },
             confirmButton = {
-                Button(enabled = !inputRejected && KlyroPinnedCommandPolicy.valid(label, command), onClick = {
+                Button(enabled = !inputRejected && KlyroPinnedCommandPolicy.valid(label, command) &&
+                    (!runImmediately || KlyroPinnedCommandPolicy.canRunImmediately(command)), onClick = {
                     val original = editing
                     val item = KlyroPinnedCommand(original?.id ?: UUID.randomUUID().toString(),
                         label.trim(), command, if (global) null else workspaceId, runImmediately)

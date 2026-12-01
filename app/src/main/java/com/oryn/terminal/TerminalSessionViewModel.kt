@@ -205,13 +205,13 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         sessionStatus = if (selected?.exitStatus != null) "Shell finished; output retained for inspection." else ""
     }
 
-    fun renameTab(id: Long, rawName: String) {
+    fun renameTab(id: Long, rawName: String): Boolean {
         val name = KlyroWorkspaceCatalog.cleanName(rawName)
-        if (name.isBlank()) return
+        if (name.isBlank()) return false
         val index = tabs.indexOfFirst { it.id == id }
-        if (index >= 0 && tabs[index].customTitle != name) {
-            tabs[index] = tabs[index].copy(customTitle = name)
-        }
+        if (index < 0 || tabs[index].customTitle == name) return false
+        tabs[index] = tabs[index].copy(customTitle = name)
+        return true
     }
 
     private fun updateDiagnosticSession() {
@@ -262,7 +262,7 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
     }
 
     private fun exitMessage(exitStatus: Int): String =
-        "Bash exited unexpectedly (code $exitStatus). Output retained here; inspect or copy it before closing this tab."
+        "Bash exited unexpectedly (code $exitStatus). Output retained here; inspect or copy it before closing this tab. No automatic retry was run."
 
     private fun finishTab(id: Long, session: TerminalSession, exitStatus: Int) {
         val index = tabs.indexOfFirst { it.id == id }

@@ -475,7 +475,7 @@ class MainActivity : ComponentActivity() {
                 terminalState.sessions.size
             )) {
             showWelcomeScreen = true
-            statusMessage = "Android restarted Klyro. Previous shell processes ended; open a new session."
+            statusMessage = KlyroSessionRecovery.PROCESS_DEATH_MESSAGE
         }
 
         com.oryn.terminal.diagnostics.FreezeRecorder.start(applicationContext)
@@ -796,7 +796,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("klyro_show_welcome", showWelcomeScreen)
-        outState.putBoolean("klyro_had_sessions", terminalState.hasLiveSessions())
+        outState.putBoolean("klyro_had_sessions", terminalState.hasOpenSessions())
         outState.putString("klyro_pending_storage_request", pendingStorageRequestToken)
         outState.putBoolean("klyro_deferred_storage_picker", deferredStorageFolderPicker)
         outState.putString("klyro_export_path", exportRelativePath)
@@ -1552,7 +1552,7 @@ private fun OrynTerminalApp(
                         shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Last session", color = ui.muted,
+                            Text("Current session", color = ui.muted,
                                 style = MaterialTheme.typography.labelMedium)
                             Row(verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {

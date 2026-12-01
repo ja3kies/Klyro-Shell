@@ -342,7 +342,7 @@ internal fun KlyroWorkspaceSheet(
                                 singleLine = true,
                                 isError = editorError,
                                 supportingText = {
-                                    Text("${KlyroWorkspaceCatalog.MAX_NAME_CHARS - editorText.length} characters remaining")
+                                    Text("${KlyroWorkspaceCatalog.MAX_NAME_CHARS - editorText.codePointCount(0, editorText.length)} characters remaining")
                                 },
                                 modifier = Modifier.fillMaxWidth().bringIntoViewRequester(editorBringIntoView).focusRequester(editorFocus),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -413,7 +413,7 @@ internal fun KlyroWorkspaceSheet(
                                     tint = if (current) c.accent else c.muted,
                                     modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
                                 )
-                                Text(name.ifBlank { "Terminal" },
+                                Text(name.ifBlank { "Session" },
                                     modifier = Modifier.weight(1f), maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, color = c.foreground)
                                 if (current) {
@@ -428,7 +428,7 @@ internal fun KlyroWorkspaceSheet(
                                         Icon(
                                             painterResource(R.drawable.hugeicons_more_vertical),
                                             contentDescription = "Session actions for " +
-                                                name.ifBlank { "Terminal" },
+                                                name.ifBlank { "Session" },
                                             tint = c.muted,
                                             modifier = Modifier.size(KlyroUiMetrics.glyphMedium)
                                         )

@@ -78,4 +78,16 @@ class KlyroPinnedCommandPolicyTest {
         assertFalse(KlyroPinnedCommandPolicy.valid("\uDFFF", "pwd"))
         assertTrue(KlyroPinnedCommandPolicy.valid("😀".repeat(40), "echo 😀"))
     }
+
+    @Test fun runImmediatelyRejectsMultilineTabbedAndUnsafeUnicode() {
+        assertTrue(KlyroPinnedCommandPolicy.canRunImmediately("pwd"))
+        assertFalse(KlyroPinnedCommandPolicy.canRunImmediately("echo one\necho two"))
+        assertFalse(KlyroPinnedCommandPolicy.canRunImmediately("echo one\recho two"))
+        assertFalse(KlyroPinnedCommandPolicy.canRunImmediately("echo a\tb"))
+        assertFalse(KlyroPinnedCommandPolicy.canRunImmediately(" pwd"))
+        assertFalse(KlyroPinnedCommandPolicy.canRunImmediately("pwd "))
+        assertFalse(KlyroPinnedCommandPolicy.canRunImmediately("echo \u202E"))
+        assertNull(KlyroPinnedCommandPolicy.replace(emptyList(), null,
+            pin("a", null).copy(command = "echo a\necho b", runImmediately = true)))
+    }
 }

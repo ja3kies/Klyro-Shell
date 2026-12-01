@@ -17,7 +17,8 @@ internal object KlyroPinnedCommandPolicy {
     fun fits(commands: List<KlyroPinnedCommand>): Boolean {
         val global = commands.count { it.workspaceId == null }
         return commands.size <= MAX_STORED && global <= MAX_VISIBLE &&
-            commands.all { it.id.isNotBlank() && (it.workspaceId == null || it.workspaceId.isNotBlank()) } &&
+            commands.all { it.id.isNotBlank() && (it.workspaceId == null || it.workspaceId.isNotBlank()) &&
+                (!it.runImmediately || canRunImmediately(it.command)) } &&
             commands.map { it.id }.distinct().size == commands.size &&
             commands.filter { it.workspaceId != null }.groupingBy { it.workspaceId }.eachCount()
                 .values.all { it + global <= MAX_VISIBLE }
@@ -26,7 +27,13 @@ internal object KlyroPinnedCommandPolicy {
     fun valid(label: String, command: String): Boolean =
         label.isNotBlank() && Charsets.UTF_8.newEncoder().canEncode(label) && KlyroTextLimit.codePointCount(label) <= 40 && label.none { it.isISOControl() } &&
             command.isNotBlank() && Charsets.UTF_8.newEncoder().canEncode(command) && command.toByteArray(Charsets.UTF_8).size <= 8192 &&
-            command.none { it < ' ' && it !in "\t\r\n" || it in '\u007f'..'\u009f' }
+            command.none { it < ' ' && it !in "\t\r\n" || it in '\u007f'..'\u009f' } &&
+            ClipboardPastePolicy.canPaste(command)
+
+    /** Run-now pins cannot contain lines/tabs or require multiline review. */
+    fun canRunImmediately(command: String): Boolean =
+        ClipboardPastePolicy.canPaste(command) && !ClipboardPastePolicy.requiresConfirmation(command) &&
+            !command.contains('\t') && command.trim() == command && command.isNotBlank()
 
     /** Reject a stale editor rather than overwriting a changed or removed pin. */
     fun replace(
@@ -35,6 +42,7 @@ internal object KlyroPinnedCommandPolicy {
         replacement: KlyroPinnedCommand
     ): List<KlyroPinnedCommand>? {
         if (!valid(replacement.label, replacement.command)) return null
+        if (replacement.runImmediately && !canRunImmediately(replacement.command)) return null
         val next = if (original == null) {
             commands + replacement
         } else {

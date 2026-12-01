@@ -70,7 +70,7 @@ internal fun KlyroTerminalSessionTab(
             .semantics {
                 role = Role.Tab
                 selected = active
-                contentDescription = "$safeTitle, project $workspaceName"
+                contentDescription = "$safeTitle, workspace $workspaceName"
                 stateDescription = buildString {
                     append(if (active) "Selected terminal" else "Open terminal")
                     append(", ")

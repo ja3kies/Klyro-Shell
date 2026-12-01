@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.oryn.terminal.termux.KlyroWelcomeGuide
+import com.oryn.terminal.KlyroFirstCommandPolicy
 import com.oryn.terminal.core.KlyroTextLimit
 import com.oryn.terminal.plugins.KlyroPluginManager
 import com.oryn.terminal.plugins.KlyroPluginCommand
@@ -264,10 +265,22 @@ internal fun KlyroCommandPalette(
                         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                     )
                     Text(
-                        "Insert only; press Enter to run. Recent items are not Bash history.",
+                        "Built-ins insert without Enter; press Enter to run. Developer Tools can run after explicit confirmation. Recent items are not Bash history.",
                         color = colors.muted,
                         style = MaterialTheme.typography.bodySmall
                     )
+                    TextButton(
+                        onClick = {
+                            keyboard?.hide()
+                            if (KlyroFirstCommandPolicy.safeToInsert(KlyroFirstCommandPolicy.SAFE_STARTER)) {
+                                insertCurated(KlyroFirstCommandPolicy.SAFE_STARTER, KlyroFirstCommandPolicy.SAFE_STARTER)
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                    ) {
+                        Text(KlyroFirstCommandPolicy.SAFE_STARTER_LABEL)
+                    }
+                    KlyroInlineNotice(KlyroFirstCommandPolicy.SAFE_STARTER_HINT)
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val singleColumn = maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.5f
                     FlowRow(

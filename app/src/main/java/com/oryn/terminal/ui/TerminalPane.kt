@@ -1060,8 +1060,11 @@ fun TerminalPane(
                             Toast.makeText(context, "Return to the current Bash prompt first.", Toast.LENGTH_SHORT).show()
                             return@execute
                         }
-                        val accepted = if (item.runImmediately) emulator.submitPasteWithResult(item.command)
-                            else emulator.insertPinnedCommandWithResult(item.command)
+                        val accepted = if (item.runImmediately)
+                            TerminalActionPolicy.runCommandIfCurrent(expected, currentSessionId(),
+                                currentSessionId() == expected && session.isRunning(),
+                                item.command) { emulator.submitPasteWithResult(it) }
+                        else emulator.insertPinnedCommandWithResult(item.command)
                         if (!accepted) {
                             Toast.makeText(context, if (item.runImmediately) "Command could not be queued. Try again."
                                 else "Not inserted. Multiline or tabbed commands need bracketed paste; check your Bash prompt.",

@@ -24,6 +24,11 @@ public final class KlyroWelcomeGuide {
             " - X11:  pkg install x11-repo\n" +
             " - Mirrors: termux-change-repo (if installed)\n" +
             "\n" +
+            "Your first command (nothing runs automatically):\n" +
+            " - Try:   pwd\n" +
+            " - Press Enter after inserting pwd; it only prints your current directory.\n" +
+            " - Other commands are inserted or run only when you explicitly choose.\n" +
+            "\n" +
             "Common shell commands:\n" +
             " - Location: pwd\n" +
             " - Files:    ls -la\n" +
@@ -36,7 +41,8 @@ public final class KlyroWelcomeGuide {
             " - Status: termux-info (Klyro private environment)\n" +
             " - Selected folders are not mounted as Unix paths.\n" +
             "\n" +
-            "Open Command Palette to discover commands or read this guide.\n";
+            "Open Command Palette to discover commands or read this guide.\n" +
+            "First command shortcut in Command Palette inserts pwd without Enter.\n";
 
     private KlyroWelcomeGuide() {}
 
