@@ -130,6 +130,8 @@ internal fun KlyroUpdateCenter(
                 com.oryn.terminal.BuildConfig.UPDATE_BRANCH)) {
             KlyroInlineNotice("This update switches to the cumulative Preview and may not contain all installed features.")
         }
+        if (candidate?.partialCheck == true) KlyroInlineNotice(
+            "A signed build is available, but one Preview source could not be checked. Refresh to confirm the newest version.")
         error?.let { KlyroInlineNotice(it, isError = true) }
         installMessage?.let { KlyroInlineNotice(it) }
         if (candidate != null && !stale) {
