@@ -83,12 +83,12 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('stalePreview = true', REPO)
         self.assertIn('Retry / refresh', CENTER)
         self.assertIn('candidate != null && !stale', CENTER)
-        self.assertIn('if (updateBusy || updateStalePreview)', SETTINGS)
+        self.assertIn('if (isUpdateBusy() || updateStalePreview)', SETTINGS)
 
     def test_channel_switch_is_disabled_while_checking_or_downloading(self):
         self.assertIn('enabled = !busy', CENTER)
         self.assertIn('val busy = checking || downloading || installing', CENTER)
-        self.assertIn('updateChannel != channel && !updateBusy', SETTINGS)
+        self.assertIn('updateChannel != channel && !isUpdateBusy()', SETTINGS)
 
     def test_invalid_and_replaced_apks_are_removed_from_cache(self):
         self.assertIn('if (sha256(source) != normalized) {\n                source.delete()', REPO)
