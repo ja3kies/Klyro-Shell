@@ -213,15 +213,18 @@ internal fun KlyroSettingsSheet(
             showHugeiconsLicense -> showHugeiconsLicense = false
             showIllustrationLicense -> showIllustrationLicense = false
             cannotOpenPermissions -> cannotOpenPermissions = false
-            section == "freeze" -> section = "diagnostics"
-            section != "home" -> section = "home"
+            section != "home" -> section =
+                KlyroSettingsBackPolicy.sectionForBack(section) ?: "home"
             else -> onDismiss()
         }
     }
-    // System Back is an external dismissal; the labelled Settings button navigates internally.
+    // System Back follows the same one-level-up path as the visible Back
+    // control; only the Settings root dismisses the sheet. Keeping the two
+    // routes different stranded users who expected Back to return to the
+    // section list.
     val canDismissSheet = !showColorPicker && !showFontLicense &&
         !showHugeiconsLicense && !showIllustrationLicense && !brandUpdating
-    BackHandler(enabled = canDismissSheet) { onDismiss() }
+    BackHandler(enabled = canDismissSheet) { navigateBack() }
     val version = com.oryn.terminal.BuildConfig.VERSION_NAME
     val installedUpdateVersion = remember {
         com.oryn.terminal.updates.KlyroVersion(

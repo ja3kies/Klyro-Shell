@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,9 +40,13 @@ internal fun KlyroKeyboardModeSwitch(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-val colors = LocalKlyroColors.current
+    val colors = LocalKlyroColors.current
     val actionLabel = if (pinnedVisible) "Show terminal keys" else "Show pinned commands"
-    val visibleLabel = if (pinnedVisible) "Keys" else "Pinned"
+    // The control is a two-state tab: its label must name the page that is
+    // currently shown, matching `selected`. Naming the destination page here
+    // made TalkBack announce "Keys, selected" while Pinned was visible.
+    val visibleLabel = if (pinnedVisible) "Pinned" else "Keys"
+    val pageDescription = if (pinnedVisible) "Pinned commands" else "Terminal keys"
     Surface(
         modifier = modifier
             .heightIn(min = KlyroUiMetrics.minTouch)
@@ -53,9 +57,8 @@ val colors = LocalKlyroColors.current
                 onClick = onToggle
             )
             .semantics {
-                contentDescription = actionLabel
-                stateDescription = if (pinnedVisible) "Pinned commands shown"
-                else "Terminal keys shown"
+                contentDescription = "Keyboard page: $pageDescription"
+                selected = pinnedVisible
             },
         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
         color = if (pinnedVisible) lerp(colors.key, colors.accent, .16f) else colors.key,
@@ -68,8 +71,8 @@ val colors = LocalKlyroColors.current
         ) {
             Icon(
                 painter = painterResource(
-                    if (pinnedVisible) R.drawable.ic_klyro_keyboard_keys
-                    else R.drawable.ic_klyro_pin
+                    if (pinnedVisible) R.drawable.ic_klyro_pin
+                    else R.drawable.ic_klyro_keyboard_keys
                 ),
                 contentDescription = null,
                 modifier = Modifier.size(KlyroUiMetrics.glyphSmall)

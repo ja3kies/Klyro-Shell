@@ -36,16 +36,17 @@ Status vocabulary:
 | # | Screen / journey | Structural finding and decision | State | Evidence |
 |---|---|---|---|---|
 | 1 | Home — launch, install, verify, repair | Settings/Plugins were the last items in the scrollable column and could be below the fold before Bash exists. They are now a persistent bottom utility bar outside the scroll. CTA and runtime status keep the scroll for context. | Implemented + source-tested | `KlyroHomeUtilityBar`; home semantics/settings contracts; device pending |
-| 2 | Home — recent session / last workspace | One recent session resumes directly; workspace shortcut only appears with more than one workspace. | Tested | `KlyroHomeRecentSession`, JVM tests; device pending |
+| 2 | Home — recent session / workspace | One recent session resumes directly. A **Workspaces** row is always visible and shows the current workspace, so the sheet (and “New workspace”) is reachable before a second workspace exists. | Implemented + source-tested | `KlyroHomeRecentSession`, `MainActivity` home route; JVM/source contracts; device pending |
 | 3 | Home — runtime status card | Recheck, technical details, warnings, repair entry stay in the card; repair is gated while live sessions exist. | Implemented + source-tested | MainActivity + `KlyroRuntimeRepairPolicy`; device pending |
-| 4 | Terminal — tab strip and chrome | The old pinned-command route was an overflow item plus a 12 dp non-interactive dot row. A labelled **Pinned/Keys** switch now lives in the always-visible tab strip; the dot row is removed, so the terminal viewport is not reduced. | Implemented + Compose test | `KlyroKeyboardModeSwitch`, `KlyroKeyboardModeSwitchUiTest`; device pending |
+| 4 | Terminal — tab strip and chrome | The old pinned-command route was an overflow item plus a 12 dp non-interactive dot row. A labelled **Pinned/Keys** switch now lives in the always-visible tab strip; the dot row is removed, so the terminal viewport is not reduced. The label and icon name the page currently shown, matching `selected`. | Implemented + Compose test | `KlyroKeyboardModeSwitch`, `KlyroKeyboardModeSwitchUiTest`; device pending |
 | 5 | Terminal — extra key rows | ESC/TAB/CTRL/ALT/SHIFT/FN, smart ALL, arrows/END/FIND/CLEAR; compact height uses one scrollable row to preserve PTY height. | Implemented | `TerminalExtraKey`; key-layout contract; device pending |
 | 6 | Terminal — pinned commands | Four executable slots per workspace, insert/run-now distinction, per-slot options, add/edit/delete/reorder. Reached through the persistent Keys/Pinned switch. | Implemented + JVM/source-tested | `KlyroPinnedCommand*`; policy tests; device pending |
 | 7 | Terminal — command palette | Search, Pinned/Installed filters, recent insertions, caution review. Pin is now a compact toggle icon with a filled/outline state instead of a full-width “Pin/Unpin” text button on every row. | Implemented + source-tested | `KlyroCommandPalette`; quick-access JVM tests; device pending |
+| 7b | Command Palette — Developer tools | Concurrent feature work (not part of this structural pass): categorised Termux developer commands with argument entry, availability, favourites, explicit confirm for state-changing commands, and insert-only delivery. | Implemented + JVM-tested | `KlyroDevToolsCatalog`, `KlyroDevToolsBridge`, `KlyroDevToolsSection`; 26+ JVM tests; device pending |
 | 8 | Workspaces — list and session management | Edit mode used a rotating/jittering row animation and duplicated rename/close behind a global mode. Removed. Every session row now has a direct 48 dp actions menu (Rename, Close session) with the existing close confirmation. | Implemented + source-tested | `KlyroWorkspaceSheet`; mobile-design contract; device pending |
 | 9 | Sessions — action sheet, rename, choose shell | Opening a tab's overflow focuses that session; destructive close and shell switch keep confirmation. | Implemented | `KlyroSessionSheets`; source tests; device pending |
 | 10 | Terminal — select/paste/search | Selection is read-only and copied explicitly; multiline paste is reviewed; FIND keeps the last query and shows match position. | Implemented | `TerminalActionPolicy`, `TranscriptSearch`; JVM tests; device pending |
-| 11 | Settings — Home / Appearance / Keyboard / Storage / Privacy / Diagnostics / About | Bottom sheet with section navigation, inline theme previews, font controls, storage grants, diagnostics, licenses. Shared modal geometry and 48 dp actions. | Implemented + source-tested | `KlyroSettingsSheet`; settings contracts; device pending |
+| 11 | Settings — Home / Appearance / Keyboard / Storage / Privacy / Diagnostics / About | Bottom sheet with section navigation, inline theme previews, font controls, storage grants, diagnostics, licenses. Shared modal geometry and 48 dp actions. System Back and the visible Back control both walk one level up (`freeze` → Diagnostics, section → Settings home) before closing. | Implemented + JVM/source-tested | `KlyroSettingsSheet`, `KlyroSettingsBackPolicyTest`; device pending |
 | 12 | Plugins — Explore / Installed / detail / install | Two intents are separated by tabs, install requires explicit confirmation, and plugin state is restored on return. | Implemented + source-tested | `KlyroPluginsPage`; plugin UX contracts; device pending |
 | 13 | Colour picker | Staged preset/HEX/alpha edits, saved favourites applied without entering edit, separate Apply/Cancel. | Implemented + JVM/Compose tests | `KlyroColorPickerDialog`; saved-accent tests; device pending |
 | 14 | Freeze reports / diagnostics | Report list, deliberate-stall confirmation, “Hide details” toggle, copy/export paths. | Implemented + source-tested | `FreezeReportsPane`; freeze UI tests; device pending |
@@ -69,15 +70,30 @@ Status vocabulary:
 4. **Command Palette pinning is compact and stateful.** Replaced per-row
    “Pin/Unpin” text buttons with a 48 dp icon toggle using filled/outline pin
    glyphs, reducing row density while keeping an explicit accessible name.
+5. **Keyboard page switch matches its selected state.** The switch label and
+   icon now name the page that is currently visible, and `selected` agrees with
+   it. Previously the label named the *destination* page while `selected`
+   described the current page, so TalkBack could announce “Keys, selected”
+   while Pinned commands were on screen.
+6. **Workspaces is reachable from Home before a second workspace exists.** The
+   old “Last workspace” row was hidden while `workspaces.size == 1`, which also
+   hid the only Home route to the sheet's “New workspace” action. The row is now
+   always present, labelled Workspaces, and shows the current workspace name.
+7. **Settings Back is consistent.** System Back used to dismiss the whole sheet
+   while the visible Back arrow moved one level up. Both now use
+   `KlyroSettingsBackPolicy`, with a JVM test for every section.
+8. **Cancelling a developer-tool confirmation keeps the typed argument.** The
+   picker is cleared only after `dispatch()` actually queues the command, so a
+   Cancel no longer forces the user to retype paths or task names.
 
 ## Verification split
 
 | Layer | Result |
 |---|---|
-| Python source contracts | See iteration report |
-| Kotlin compile (`:app:compileDebugKotlin`) | See iteration report |
-| JVM unit tests (`:app:testDebugUnitTest`) | See iteration report |
-| Android Lint (`:app:lintDebug`) | See iteration report |
+| Python source contracts | **673 tests, OK** |
+| Kotlin compile (`:app:compileDebugKotlin`) | **BUILD SUCCESSFUL** |
+| JVM unit tests (`:app:testDebugUnitTest`) | **487 tests, 0 failures, 0 errors, 1 skipped** |
+| Android Lint (`:app:lintDebug`) | Pending final run |
 | Compose instrumented tests | Added/updated; require an emulator or device |
 | Screenshot / TalkBack / large-font / rotation | **Blocked** — no device attached; APK is ARM64-only and the hosted x86 emulator cannot load its native libraries |
 
@@ -93,3 +109,9 @@ Status vocabulary:
    TalkBack focus traversal.
 5. Re-check workspace session menus at 200% font and after closing the last
    session in a workspace.
+6. `KlyroChooseShellSheet` currently offers exactly one shell (bash) and is
+   reached only through the per-session “New terminal” row, while the tab-strip
+   “+” starts Bash in one tap. This is a one-option chooser adding a step to a
+   secondary path. Resolve by either giving it a real second choice or folding
+   the action into the primary new-terminal route; do not delete it without
+   updating `docs/CYCLE_02_UX_FIVE_PRIORITIES.md` (UX02-07) and its contracts.

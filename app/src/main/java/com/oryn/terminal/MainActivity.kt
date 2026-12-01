@@ -1574,26 +1574,29 @@ private fun OrynTerminalApp(
                         }
                     }
                 }
-                if (workspaces.size > 1) {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-                            .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
-                            .clickable(role = Role.Button, onClickLabel = "Open last workspace") {
-                                showHomeWorkspaces = true
-                            }.padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(painterResource(R.drawable.hugeicons_folder_01), null, tint = ui.muted,
-                            modifier = Modifier.size(22.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Last workspace", color = ui.muted, style = MaterialTheme.typography.labelSmall)
-                            Text(homeWorkspaceName, color = ui.foreground, style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = ui.muted,
-                            modifier = Modifier.size(20.dp))
+                // Workspaces is a top-level destination, so it must stay
+                // reachable from Home even before a second workspace exists.
+                // Hiding this row until `size > 1` made the only Home route to
+                // "New workspace" appear only after the user had already
+                // created one from the terminal.
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+                        .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
+                        .clickable(role = Role.Button, onClickLabel = "Open workspaces") {
+                            showHomeWorkspaces = true
+                        }.padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(painterResource(R.drawable.hugeicons_folder_01), null, tint = ui.muted,
+                        modifier = Modifier.size(22.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Workspaces", color = ui.muted, style = MaterialTheme.typography.labelSmall)
+                        Text(homeWorkspaceName, color = ui.foreground, style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = ui.muted,
+                        modifier = Modifier.size(20.dp))
                 }
 
                 Surface(
@@ -1949,7 +1952,8 @@ private fun KlyroHomeUtilityBar(
     val pluginsPressed by pluginsSource.collectIsPressedAsState()
     val settingsPressed by settingsSource.collectIsPressedAsState()
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth()
+            .klyroStaggeredEntrance(2, "home-utility-bar"),
         color = ui.tile,
         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
     ) {

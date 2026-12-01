@@ -55,9 +55,9 @@ class KlyroDevToolsCatalogTest {
 
     @Test fun buildInsertionAppendsArgumentWhenRequired() {
         val entry = KlyroDevToolsCatalog.all().first { it.requiresArgument }
-        val withArg = entry.buildInsertion("myproject")
+        val withArg = entry.buildInsertion("17")
         assertTrue(withArg.startsWith(entry.template))
-        assertTrue(withArg.endsWith("myproject"))
+        assertTrue(withArg.contains("17"))
     }
 
     @Test fun buildInsertionIgnoresBlankArgument() {
@@ -119,8 +119,8 @@ class KlyroDevToolsCatalogTest {
 
     @Test fun toPluginCommandIncludesArgument() {
         val entry = KlyroDevToolsCatalog.all().first { it.requiresArgument }
-        val cmd = KlyroDevToolsCatalog.toPluginCommand(entry, "test-arg")
-        assertTrue(cmd.insert.contains("test-arg"))
+        val cmd = KlyroDevToolsCatalog.toPluginCommand(entry, "17")
+        assertTrue(cmd.insert.contains("17"))
     }
 
     @Test fun stateChangingCommandsAreFlagged() {

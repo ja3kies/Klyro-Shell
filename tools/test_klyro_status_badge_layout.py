@@ -21,13 +21,18 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         self.assertIn('ButtonDefaults.outlinedButtonColors(', action)
         self.assertIn('RoundedCornerShape(KlyroUiMetrics.controlCorner)', action)
 
-    def test_bento_adapts_to_width_and_font_scale(self):
-        home = MAIN.split('BoxWithConstraints(modifier = Modifier.fillMaxWidth())', 1)[1]
-        self.assertIn('maxWidth < 340.dp', home)
-        self.assertIn('LocalDensity.current.fontScale >= 1.3f', home)
-        self.assertIn('if (compactTiles)', home)
-        self.assertIn('Column(verticalArrangement = Arrangement.spacedBy(10.dp))', home)
-        self.assertIn('Row(horizontalArrangement = Arrangement.spacedBy(12.dp))', home)
+    def test_utility_bar_is_persistent_and_compact(self):
+        # Plugins/Settings are app chrome, not the last row of Home's scroll.
+        bar_call = MAIN.index('KlyroHomeUtilityBar(')
+        scroll_end = MAIN.index('verticalScroll(homeScrollState)')
+        self.assertLess(scroll_end, bar_call)
+        bar = MAIN.split('private fun KlyroHomeUtilityBar(', 1)[1]
+        self.assertIn('title = "Plugins"', bar)
+        self.assertIn('title = "Settings"', bar)
+        self.assertIn('Modifier.weight(1f)', bar)
+        self.assertIn('heightIn(min = KlyroUiMetrics.minTouch)', bar)
+        self.assertIn('contentDescription = "Plugins"', bar)
+        self.assertIn('contentDescription = "Settings"', bar)
 
 if __name__ == "__main__":
     unittest.main()

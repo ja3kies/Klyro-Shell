@@ -30,16 +30,18 @@ class KlyroKeyboardModeSwitchUiTest {
         }
     }
 
-    @Test fun switchNamesTheNextPageAndExposesSelection() {
+    @Test fun switchNamesTheCurrentPageAndExposesSelection() {
         render()
         ui.onNodeWithTag("terminal-keyboard-mode-switch").assertIsNotSelected()
+        ui.onNodeWithText("Keys").assertExists()
+        ui.onNodeWithContentDescription("Keyboard page: Terminal keys")
+            .assertIsNotSelected()
+            .performClick()
         ui.onNodeWithText("Pinned").assertExists()
-        ui.onNodeWithContentDescription("Show pinned commands").assertIsNotSelected()
+        ui.onNodeWithContentDescription("Keyboard page: Pinned commands")
+            .assertIsSelected()
             .performClick()
         ui.onNodeWithText("Keys").assertExists()
-        ui.onNodeWithContentDescription("Show terminal keys").assertIsSelected()
-            .performClick()
-        ui.onNodeWithText("Pinned").assertExists()
     }
 
     @Test fun switchMeetsTheMinimumTouchTargetWithoutTinyDots() {

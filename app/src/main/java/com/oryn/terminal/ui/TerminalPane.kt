@@ -121,6 +121,10 @@ import com.oryn.terminal.core.OrynPaths
 import com.oryn.terminal.plugins.KlyroPluginManager
 import com.oryn.terminal.plugins.KlyroPluginCommand
 import com.oryn.terminal.plugins.KlyroDevToolsCatalog
+import com.oryn.terminal.plugins.KlyroDevToolsDiscovery
+import com.oryn.terminal.plugins.KlyroDevToolsStore
+import com.oryn.terminal.plugins.KlyroDevToolFavoritesStore
+import com.oryn.terminal.plugins.KlyroDevToolFavoriteScope
 import java.io.File
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
@@ -273,7 +277,7 @@ fun TerminalPane(
                         old?.sample?.hasForegroundJob() == true &&
                         old.sample.shellPid == sample.shellPid &&
                         old.sample.foregroundGroup == sample.foregroundGroup
-                    JobActivityUi(sample, if (sameJob) old!!.detectedAtElapsedMs else now)
+                    JobActivityUi(sample, if (sameJob) old.detectedAtElapsedMs else now)
                 }
                 activityElapsedMs = now
             }
@@ -1649,13 +1653,45 @@ fun TerminalPane(
     }
 
     if (showCommandPalette) {
-        val privatePrefix = remember(context) {
+        val privateRoot = remember(context) {
             runCatching {
                 OrynPaths(context.filesDir,
-                    File(context.applicationInfo.nativeLibraryDir)).prefix
+                    File(context.applicationInfo.nativeLibraryDir))
             }.getOrNull()
         }
+        val privatePrefix = privateRoot?.prefix
+        val privateHome = privateRoot?.home
         val pluginManager = remember(context) { KlyroPluginManager(context) }
+        val devToolStore = remember(context) { KlyroDevToolsStore(context) }
+        val devToolFavoritesStore = remember(context) { KlyroDevToolFavoritesStore(context) }
+        var devToolRevision by remember(devToolStore) { mutableStateOf(0) }
+        var devToolEntries by remember(devToolStore) { mutableStateOf(devToolStore.allEntries()) }
+        var devToolAvailableIds by remember(devToolStore) { mutableStateOf<Set<String>>(emptySet()) }
+        var devToolError by remember(devToolStore) { mutableStateOf<String?>(null) }
+        LaunchedEffect(devToolStore, devToolRevision, privatePrefix, privateHome) {
+            val computed = withContext(Dispatchers.IO) {
+                runCatching {
+                    val discovery = KlyroDevToolsDiscovery.discoverKlyroPrivateHome(privateHome, privatePrefix)
+                    val baseEntries = devToolStore.allEntries()
+                    val entries = baseEntries + discovery.commands.filter { d -> baseEntries.none { it.id == d.id } }
+                    val prefixes = listOfNotNull(privatePrefix, privateHome)
+                    val available = entries.filter { entry ->
+                        KlyroDevToolsCatalog.isAvailable(entry, prefixes, discovery.availableCommandNames)
+                    }.map { it.id }.toSet()
+                    Triple(entries, available, discovery.warnings + listOfNotNull(devToolStore.lastError))
+                }
+            }
+            computed.onSuccess { (entries, available, warnings) ->
+                devToolEntries = entries
+                devToolAvailableIds = available
+                devToolError = warnings.firstOrNull()?.take(240)
+            }.onFailure { e ->
+                devToolEntries = devToolStore.allEntries()
+                devToolAvailableIds = emptySet()
+                devToolError = (e.message ?: "Developer-tool discovery failed").take(240)
+            }
+        }
+
         val pluginScope = rememberCoroutineScope()
         var pluginRevision by remember(pluginManager) { mutableStateOf(0) }
         var activePluginCommands by remember(pluginManager) { mutableStateOf<List<KlyroPluginCommand>>(emptyList()) }
@@ -1682,61 +1718,82 @@ fun TerminalPane(
             pluginRegistryFailed = pluginRegistryFailed,
             onRetryPlugins = { pluginRevision += 1 },
 isPluginCommandActive = pluginManager::isActiveCommand,
-            devToolEntries = KlyroDevToolsCatalog.all(),
-            devToolAvailableIds = remember(privatePrefix) {
-                if (privatePrefix == null) emptySet()
-                else KlyroDevToolsCatalog.all()
-                    .filter { KlyroDevToolsCatalog.isAvailable(it, listOf(privatePrefix)) }
-                    .map { it.id }.toSet()
-            },
-            devToolFavoriteIds = remember(context) {
-                val prefs = context.getSharedPreferences("klyro_devtools_favorites", Context.MODE_PRIVATE)
-                prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
-            },
-            onToggleDevToolFavorite = { id ->
-                val prefs = context.getSharedPreferences("klyro_devtools_favorites", Context.MODE_PRIVATE)
-                val current = prefs.getStringSet("favorites", emptySet())?.toMutableSet() ?: mutableSetOf()
-                if (!current.remove(id)) current.add(id)
-                prefs.edit().putStringSet("favorites", current).apply()
+            devToolEntries = devToolEntries,
+            devToolAvailableIds = devToolAvailableIds,
+            devToolFavoriteIds = devToolFavoritesStore.favorites.global.toSet(),
+            devToolWorkspaceFavoriteIds = devToolFavoritesStore.favorites.workspace[pinnedWorkspaceId].orEmpty().toSet(),
+            devToolWorkspaceId = pinnedWorkspaceId,
+            devToolWorkspaceName = pinnedWorkspaceName,
+            onToggleDevToolFavorite = { id, scope ->
+                val ok = devToolFavoritesStore.toggle(id, scope, pinnedWorkspaceId)
+                if (!ok) Toast.makeText(context, "Could not save developer-tool favorite.", Toast.LENGTH_SHORT).show()
             },
             onDevToolUnavailableFeedback = { entry ->
                 Toast.makeText(context,
-                    "${entry.label} is not available. Install it in Termux first.",
-                    Toast.LENGTH_SHORT).show()
+                    "${entry.label} is unavailable in Klyro's private runtime. Install it inside Klyro or import a compatible command.",
+                    Toast.LENGTH_LONG).show()
             },
             onInsertDevTool = { entry, argument ->
-                val snippet = entry.buildInsertion(argument)
+                val snippet = entry.buildCommand(argument)
                 val emulator = session.emulator
                 val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds &&
                     emulator != null && !emulator.isAlternateBufferActive &&
                     pendingMultilinePaste == null && nativePasteRequest == null &&
                     tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
-                if (promptAvailable) {
+                if (snippet != null && KlyroDevToolsCatalog.isSafeTemplate(entry.template) &&
+                    entry.id in devToolAvailableIds && promptAvailable) {
                     TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
                         emulator.insertPinnedCommandWithResult(it)
                     }
                 } else {
                     Toast.makeText(context,
-                        "Return to the Bash prompt before inserting a command.",
+                        "Not inserted: command unavailable, invalid, or Bash prompt not ready.",
                         Toast.LENGTH_SHORT).show()
                     false
                 }
             },
-            onConfirmDevTool = { entry ->
-                val snippet = entry.template
-                if (KlyroDevToolsCatalog.isSafeTemplate(snippet)) {
-                    val emulator = session.emulator
-                    val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds &&
-                        emulator != null && !emulator.isAlternateBufferActive &&
-                        pendingMultilinePaste == null && nativePasteRequest == null &&
-                        tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
-                    if (promptAvailable) {
-                        TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
-                            emulator.insertPinnedCommandWithResult(it)
-                        }
+            onRunDevTool = { entry, argument ->
+                val snippet = entry.buildCommand(argument)
+                val emulator = session.emulator
+                val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds &&
+                    emulator != null && !emulator.isAlternateBufferActive &&
+                    pendingMultilinePaste == null && nativePasteRequest == null &&
+                    tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
+                if (snippet != null && KlyroDevToolsCatalog.isSafeTemplate(entry.template) &&
+                    entry.id in devToolAvailableIds && promptAvailable) {
+                    val accepted = TerminalActionPolicy.runCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
+                        emulator.submitPasteWithResult(it)
                     }
+                    if (!accepted) Toast.makeText(context, "Command could not be queued. Nothing was executed.", Toast.LENGTH_SHORT).show()
+                    accepted
+                } else {
+                    Toast.makeText(context,
+                        "Cannot run: command unavailable, invalid, or terminal not at a ready prompt.",
+                        Toast.LENGTH_LONG).show()
+                    false
                 }
             },
+            onImportDevTools = { uri ->
+                try {
+                    val imported = devToolStore.importManifest(context, uri)
+                    devToolRevision += 1
+                    Toast.makeText(context, "Imported ${imported.size} developer commands.", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    devToolError = e.message?.take(240) ?: "Import failed; existing commands were not changed."
+                    Toast.makeText(context, devToolError, Toast.LENGTH_LONG).show()
+                }
+            },
+            onExportDevTools = { uri ->
+                try {
+                    devToolStore.exportCustom(context, uri)
+                    Toast.makeText(context, "Custom commands exported.", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    devToolError = e.message?.take(240) ?: "Export failed."
+                    Toast.makeText(context, devToolError, Toast.LENGTH_LONG).show()
+                }
+            },
+            devToolReadFailed = devToolStore.readFailed,
+            devToolErrorMessage = devToolError,
             onInsert = { snippet ->
                 // A curated command is pasted, never submitted with Enter.
                 // Full-screen applications retain their own keyboard focus.
@@ -1745,7 +1802,7 @@ isPluginCommandActive = pluginManager::isActiveCommand,
                     emulator != null && !emulator.isAlternateBufferActive &&
                     pendingMultilinePaste == null && nativePasteRequest == null &&
                     tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
-                if (promptAvailable && emulator != null) {
+                if (promptAvailable) {
                     TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
                         emulator.insertPinnedCommandWithResult(it)
                     }

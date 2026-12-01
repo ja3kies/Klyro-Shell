@@ -79,9 +79,9 @@ class UXFivePriorities(unittest.TestCase):
 
     def test_settings_back_returns_to_root(self):
         self.assertIn('BackHandler(', self.settings)
-        self.assertIn(') { onDismiss() }', self.settings)
+        self.assertIn(') { navigateBack() }', self.settings)
         route = self.settings.split("fun navigateBack()", 1)[1].split("BackHandler(", 1)[0]
-        self.assertIn('section != "home" -> section = "home"', route)
+        self.assertIn('KlyroSettingsBackPolicy.sectionForBack(section)', route)
         self.assertIn('else -> onDismiss()', route)
 
     def test_settings_back_does_not_override_dialogs(self):
@@ -89,7 +89,7 @@ class UXFivePriorities(unittest.TestCase):
         self.assertIn('showColorPicker -> showColorPicker = false', route)
         self.assertIn('showFontLicense -> showFontLicense = false', route)
         self.assertIn('showHugeiconsLicense -> showHugeiconsLicense = false', route)
-        self.assertIn('section != "home" -> section = "home"', route)
+        self.assertIn('KlyroSettingsBackPolicy.sectionForBack(section)', route)
 
     def test_launcher_action_uses_verified_os_state(self):
         self.assertIn("KlyroBrandChoice.isVerifiedSelection(context, choice)", self.settings)

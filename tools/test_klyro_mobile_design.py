@@ -138,6 +138,30 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertNotIn('"Not available · " + entry.note', commands)
         self.assertNotIn('ModalBottomSheet(', commands)
 
+    def test_home_workspace_route_and_settings_back_are_always_available(self):
+        home = src(APP / "MainActivity.kt")
+        # Workspaces must be reachable from Home before a second workspace
+        # exists; otherwise the only route to "New workspace" is the terminal.
+        self.assertNotIn("if (workspaces.size > 1) {", home)
+        self.assertIn('onClickLabel = "Open workspaces"', home)
+        self.assertIn('Text("Workspaces", color = ui.muted', home)
+
+        settings = src(UI / "KlyroSettingsSheet.kt")
+        # System Back must walk the same one-level-up path as the visible
+        # Back control instead of dismissing the whole sheet.
+        self.assertIn("BackHandler(enabled = canDismissSheet) { navigateBack() }",
+                      settings)
+        self.assertIn("KlyroSettingsBackPolicy.sectionForBack(section)", settings)
+
+        devtools = src(UI / "KlyroDevToolsSection.kt")
+        confirm = devtools.split("fun confirmArgument(", 1)[1].split(
+            "fun onEntryClicked(", 1)[0]
+        # Cancelling the confirmation dialog must keep the typed argument.
+        self.assertNotIn('argumentInput = ""', confirm)
+        dispatch = devtools.split("fun dispatch(", 1)[1].split(
+            "fun requestConfirmationOrDispatch(", 1)[0]
+        self.assertIn('argumentInput = ""', dispatch)
+
     def test_shared_sheet_menu_action_and_license_components_prevent_style_drift(self):
         shared = src(UI / "KlyroUiComponents.kt")
         for component in ("KlyroSheet(", "KlyroSectionHeading(",

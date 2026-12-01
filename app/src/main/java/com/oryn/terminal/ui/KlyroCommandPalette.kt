@@ -74,8 +74,9 @@ import com.oryn.terminal.plugins.KlyroDevToolsCatalog
 import java.io.File
 
 /**
- * Command discovery, not a second Settings/tools menu. Selecting a command
- * inserts literal text into Bash without Enter; Klyro never auto-executes it.
+ * Command discovery, not a second Settings/tools menu. Built-in shell commands
+ * insert literal text without Enter. Developer Tools explicitly distinguish
+ * insert-only, interactive, read-only and confirmed state-changing execution.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -91,10 +92,17 @@ internal fun KlyroCommandPalette(
     devToolEntries: List<KlyroDevToolEntry> = emptyList(),
     devToolAvailableIds: Set<String> = emptySet(),
     onInsertDevTool: (KlyroDevToolEntry, String?) -> Boolean = { _, _ -> false },
-    onConfirmDevTool: (KlyroDevToolEntry) -> Unit = {},
+    onRunDevTool: (KlyroDevToolEntry, String?) -> Boolean = { _, _ -> false },
     devToolFavoriteIds: Set<String> = emptySet(),
-    onToggleDevToolFavorite: (String) -> Unit = {},
-    onDevToolUnavailableFeedback: (KlyroDevToolEntry) -> Unit = {}
+    devToolWorkspaceFavoriteIds: Set<String> = emptySet(),
+    devToolWorkspaceId: String? = null,
+    devToolWorkspaceName: String = "Workspace",
+    onToggleDevToolFavorite: (String, com.oryn.terminal.plugins.KlyroDevToolFavoriteScope) -> Unit = { _, _ -> },
+    onDevToolUnavailableFeedback: (KlyroDevToolEntry) -> Unit = {},
+    onImportDevTools: (android.net.Uri) -> Unit = {},
+    onExportDevTools: (android.net.Uri) -> Unit = {},
+    devToolReadFailed: Boolean = false,
+    devToolErrorMessage: String? = null
 ) {
     val colors = LocalKlyroColors.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -172,12 +180,13 @@ internal fun KlyroCommandPalette(
         }
     }
 
-    val filteredDevTools = remember(query, devToolEntries) {
+    val allDevToolFavorites = devToolFavoriteIds + devToolWorkspaceFavoriteIds
+    val filteredDevTools = remember(query, devToolEntries, pinnedOnly, availableOnly, allDevToolFavorites, devToolAvailableIds, showingGuide) {
         if (showingGuide || devToolEntries.isEmpty()) emptyList()
-        else if (query.isBlank()) devToolEntries
-        else devToolEntries.filter { entry ->
-            KlyroCommandSearch.matches(query, entry.label,
-                "${entry.description} ${entry.category}")
+        else {
+            val searched = KlyroDevToolsCatalog.searchIn(devToolEntries, query)
+            val favorite = if (pinnedOnly) searched.filter { it.id in allDevToolFavorites } else searched
+            if (availableOnly) favorite.filter { it.id in devToolAvailableIds } else favorite
         }
     }
     val resultsScroll = rememberLazyListState()
@@ -550,20 +559,31 @@ internal fun KlyroCommandPalette(
                                 }
                             }
                         }
-                    }
+            if (filteredDevTools.isNotEmpty() || devToolReadFailed || devToolErrorMessage != null) {
+                item {
+                    KlyroDevToolsSection(
+                        devToolEntries = filteredDevTools,
+                        availableIds = devToolAvailableIds,
+                        globalFavoriteIds = devToolFavoriteIds,
+                        workspaceFavoriteIds = devToolWorkspaceFavoriteIds,
+                        workspaceId = devToolWorkspaceId,
+                        workspaceName = devToolWorkspaceName,
+                        onToggleFavorite = onToggleDevToolFavorite,
+                        onInsertCommand = onInsertDevTool,
+                        onRunCommand = onRunDevTool,
+                        onUnavailableFeedback = onDevToolUnavailableFeedback,
+                        onImportManifest = onImportDevTools,
+                        onExportManifest = onExportDevTools,
+                        pinnedOnly = pinnedOnly,
+                        availableOnly = availableOnly,
+                        readFailed = devToolReadFailed,
+                        errorMessage = devToolErrorMessage,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
-            if (filteredDevTools.isNotEmpty()) {
-                KlyroDevToolsSection(
-                    devToolEntries = filteredDevTools,
-                    availableIds = devToolAvailableIds,
-                    favoriteIds = devToolFavoriteIds,
-                    onToggleFavorite = onToggleDevToolFavorite,
-                    onInsertCommand = onInsertDevTool,
-                    onRequestConfirmation = onConfirmDevTool,
-                    onUnavailableFeedback = onDevToolUnavailableFeedback,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    }
+                }
             }
         }
         pendingCautionCommand?.let { command ->

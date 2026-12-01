@@ -8,5 +8,5 @@ class SettingsDismissNavigation(unittest.TestCase):
   self.assertIn('showColorPicker -> showColorPicker = false',S)
   self.assertIn('showFontLicense -> showFontLicense = false',S)
   self.assertIn('showHugeiconsLicense -> showHugeiconsLicense = false',S)
-  self.assertIn('section != "home" -> section = "home"',S)
+  self.assertIn('KlyroSettingsBackPolicy.sectionForBack(section)',S)
 if __name__=="__main__":unittest.main()

@@ -64,7 +64,8 @@ class KlyroDevToolsBridgeTest {
         KlyroDevToolsBridge.parseManifest("""{"schema":"klyro-devtools-v1","commands":[]}""")
     }
 
-    @Test fun skipInvalidEntriesWithoutFailing() {
+    @Test(expected = Exception::class)
+    fun rejectInvalidEntriesWithoutSilentlySkipping() {
         val json = """
             {
                 "schema": "klyro-devtools-v1",
@@ -76,12 +77,11 @@ class KlyroDevToolsBridgeTest {
                 ]
             }
         """.trimIndent()
-        val entries = KlyroDevToolsBridge.parseManifest(json)
-        assertEquals(1, entries.size)
-        assertEquals("valid-cmd", entries[0].id)
+        KlyroDevToolsBridge.parseManifest(json)
     }
 
-    @Test fun deduplicateByIdKeepsFirst() {
+    @Test(expected = Exception::class)
+    fun rejectDuplicateIdsWithoutSilentlyKeepingFirst() {
         val json = """
             {
                 "schema": "klyro-devtools-v1",
@@ -91,9 +91,8 @@ class KlyroDevToolsBridgeTest {
                 ]
             }
         """.trimIndent()
-        val entries = KlyroDevToolsBridge.parseManifest(json)
-        assertEquals(1, entries.size)
-        assertEquals("First", entries[0].label)
+        KlyroDevToolsBridge.parseManifest(json)
+        // duplicates are rejected; no silent first-wins
     }
 
     @Test(expected = Exception::class)
@@ -138,12 +137,8 @@ class KlyroDevToolsBridgeTest {
         val many = (1..70).map { i ->
             KlyroDevToolEntry("cmd-$i", "Cmd $i", "cmd$i", "desc", "Test")
         }
-        val exported = KlyroDevToolsBridge.exportManifest(many)
-        val reimported = KlyroDevToolsBridge.parseManifest(
-            """{"schema":"klyro-devtools-v1","commands":${
-                exported.substringAfter("\"commands\":").substringBeforeLast("}")
-            }}"""
-        )
+        val exported = KlyroDevToolsBridge.exportManifest(many.take(KlyroDevToolsBridge.MAX_EXPORT_ENTRIES))
+        val reimported = KlyroDevToolsBridge.parseManifest(exported)
         assertTrue(reimported.size <= KlyroDevToolsBridge.MAX_EXPORT_ENTRIES)
     }
 

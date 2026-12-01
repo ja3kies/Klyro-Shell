@@ -24,6 +24,10 @@ class KeyLayoutTest(unittest.TestCase):
         self.assertIn("role = Role.Tab", switch)
         self.assertIn('"Show pinned commands"', switch)
         self.assertIn('"Show terminal keys"', switch)
+        # The label names the page currently shown, so TalkBack never
+        # announces "Keys, selected" while the pinned page is visible.
+        self.assertIn('val visibleLabel = if (pinnedVisible) "Pinned" else "Keys"', switch)
+        self.assertIn('contentDescription = "Keyboard page: $pageDescription"', switch)
 
 
 if __name__ == "__main__":

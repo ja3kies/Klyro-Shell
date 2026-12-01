@@ -5,7 +5,7 @@ Review this ledger before every cumulative Preview build. An approved design is 
 | Approved decision | Implementation | Verification |
 |---|---|---|
 | One recent session on Home, direct resume, hidden when absent | KlyroHomeRecentSession + MainActivity | JVM selection tests; device verification pending |
-| Last workspace shortcut, no Home command history or Home command pins | MainActivity + existing KlyroWorkspaceSheet | Device verification pending |
+| Workspaces shortcut always visible on Home (shows the current workspace; opens the Workspaces sheet), no Home command history or Home command pins | MainActivity + existing KlyroWorkspaceSheet | Device verification pending |
 | Keep original terminal keys; second page for four executable command slots, switched by an always-visible labelled Keys/Pinned control in the tab strip (no hidden dot row) | TerminalPane HorizontalPager + KlyroPinnedCommandBar + KlyroKeyboardModeSwitch | JVM scope/capacity/reorder tests; Compose mode-switch UI test added; physical verification pending |
 | Custom label, global/workspace scope, edit/delete/reorder; no duplicate action | KlyroPinnedCommandStore + policy | JVM tests; device verification pending |
 | Compound/multiline commands, no execution from command discovery | Explicit pinned-command submit path; command palette stays insert-only | JVM validation + atomic terminal input tests; device verification pending |

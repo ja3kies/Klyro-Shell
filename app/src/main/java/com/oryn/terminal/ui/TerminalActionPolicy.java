@@ -20,6 +20,21 @@ public final class TerminalActionPolicy {
         return insert.test(text);
     }
 
+    /**
+     * Queue a reviewed single-line command with Enter. The caller must perform
+     * separate confirmation for state-changing commands. No shell text is
+     * generated here; this only validates transport and terminal identity.
+     */
+    public static boolean runCommandIfCurrent(Long expected, Long current, boolean promptAvailable,
+                                                String command, java.util.function.Predicate<String> submit) {
+        if (command == null || command.trim().isEmpty() || command.indexOf('\t') >= 0
+                || command.indexOf('\n') >= 0 || command.indexOf('\r') >= 0
+                || !ClipboardPastePolicy.canPaste(command)
+                || ClipboardPastePolicy.requiresConfirmation(command)) return false;
+        if (expected == null || expected <= 0 || !expected.equals(current) || !promptAvailable) return false;
+        return submit.test(command.trim());
+    }
+
     /** Palette templates are single-line literal inserts, never shell submissions. */
     public static boolean insertCommandIfCurrent(Long expected, Long current, boolean promptAvailable,
                                                    String template, java.util.function.Predicate<String> insert) {
