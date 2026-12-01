@@ -24,6 +24,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +43,32 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.oryn.terminal.R
+
+internal val LocalTerminalDockMotion = staticCompositionLocalOf { false }
+
+@Composable
+internal fun KlyroTerminalKeyRow(
+    keyCount: Int,
+    content: @Composable RowScope.() -> Unit
+) {
+    val fontScale = LocalDensity.current.fontScale
+    val minKeyWidth = (48f * maxOf(1f, fontScale / 1.15f)).dp
+    val gap = 3.dp
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val requiredWidth = minKeyWidth * keyCount + gap * (keyCount - 1)
+        if (maxWidth < requiredWidth) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).width(requiredWidth),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content
+            )
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalAlignment = Alignment.CenterVertically, content = content)
+        }
+    }
+}
 
 /**
  * Glass-like tonal surface, not a live backdrop blur: never capture terminal
@@ -67,13 +99,13 @@ internal fun KlyroTerminalKeyDock(
         } else reveal.snapTo(1f)
     }
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp)
             .testTag("terminal-key-dock"),
         shape = shape,
         color = colors.chrome.copy(alpha = progress),
         border = BorderStroke(0.5.dp, colors.foreground.copy(alpha = if (glassEnabled) .14f else .05f))
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -87,18 +119,20 @@ internal fun KlyroTerminalKeyDock(
                 val trackColor = colors.terminal.copy(alpha = if (glassEnabled) .65f else 1f)
                 val selectedColor = lerp(colors.key, colors.accent, .20f)
                 Row(
-                    Modifier.widthIn(max = 164.dp).weight(1f, fill = false)
+                    Modifier.weight(1f, fill = false).width(152.dp)
                         .selectableGroup()
                         .drawBehind {
                             // A 32dp visual track inside a 48dp touch region.
-                            val h = 32.dp.toPx().coerceAtMost(size.height)
+                            val h = maxOf(32.dp.toPx(), size.height - 16.dp.toPx()).coerceAtMost(size.height)
                             val y = (size.height - h) / 2f
                             val inset = 3.dp.toPx()
                             drawRoundRect(trackColor, Offset(0f, y), Size(size.width, h),
                                 CornerRadius(h / 2))
                             val w = (size.width / 2f - inset * 2).coerceAtLeast(0f)
+                            val logicalPosition = selection.coerceIn(0f, 1f)
+                            val visualPosition = if (layoutDirection == LayoutDirection.Rtl) 1f - logicalPosition else logicalPosition
                             drawRoundRect(selectedColor,
-                                Offset(inset + size.width / 2f * selection.coerceIn(0f, 1f), y + inset),
+                                Offset(inset + size.width / 2f * visualPosition, y + inset),
                                 Size(w, (h - inset * 2).coerceAtLeast(0f)),
                                 CornerRadius((h - inset * 2) / 2))
                         },
@@ -155,7 +189,9 @@ internal fun KlyroTerminalKeyDock(
                 Column(Modifier.graphicsLayer {
                     alpha = reveal.value
                     translationY = (1f - reveal.value) * 8.dp.toPx()
-                }) { content() }
+                }) {
+                    CompositionLocalProvider(LocalTerminalDockMotion provides motionEnabled) { content() }
+                }
             }
         }
     }
