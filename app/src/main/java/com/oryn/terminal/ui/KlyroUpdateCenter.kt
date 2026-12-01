@@ -148,9 +148,8 @@ internal fun KlyroUpdateCenter(
                 })
             }
         }
-        OutlinedButton(onClick = onRefresh, enabled = !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
-            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)) {
+        KlyroSecondaryButton(onClick = onRefresh, enabled = !busy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)) {
             Text(if (checking) "Checking…" else if (stale) "Retry / refresh" else "Check for updates")
         }
         Text(lastChecked?.let { "Last successful check · " + DateFormat.getDateTimeInstance(
