@@ -100,6 +100,16 @@ public class KlyroWorkspaceCatalogTest {
         assertNull(catalog.create(" General "));
     }
 
+    @Test public void nameAvailabilityMatchesCreateAndRenameRules() {
+        KlyroWorkspaceCatalog catalog = new KlyroWorkspaceCatalog();
+        String id = catalog.create("Project");
+        assertNotNull(id);
+        assertFalse(KlyroWorkspaceCatalog.isNameAvailable(catalog.entries(), " project ", null));
+        assertFalse(KlyroWorkspaceCatalog.isNameAvailable(catalog.entries(), "General", null));
+        assertTrue(KlyroWorkspaceCatalog.isNameAvailable(catalog.entries(), "Project", id));
+        assertFalse(KlyroWorkspaceCatalog.isNameAvailable(catalog.entries(), "\u200B", id));
+    }
+
     @Test public void enforcesProjectLimitAndNameLength() {
         KlyroWorkspaceCatalog catalog = new KlyroWorkspaceCatalog();
         for (int i = 1; i < KlyroWorkspaceCatalog.MAX_PROJECTS; i++) {

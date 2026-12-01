@@ -215,6 +215,26 @@ class ModalLifecycleUiTest {
         ui.onNodeWithText("Workspace name").performTextInput("😀")
         ui.onNodeWithText("31 characters remaining").assertExists()
     }
+    @Test fun duplicateWorkspaceNameDisablesSaveBeforeSubmission() {
+        host { close ->
+            KlyroWorkspaceSheet(
+                entries = listOf(
+                    KlyroWorkspaceCatalog.Entry("general", "General"),
+                    KlyroWorkspaceCatalog.Entry("project-id", "Project")
+                ),
+                selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(),
+                activeTabId = null, onSelectProject = {}, onCreateProject = { false },
+                onRenameProject = { _, _ -> false }, onDeleteProject = {},
+                onAssignCurrentTab = {}, onSwitchTab = {}, onNewSession = {},
+                launchingSession = false, runtimeReady = true, onDismiss = close
+            )
+        }
+
+        ui.onNodeWithText("New").performClick()
+        ui.onNodeWithText("Workspace name").performTextInput(" project ")
+        ui.onNodeWithText("Name already in use.").assertExists()
+        ui.onNodeWithText("Save").assertIsNotEnabled()
+    }
     @Test fun workspaceDraftRejectsSwipeUntilExplicitCancel() {
         host { close -> KlyroWorkspaceSheet(entries = listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,

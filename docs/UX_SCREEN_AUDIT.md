@@ -134,6 +134,11 @@ Status vocabulary:
     session is no longer ready. Failed dispatch now keeps the argument form
     and text available for retry; a Compose interaction test covers the error
     path.
+20. **Workspace duplicate names were only reported after Save.** The editor
+    now checks the catalogue's case-insensitive uniqueness rule as the user
+    types, explains the conflict inline, and disables Save. JVM and Compose
+    regressions cover duplicate, normalized, and self-rename cases; the Compose
+    test is compiled but still needs Android execution.
 
 ## Verification split
 
@@ -148,7 +153,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 9 in this follow-up; tracked total is 18/150. Tests,
+- **Distinct UX fixes:** 10 in this follow-up; tracked total is 19/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 493 tests, 0 failures, 0 errors, 1 skipped.
@@ -177,6 +182,10 @@ Status vocabulary:
   exited-session action labels; `:app:testDebugUnitTest` passed with 493 tests,
   and instrumented test compilation passed. Physical screen-reader traversal
   remains unverified.
+- **Workspace duplicate-name feedback:** targeted catalog JVM test passed;
+  `:app:compileDebugAndroidTestKotlin` passed with the duplicate-name
+  interaction test. Instrumented execution remains blocked by the unavailable
+  Android device.
 
 ## Open findings / next priorities
 

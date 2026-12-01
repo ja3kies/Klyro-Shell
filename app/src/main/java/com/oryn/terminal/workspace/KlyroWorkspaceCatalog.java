@@ -75,6 +75,11 @@ public final class KlyroWorkspaceCatalog {
     }
 
     private boolean nameAvailable(String name, String excludingId) {
+        return isNameAvailable(entries, name, excludingId);
+    }
+
+    public static boolean isNameAvailable(List<Entry> entries, String rawName, String excludingId) {
+        String name = cleanName(rawName);
         if (name.isEmpty()) return false;
         for (Entry entry : entries) {
             if (!entry.id.equals(excludingId) &&

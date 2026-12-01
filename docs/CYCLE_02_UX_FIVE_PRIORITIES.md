@@ -48,6 +48,7 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-39 | Terminal shortcuts | Tap and long press provide distinct haptic feedback without changing key dispatch | Compose interaction test (compiled; device execution pending) |
 | UX02-40 | Developer Tools | Argument-required command rows announce that the first activation opens argument entry, then announce the next available review action | Compose semantics test (compiled; device execution pending) |
 | UX02-41 | Developer Tools | Rejected dispatch retains the typed argument for an explicit retry | Compose failure-path interaction test (compiled; device execution pending) |
+| UX02-42 | Workspaces | Duplicate names show an inline conflict and disable Save before submission, using the catalogue's case-insensitive uniqueness rule | JVM catalog regression + Compose interaction test (compiled; device execution pending) |
 
 **Scope warning:** this is a source-level change ledger, not evidence that all 41 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
 

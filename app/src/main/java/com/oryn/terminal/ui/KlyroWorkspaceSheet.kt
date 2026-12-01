@@ -313,8 +313,12 @@ internal fun KlyroWorkspaceSheet(
                 if (editorId != null) {
                     val editing = !editorId.isNullOrEmpty()
                     val editTarget = entries.firstOrNull { it.id == editorId }
+                    val nameAlreadyUsed = KlyroWorkspaceCatalog.cleanName(editorText).isNotEmpty() &&
+                        !KlyroWorkspaceCatalog.isNameAvailable(
+                            entries, editorText, editTarget?.id.takeIf { editing }
+                        )
                     val canSave = editorText.trim().isNotEmpty() && KlyroWorkspaceCatalog.cleanName(editorText).isNotEmpty() &&
-                        (!editing || (editTarget != null &&
+                        !nameAlreadyUsed && (!editing || (editTarget != null &&
                             KlyroWorkspaceCatalog.cleanName(editorText) != editTarget.name))
                     fun saveWorkspaceEdit() {
                         if (!canSave || editorId == null) return
@@ -344,9 +348,12 @@ internal fun KlyroWorkspaceSheet(
                                 },
                                 label = { Text("Workspace name") },
                                 singleLine = true,
-                                isError = editorError,
+                                isError = editorError || nameAlreadyUsed,
                                 supportingText = {
-                                    Text("${KlyroWorkspaceCatalog.remainingNameCodePoints(editorText)} characters remaining")
+                                    Column {
+                                        Text("${KlyroWorkspaceCatalog.remainingNameCodePoints(editorText)} characters remaining")
+                                        if (nameAlreadyUsed) Text("Name already in use.", color = c.danger)
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth().bringIntoViewRequester(editorBringIntoView).focusRequester(editorFocus),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
