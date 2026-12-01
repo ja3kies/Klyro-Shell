@@ -5,15 +5,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -74,6 +73,7 @@ internal fun KlyroTerminalKeyDock(
     glassEnabled: Boolean = false,
     compact: Boolean = true,
     wideRow: Boolean = false,
+    pageProgress: () -> Float = { selectedPage.toFloat() },
     content: @Composable () -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -91,26 +91,23 @@ internal fun KlyroTerminalKeyDock(
         } else reveal.snapTo(1f)
     }
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-    // Prefer the approved compact width, but fit all seven 48dp targets when space permits.
-    val preferred = minOf(maxWidth * (if (compact) .91f else .97f),
-        if (wideRow) 760.dp else if (compact) 350.dp else 420.dp)
-    val keyWidth = KlyroUiMetrics.minTouch.value * maxOf(1f, LocalDensity.current.fontScale / 1.15f)
-    val required = (if (wideRow) 14 else 7) * keyWidth +
-        (if (compact) 0 else if (wideRow) 39 else 18) + 6
-    val dockWidth = maxOf(preferred, required.dp).coerceAtMost(maxWidth)
-    Surface(
-        modifier = Modifier.width(dockWidth)
-            .padding(vertical = 3.dp)
-            .testTag("terminal-key-dock"),
-        shape = shape,
-        color = colors.chrome.copy(alpha = progress),
-        border = if (glassEnabled) BorderStroke(.5.dp, colors.foreground.copy(alpha = .14f)) else null
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 1.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        val keyWidth = KlyroUiMetrics.minTouch.value * maxOf(1f, LocalDensity.current.fontScale / 1.15f)
+        val requiredKeys = ((if (wideRow) 14 else 7) * keyWidth +
+            (if (compact) 0 else if (wideRow) 39 else 18)).dp
+        val requiredWithRail = requiredKeys + KlyroUiMetrics.minTouch + 4.dp
+        // Use the available width before spending a whole row on chrome.
+        val preferred = (maxWidth - 8.dp).coerceAtLeast(0.dp)
+        val dockWidth = maxOf(preferred, requiredWithRail).coerceAtMost(maxWidth)
+        val sideRail = dockWidth >= requiredWithRail
+        Surface(
+            modifier = Modifier.width(dockWidth)
+                .padding(vertical = 2.dp)
+                .testTag("terminal-key-dock"),
+            shape = shape,
+            color = colors.chrome.copy(alpha = progress),
+            border = if (glassEnabled) BorderStroke(.5.dp, colors.foreground.copy(alpha = .14f)) else null
+        ) {
+            val collapseControl: @Composable () -> Unit = {
                 IconButton(
                     onClick = onToggle,
                     modifier = Modifier.size(KlyroUiMetrics.minTouch)
@@ -123,37 +120,14 @@ internal fun KlyroTerminalKeyDock(
                     KlyroKeyboardMorph(expanded, motionEnabled,
                         tint = if (expanded) colors.muted else colors.accent)
                 }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Row(Modifier.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-                        listOf("Main terminal keys", "Extra keys and pinned commands").forEachIndexed { index, label ->
-                            val selected = selectedPage == index
-                            val markerWidth by animateDpAsState(
-                                targetValue = if (selected) 18.dp else 5.dp,
-                                animationSpec = if (motionEnabled) spring(dampingRatio = .86f, stiffness = 650f) else snap(),
-                                label = "terminalDockPage"
-                            )
-                            Box(
-                                Modifier.size(KlyroUiMetrics.minTouch)
-                                    .selectable(selected = selected, role = Role.Tab,
-                                        onClick = { onSelectPage(index) })
-                                    .semantics { contentDescription = label }
-                                    .testTag("terminal-dock-page-" + index),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(Modifier.size(markerWidth, 5.dp).background(
-                                    if (selected) colors.foreground else colors.muted.copy(alpha = .55f),
-                                    RoundedCornerShape(50)))
-                            }
-                        }
-                    }
-                }
-                // Balance the keyboard control without adding a redundant action.
-                Spacer(Modifier.size(KlyroUiMetrics.minTouch))
             }
-            // Commit the PTY geometry once, not on every animation frame.
-            // Only the chrome tone animates; removing keys frees real viewport space.
-            if (expanded) {
-                Spacer(Modifier.height(1.dp))
+            val pageControl: @Composable () -> Unit = {
+                KlyroDockPageTrack(selectedPage, pageProgress) {
+                    onSelectPage(if (selectedPage == 0) 1 else 0)
+                }
+            }
+            val pages: @Composable () -> Unit = {
+                // Commit terminal geometry once; swipe only moves the pager.
                 Column(Modifier.graphicsLayer {
                     alpha = reveal.value
                     translationY = (1f - reveal.value) * 8.dp.toPx()
@@ -162,7 +136,53 @@ internal fun KlyroTerminalKeyDock(
                         LocalTerminalDockFlat provides compact) { content() }
                 }
             }
+            if (expanded && sideRail) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)
+                    .testTag("terminal-dock-side-rail"),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(verticalArrangement = Arrangement.Center) {
+                        collapseControl()
+                        pageControl()
+                    }
+                    Box(Modifier.weight(1f)) { pages() }
+                }
+            } else {
+                // Narrow screens and large fonts retain full-sized controls.
+                Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        collapseControl()
+                        Spacer(Modifier.weight(1f))
+                        pageControl()
+                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.size(KlyroUiMetrics.minTouch))
+                    }
+                    if (expanded) pages()
+                }
+            }
         }
     }
 }
+
+/** A continuous position track, drawn from the actual pager offset, never a timer. */
+@Composable
+private fun KlyroDockPageTrack(selectedPage: Int, pageProgress: () -> Float, onClick: () -> Unit) {
+    val colors = LocalKlyroColors.current
+    IconButton(onClick = onClick,
+        modifier = Modifier.size(KlyroUiMetrics.minTouch)
+            .testTag("terminal-dock-page-track")
+            .semantics {
+                contentDescription = if (selectedPage == 0) "Show extra keys and pinned commands"
+                    else "Show main terminal keys"
+                stateDescription = "Page " + (selectedPage + 1) + " of 2"
+            }) {
+        Box(Modifier.size(width = 32.dp, height = 4.dp).drawBehind {
+            val thumb = size.width / 2f
+            val radius = CornerRadius(size.height / 2f)
+            val position = pageProgress().coerceIn(0f, 1f)
+            val fraction = if (layoutDirection == LayoutDirection.Rtl) 1f - position else position
+            drawRoundRect(colors.muted.copy(alpha = .32f), cornerRadius = radius)
+            drawRoundRect(colors.foreground, topLeft = Offset((size.width - thumb) * fraction, 0f),
+                size = Size(thumb, size.height), cornerRadius = radius)
+        })
+    }
 }
