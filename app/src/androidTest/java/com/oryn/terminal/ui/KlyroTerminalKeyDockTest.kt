@@ -34,10 +34,10 @@ class KlyroTerminalKeyDockTest {
         ui.onNodeWithTag("terminal-dock-toggle").performClick()
         ui.onNodeWithText("Fixture key").assertDoesNotExist()
         ui.onNodeWithContentDescription("Expand terminal keys").assertExists()
-        ui.onNodeWithTag("terminal-dock-page-1").performClick()
+        ui.onNodeWithTag("terminal-dock-pins").performClick()
         ui.onNodeWithText("Fixture pin").assertExists()
         ui.onNodeWithContentDescription("Collapse terminal keys").assertExists()
-        ui.onNodeWithTag("terminal-dock-page-0").performClick()
+        ui.onNodeWithTag("terminal-dock-pins").performClick()
         ui.onNodeWithText("Fixture key").assertExists()
     }
 
@@ -60,15 +60,33 @@ class KlyroTerminalKeyDockTest {
             .assertWidthIsAtLeast(48.dp)
     }
 
-    @Test fun switcherSelectionAndToggleHaveAccessibleTargets() {
+    @Test fun pinsAndOverflowHaveAccessibleTargets() {
         ui.setContent {
             MaterialTheme {
                 KlyroTerminalKeyDock(true, 1, false, {}, {}) { Text("Fixture content") }
             }
         }
-        ui.onNodeWithTag("terminal-dock-page-1").assertIsSelected().assertHeightIsAtLeast(48.dp)
-        ui.onNodeWithTag("terminal-dock-page-0").assertIsNotSelected()
+        ui.onNodeWithTag("terminal-dock-pins").assertIsSelected().assertHeightIsAtLeast(48.dp)
+        ui.onNodeWithTag("terminal-dock-more").assertHeightIsAtLeast(48.dp)
         ui.onNodeWithTag("terminal-dock-toggle").assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test fun toolbeltIsCenteredAndNarrowerThanItsContainer() {
+        ui.setContent {
+            MaterialTheme {
+                Box(Modifier.width(390.dp)) {
+                    KlyroTerminalKeyDock(true, 0, false, {}, {},
+                        moreContent = { dismiss ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Fixture action") }, onClick = dismiss)
+                        }) { Text("Fixture content") }
+                }
+            }
+        }
+        ui.onNodeWithTag("terminal-key-dock").assertWidthIsEqualTo(350.dp)
+        ui.onNodeWithTag("terminal-dock-more").performClick()
+        ui.onNodeWithText("Fixture action").performClick()
+        ui.onNodeWithText("Fixture action").assertDoesNotExist()
     }
 }
