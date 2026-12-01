@@ -93,10 +93,15 @@ internal fun KlyroTerminalKeyDock(
             reveal.animateTo(1f, tween(180))
         } else reveal.snapTo(1f)
     }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    // Prefer the approved compact width, but fit all seven 48dp targets when space permits.
+    val preferred = minOf(maxWidth * (if (compact) .91f else .97f),
+        if (wideRow) 760.dp else if (compact) 350.dp else 420.dp)
+    val required = (if (wideRow) 14 else 7) * KlyroUiMetrics.minTouch.value +
+        (if (compact) 0 else if (wideRow) 39 else 18) + 6
+    val dockWidth = maxOf(preferred, required.dp).coerceAtMost(maxWidth)
     Surface(
-        modifier = Modifier.widthIn(max = if (wideRow) 760.dp else if (compact) 350.dp else 420.dp)
-            .fillMaxWidth(if (compact) .91f else .97f)
+        modifier = Modifier.width(dockWidth)
             .padding(vertical = 3.dp)
             .testTag("terminal-key-dock"),
         shape = shape,
