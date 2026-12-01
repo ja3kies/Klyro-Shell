@@ -1105,17 +1105,7 @@ fun TerminalPane(
             }
         }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            KlyroKeyboardPagerIndicator(
-                pagerState = keyboardPager,
-                accent = TerminalAccent,
-                muted = TerminalMuted,
-                motionEnabled = keyboardMotionEnabled
-            )
-        }
+
         }
     }
 
@@ -2014,23 +2004,27 @@ internal fun TerminalExtraKey(
                     contentDescription = description ?: label
                     stateDescription = spokenState
                 },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.controlCorner),
-            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+            contentPadding = PaddingValues(0.dp),
             interactionSource = interaction,
-            border = stateBorder,
+            border = null,
             colors = ButtonDefaults.buttonColors(
-                containerColor = stateBackground,
+                containerColor = Color.Transparent,
                 contentColor = stateInk,
-                disabledContainerColor = stateBackground,
+                disabledContainerColor = Color.Transparent,
                 disabledContentColor = stateInk
             )
         ) {
-            keyContents()
+            Surface(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 40.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                color = stateBackground, contentColor = stateInk, border = stateBorder) {
+                Box(Modifier.padding(horizontal = 1.dp, vertical = 2.dp), contentAlignment = Alignment.Center) { keyContents() }
+            }
         }
     } else {
         // Own the full gesture for long-press keys: Button's internal click handler
         // would otherwise double-send a short arrow after the long press.
-        val shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.controlCorner)
+        val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
         Surface(
             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).fillMaxWidth()
                 .clip(shape)
@@ -2049,12 +2043,15 @@ internal fun TerminalExtraKey(
                     stateDescription = spokenState
                 },
             shape = shape,
-            border = stateBorder,
-            color = stateBackground,
+            border = null,
+            color = Color.Transparent,
             contentColor = stateInk
         ) {
-            Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-                keyContents()
+            Box(Modifier.fillMaxWidth().padding(vertical = 3.dp), contentAlignment = Alignment.Center) {
+                Surface(Modifier.fillMaxWidth().heightIn(min = 40.dp), shape = shape,
+                    color = stateBackground, contentColor = stateInk, border = stateBorder) {
+                    Box(Modifier.padding(horizontal = 1.dp, vertical = 2.dp), contentAlignment = Alignment.Center) { keyContents() }
+                }
             }
         }
     }
