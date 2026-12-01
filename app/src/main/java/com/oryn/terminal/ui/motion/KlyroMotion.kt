@@ -1,5 +1,6 @@
 package com.oryn.terminal.ui.motion
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -18,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+
+internal fun Modifier.klyroAnimateContentSize(motionEnabled: Boolean): Modifier =
+    if (motionEnabled) animateContentSize() else animateContentSize(snap())
 
 /** Decorative motion only: never change target size, visibility or action semantics. */
 @Composable

@@ -161,6 +161,10 @@ Status vocabulary:
     registry reconciliation now clears expansion only after a successful read
     confirms the ID is absent. A Compose install/expand/remove/reinstall flow
     is added; execution remains pending Android.
+26. **Home runtime-card expansion ignored reduced-motion settings.** Its
+    `animateContentSize()` used the default spring outside the motion gate. The
+    shared Klyro size modifier now snaps when motion is disabled; a Compose
+    clock test checks the target size on the first frame.
 
 ## Verification split
 
@@ -175,7 +179,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 15 in this follow-up; tracked total is 24/150. Tests,
+- **Distinct UX fixes:** 16 in this follow-up; tracked total is 25/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 496 tests, 0 failures, 0 errors, 1 skipped.
@@ -221,6 +225,8 @@ Status vocabulary:
 - **Plugin expansion:** regression test compiles through the real review/install
   and remove/reinstall UI path; it is not executable here without an Android
   test device.
+- **Home status-card motion:** Compose test checks immediate size after expand
+  when motion is disabled; instrumented execution is pending.
 
 ## Open findings / next priorities
 

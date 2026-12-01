@@ -25,12 +25,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.LocalIndication
 import com.oryn.terminal.ui.motion.klyroPressScale
 import com.oryn.terminal.ui.motion.klyroStaggeredEntrance
+import com.oryn.terminal.ui.motion.klyroAnimateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -1224,6 +1224,7 @@ private fun OrynTerminalApp(
     // Setup and terminal chrome share the same persisted appearance selection.
     // Each role keeps its contrast in both Klyro Soft Mint and Klyro Dark.
     val ui = LocalKlyroColors.current
+    val homeMotionEnabled = LocalKlyroMotionEnabled.current ?: rememberHomeMotionEnabled()
     val context = androidx.compose.ui.platform.LocalContext.current
     val homeStatus = KlyroHomeStatusPolicy.resolve(status, sessionFailureMessage)
     // Preserve the plugin route across rotation; navigating back never stops a PTY.
@@ -1600,7 +1601,7 @@ private fun OrynTerminalApp(
                 }
 
                 Surface(
-                    modifier = Modifier.fillMaxWidth().animateContentSize(),
+                    modifier = Modifier.fillMaxWidth().klyroAnimateContentSize(homeMotionEnabled),
                     color = if (calmHomeReady) screenChrome else ui.sheet,
                     shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
                     border = if (calmHomeReady) null else BorderStroke(1.dp, ui.key.copy(alpha = .5f))

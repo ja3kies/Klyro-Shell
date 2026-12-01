@@ -3,6 +3,7 @@ package com.oryn.terminal.ui
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.oryn.terminal.KlyroHomePixelCover
+import com.oryn.terminal.ui.motion.klyroAnimateContentSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -112,6 +114,25 @@ class KlyroHomeMotionUiTest {
         switchTo(light, true)
         switchTo(mono, true)
         switchTo(cyan, true)
+    }
+
+    @Test fun contentSizeSnapsWhenMotionIsDisabled() {
+        val expanded = mutableStateOf(false)
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            Box(Modifier.width(100.dp)
+                .height(if (expanded.value) 120.dp else 40.dp)
+                .klyroAnimateContentSize(motionEnabled = false)
+                .testTag("content-size"))
+        }
+        ui.waitForIdle()
+        val initial = ui.onNodeWithTag("content-size").fetchSemanticsNode().boundsInRoot.height
+        ui.runOnIdle { expanded.value = true }
+        ui.mainClock.advanceTimeBy(16)
+        val expandedHeight = ui.onNodeWithTag("content-size").fetchSemanticsNode().boundsInRoot.height
+
+        assertTrue(expandedHeight > initial)
+        assertEquals(120f * ui.activity.resources.displayMetrics.density, expandedHeight, 1f)
     }
 
 }
