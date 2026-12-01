@@ -244,6 +244,8 @@ fun TerminalPane(
     val keyboardMotionEnabled = com.oryn.terminal.rememberHomeMotionEnabled()
     var keyboardDockExpanded by rememberSaveable { mutableStateOf(true) }
     val keyboardDockGlass = rememberTerminalDockGlass()
+    val compactDock = rememberTerminalDockCompact()
+    val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
     fun selectDockPage(page: Int) {
         keyboardDockExpanded = true
         keyboardPagerScope.launch {
@@ -938,47 +940,77 @@ fun TerminalPane(
         }
 
         // Portrait: two fixed rows; compact height: one scrollable row to preserve PTY height.
-        val firstRow: @Composable RowScope.() -> Unit = {
+        val canSelect = remember(session, outputRevision, terminalActionRevision) {
+            session.emulator?.let { emulator ->
+                val screen = emulator.screen
+                screen.activeTranscriptRows > 0 ||
+                    TerminalActionPolicy.hasCopyableOutput(
+                        screen.getSelectedText(0, 0,
+                            emulator.mColumns - 1, emulator.mRows - 1)
+                    )
+            } ?: false
+        }
+        fun toggleDockShift() { shiftActive = !shiftActive; viewClient.setShiftDown(shiftActive) }
+        fun toggleDockFn() { fnActive = !fnActive; viewClient.setFnDown(fnActive) }
+        fun findDockOutput() { searchIndex = 0; showTranscriptSearch = true }
+        fun clearDockOutput() {
+            when (TerminalDisplayActions.clearSafely(session)) {
+                TerminalDisplayActions.ClearResult.SCROLLBACK_ONLY -> {
+                    terminalActionRevision++
+                    activeTerminalView?.setTopRow(0)
+                    activeTerminalView?.invalidate()
+                    Toast.makeText(context,
+                        "Scrollback cleared; current program and input preserved",
+                        Toast.LENGTH_SHORT).show()
+                }
+                TerminalDisplayActions.ClearResult.UNAVAILABLE -> {
+                    Toast.makeText(context,
+                        "Clear unavailable in full-screen programs or a closed terminal",
+                        Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        val escapeKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("ESC", modifier = Modifier.weight(1f), darkChrome = darkChrome,
                 enabled = canSendKeys) { sendCodePointIfRunning(session, 27) }
+        }
+        val tabKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("TAB", modifier = Modifier.weight(1f), darkChrome = darkChrome,
                 enabled = canSendKeys) { sendCodePointIfRunning(session, 9) }
+        }
+        val ctrlKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("CTRL", active = controlActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
                 enabled = canSendKeys) {
                 controlActive = !controlActive
                 viewClient.setControlDown(controlActive)
             }
+        }
+        val altKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("ALT", active = altActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
                 enabled = canSendKeys) {
                 altActive = !altActive
                 viewClient.setAltDown(altActive)
             }
+        }
+        val shiftKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("SHIFT", active = shiftActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
                 enabled = canSendKeys) {
-                shiftActive = !shiftActive
-                viewClient.setShiftDown(shiftActive)
+                toggleDockShift()
             }
+        }
+        val fnKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("FN", active = fnActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
                 enabled = canSendKeys) {
-                fnActive = !fnActive
-                viewClient.setFnDown(fnActive)
+                toggleDockFn()
             }
+        }
+        val smartKey: @Composable RowScope.() -> Unit = {
             // Avoid materializing the ENTIRE scrollback on every PTY output
             // revision. pkg/apt may print thousands of lines; previously each
             // UI recomposition copied and trimmed up to 50k transcript rows
             // on the main thread, causing noticeable freezes when opening
             // Settings or returning to the terminal. Only the visible screen
             // needs to be scanned unless older scrollback already exists.
-            val canSelect = remember(session, outputRevision, terminalActionRevision) {
-                session.emulator?.let { emulator ->
-                    val screen = emulator.screen
-                    screen.activeTranscriptRows > 0 ||
-                        TerminalActionPolicy.hasCopyableOutput(
-                            screen.getSelectedText(0, 0,
-                                emulator.mColumns - 1, emulator.mRows - 1)
-                        )
-                } ?: false
-            }
             TerminalExtraKey(
                 "ALL",
                 description = if (canSelect) "Select terminal output; hold to paste clipboard"
@@ -1001,48 +1033,71 @@ fun TerminalPane(
                 selectTerminalOutput(TerminalActionPolicy.shouldSelect(canSelect, false))
             }
         }
-        val secondRow: @Composable RowScope.() -> Unit = {
+        val leftKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("←", description = "Left arrow", arrow = "left", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
                 longClickDescription = "Go to start of line",
                 onLongClick = { write(session, TerminalNavigationPolicy.horizontalLongPress(false,
                     session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive)) }
             ) { write(session, TerminalNavigationPolicy.arrow('D', controlActive, altActive, shiftActive)) }
+        }
+        val upKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("↑", description = "Up arrow", arrow = "up", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('A', controlActive, altActive, shiftActive)) }
+        }
+        val downKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("↓", description = "Down arrow", arrow = "down", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('B', controlActive, altActive, shiftActive)) }
+        }
+        val rightKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("→", description = "Right arrow", arrow = "right", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
                 longClickDescription = "Go to end of line",
                 onLongClick = { write(session, TerminalNavigationPolicy.horizontalLongPress(true,
                     session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive)) }
             ) { write(session, TerminalNavigationPolicy.arrow('C', controlActive, altActive, shiftActive)) }
+        }
+        val lineEndKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("END", description = "Go to end of line",
                 modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) {
                 write(session, TerminalNavigationPolicy.horizontalLongPress(true,
                     session.emulator?.isAlternateBufferActive == true,
                     controlActive, altActive, shiftActive))
             }
+        }
+        val findKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("FIND", description = "Find in terminal output", modifier = Modifier.weight(1f), darkChrome = darkChrome) {
                 // Keep the previous query for successive searches in this session.
-                searchIndex = 0
-                showTranscriptSearch = true
+                findDockOutput()
             }
+        }
+        val clearKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("CLEAR", description = "Clear scrollback; preserve current screen and input", glyph = R.drawable.hugeicons_eraser,
                 modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = session.emulator != null) {
-                when (TerminalDisplayActions.clearSafely(session)) {
-                    TerminalDisplayActions.ClearResult.SCROLLBACK_ONLY -> {
-                        terminalActionRevision++
-                        activeTerminalView?.setTopRow(0)
-                        activeTerminalView?.invalidate()
-                        Toast.makeText(context,
-                            "Scrollback cleared; current program and input preserved",
-                            Toast.LENGTH_SHORT).show()
-                    }
-                    TerminalDisplayActions.ClearResult.UNAVAILABLE -> {
-                        Toast.makeText(context,
-                            "Clear unavailable in full-screen programs or a closed terminal",
-                            Toast.LENGTH_SHORT).show()
-                    }
-                }
+                clearDockOutput()
             }
+        }
+        val homeKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("HOME", description = "Go to start of line",
+                modifier = Modifier.weight(1f), enabled = canSendKeys) {
+                write(session, TerminalNavigationPolicy.horizontalLongPress(false,
+                    session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive))
+            }
+        }
+        val pageUpKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("PGUP", description = "Page up", modifier = Modifier.weight(1f), enabled = canSendKeys) {
+                write(session, TerminalNavigationPolicy.page(false, controlActive, altActive, shiftActive))
+            }
+        }
+        val pageDownKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("PGDN", description = "Page down", modifier = Modifier.weight(1f), enabled = canSendKeys) {
+                write(session, TerminalNavigationPolicy.page(true, controlActive, altActive, shiftActive))
+            }
+        }
+        val firstRow: @Composable RowScope.() -> Unit = {
+            escapeKey(); tabKey()
+            if (compactDock) { homeKey(); upKey(); lineEndKey(); pageUpKey(); findKey() }
+            else { ctrlKey(); altKey(); shiftKey(); fnKey(); smartKey() }
+        }
+        val secondRow: @Composable RowScope.() -> Unit = {
+            if (compactDock) { ctrlKey(); altKey(); leftKey(); downKey(); rightKey(); pageDownKey(); smartKey() }
+            else { leftKey(); upKey(); downKey(); rightKey(); lineEndKey(); findKey(); clearKey() }
         }
         KlyroTerminalKeyDock(
             expanded = keyboardDockExpanded,
@@ -1050,7 +1105,23 @@ fun TerminalPane(
             motionEnabled = keyboardMotionEnabled,
             onToggle = { keyboardDockExpanded = !keyboardDockExpanded },
             onSelectPage = ::selectDockPage,
-            glassEnabled = keyboardDockGlass
+            glassEnabled = keyboardDockGlass,
+            compact = compactDock,
+            wideRow = singleKeyRow,
+            moreContent = { dismiss ->
+                DropdownMenuItem(text = { Text(if (compactDock) "Expanded key layout" else "Compact key layout") },
+                    onClick = { dismiss(); dockPreferences.setCompactEnabled(!compactDock) })
+                DropdownMenuItem(text = { Text(if (shiftActive) "Release Shift" else "Shift") },
+                    enabled = canSendKeys, onClick = { dismiss(); toggleDockShift() })
+                DropdownMenuItem(text = { Text(if (fnActive) "Release Fn" else "Function keys (Fn)") },
+                    enabled = canSendKeys, onClick = { dismiss(); toggleDockFn() })
+                DropdownMenuItem(text = { Text("Select output") }, enabled = canSelect,
+                    onClick = { dismiss(); selectTerminalOutput(expectedSelection = true) })
+                DropdownMenuItem(text = { Text("Clear scrollback") }, enabled = session.emulator != null,
+                    onClick = { dismiss(); clearDockOutput() })
+                DropdownMenuItem(text = { Text("Find in terminal") },
+                    onClick = { dismiss(); findDockOutput() })
+            }
         ) {
         HorizontalPager(state = keyboardPager, userScrollEnabled = false, modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top) { page ->
@@ -1920,10 +1991,11 @@ internal fun TerminalExtraKey(
     // Neutral shortcuts by default. SELECT is a subtle accent, PASTE is a
     // neutral tile with its own outline: neither is a warning state.
     val visuals = KlyroShortcutTonePolicy.resolve(colors, tone, keyState)
-    val stateInk = visuals.ink
+    val flat = LocalTerminalDockFlat.current
+    val stateInk = if (flat && active && enabled) colors.accent else visuals.ink
     val motion = LocalTerminalDockMotion.current
     val stateBackground by androidx.compose.animation.animateColorAsState(
-        targetValue = visuals.background,
+        targetValue = if (flat && !held && !active) Color.Transparent else visuals.background,
         animationSpec = if (motion) androidx.compose.animation.core.tween(110) else androidx.compose.animation.core.snap(),
         label = "keyTone"
     )
@@ -1932,7 +2004,7 @@ internal fun TerminalExtraKey(
         animationSpec = if (motion) androidx.compose.animation.core.spring(dampingRatio = .82f, stiffness = 750f)
             else androidx.compose.animation.core.snap(), label = "keyPress"
     )
-    val stateBorder = if (tone == KlyroShortcutTone.PASTE)
+    val stateBorder = if (!flat && tone == KlyroShortcutTone.PASTE)
         BorderStroke(1.dp, colors.muted.copy(alpha = .24f)) else null
     val keyContents: @Composable () -> Unit = {
         if (glyph != null) {
@@ -2020,11 +2092,11 @@ internal fun TerminalExtraKey(
                     contentDescription = description ?: label
                     stateDescription = spokenState
                 }
-                .padding(vertical = 4.dp),
+                .padding(vertical = if (flat) 2.dp else 4.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (flat) 32.dp else 40.dp)
                     .graphicsLayer { scaleX = keyScale; scaleY = keyScale },
                 shape = shape, color = stateBackground,
                 contentColor = stateInk, border = stateBorder
