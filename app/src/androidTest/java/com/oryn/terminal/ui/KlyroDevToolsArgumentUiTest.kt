@@ -82,6 +82,29 @@ class KlyroDevToolsArgumentUiTest {
         ui.onNodeWithText("Error: enter a valid argument before continuing.").assertDoesNotExist()
     }
 
+    @Test fun cancellingArgumentEntryClearsItsValidationFeedback() {
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroDevToolsSection(
+                        devToolEntries = listOf(entry),
+                        availableIds = setOf(entry.id),
+                        onInsertCommand = { _, _ -> true },
+                        onRunCommand = { _, _ -> true }
+                    )
+                }
+            }
+        }
+
+        ui.onNodeWithText("Custom command").performClick()
+        ui.onNodeWithText("Custom command").performClick()
+        ui.onNodeWithText("Error: enter a valid argument before continuing.").assertExists()
+        ui.onNodeWithText("Cancel").performClick()
+
+        ui.onNodeWithTag("devtool-argument-input").assertDoesNotExist()
+        ui.onNodeWithText("Error: enter a valid argument before continuing.").assertDoesNotExist()
+    }
+
     @Test fun cancellingConfirmationKeepsTheTypedArgument() {
         ui.setContent {
             CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {

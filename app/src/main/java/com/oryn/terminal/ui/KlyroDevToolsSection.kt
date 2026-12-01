@@ -325,7 +325,7 @@ internal fun KlyroDevToolsSection(
                                 executionFeedback = null
                             })
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { selectedArgEntry = null; argumentInput = "" },
+                                TextButton(onClick = { selectedArgEntry = null; argumentInput = ""; executionFeedback = null },
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
                                 Button(onClick = { confirmArgument(entry) }, enabled = canConfirmArgument(entry),
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).weight(1f),

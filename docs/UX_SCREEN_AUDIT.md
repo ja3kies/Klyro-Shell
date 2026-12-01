@@ -197,10 +197,10 @@ Status vocabulary:
     first tap revealed the argument field without focusing it. The field now
     receives focus, opens the keyboard, and scrolls into view when selected;
     a Compose test checks immediate focus and text entry.
-34. **Developer Tool validation feedback stayed stale after editing.** Once an
-    invalid argument produced an error, changing the field did not clear it.
-    Editing now clears the old feedback; a Compose interaction test covers the
-    invalid-then-corrected path.
+34. **Developer Tool validation feedback outlived its input state.** Once an
+    invalid argument produced an error, changing the field or cancelling entry
+    did not clear it. Both actions now clear stale feedback; Compose interaction
+    tests cover correction and cancellation.
 
 ## Verification split
 
@@ -221,9 +221,9 @@ Status vocabulary:
   focuses the field, requests the keyboard, and brings it into view. The
   Compose focus-and-entry test compiles; its runtime execution still needs an
   Android device.
-- **Developer Tool validation:** editing an argument now removes stale
-  validation text; the invalid-then-corrected Compose interaction test was
-  added and awaits device execution.
+- **Developer Tool validation:** editing an argument or cancelling entry now
+  removes stale validation text; Compose interaction tests cover both paths and
+  await device execution.
 - **Python contracts:** 674 tests, all passed on this workspace state.
 - **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped.
 - **Android test compilation:** `:app:compileDebugAndroidTestKotlin` passed;
