@@ -1349,7 +1349,9 @@ fun TerminalPane(
                 },
                 onChooseShell = {
                     sessionSheetId = null
-                    shellChooserSourceId = id
+                    // Bash is the only verified shell in Klyro's private runtime;
+                    // don't insert an extra one-item sheet before creating it.
+                    if (tabs.size < 8 && !launchingBash) onNewTab()
                 },
                 canCreateSession = tabs.size < 8 && !launchingBash,
                 launchingBash = launchingBash,
