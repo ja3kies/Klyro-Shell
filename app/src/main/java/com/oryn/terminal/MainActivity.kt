@@ -76,7 +76,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,6 +87,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toArgb
 import com.oryn.terminal.ui.KlyroColors
+import com.oryn.terminal.ui.KlyroSecondaryButton
 import com.oryn.terminal.ui.KlyroUiMetrics
 import com.oryn.terminal.ui.KlyroSettingsSheet
 import com.oryn.terminal.ui.KlyroWorkspaceSheet
@@ -1588,7 +1588,7 @@ private fun OrynTerminalApp(
                     modifier = Modifier.fillMaxWidth().animateContentSize(),
                     color = if (calmHomeReady) screenChrome else ui.sheet,
                     shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
-                    border = if (calmHomeReady) null else BorderStroke(1.dp, ui.key.copy(alpha = .5f))
+                    border = null
                 ) {
                     Column(
                         modifier = Modifier.klyroStaggeredEntrance(1, "home-runtime-status").padding(if (calmHomeReady) 8.dp else 16.dp),
@@ -1597,7 +1597,7 @@ private fun OrynTerminalApp(
                         val stackRuntimeAction = LocalDensity.current.fontScale >= 1.3f ||
                             LocalConfiguration.current.screenWidthDp < 360
                         val recheckAction: @Composable () -> Unit = {
-                            OutlinedButton(
+                            KlyroSecondaryButton(
                                 onClick = onRecheck,
                                 enabled = !verifyingRuntime && !installing,
                                 modifier = Modifier.heightIn(min = 48.dp)
@@ -1606,12 +1606,7 @@ private fun OrynTerminalApp(
                                         if (verifyingRuntime) stateDescription = "Checking environment"
                                         else if (installing) stateDescription = "Unavailable during installation"
                                     },
-                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = if (verifyingRuntime || installing) ui.muted else ui.accent,
-                                    disabledContentColor = ui.muted
-                                ),
-                                border = BorderStroke(1.dp, ui.muted.copy(alpha = .45f)),
+                                accentAction = true,
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Text(
