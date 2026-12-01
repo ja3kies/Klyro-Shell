@@ -6,9 +6,12 @@ import static org.junit.Assert.*;
 public class KlyroWorkspaceCatalogTest {
     @Test public void editableDraftNeverCutsEmojiAndKeepsWhitespace() {
         String prefix = "x".repeat(31);
-        assertEquals(prefix, KlyroWorkspaceCatalog.limitDraftName(prefix + "😀"));
-        String fits = "x".repeat(30) + "😀";
+        assertEquals(prefix + "😀", KlyroWorkspaceCatalog.limitDraftName(prefix + "😀"));
+        String fits = "x".repeat(31) + "😀";
         assertEquals(fits, KlyroWorkspaceCatalog.limitDraftName(fits + "y"));
+        assertEquals(31, KlyroWorkspaceCatalog.remainingNameCodePoints("😀"));
+        assertEquals(31, KlyroWorkspaceCatalog.remainingNameCodePoints("\u200B"));
+        assertEquals("😀".repeat(32), KlyroWorkspaceCatalog.limitDraftName("😀".repeat(33)));
         assertEquals(" Project ", KlyroWorkspaceCatalog.limitDraftName(" Project "));
         assertEquals("", KlyroWorkspaceCatalog.limitDraftName(null));
         KlyroWorkspaceCatalog catalog = new KlyroWorkspaceCatalog();
@@ -103,6 +106,7 @@ public class KlyroWorkspaceCatalogTest {
             assertNotNull(catalog.create("Project " + i));
         }
         assertNull(catalog.create("Project 99"));
-        assertTrue(KlyroWorkspaceCatalog.cleanName("x".repeat(64)).length() <= 32);
+        String cleaned = KlyroWorkspaceCatalog.cleanName("😀".repeat(64));
+        assertEquals(32, cleaned.codePointCount(0, cleaned.length()));
     }
 }

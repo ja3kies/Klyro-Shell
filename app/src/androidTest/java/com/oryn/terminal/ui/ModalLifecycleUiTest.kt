@@ -199,6 +199,22 @@ class ModalLifecycleUiTest {
         ui.onNodeWithText("New Bash terminal").assertIsNotEnabled()
         ui.onNodeWithText("Verify or install the runtime on Home first.").assertExists()
     }
+    @Test fun workspaceNameCounterTreatsSupplementaryUnicodeAsOneCharacter() {
+        host { close ->
+            KlyroWorkspaceSheet(
+                entries = listOf(KlyroWorkspaceCatalog.Entry("general", "General")),
+                selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(),
+                activeTabId = null, onSelectProject = {}, onCreateProject = { true },
+                onRenameProject = { _, _ -> true }, onDeleteProject = {},
+                onAssignCurrentTab = {}, onSwitchTab = {}, onNewSession = {},
+                launchingSession = false, runtimeReady = true, onDismiss = close
+            )
+        }
+
+        ui.onNodeWithText("New").performClick()
+        ui.onNodeWithText("Workspace name").performTextInput("😀")
+        ui.onNodeWithText("31 characters remaining").assertExists()
+    }
     @Test fun workspaceDraftRejectsSwipeUntilExplicitCancel() {
         host { close -> KlyroWorkspaceSheet(entries = listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,

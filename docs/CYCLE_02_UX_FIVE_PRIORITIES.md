@@ -41,6 +41,7 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-32 | Plugins | Failed uninstall retains its confirmation dialog for retry | Source contract |
 | UX02-33 | Plugins | Import/uninstall dialog shows errors in place rather than behind modal | Source contract |
 | UX02-34 | Plugins | Bundled-install navigation changes only after a successful installation | Source contract |
+| UX02-35 | Workspaces | Name clipping, validation and the remaining-character counter treat supplementary Unicode consistently | JVM regression + Compose interaction test (compiled; device execution pending) |
 
 **Scope warning:** this is a source-level change ledger, not evidence that all 34 fixes are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
 

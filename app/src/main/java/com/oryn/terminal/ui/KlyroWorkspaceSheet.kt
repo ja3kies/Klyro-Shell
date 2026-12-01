@@ -346,7 +346,7 @@ internal fun KlyroWorkspaceSheet(
                                 singleLine = true,
                                 isError = editorError,
                                 supportingText = {
-                                    Text("${KlyroWorkspaceCatalog.MAX_NAME_CHARS - editorText.length} characters remaining")
+                                    Text("${KlyroWorkspaceCatalog.remainingNameCodePoints(editorText)} characters remaining")
                                 },
                                 modifier = Modifier.fillMaxWidth().bringIntoViewRequester(editorBringIntoView).focusRequester(editorFocus),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

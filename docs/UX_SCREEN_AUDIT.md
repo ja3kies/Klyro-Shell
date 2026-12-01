@@ -43,7 +43,7 @@ Status vocabulary:
 | 6 | Terminal — pinned commands | Four executable slots per workspace, insert/run-now distinction, per-slot options, add/edit/delete/reorder. Reached through the persistent Keys/Pinned switch. | Implemented + JVM/source-tested | `KlyroPinnedCommand*`; policy tests; device pending |
 | 7 | Terminal — command palette | Search, Pinned/Installed filters, recent insertions, caution review. Pin is now a compact toggle icon with a filled/outline state instead of a full-width “Pin/Unpin” text button on every row. | Implemented + source-tested | `KlyroCommandPalette`; quick-access JVM tests; device pending |
 | 7b | Command Palette — Developer tools | Concurrent feature work (not part of this structural pass): categorised Termux developer commands with argument entry, availability, favourites, explicit confirm for state-changing commands, and insert-only delivery. | Implemented + JVM-tested | `KlyroDevToolsCatalog`, `KlyroDevToolsBridge`, `KlyroDevToolsSection`; 26+ JVM tests; device pending |
-| 8 | Workspaces — list and session management | Edit mode used a rotating/jittering row animation and duplicated rename/close behind a global mode. Removed. Every session row now has a direct 48 dp actions menu (Rename, Close session) with the existing close confirmation. | Implemented + source-tested | `KlyroWorkspaceSheet`; mobile-design contract; device pending |
+| 8 | Workspaces — list and session management | Edit mode used a rotating/jittering row animation and duplicated rename/close behind a global mode. Removed. Every session row now has a direct 48 dp actions menu (Rename, Close session) with the existing close confirmation. Workspace name limits and counter use Unicode code points consistently. | Implemented + source-tested | `KlyroWorkspaceSheet`, `KlyroWorkspaceCatalogTest`; device pending |
 | 9 | Sessions — action sheet and rename | Opening a tab's overflow focuses that session; destructive close keeps confirmation. New terminal creates the only verified shell, Bash, directly. | Implemented + Compose regression test | `KlyroSessionSheets`, `TerminalPane`; device pending |
 | 10 | Terminal — select/paste/search | Selection is read-only and copied explicitly; multiline paste is reviewed; FIND keeps the last query and shows match position. | Implemented | `TerminalActionPolicy`, `TranscriptSearch`; JVM tests; device pending |
 | 11 | Settings — Home / Appearance / Keyboard / Storage / Privacy / Diagnostics / About | Bottom sheet with section navigation, inline theme previews, font controls, storage grants, diagnostics, licenses. Shared modal geometry and 48 dp actions. System Back and the visible Back control both walk one level up (`freeze` → Diagnostics, section → Settings home) before closing. | Implemented + JVM/source-tested | `KlyroSettingsSheet`, `KlyroSettingsBackPolicyTest`; device pending |
@@ -100,6 +100,12 @@ Status vocabulary:
     opening command confirmation or dispatching a command.
 12. **The terminal keyboard page label needed large-font coverage.** A Compose
     test verifies the visible label and selected semantics at 200% font scale.
+13. **Workspace-name limits counted UTF-16 code units while calling them
+    characters.** A supplementary Unicode character used two slots and reduced
+    the available name length. Draft clipping, normalization, and the counter
+    now use Unicode code points, so emoji remain intact and use one slot each.
+    The JVM regression test covers clipping at the limit, remaining count, and
+    normalized formatting characters.
 
 ## Verification split
 
@@ -114,7 +120,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 2 in this follow-up; tracked total is 11/150. Tests,
+- **Distinct UX fixes:** 3 in this follow-up; tracked total is 12/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 491 tests, 0 failures, 0 errors, 1 skipped.
@@ -129,6 +135,12 @@ Status vocabulary:
 - **Unresolved hardware checks:** Pixel validation, TalkBack focus traversal,
   minimum-width layout, 200% system font, landscape, and actual touch/focus
   restoration remain pending device execution.
+- **Unicode counter follow-up:** `:app:testDebugUnitTest` passed (491 tests,
+  0 failures, 0 errors, 1 skipped); `:app:compileDebugAndroidTestKotlin`
+  passed with a Compose test asserting that one emoji leaves 31 characters.
+  The instrumented test was compiled but not executed because no device is
+  attached. `:app:lintDebug` passed with 0 errors and 54 warnings; native NDK
+  configure/build tasks were excluded for the Termux `aarch64` host.
 
 ## Open findings / next priorities
 

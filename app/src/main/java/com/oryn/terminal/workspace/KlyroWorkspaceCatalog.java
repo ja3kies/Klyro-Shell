@@ -43,21 +43,22 @@ public final class KlyroWorkspaceCatalog {
         return false;
     }
 
-    /** Bound editable drafts without splitting a Unicode surrogate pair or trimming spaces. */
+    /** Bound editable drafts by Unicode code point without trimming spaces. */
     public static String limitDraftName(String value) {
         if (value == null) return "";
-        int end = Math.min(value.length(), MAX_NAME_CHARS);
-        if (end < value.length() && end > 0 &&
-                Character.isHighSurrogate(value.charAt(end - 1)) &&
-                Character.isLowSurrogate(value.charAt(end))) {
-            end--;
-        }
-        return value.substring(0, end);
+        int count = Math.min(value.codePointCount(0, value.length()), MAX_NAME_CHARS);
+        return value.substring(0, value.offsetByCodePoints(0, count));
+    }
+
+    public static int remainingNameCodePoints(String value) {
+        if (value == null) return MAX_NAME_CHARS;
+        return Math.max(0, MAX_NAME_CHARS - value.codePointCount(0, value.length()));
     }
 
     public static String cleanName(String value) {
         if (value == null) return "";
         StringBuilder result = new StringBuilder();
+        int acceptedCodePoints = 0;
         for (int i = 0; i < value.length();) {
             int point = value.codePointAt(i);
             i += Character.charCount(point);
@@ -66,8 +67,9 @@ public final class KlyroWorkspaceCatalog {
                     Character.isISOControl(point) || type == Character.FORMAT ||
                     type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR)
                 continue;
-            if (result.length() + Character.charCount(point) > MAX_NAME_CHARS) break;
+            if (acceptedCodePoints >= MAX_NAME_CHARS) break;
             result.appendCodePoint(point);
+            acceptedCodePoints++;
         }
         return result.toString().trim();
     }
