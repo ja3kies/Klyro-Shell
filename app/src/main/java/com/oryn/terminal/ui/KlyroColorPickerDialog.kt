@@ -382,11 +382,13 @@ internal fun KlyroColorPickerDialog(
                 Button(
                     enabled = pendingPreset != null || KlyroHexInput.isComplete(hexInput),
                     onClick = { onApply(pendingPreset ?: KlyroColors.customId(argb())) },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                     shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                 ) { Text("Apply") }
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss,
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
         if (showAdvanced && pendingFavoriteDeletion == null) {
@@ -536,10 +538,13 @@ internal fun KlyroColorPickerDialog(
                     TextButton(onClick = {
                         saveFavorites(favorites.filterNot { it.hex == favorite.hex })
                         pendingFavoriteDeletionHex = null
-                    }) { Text("Remove", color = colors.danger) }
+                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text("Remove", color = colors.danger)
+                    }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingFavoriteDeletionHex = null }) { Text("Cancel") }
+                    TextButton(onClick = { pendingFavoriteDeletionHex = null },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
                 }
             )
         }

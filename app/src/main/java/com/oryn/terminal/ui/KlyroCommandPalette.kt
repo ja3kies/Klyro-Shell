@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.res.painterResource
@@ -68,6 +69,8 @@ import com.oryn.terminal.termux.KlyroWelcomeGuide
 import com.oryn.terminal.core.KlyroTextLimit
 import com.oryn.terminal.plugins.KlyroPluginManager
 import com.oryn.terminal.plugins.KlyroPluginCommand
+import com.oryn.terminal.plugins.KlyroDevToolEntry
+import com.oryn.terminal.plugins.KlyroDevToolsCatalog
 import java.io.File
 
 /**
@@ -84,7 +87,11 @@ internal fun KlyroCommandPalette(
     pluginRegistryNotice: String? = null,
     pluginRegistryFailed: Boolean = false,
     onRetryPlugins: () -> Unit = {},
-    isPluginCommandActive: (KlyroPluginCommand) -> Boolean = { it in pluginCommands }
+    isPluginCommandActive: (KlyroPluginCommand) -> Boolean = { it in pluginCommands },
+    devToolEntries: List<KlyroDevToolEntry> = emptyList(),
+    devToolAvailableIds: Set<String> = emptySet(),
+    onInsertDevTool: (KlyroDevToolEntry, String?) -> Boolean = { _, _ -> false },
+    onConfirmDevTool: (KlyroDevToolEntry) -> Unit = {}
 ) {
     val colors = LocalKlyroColors.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -197,7 +204,7 @@ internal fun KlyroCommandPalette(
                         showingGuide = !showingGuide
                         info = null
                         unsafeFeedback = false
-                    }) {
+                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                         Text(if (showingGuide) "Commands" else "Welcome guide")
                     }
                 }
@@ -314,7 +321,9 @@ internal fun KlyroCommandPalette(
                             TextButton(onClick = { confirmClearRecent = true },
                                 colors = ButtonDefaults.textButtonColors(
                                     contentColor = colors.foreground
-                                )) { Text("Clear recent") }
+                                ), modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                                Text("Clear recent")
+                            }
                         }
                     }
                     if (!pinnedOnly && !availableOnly && pluginRegistryNotice != null) {
@@ -344,12 +353,15 @@ internal fun KlyroCommandPalette(
                                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
                                     }
                                     if (query.isNotBlank() && (pinnedOnly || availableOnly)) {
-                                        TextButton(onClick = ::clearSearch) { Text("Clear search only") }
+                                        TextButton(onClick = ::clearSearch,
+                                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                                            Text("Clear search only")
+                                        }
                                     }
                                     TextButton(onClick = {
                                         pinnedOnly = false; availableOnly = false
                                         clearSearch()
-                                    }) {
+                                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                                         Text("Show all commands")
                                     }
                                 }
@@ -493,7 +505,10 @@ internal fun KlyroCommandPalette(
                                             )
                                         }
                                     }
-                                    Column(horizontalAlignment = Alignment.End) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
                                         Text(
                                             if (!available) "Info" else if (entry.caution)
                                                 "Review" else "Insert",
@@ -501,22 +516,48 @@ internal fun KlyroCommandPalette(
                                                 else if (entry.caution) colors.warningInk else colors.accent,
                                             style = MaterialTheme.typography.labelSmall
                                         )
-                                        TextButton(
-                                            onClick = { togglePin(entry.command) },
-                                            colors = ButtonDefaults.textButtonColors(
-                                                contentColor = colors.foreground
-                                            ),
-                                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                                .semantics { contentDescription = if (entry.command in pinnedIds)
-                                                    "Unpin ${entry.command}" else "Pin ${entry.command}" }
+                                        val pinned = entry.command in pinnedIds
+                                        IconToggleButton(
+                                            checked = pinned,
+                                            onCheckedChange = { togglePin(entry.command) },
+                                            modifier = Modifier.semantics {
+                                                contentDescription = if (pinned)
+                                                    "Unpin ${entry.command}" else "Pin ${entry.command}"
+                                            }
                                         ) {
-                                            Text(if (entry.command in pinnedIds) "Unpin" else "Pin")
+                                            Icon(
+                                                painterResource(
+                                                    if (pinned) R.drawable.ic_klyro_pin_filled
+                                                    else R.drawable.ic_klyro_pin
+                                                ),
+                                                contentDescription = null,
+                                                tint = if (pinned) colors.accent else colors.muted,
+                                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                                            )
                                         }
                                     }
                                 }
                             }
                         }
                     }
+                }
+            }
+            if (devToolEntries.isNotEmpty() && !showingGuide) {
+                val filteredDevTools = remember(query, devToolEntries) {
+                    if (query.isBlank()) devToolEntries
+                    else devToolEntries.filter { entry ->
+                        KlyroCommandSearch.matches(query, entry.label,
+                            "${entry.description} ${entry.category}")
+                    }
+                }
+                if (filteredDevTools.isNotEmpty()) {
+                    KlyroDevToolsSection(
+                        devToolEntries = filteredDevTools,
+                        availableIds = devToolAvailableIds,
+                        onInsertCommand = onInsertDevTool,
+                        onRequestConfirmation = onConfirmDevTool,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -557,6 +598,7 @@ internal fun KlyroCommandPalette(
                                 info = "Command changed or is no longer available. Review it again."
                             }
                         },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accent, contentColor = colors.onAccent
                         )
@@ -566,7 +608,7 @@ internal fun KlyroCommandPalette(
                     TextButton(onClick = {
                         pendingCautionCommand = null
                         pendingCautionId = null
-                    }) {
+                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                         Text("Cancel")
                     }
                 }
@@ -587,10 +629,11 @@ internal fun KlyroCommandPalette(
                         recentIds = emptyList()
                         prefs.edit().remove("recent_inserts").apply()
                         confirmClearRecent = false
-                    }) { Text("Clear recent") }
+                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Clear recent") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { confirmClearRecent = false }) {
+                    TextButton(onClick = { confirmClearRecent = false },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                         Text("Cancel")
                     }
                 }

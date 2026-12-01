@@ -174,7 +174,10 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertNotIn("Slider(", picker.replace("KlyroThinSlider(", ""))
         self.assertIn("CornerRadius(track / 2f)", picker)
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
-        self.assertEqual(workspace.count("KlyroMenuItem("), 2)
+        self.assertEqual(workspace.count("KlyroMenuItem("), 4)
+        self.assertIn('"Session actions for "', workspace)
+        self.assertNotIn("editingSessions", workspace)
+        self.assertNotIn("rememberInfiniteTransition", workspace)
         self.assertNotIn("Sessions · ", workspace)
         sessions = src(UI / "KlyroSessionSheets.kt")
         self.assertEqual(sessions.count("KlyroActionRow("), 4)
@@ -318,12 +321,17 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         menu = pane.split("val toolsMenu: @Composable () -> Unit =", 1)[1].split(
             "\n    Column(", 1
         )[0]
-        self.assertIn('"Show pinned commands" else "Show terminal keys"', menu)
-        self.assertIn("keyboardPager.animateScrollToPage(page)", menu)
-        self.assertIn("keyboardPager.scrollToPage(page)", menu)
-        indicator = src(UI / "KlyroKeyboardPagerIndicator.kt")
-        self.assertIn("Modifier.height(12.dp)", indicator)
-        self.assertNotIn(".clickable(", indicator)
+        # Page switching is a visible labelled control in the tab strip, not a
+        # hidden overflow item plus a non-interactive dot row.
+        self.assertNotIn('"Show pinned commands" else "Show terminal keys"', menu)
+        self.assertIn("KlyroKeyboardModeSwitch(", pane)
+        switch = src(UI / "KlyroKeyboardModeSwitch.kt")
+        self.assertIn("role = Role.Tab", switch)
+        self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", switch)
+        # .selectable() has incompatible overloads in this Compose version;
+        # .clickable(role = Role.Tab) is the accessible equivalent.
+        if ".clickable(" in switch:
+            self.assertIn("role = Role.Tab", switch)
         self.assertIn('KlyroMenuItem("Manage active session"', menu)
         self.assertIn("activeSession != null", menu)
         self.assertIn('KlyroMenuItem("Paste clipboard", R.drawable.hugeicons_clipboard_paste,', menu)

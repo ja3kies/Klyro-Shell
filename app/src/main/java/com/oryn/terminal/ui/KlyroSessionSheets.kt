@@ -156,10 +156,15 @@ internal fun KlyroSessionSheet(
                         val expected = closeTargetId
                         closeTargetId = null
                         TerminalActionPolicy.runIfCurrent(expected, sessionId, true, onCloseSession)
-                    }) { Text("Close session", color = colors.danger, fontWeight = FontWeight.SemiBold) }
+                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text("Close session", color = colors.danger, fontWeight = FontWeight.SemiBold)
+                    }
                 },
                 dismissButton = {
-                    TextButton(onClick = { closeTargetId = null }) { Text("Keep session") }
+                    TextButton(onClick = { closeTargetId = null },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text("Keep session")
+                    }
                 }
             )
         }
@@ -223,11 +228,13 @@ internal fun KlyroRenameSessionDialog(
                 Button(
                     enabled = canSave,
                     onClick = { saveRename() },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                     shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                 ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { keyboard?.hide(); onDismiss() }) { Text("Cancel") }
+                TextButton(onClick = { keyboard?.hide(); onDismiss() },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
     }

@@ -1,19 +1,13 @@
 package com.oryn.terminal.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.oryn.terminal.ui.motion.klyroPressScale
 import com.oryn.terminal.rememberHomeMotionEnabled
-import kotlin.math.sin
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.IconButton
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -95,9 +89,9 @@ internal fun KlyroWorkspaceSheet(
     onDismiss: () -> Unit
 ) {
     val c = LocalKlyroColors.current
-    var editingSessions by rememberSaveable { mutableStateOf(false) }
     var renameSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var closeSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var sessionMenuId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorText by rememberSaveable { mutableStateOf("") }
     var editorError by rememberSaveable { mutableStateOf(false) }
@@ -107,6 +101,7 @@ internal fun KlyroWorkspaceSheet(
     LaunchedEffect(tabs) {
         if (renameSessionId != null && tabs.none { it.first == renameSessionId }) renameSessionId = null
         if (closeSessionId != null && tabs.none { it.first == closeSessionId }) closeSessionId = null
+        if (sessionMenuId != null && tabs.none { it.first == sessionMenuId }) sessionMenuId = null
     }
     // Menus can outlive their backing workspace after a deletion.
     LaunchedEffect(entries, menuId) {
@@ -123,7 +118,8 @@ internal fun KlyroWorkspaceSheet(
                 title = { Text("Workspaces unavailable") },
                 text = { Text("The workspace list is empty. Reopen this page after the workspace catalog loads.") },
                 confirmButton = {
-                    TextButton(onClick = onDismiss) { Text("Close") }
+                    TextButton(onClick = onDismiss,
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Close") }
                 }
             )
         }
@@ -133,15 +129,6 @@ internal fun KlyroWorkspaceSheet(
         (tabWorkspaces[it.first] ?: KlyroWorkspaceCatalog.GENERAL) == selected.id
     }
     val motionEnabled = rememberHomeMotionEnabled()
-    val editPhase = if (projectTabs.isNotEmpty() && editingSessions && motionEnabled && renameSessionId == null &&
-        closeSessionId == null && editorId == null && deletingId == null && menuId == null
-    ) {
-        rememberInfiniteTransition(label = "Session editing").animateFloat(
-            initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
-            label = "Edit phase"
-        )
-    } else null
     // Measured overflow, not row count, controls scrolling.
     val workspaceScroll = rememberScrollState()
     val editorFocus = remember { FocusRequester() }
@@ -168,7 +155,8 @@ internal fun KlyroWorkspaceSheet(
 
     KlyroModalTheme {
         KlyroSheet(onDismissRequest = onDismiss,
-            dismissEnabled = editorId == null && deletingId == null && menuId == null && renameSessionId == null && closeSessionId == null) {
+            dismissEnabled = editorId == null && deletingId == null && menuId == null &&
+                sessionMenuId == null && renameSessionId == null && closeSessionId == null) {
             Column(
                 Modifier.widthIn(max = KlyroUiMetrics.sheetContentWidth)
                     .fillMaxWidth().heightIn(max = KlyroUiMetrics.sheetContentMax)
@@ -186,7 +174,8 @@ internal fun KlyroWorkspaceSheet(
                     KlyroSheetTitle("Workspaces", modifier = Modifier.weight(1f))
                     TextButton(
                         onClick = { editProject("", "") },
-                        enabled = editorId == null && entries.size < KlyroWorkspaceCatalog.MAX_PROJECTS
+                        enabled = editorId == null && entries.size < KlyroWorkspaceCatalog.MAX_PROJECTS,
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
@@ -375,13 +364,14 @@ internal fun KlyroWorkspaceSheet(
                                     keyboard?.hide()
                                     editorId = null
                                     editorError = false
-                                }) { Text("Cancel") }
+                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
                                 Button(
                                     enabled = canSave,
                                     onClick = { saveWorkspaceEdit() },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = c.accent, contentColor = c.onAccent
-                                    ), shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                                    ), shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                                 ) { Text("Save") }
                             }
                         }
@@ -391,9 +381,6 @@ internal fun KlyroWorkspaceSheet(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Sessions", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold,
                         color = c.foreground, style = MaterialTheme.typography.titleSmall)
-                    if (projectTabs.isNotEmpty()) TextButton(onClick = { editingSessions = !editingSessions }) {
-                        Text(if (editingSessions) "Done" else "Edit")
-                    }
                 }
                 if (projectTabs.isEmpty()) {
                     Text("No sessions yet.",
@@ -404,19 +391,8 @@ internal fun KlyroWorkspaceSheet(
                         val current = id == activeTabId
                         Surface(
                             modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-                                .graphicsLayer {
-                                    val phase = editPhase?.value
-                                    if (phase == null) {
-                                        rotationZ = 0f
-                                        translationY = 0f
-                                    } else {
-                                        val offset = (id % 17) / 17.0
-                                        rotationZ = (0.65 * sin(2 * Math.PI * (phase * 5 + offset))).toFloat()
-                                        translationY = (sin(2 * Math.PI * (phase * 7 + offset * 2))).toFloat().dp.toPx()
-                                    }
-                                }
                                 .clickable(
-                                    enabled = !current && !editingSessions,
+                                    enabled = !current,
                                     role = Role.Button,
                                     onClickLabel = "Switch to " + name
                                 ) {
@@ -427,7 +403,7 @@ internal fun KlyroWorkspaceSheet(
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = KlyroUiMetrics.spaceMd),
+                                modifier = Modifier.padding(start = KlyroUiMetrics.spaceMd, end = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                             ) {
@@ -440,22 +416,42 @@ internal fun KlyroWorkspaceSheet(
                                 Text(name.ifBlank { "Terminal" },
                                     modifier = Modifier.weight(1f), maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, color = c.foreground)
-                                if (editingSessions) {
-                                    IconButton(onClick = { renameSessionId = id }) {
-                                        Icon(painterResource(R.drawable.hugeicons_pen_01),
-                                            contentDescription = "Rename $name", tint = c.foreground)
-                                    }
-                                    IconButton(onClick = { closeSessionId = id }) {
-                                        Icon(painterResource(R.drawable.hugeicons_cancel_circle),
-                                            contentDescription = "Close $name", tint = c.danger)
-                                    }
-                                } else if (current) {
+                                if (current) {
                                     Text("Current", color = c.accent,
                                         style = MaterialTheme.typography.labelMedium)
-                                } else {
-                                    Icon(painterResource(R.drawable.hugeicons_chevron_right),
-                                        contentDescription = null, tint = c.muted,
-                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                                }
+                                Box {
+                                    IconButton(
+                                        onClick = { sessionMenuId = id },
+                                        modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                                    ) {
+                                        Icon(
+                                            painterResource(R.drawable.hugeicons_more_vertical),
+                                            contentDescription = "Session actions for " +
+                                                name.ifBlank { "Terminal" },
+                                            tint = c.muted,
+                                            modifier = Modifier.size(KlyroUiMetrics.glyphMedium)
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = sessionMenuId == id,
+                                        onDismissRequest = { sessionMenuId = null },
+                                        containerColor = c.sheet,
+                                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                                    ) {
+                                        KlyroMenuItem("Rename", R.drawable.hugeicons_pen_01) {
+                                            sessionMenuId = null
+                                            renameSessionId = id
+                                        }
+                                        KlyroMenuItem(
+                                            "Close session",
+                                            R.drawable.hugeicons_cancel_circle,
+                                            destructive = true
+                                        ) {
+                                            sessionMenuId = null
+                                            closeSessionId = id
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -493,10 +489,12 @@ internal fun KlyroWorkspaceSheet(
                 onDismissRequest = { closeSessionId = null },
                 title = { Text("Close ${target.second.ifBlank { "session" }}?") },
                 text = { Text("Closing a session stops its shell and any running commands.") },
-                confirmButton = { TextButton(onClick = { onCloseTab(id); closeSessionId = null }) {
+                confirmButton = { TextButton(onClick = { onCloseTab(id); closeSessionId = null },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text("Close session", color = c.danger)
                 } },
-                dismissButton = { TextButton(onClick = { closeSessionId = null }) { Text("Keep session") } },
+                dismissButton = { TextButton(onClick = { closeSessionId = null },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Keep session") } },
                 containerColor = c.sheet,
                 shape = RoundedCornerShape(KlyroUiMetrics.modalCorner)
             )
@@ -519,13 +517,15 @@ internal fun KlyroWorkspaceSheet(
                 confirmButton = {
                     TextButton(
                         enabled = target != null,
-                        onClick = { if (target != null) { onDeleteProject(id); deletingId = null } }
+                        onClick = { if (target != null) { onDeleteProject(id); deletingId = null } },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) {
                         Text("Delete", color = c.danger)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { deletingId = null }) { Text("Cancel") }
+                    TextButton(onClick = { deletingId = null },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
                 }
             )
         }

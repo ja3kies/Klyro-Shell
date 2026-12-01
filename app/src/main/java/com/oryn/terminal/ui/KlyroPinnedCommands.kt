@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -103,7 +104,8 @@ internal fun KlyroPinnedCommandBar(
     if (store.readFailed) {
         Column(Modifier.fillMaxWidth().padding(8.dp)) {
             KlyroInlineNotice("Saved commands could not be read. They have not been overwritten.", isError = true)
-            TextButton(onClick = store::reload) { Text("Retry") }
+            TextButton(onClick = store::reload,
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Retry") }
         }
         return
     }
@@ -202,6 +204,7 @@ internal fun KlyroPinnedCommandBar(
         var error by remember { mutableStateOf<String?>(null) }
         var inputRejected by remember { mutableStateOf(false) }
         AlertDialog(onDismissRequest = { editorOpen = false }, containerColor = colors.sheet,
+            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = { Text(if (editing == null) "Pin command" else "Edit command") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -256,12 +259,14 @@ internal fun KlyroPinnedCommandBar(
                     else if (next != null && store.save(next)) editorOpen = false
                     else if (next == null) error = "Each workspace can show four commands, including global commands. Remove one or change its scope."
                     else error = "Saved commands changed. Review the current list and try again."
-                }) { Text("Save") }
-            }, dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("Cancel") } })
+                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Save") }
+            }, dismissButton = { TextButton(onClick = { editorOpen = false },
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") } })
     }
     remove?.let { item ->
         var deleteFailed by remember(item.id) { mutableStateOf(false) }
         AlertDialog(onDismissRequest = { remove = null }, containerColor = colors.sheet,
+            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = { Text("Delete pinned command?") }, text = {
                 Column {
                     Text(item.label)
@@ -271,13 +276,15 @@ internal fun KlyroPinnedCommandBar(
             confirmButton = { TextButton(enabled = !deleteFailed, onClick = {
                 if (item in store.commands && store.save(store.commands.filterNot { it.id == item.id })) remove = null
                 else deleteFailed = true
-            }) {
-                Text("Delete", color = colors.danger)
-            } }, dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })
+            }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                Text("Delete", color = colors.danger, fontWeight = FontWeight.SemiBold)
+            } }, dismissButton = { TextButton(onClick = { remove = null },
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") } })
     }
     if (reorder) {
         var reorderFailed by remember { mutableStateOf(false) }
         AlertDialog(onDismissRequest = { reorder = false }, containerColor = colors.sheet,
+            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = { Text("Reorder commands") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -287,14 +294,17 @@ internal fun KlyroPinnedCommandBar(
                             Text(item.label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             TextButton(onClick = {
                                 reorderFailed = !store.save(KlyroPinnedCommandPolicy.move(store.commands, workspaceId, item.id, -1))
-                            }, enabled = index > 0, modifier = Modifier.semantics { contentDescription = "Move ${item.label} up" }) { Text("Up") }
+                            }, enabled = index > 0, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                .semantics { contentDescription = "Move ${item.label} up" }) { Text("Up") }
                             TextButton(onClick = {
                                 reorderFailed = !store.save(KlyroPinnedCommandPolicy.move(store.commands, workspaceId, item.id, 1))
-                            }, enabled = index < shown.lastIndex, modifier = Modifier.semantics { contentDescription = "Move ${item.label} down" }) { Text("Down") }
+                            }, enabled = index < shown.lastIndex, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                .semantics { contentDescription = "Move ${item.label} down" }) { Text("Down") }
                         }
                     }
                 }
-            }, confirmButton = { TextButton(onClick = { reorder = false }) { Text("Done") } })
+            }, confirmButton = { TextButton(onClick = { reorder = false },
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Done") } })
     }
     }
 }

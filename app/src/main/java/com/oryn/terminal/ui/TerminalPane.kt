@@ -120,6 +120,7 @@ import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import com.oryn.terminal.core.OrynPaths
 import com.oryn.terminal.plugins.KlyroPluginManager
 import com.oryn.terminal.plugins.KlyroPluginCommand
+import com.oryn.terminal.plugins.KlyroDevToolsCatalog
 import java.io.File
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
@@ -241,6 +242,12 @@ fun TerminalPane(
     val keyboardPager = rememberPagerState(pageCount = { 2 })
     val keyboardPagerScope = rememberCoroutineScope()
     val keyboardMotionEnabled = com.oryn.terminal.rememberHomeMotionEnabled()
+    fun showKeyboardPage(page: Int) {
+        keyboardPagerScope.launch {
+            if (keyboardMotionEnabled) keyboardPager.animateScrollToPage(page)
+            else keyboardPager.scrollToPage(page)
+        }
+    }
     var clipboardAvailable by remember(session) {
         mutableStateOf(ClipboardTextReader.hasPlainText(clipboardManager))
     }
@@ -625,18 +632,6 @@ fun TerminalPane(
                         showToolsMenu = false
                         showCommandPalette = true
                     }
-                    val showPinned = keyboardPager.currentPage == 0
-                    KlyroMenuItem(
-                        if (showPinned) "Show pinned commands" else "Show terminal keys",
-                        R.drawable.hugeicons_terminal
-                    ) {
-                        showToolsMenu = false
-                        keyboardPagerScope.launch {
-                            val page = if (showPinned) 1 else 0
-                            if (keyboardMotionEnabled) keyboardPager.animateScrollToPage(page)
-                            else keyboardPager.scrollToPage(page)
-                        }
-                    }
                     KlyroMenuItem("Workspaces", R.drawable.hugeicons_grid2x2) {
                         showToolsMenu = false
                         showWorkspaceSheet = true
@@ -811,6 +806,13 @@ fun TerminalPane(
                     }
                 }
             }
+            KlyroKeyboardModeSwitch(
+                pinnedVisible = keyboardPager.currentPage == 1,
+                onToggle = {
+                    showKeyboardPage(if (keyboardPager.currentPage == 1) 0 else 1)
+                },
+                modifier = Modifier.padding(end = 6.dp)
+            )
         }
 
         val finishedMessage = sessionFailureMessage ?: if (activeTabId in finishedTabIds)
@@ -1087,17 +1089,6 @@ fun TerminalPane(
             }
         }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().background(TerminalSurface),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            KlyroKeyboardPagerIndicator(
-                pagerState = keyboardPager,
-                accent = TerminalAccent,
-                muted = TerminalMuted,
-                motionEnabled = keyboardMotionEnabled
-            )
-        }
     }
 
     }
@@ -1193,11 +1184,13 @@ fun TerminalPane(
                             Toast.LENGTH_SHORT
                         ).show()
                         if (copied) closeSelection()
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                 ) { Text("Copy selection") }
             },
             dismissButton = {
-                TextButton(onClick = { closeSelection() }) { Text("Close") }
+                TextButton(onClick = { closeSelection() },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Close") }
             }
         )
         }
@@ -1315,10 +1308,11 @@ fun TerminalPane(
                         Toast.makeText(context, "Paste not sent — session changed or input busy",
                             Toast.LENGTH_SHORT).show()
                     }
-                }) { Text("Paste all ${review.lineCount} lines") }
+                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Paste all ${review.lineCount} lines") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingMultilinePaste = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingMultilinePaste = null },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
         }
@@ -1443,7 +1437,7 @@ fun TerminalPane(
                                     searchIndex = 0
                                     searchPage = 0
                                     searchSnapshot = null
-                                }) {
+                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                                     Text("Clear")
                                 }
                             }
@@ -1596,7 +1590,7 @@ fun TerminalPane(
                         TextButton(onClick = {
                             transcriptQuery = ""; searchIndex = 0
                             searchPage = 0; searchSnapshot = null
-                        }) { Text("Clear search") }
+                        }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Clear search") }
                     }
                     if (com.oryn.terminal.core.KlyroTextLimit.codePointCount(transcriptQuery) >= 128) {
                         Text("Search text limit reached (128 characters)",
@@ -1623,7 +1617,8 @@ fun TerminalPane(
                 ) { Text("Go to line") }
             },
             dismissButton = {
-                TextButton(onClick = { showTranscriptSearch = false }) { Text("Cancel") }
+                TextButton(onClick = { showTranscriptSearch = false },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
         }
@@ -1686,7 +1681,45 @@ fun TerminalPane(
             pluginRegistryNotice = pluginRegistryNotice,
             pluginRegistryFailed = pluginRegistryFailed,
             onRetryPlugins = { pluginRevision += 1 },
-            isPluginCommandActive = pluginManager::isActiveCommand,
+isPluginCommandActive = pluginManager::isActiveCommand,
+            devToolEntries = KlyroDevToolsCatalog.all(),
+            devToolAvailableIds = remember(privatePrefix) {
+                if (privatePrefix == null) emptySet()
+                else KlyroDevToolsCatalog.all()
+                    .filter { KlyroDevToolsCatalog.isAvailable(it, listOf(privatePrefix)) }
+                    .map { it.id }.toSet()
+            },
+            onInsertDevTool = { entry, argument ->
+                val snippet = entry.buildInsertion(argument)
+                val emulator = session.emulator
+                val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds &&
+                    emulator != null && !emulator.isAlternateBufferActive &&
+                    pendingMultilinePaste == null && nativePasteRequest == null &&
+                    tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
+                if (promptAvailable) {
+                    TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
+                        emulator.insertPinnedCommandWithResult(it)
+                    }
+                } else {
+                    Toast.makeText(context,
+                        "Return to the Bash prompt before inserting a command.",
+                        Toast.LENGTH_SHORT).show()
+                    false
+                }
+            },
+            onConfirmDevTool = { entry ->
+                val snippet = entry.template
+                val emulator = session.emulator
+                val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds &&
+                    emulator != null && !emulator.isAlternateBufferActive &&
+                    pendingMultilinePaste == null && nativePasteRequest == null &&
+                    tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
+                if (promptAvailable) {
+                    TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
+                        emulator.insertPinnedCommandWithResult(it)
+                    }
+                }
+            },
             onInsert = { snippet ->
                 // A curated command is pasted, never submitted with Enter.
                 // Full-screen applications retain their own keyboard focus.
@@ -1731,13 +1764,14 @@ fun TerminalPane(
                         Toast.makeText(context, "Session changed; close cancelled",
                             Toast.LENGTH_SHORT).show()
                     }
-                }) {
+                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     if (session.isRunning()) Text("End session", color = ui.danger, fontWeight = FontWeight.SemiBold)
                     else Text("Close finished tab", color = ui.danger, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { endSessionTargetId = null }) {
+                TextButton(onClick = { endSessionTargetId = null },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text("Keep session")
                 }
             }

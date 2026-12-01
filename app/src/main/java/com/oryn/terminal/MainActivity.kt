@@ -88,6 +88,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toArgb
 import com.oryn.terminal.ui.KlyroColors
+import com.oryn.terminal.ui.KlyroModalTheme
 import com.oryn.terminal.ui.KlyroUiMetrics
 import com.oryn.terminal.ui.KlyroSettingsSheet
 import com.oryn.terminal.ui.KlyroWorkspaceSheet
@@ -662,35 +663,46 @@ class MainActivity : ComponentActivity() {
                     onRecheck = ::verifyRuntime
                 )
                 if (showExportPathDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showExportPathDialog = false },
-                        title = { Text("Export a private file") },
-                        text = {
-                            OutlinedTextField(
-                                value = exportRelativePath,
-                                onValueChange = { exportRelativePath = it },
-                                label = { Text("Path relative to HOME") },
-                                singleLine = true
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                try {
-                                    val home = OrynPaths(filesDir, File(applicationInfo.nativeLibraryDir)).home
-                                    val source = KlyroFileSafety.exportFile(home, exportRelativePath)
-                                    showExportPathDialog = false
-                                    pendingExportPath = exportRelativePath
-                                    exportFileLauncher.launch(source.name)
-                                } catch (error: Exception) {
-                                    pendingExportPath = null
-                                    Toast.makeText(this@MainActivity, error.message ?: "Cannot export file", Toast.LENGTH_LONG).show()
+                    KlyroModalTheme {
+                        AlertDialog(
+                            onDismissRequest = { showExportPathDialog = false },
+                            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+                            containerColor = visualPalette.sheet,
+                            title = { Text("Export a private file") },
+                            text = {
+                                OutlinedTextField(
+                                    value = exportRelativePath,
+                                    onValueChange = { exportRelativePath = it },
+                                    label = { Text("Path relative to HOME") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    try {
+                                        val home = OrynPaths(filesDir, File(applicationInfo.nativeLibraryDir)).home
+                                        val source = KlyroFileSafety.exportFile(home, exportRelativePath)
+                                        showExportPathDialog = false
+                                        pendingExportPath = exportRelativePath
+                                        exportFileLauncher.launch(source.name)
+                                    } catch (error: Exception) {
+                                        pendingExportPath = null
+                                        Toast.makeText(this@MainActivity, error.message ?: "Cannot export file", Toast.LENGTH_LONG).show()
+                                    }
+                                }, enabled = exportRelativePath.isNotBlank(),
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                                    Text("Choose destination")
                                 }
-                            }, enabled = exportRelativePath.isNotBlank()) { Text("Choose destination") }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showExportPathDialog = false }) { Text("Cancel") }
-                        }
-                    )
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showExportPathDialog = false },
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                                    Text("Cancel")
+                                }
+                            }
+                        )
+                    }
                 }
                 }
                 }
@@ -1798,75 +1810,11 @@ private fun OrynTerminalApp(
                     }
                 }
 
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val pluginsSource = remember { MutableInteractionSource() }
-                    val settingsSource = remember { MutableInteractionSource() }
-                    val pluginsPressed by pluginsSource.collectIsPressedAsState()
-                    val settingsPressed by settingsSource.collectIsPressedAsState()
-                    val compactTiles = maxWidth < 340.dp ||
-                        LocalDensity.current.fontScale >= 1.3f
-                    if (compactTiles) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            KlyroHomeNavigationTile(
-                                title = "Plugins",
-                                description = "Extend your commands",
-                                iconRes = R.drawable.ic_klyro_plugins,
-                                emphasized = true,
-                                horizontal = compactTiles,
-                                pressed = pluginsPressed,
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable(interactionSource = pluginsSource, indication = LocalIndication.current,
-                                        role = Role.Button, onClickLabel = "Open Klyro plugins") {
-                                        showPlugins = true
-                                    }.semantics { contentDescription = "Plugins" }
-                            )
-                            KlyroHomeNavigationTile(
-                                title = "Settings",
-                                description = "Look & behavior",
-                                iconRes = R.drawable.hugeicons_settings_01,
-                                emphasized = false,
-                                horizontal = compactTiles,
-                                pressed = settingsPressed,
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable(interactionSource = settingsSource, indication = LocalIndication.current,
-                                        role = Role.Button, onClickLabel = "Open Klyro settings") {
-                                        showHomeSettings = true
-                                    }.semantics { contentDescription = "Settings" }
-                            )
-                        }
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            KlyroHomeNavigationTile(
-                                title = "Plugins",
-                                description = "Extend your commands",
-                                iconRes = R.drawable.ic_klyro_plugins,
-                                emphasized = true,
-                                horizontal = compactTiles,
-                                pressed = pluginsPressed,
-                                modifier = Modifier.weight(1f)
-                                    .clickable(interactionSource = pluginsSource, indication = LocalIndication.current,
-                                        role = Role.Button, onClickLabel = "Open Klyro plugins") {
-                                        showPlugins = true
-                                    }.semantics { contentDescription = "Plugins" }
-                            )
-                            KlyroHomeNavigationTile(
-                                title = "Settings",
-                                description = "Look & behavior",
-                                iconRes = R.drawable.hugeicons_settings_01,
-                                emphasized = false,
-                                horizontal = compactTiles,
-                                pressed = settingsPressed,
-                                modifier = Modifier.weight(1f)
-                                    .clickable(interactionSource = settingsSource, indication = LocalIndication.current,
-                                        role = Role.Button, onClickLabel = "Open Klyro settings") {
-                                        showHomeSettings = true
-                                    }.semantics { contentDescription = "Settings" }
-                            )
-                        }
-                    }
                 }
-                }
-
+                KlyroHomeUtilityBar(
+                    onPlugins = { showPlugins = true },
+                    onSettings = { showHomeSettings = true }
+                )
             }
         }
     }
@@ -1949,97 +1897,126 @@ private fun OrynTerminalApp(
         }
     }
     if (showRepairConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showRepairConfirmation = false },
-            title = { Text("Repair private bootstrap?") },
-            text = { Text(
-                "This activates a clean bootstrap. Current packages and files are retained in " +
-                    "/usr.previous; they are not installed in the new environment. HOME files are kept. " +
-                    "Review the backup before another repair. All terminal sessions must be closed."
-            ) },
-            confirmButton = {
-                Button(onClick = {
-                    showRepairConfirmation = false
-                    onRepair()
-                }) { Text("Replace private bootstrap") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRepairConfirmation = false }) {
-                    Text("Cancel")
+        KlyroModalTheme {
+            AlertDialog(
+                onDismissRequest = { showRepairConfirmation = false },
+                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+                containerColor = ui.sheet,
+                title = { Text("Repair private bootstrap?") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                        Text(
+                            "This activates a clean bootstrap. Current packages and files are retained in " +
+                                "/usr.previous; they are not installed in the new environment. HOME files are kept. " +
+                                "Review the backup before another repair. All terminal sessions must be closed."
+                        )
+                        if (hasLiveSessions) {
+                            Text("Close all running sessions before repairing.",
+                                color = ui.danger, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !hasLiveSessions,
+                        onClick = {
+                            showRepairConfirmation = false
+                            onRepair()
+                        },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
+                        colors = ButtonDefaults.textButtonColors(contentColor = ui.danger)
+                    ) { Text("Replace private bootstrap", fontWeight = FontWeight.SemiBold) }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showRepairConfirmation = false },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                    ) { Text("Cancel") }
                 }
-            }
-        )
+            )
+        }
     }
 }
 
 @Composable
-private fun KlyroHomeNavigationTile(
-    title: String,
-    description: String,
-    iconRes: Int,
-    emphasized: Boolean,
-    horizontal: Boolean,
-    modifier: Modifier = Modifier,
-    pressed: Boolean = false
+private fun KlyroHomeUtilityBar(
+    onPlugins: () -> Unit,
+    onSettings: () -> Unit
 ) {
     val ui = LocalKlyroColors.current
-    val iconColor = if (emphasized) ui.accent else ui.muted
+    val pluginsSource = remember { MutableInteractionSource() }
+    val settingsSource = remember { MutableInteractionSource() }
+    val pluginsPressed by pluginsSource.collectIsPressedAsState()
+    val settingsPressed by settingsSource.collectIsPressedAsState()
     Surface(
-        modifier = modifier.heightIn(min = if (horizontal) 72.dp else 112.dp),
+        modifier = Modifier.fillMaxWidth(),
         color = ui.tile,
-        shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
+        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
     ) {
-        if (horizontal) {
-            Row(
-                modifier = Modifier.klyroStaggeredEntrance(if (emphasized) 2 else 3, "home-$title")
-                    .klyroPressScale(pressed).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier.size(40.dp).background(
-                        ui.key,
-                        RoundedCornerShape(13.dp)
-                    ), contentAlignment = Alignment.Center
-                ) {
-                    Icon(painterResource(iconRes), contentDescription = null,
-                        tint = iconColor, modifier = Modifier.size(22.dp))
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(title, color = ui.foreground,
-                        fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                    Text(description, color = ui.muted, fontSize = 12.sp, lineHeight = 17.sp)
-                }
-                Icon(painterResource(R.drawable.hugeicons_chevron_right),
-                    contentDescription = null, tint = ui.muted, modifier = Modifier.size(18.dp))
-            }
-        } else {
-            Column(
-                modifier = Modifier.klyroStaggeredEntrance(if (emphasized) 2 else 3, "home-$title")
-                    .klyroPressScale(pressed).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier.size(40.dp).background(
-                            ui.key,
-                            RoundedCornerShape(13.dp)
-                        ), contentAlignment = Alignment.Center
-                    ) {
-                        Icon(painterResource(iconRes), contentDescription = null,
-                            tint = iconColor, modifier = Modifier.size(22.dp))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Icon(painterResource(R.drawable.hugeicons_chevron_right),
-                        contentDescription = null, tint = ui.muted, modifier = Modifier.size(18.dp))
-                }
-                Text(title, color = ui.foreground,
-                    fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Text(description, color = ui.muted, fontSize = 12.sp, lineHeight = 17.sp)
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            KlyroHomeUtilityAction(
+                title = "Plugins",
+                iconRes = R.drawable.ic_klyro_plugins,
+                accented = true,
+                pressed = pluginsPressed,
+                modifier = Modifier.weight(1f)
+                    .clickable(interactionSource = pluginsSource, indication = LocalIndication.current,
+                        role = Role.Button, onClickLabel = "Open Klyro plugins") { onPlugins() }
+                    .semantics { contentDescription = "Plugins" }
+            )
+            Box(Modifier.width(1.dp).height(28.dp).background(ui.key))
+            KlyroHomeUtilityAction(
+                title = "Settings",
+                iconRes = R.drawable.hugeicons_settings_01,
+                accented = false,
+                pressed = settingsPressed,
+                modifier = Modifier.weight(1f)
+                    .clickable(
+                        interactionSource = settingsSource,
+                        indication = LocalIndication.current,
+                        role = Role.Button,
+                        onClickLabel = "Open Klyro settings"
+                    ) { onSettings() }
+                    .semantics { contentDescription = "Settings" }
+            )
         }
+    }
+}
+
+@Composable
+private fun KlyroHomeUtilityAction(
+    title: String,
+    iconRes: Int,
+    accented: Boolean,
+    pressed: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val ui = LocalKlyroColors.current
+    Row(
+        modifier = modifier
+            .heightIn(min = KlyroUiMetrics.minTouch)
+            .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
+            .klyroPressScale(pressed)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            painterResource(iconRes),
+            contentDescription = null,
+            tint = if (accented) ui.accent else ui.muted,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            title,
+            color = ui.foreground,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            maxLines = 1
+        )
     }
 }

@@ -205,5 +205,48 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertEqual(plugin.tag, "vector")
 
 
+    def test_all_dialogs_use_klyro_surface_and_touch_targets(self):
+        """Every AlertDialog stays on the Klyro sheet surface with themed corners."""
+        for path in sorted(UI.glob("*.kt")) + [APP / "MainActivity.kt"]:
+            source = READ(path)
+            index = 0
+            while True:
+                start = source.find("AlertDialog(", index)
+                if start < 0:
+                    break
+                depth = 0
+                end = start + len("AlertDialog")
+                while end < len(source):
+                    if source[end] == "(":
+                        depth += 1
+                    elif source[end] == ")":
+                        depth -= 1
+                        if depth == 0:
+                            end += 1
+                            break
+                    end += 1
+                call = source[start:end]
+                self.assertIn("containerColor", call,
+                              f"{path.name} has an unthemed AlertDialog")
+                self.assertIn("shape", call,
+                              f"{path.name} has an uncornered AlertDialog")
+                index = end
+
+    def test_generic_reset_actions_carry_context_for_screen_readers(self):
+        settings = READ(UI / "KlyroSettingsSheet.kt")
+        self.assertIn('contentDescription = "Reset font size"', settings)
+        self.assertIn('contentDescription = "Reset home animation speed"', settings)
+
+    def test_destructive_repair_dialog_is_styled_and_guarded(self):
+        home = READ(APP / "MainActivity.kt")
+        repair = home.split("if (showRepairConfirmation)", 1)[1].split(
+            "private fun", 1)[0]
+        self.assertIn("KlyroModalTheme", repair)
+        self.assertIn("containerColor = ui.sheet", repair)
+        self.assertIn("RoundedCornerShape(KlyroUiMetrics.modalCorner)", repair)
+        self.assertIn("ButtonDefaults.textButtonColors(contentColor = ui.danger)", repair)
+        self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", repair)
+
+
 if __name__ == "__main__":
     unittest.main()

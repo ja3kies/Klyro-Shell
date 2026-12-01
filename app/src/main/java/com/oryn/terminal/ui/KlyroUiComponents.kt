@@ -363,7 +363,8 @@ internal fun KlyroLicenseDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismissRequest) { Text("Close") }
+            TextButton(onClick = onDismissRequest,
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Close") }
         }
     )
 }

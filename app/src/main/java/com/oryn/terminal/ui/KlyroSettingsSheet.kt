@@ -534,6 +534,7 @@ internal fun KlyroSettingsSheet(
                                             TextButton(
                                                 onClick = onResetFont,
                                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                                    .semantics { contentDescription = "Reset font size" }
                                             ) { Text("Reset", style = MaterialTheme.typography.labelMedium) }
                                         }
                                     }
@@ -706,7 +707,10 @@ internal fun KlyroSettingsSheet(
                                     if (illustration.speed != 1f) {
                                         TextButton(onClick = {
                                             illustrationPrefs.edit().putFloat("speed", 1f).apply()
-                                        }) { Text("Reset") }
+                                        }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                            .semantics { contentDescription = "Reset home animation speed" }) {
+                                            Text("Reset")
+                                        }
                                     }
                                 }
                             }
@@ -840,7 +844,8 @@ internal fun KlyroSettingsSheet(
                                     "the Android Settings app instead.",
                                 isError = true
                             )
-                            TextButton(onClick = { cannotOpenPermissions = false }) {
+                            TextButton(onClick = { cannotOpenPermissions = false },
+                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                                 Text("Dismiss")
                             }
                         }

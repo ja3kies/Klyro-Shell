@@ -449,9 +449,10 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                             PluginHeading(plugin, "v${plugin.version} · ${plugin.commands.size} commands")
                             val expanded = expandedId == plugin.id
                             TextButton(onClick = { expandedId = if (expanded) null else plugin.id },
-                                modifier = Modifier.semantics {
-                                    stateDescription = if (expanded) "Expanded" else "Collapsed"
-                                }) { Text(if (expanded) "Hide commands" else "View commands") }
+                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                    .semantics {
+                                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                                    }) { Text(if (expanded) "Hide commands" else "View commands") }
                             if (expanded) SelectionContainer {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     plugin.commands.forEach { command ->
@@ -594,7 +595,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accent,
                             contentColor = colors.onAccent
-                        )
+                        ),
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) { if (confirmedBundledId == id) Text("Adding…") else Text("Add pack") }
                 },
                 dismissButton = {
@@ -602,7 +604,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                         enabled = !registryLoading && !mutationBusy && !confirmedMutationPending,
                         onClick = {
                             pendingBundledId = null; confirmedBundledId = null; error = null
-                        }
+                        },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) {
                         Text("Cancel")
                     }
@@ -616,7 +619,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                 title = { Text("Pack unavailable") },
                 text = { Text("This bundled pack is no longer available. Close this dialog.") },
                 confirmButton = {
-                    TextButton(onClick = { pendingBundledId = null; error = null }) {
+                    TextButton(onClick = { pendingBundledId = null; error = null },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                         Text("Close")
                     }
                 }
@@ -665,7 +669,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                 }, shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent, contentColor = colors.onAccent
-                    )) { if (confirmedImportId == record.id) Text("Installing…") else Text("Install") }
+                    ), modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { if (confirmedImportId == record.id) Text("Installing…") else Text("Install") }
             },
             dismissButton = {
                 TextButton(
@@ -710,7 +714,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                         removeId = null
                         confirmedRemovalId = null
                     }
-                }) { Text(if (confirmedRemovalId == id) "Removing…" else "Remove") }
+                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(if (confirmedRemovalId == id) "Removing…" else "Remove", fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 TextButton(

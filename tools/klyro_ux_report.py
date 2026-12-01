@@ -33,7 +33,7 @@ SOURCE_ANCHORS = {
     "Impl: SettingsRowLink": (SETTINGS, "fun SettingsRowLink("),
     "Impl: KlyroSheet": (ROOT + "ui/KlyroUiComponents.kt", "internal fun KlyroSheet("),
     "Impl: KlyroActionRow": (ROOT + "ui/KlyroUiComponents.kt", "internal fun KlyroActionRow("),
-    "Impl: KlyroHomeNavigationTile": (MAIN, "private fun KlyroHomeNavigationTile("),
+    "Impl: KlyroHomeUtilityBar": (MAIN, "private fun KlyroHomeUtilityBar("),
     "Diagnostics: Recheck environment": (SETTINGS, "onClick = onRecheckEnvironment"),
     "Custom accent (+)": (SETTINGS, 'onClickLabel = "Choose custom accent"'),
 }
@@ -87,7 +87,7 @@ def related_code_for(action, source_root):
     elif action in ("Navigate: Diagnostics", "Navigate: About"):
         names = ("Impl: SettingsRowLink", "Impl: KlyroActionRow", "Impl: KlyroSheet")
     elif action == "Navigate: Plugins":
-        names = ("Impl: KlyroHomeNavigationTile",)
+        names = ("Impl: KlyroHomeUtilityBar",)
     elif action in ("Navigate: Settings", "Close settings"):
         names = ("Impl: KlyroSheet",)
     else:
