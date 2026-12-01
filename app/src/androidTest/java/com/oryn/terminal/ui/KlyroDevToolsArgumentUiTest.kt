@@ -2,9 +2,13 @@ package com.oryn.terminal.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -53,5 +57,30 @@ class KlyroDevToolsArgumentUiTest {
         // The picker stays open with the argument intact, so the user can
         // review or retry without retyping it.
         ui.onNodeWithTag("devtool-argument-input").assertTextContains("release build")
+    }
+
+    @Test fun favoriteButtonDoesNotDispatchItsContainingTool() {
+        var favorites by mutableStateOf(emptySet<String>())
+        var dispatches = 0
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroDevToolsSection(
+                        devToolEntries = listOf(entry),
+                        availableIds = setOf(entry.id),
+                        globalFavoriteIds = favorites,
+                        onToggleFavorite = { id, _ -> favorites = favorites + id },
+                        onInsertCommand = { _, _ -> dispatches++; true },
+                        onRunCommand = { _, _ -> dispatches++; true }
+                    )
+                }
+            }
+        }
+
+        ui.onNodeWithContentDescription("Favorite Custom command globally").performClick()
+
+        ui.onNodeWithContentDescription("Remove global favorite Custom command globally").assertExists()
+        ui.onNodeWithText("Confirm Custom command").assertDoesNotExist()
+        ui.runOnIdle { org.junit.Assert.assertEquals(0, dispatches) }
     }
 }

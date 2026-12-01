@@ -10,12 +10,42 @@ import org.junit.Test
 class FinishedSessionUiTest {
     @get:Rule val ui = createComposeRule()
 
+    @Test fun sessionSheetCreatesBashDirectlyWithoutAOneChoiceShellPage() {
+        var starts = 0
+        ui.setContent {
+            MaterialTheme {
+                KlyroSessionSheet(sessionId = 7, sessionName = "Build", isActive = true,
+                    onDismiss = {}, onRename = {}, onNewSession = { starts++ },
+                    onActivate = {}, onCloseSession = {})
+            }
+        }
+
+        ui.onNodeWithText("New Bash terminal").assertExists().performClick()
+        ui.runOnIdle { assertEquals(1, starts) }
+        ui.onNodeWithText("Choose shell").assertDoesNotExist()
+    }
+
+    @Test fun sessionSheetExplainsBashLimitAndDoesNotDispatchWhenAtCapacity() {
+        var starts = 0
+        ui.setContent {
+            MaterialTheme {
+                KlyroSessionSheet(sessionId = 7, sessionName = "Build", isActive = true,
+                    onDismiss = {}, onRename = {}, onNewSession = { starts++ },
+                    canCreateSession = false, onActivate = {}, onCloseSession = {})
+            }
+        }
+
+        ui.onNodeWithText("New Bash terminal").assertExists().performClick()
+        ui.runOnIdle { assertEquals(0, starts) }
+        ui.onNodeWithText("Maximum 8 sessions").assertExists()
+    }
+
     @Test fun finishedTabRemovalExplainsTranscriptLossAndRequiresConfirmation() {
         var removals = 0
         ui.setContent {
             MaterialTheme {
                 KlyroSessionSheet(sessionId = 7, sessionName = "Finished", isActive = true,
-                    sessionRunning = false, onDismiss = {}, onRename = {}, onChooseShell = {},
+                    sessionRunning = false, onDismiss = {}, onRename = {}, onNewSession = {},
                     onActivate = {}, onCloseSession = { removals++ })
             }
         }

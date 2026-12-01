@@ -174,13 +174,13 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         for page, expected in (("KlyroSettingsSheet.kt", 1),
                                ("KlyroCommandPalette.kt", 1),
                                ("KlyroWorkspaceSheet.kt", 1),
-                               ("KlyroSessionSheets.kt", 2)):
+                               ("KlyroSessionSheets.kt", 1)):
             self.assertEqual(src(UI / page).count("KlyroSheetTitle("),
                              expected, page)
         for name, count in (("KlyroSettingsSheet.kt", 1),
                             ("KlyroWorkspaceSheet.kt", 1),
                             ("KlyroCommandPalette.kt", 1),
-                            ("KlyroSessionSheets.kt", 2)):
+                            ("KlyroSessionSheets.kt", 1)):
             page = src(UI / name)
             with self.subTest(page=name):
                 self.assertEqual(page.count("KlyroSheet("), count)

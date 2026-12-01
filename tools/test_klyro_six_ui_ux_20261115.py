@@ -54,7 +54,7 @@ class KlyroSixUiUx(unittest.TestCase):
         self.assertIn("if (saved)", W)
 
     def test_ux_rename_ime_done_uses_same_validation_as_save(self):
-        a = S.split("internal fun KlyroRenameSessionDialog(", 1)[1].split("internal fun KlyroChooseShellSheet(", 1)[0]
+        a = S.split("internal fun KlyroRenameSessionDialog(", 1)[1]
         self.assertIn("KeyboardOptions(imeAction = ImeAction.Done)", a)
         self.assertIn("KeyboardActions(onDone = { saveRename() })", a)
         self.assertIn("val canSave =", a)

@@ -84,6 +84,9 @@ internal fun KlyroWorkspaceSheet(
     onDeleteProject: (String) -> Unit,
     onAssignCurrentTab: (String) -> Unit,
     onSwitchTab: (Long) -> Unit,
+    onNewSession: () -> Unit,
+    launchingSession: Boolean,
+    runtimeReady: Boolean,
     onRenameTab: (Long, String) -> Unit = { _, _ -> },
     onCloseTab: (Long) -> Unit = {},
     onDismiss: () -> Unit
@@ -128,6 +131,7 @@ internal fun KlyroWorkspaceSheet(
     val projectTabs = tabs.filter {
         (tabWorkspaces[it.first] ?: KlyroWorkspaceCatalog.GENERAL) == selected.id
     }
+    val canCreateSession = tabs.size < 8 && !launchingSession && runtimeReady
     val motionEnabled = rememberHomeMotionEnabled()
     // Measured overflow, not row count, controls scrolling.
     val workspaceScroll = rememberScrollState()
@@ -386,6 +390,18 @@ internal fun KlyroWorkspaceSheet(
                     Text("No sessions yet.",
                         modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceSm),
                         color = c.muted, style = MaterialTheme.typography.bodySmall)
+                    KlyroActionRow(
+                        if (launchingSession) "Starting Bash…" else "New Bash terminal",
+                        R.drawable.hugeicons_plus_sign,
+                        onClick = { onNewSession(); onDismiss() },
+                        subtitle = when {
+                            launchingSession -> "Starting Bash…"
+                            tabs.size >= 8 -> "Maximum 8 sessions. Close a terminal first."
+                            !runtimeReady -> "Verify or install the runtime on Home first."
+                            else -> "Start a shell in ${selected.name}"
+                        },
+                        enabled = canCreateSession && !launchingSession
+                    )
                 } else {
                     projectTabs.forEach { (id, name) ->
                         val current = id == activeTabId

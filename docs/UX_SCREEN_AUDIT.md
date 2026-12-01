@@ -44,7 +44,7 @@ Status vocabulary:
 | 7 | Terminal — command palette | Search, Pinned/Installed filters, recent insertions, caution review. Pin is now a compact toggle icon with a filled/outline state instead of a full-width “Pin/Unpin” text button on every row. | Implemented + source-tested | `KlyroCommandPalette`; quick-access JVM tests; device pending |
 | 7b | Command Palette — Developer tools | Concurrent feature work (not part of this structural pass): categorised Termux developer commands with argument entry, availability, favourites, explicit confirm for state-changing commands, and insert-only delivery. | Implemented + JVM-tested | `KlyroDevToolsCatalog`, `KlyroDevToolsBridge`, `KlyroDevToolsSection`; 26+ JVM tests; device pending |
 | 8 | Workspaces — list and session management | Edit mode used a rotating/jittering row animation and duplicated rename/close behind a global mode. Removed. Every session row now has a direct 48 dp actions menu (Rename, Close session) with the existing close confirmation. | Implemented + source-tested | `KlyroWorkspaceSheet`; mobile-design contract; device pending |
-| 9 | Sessions — action sheet, rename, choose shell | Opening a tab's overflow focuses that session; destructive close and shell switch keep confirmation. | Implemented | `KlyroSessionSheets`; source tests; device pending |
+| 9 | Sessions — action sheet and rename | Opening a tab's overflow focuses that session; destructive close keeps confirmation. New terminal creates the only verified shell, Bash, directly. | Implemented + Compose regression test | `KlyroSessionSheets`, `TerminalPane`; device pending |
 | 10 | Terminal — select/paste/search | Selection is read-only and copied explicitly; multiline paste is reviewed; FIND keeps the last query and shows match position. | Implemented | `TerminalActionPolicy`, `TranscriptSearch`; JVM tests; device pending |
 | 11 | Settings — Home / Appearance / Keyboard / Storage / Privacy / Diagnostics / About | Bottom sheet with section navigation, inline theme previews, font controls, storage grants, diagnostics, licenses. Shared modal geometry and 48 dp actions. System Back and the visible Back control both walk one level up (`freeze` → Diagnostics, section → Settings home) before closing. | Implemented + JVM/source-tested | `KlyroSettingsSheet`, `KlyroSettingsBackPolicyTest`; device pending |
 | 12 | Plugins — Explore / Installed / detail / install | Two intents are separated by tabs, install requires explicit confirmation, and plugin state is restored on return. | Implemented + source-tested | `KlyroPluginsPage`; plugin UX contracts; device pending |
@@ -85,6 +85,21 @@ Status vocabulary:
 8. **Cancelling a developer-tool confirmation keeps the typed argument.** The
    picker is cleared only after `dispatch()` actually queues the command, so a
    Cancel no longer forces the user to retype paths or task names.
+9. **The single-shell chooser added a redundant step.** The session action now
+   creates the only supported shell, Bash, directly and names it explicitly.
+   The chooser overlay and its lifecycle/focus branches are removed. A Compose
+   interaction test covers direct creation and the eight-session limit.
+10. **An empty workspace had no local recovery action after its last session
+    closed.** The empty state now offers “New Bash terminal” only after runtime
+    verification and below the eight-session limit. It creates a shell in the
+    selected workspace and closes the sheet. Instrumented scenarios cover both
+    the last-session path at 200% font scale and the pre-verification disabled
+    state.
+11. **Developer-tool favorite buttons sit inside a clickable command card.** A
+    Compose regression test verifies that favoriting toggles state without
+    opening command confirmation or dispatching a command.
+12. **The terminal keyboard page label needed large-font coverage.** A Compose
+    test verifies the visible label and selected semantics at 200% font scale.
 
 ## Verification split
 
@@ -92,26 +107,40 @@ Status vocabulary:
 |---|---|
 | Python source contracts | **673 tests, OK** |
 | Kotlin compile (`:app:compileDebugKotlin`) | **BUILD SUCCESSFUL** |
-| JVM unit tests (`:app:testDebugUnitTest`) | **487 tests, 0 failures, 0 errors, 1 skipped** |
-| Android Lint (`:app:lintDebug`) | Pending final run |
-| Compose instrumented tests | Added/updated; require an emulator or device |
+| JVM unit tests (`:app:testDebugUnitTest`) | **491 tests, 0 failures, 0 errors, 1 skipped** |
+| Android Lint (`:app:lintDebug`) | **BUILD SUCCESSFUL — 0 errors, 54 warnings** (native configure/build excluded) |
+| Compose instrumented tests | Updated and compiled; require an emulator or device to execute |
 | Screenshot / TalkBack / large-font / rotation | **Blocked** — no device attached; APK is ARM64-only and the hosted x86 emulator cannot load its native libraries |
+
+## Follow-up verification — 2026-12-01
+
+- **Distinct UX fixes:** 2 in this follow-up; tracked total is 11/150. Tests,
+  cleanup, and validation gaps do not increment the count.
+- **Python contracts:** 673 tests, all passed.
+- **App JVM tests:** 491 tests, 0 failures, 0 errors, 1 skipped.
+- **Kotlin compile:** `:app:compileDebugKotlin` passed.
+- **Instrumented test compile:** `:app:compileDebugAndroidTestKotlin` passed;
+  tests were not run because `adb devices -l` listed no device or emulator.
+- **Lint:** `:app:lintDebug` passed with 0 errors and 54 warnings. Native
+  configure/build tasks were excluded because NDK `ndk-build` on this Termux
+  `aarch64` host reports `Unknown host CPU architecture: aarch64`.
+- **APK assembly:** not completed. `:app:assembleDebug` reaches the same NDK
+  host-architecture blocker; no APK for this follow-up is claimed.
+- **Unresolved hardware checks:** Pixel validation, TalkBack focus traversal,
+  minimum-width layout, 200% system font, landscape, and actual touch/focus
+  restoration remain pending device execution.
 
 ## Open findings / next priorities
 
-1. Validate the new Home utility bar and keyboard mode switch on a physical
-   ARM64 device, including TalkBack, 200% font, and landscape.
-2. Consider making the terminal tab strip switch icon-only under extreme width
-   pressure; currently the label is allowed to ellipsize.
-3. Audit first-run onboarding and every runtime-failure branch with real device
+1. Validate the Home utility bar, keyboard page switch, and workspace recovery
+   on a physical ARM64 device, including TalkBack, 200% system font, and landscape.
+2. Audit first-run onboarding and runtime-failure branches with real device
    captures.
-4. Confirm the pin toggle does not conflict with the row's insert action under
-   TalkBack focus traversal.
-5. Re-check workspace session menus at 200% font and after closing the last
-   session in a workspace.
-6. `KlyroChooseShellSheet` currently offers exactly one shell (bash) and is
-   reached only through the per-session “New terminal” row, while the tab-strip
-   “+” starts Bash in one tap. This is a one-option chooser adding a step to a
-   secondary path. Resolve by either giving it a real second choice or folding
-   the action into the primary new-terminal route; do not delete it without
-   updating `docs/CYCLE_02_UX_FIVE_PRIORITIES.md` (UX02-07) and its contracts.
+3. Confirm developer-tool favorite focus traversal with TalkBack. Compose test
+   covers touch dispatch only, not Android accessibility focus navigation.
+4. Re-check workspace session menus on a physical device at 200% font and after
+   closing the last session. Instrumented Compose coverage does not prove
+   physical layout or TalkBack behavior.
+5. Terminal tab-strip width under the smallest supported device remains a
+   device-validation item; current Compose coverage confirms 200% label and
+   selected semantics, not the narrowest hardware layout.

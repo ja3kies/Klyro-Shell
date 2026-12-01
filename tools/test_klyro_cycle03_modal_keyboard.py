@@ -129,11 +129,13 @@ class CycleThreeUX(unittest.TestCase):
         self.assertIn("pendingImport = null; pendingImportUri = null; error = null", self.plugins)
         self.assertIn("removeId = null; error = null", self.plugins)
 
-    def test_shell_picker_uses_standard_spacing(self):
-        self.assertIn("Arrangement.spacedBy(KlyroUiMetrics.sectionGap)", self.sessions)
+    def test_session_new_shell_action_reuses_shared_spacing_and_label(self):
+        self.assertIn("Arrangement.spacedBy(KlyroUiMetrics.spaceMd)", self.sessions)
+        self.assertIn('KlyroActionRow("New Bash terminal"', self.sessions)
 
-    def test_shell_picker_back_is_touch_accessible(self):
-        self.assertIn("modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)", self.sessions)
+    def test_single_shell_picker_is_not_a_modal_route(self):
+        self.assertNotIn("KlyroChooseShellSheet", self.sessions)
+        self.assertNotIn("Choose shell", self.sessions)
 
 
 if __name__ == "__main__":

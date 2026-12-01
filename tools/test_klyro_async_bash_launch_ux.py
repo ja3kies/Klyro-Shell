@@ -82,18 +82,17 @@ class AsyncBashLaunchUX(unittest.TestCase):
         self.assertIn("launchingBash: Boolean", PANE)
         self.assertIn("enabled = tabs.size < 8 && !launchingBash", PANE)
         self.assertIn("canCreateSession = tabs.size < 8 && !launchingBash", PANE)
-        self.assertIn("canStartBash = tabs.size < 8 && !launchingBash", PANE)
-        self.assertIn("launchingBash = launchingBash", PANE)
+        self.assertIn("launchingSession = launchingBash", PANE)
         self.assertIn("launchingBash: Boolean", SHEETS)
         self.assertIn('"Starting Bash…"', SHEETS)
         self.assertIn("enabled = canCreateSession", SHEETS)
-        self.assertIn(".clickable(enabled = canStartBash", SHEETS)
+        self.assertIn('KlyroActionRow("New Bash terminal"', SHEETS)
 
     def test_entrypoints_still_route_through_single_launcher(self):
         self.assertIn("onNewTab = ::launchBash", MAIN)
         self.assertIn("else launchBash()", MAIN)
-        self.assertIn("onNewBash = {", PANE)
-        self.assertIn("onNewTab()", PANE)
+        self.assertIn("onNewSession = onNewTab", MAIN)
+        self.assertIn("onNewSession = onNewTab", PANE)
 
 if __name__ == "__main__":
     unittest.main()

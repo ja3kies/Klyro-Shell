@@ -18,8 +18,13 @@ class WorkspaceUXClosure(unittest.TestCase):
   self.assertIn('lastAssignedWorkspaceId = selected.id',W)
   self.assertIn('tabWorkspaces[activeTabId] == selected.id',W)
   self.assertIn('KlyroInlineNotice("Current terminal moved to',W)
- def test_shell_chooser_back_has_accessible_label(self):
-  self.assertIn('contentDescription = "Back to session"',S)
+ def test_new_shell_action_is_direct_and_empty_workspace_recovers(self):
+  self.assertIn('KlyroActionRow("New Bash terminal"',S)
+  self.assertIn('"New Bash terminal"',W)
+  self.assertIn('onNewSession: () -> Unit',W)
+  self.assertIn('onNewSession(); onDismiss()',W)
+  self.assertIn('if (projectTabs.isEmpty())',W)
+  self.assertIn('Maximum 8 sessions. Close a terminal first.',W)
  def test_orphaned_confirmations_have_timeout_recovery(self):
   self.assertIn('delay(10_000L)',P)
   self.assertIn('if (stuck) {',P)

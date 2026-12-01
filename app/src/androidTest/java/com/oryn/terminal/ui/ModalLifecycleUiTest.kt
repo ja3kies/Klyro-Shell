@@ -154,14 +154,57 @@ class ModalLifecycleUiTest {
         host { close -> KlyroWorkspaceSheet(entries = listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,
             onSelectProject = {}, onCreateProject = { true }, onRenameProject = { _,_ -> true },
-            onDeleteProject = {}, onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = close) }
+            onDeleteProject = {}, onAssignCurrentTab = {}, onSwitchTab = {}, onNewSession = {},
+            launchingSession = false, runtimeReady = true, onDismiss = close) }
         swipeAway(); assertRemovedAndTapUnderlying()
+    }
+
+    @Test fun closingLastWorkspaceSessionShowsRecoveryActionAtLargeFont() {
+        val tabs = mutableStateListOf(7L to "Build")
+        var starts = 0
+        host(fontScale = 2f) { close ->
+            KlyroWorkspaceSheet(
+                entries = listOf(KlyroWorkspaceCatalog.Entry("general", "General")),
+                selectedId = "general", tabs = tabs,
+                tabWorkspaces = mapOf(7L to "general"), activeTabId = 7L,
+                onSelectProject = {}, onCreateProject = { true },
+                onRenameProject = { _, _ -> true }, onDeleteProject = {},
+                onAssignCurrentTab = {}, onSwitchTab = {}, onNewSession = { starts++ },
+                launchingSession = false, runtimeReady = true,
+                onCloseTab = { id -> tabs.removeAll { it.first == id } }, onDismiss = close
+            )
+        }
+
+        ui.onNodeWithContentDescription("Session actions for Build").performScrollTo().performClick()
+        ui.onNodeWithText("Close session").performClick()
+        ui.onNodeWithText("Close session").performClick()
+        ui.onNodeWithText("No sessions yet.").assertExists()
+        ui.onNodeWithText("New Bash terminal").performScrollTo().performClick()
+
+        assertRemovedAndTapUnderlying { assertFalse(visible.value); assertEquals(1, starts) }
+    }
+
+    @Test fun emptyWorkspaceDoesNotOfferBashBeforeRuntimeVerification() {
+        host { close ->
+            KlyroWorkspaceSheet(
+                entries = listOf(KlyroWorkspaceCatalog.Entry("general", "General")),
+                selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(),
+                activeTabId = null, onSelectProject = {}, onCreateProject = { true },
+                onRenameProject = { _, _ -> true }, onDeleteProject = {},
+                onAssignCurrentTab = {}, onSwitchTab = {}, onNewSession = {},
+                launchingSession = false, runtimeReady = false, onDismiss = close
+            )
+        }
+
+        ui.onNodeWithText("New Bash terminal").assertIsNotEnabled()
+        ui.onNodeWithText("Verify or install the runtime on Home first.").assertExists()
     }
     @Test fun workspaceDraftRejectsSwipeUntilExplicitCancel() {
         host { close -> KlyroWorkspaceSheet(entries = listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,
             onSelectProject = {}, onCreateProject = { true }, onRenameProject = { _,_ -> true },
-            onDeleteProject = {}, onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = close) }
+            onDeleteProject = {}, onAssignCurrentTab = {}, onSwitchTab = {}, onNewSession = {},
+            launchingSession = false, runtimeReady = true, onDismiss = close) }
         ui.onNodeWithText("New").performClick()
         ui.onNodeWithText("Workspace name").performTextInput("Unsaved draft")
         swipeAway()
@@ -172,7 +215,7 @@ class ModalLifecycleUiTest {
     @Test fun sessionActionsSwipeDoesNotCloseSession() {
         var terminated=0
         host { close -> KlyroSessionSheet(sessionId=42,sessionName="Fixture",isActive=true,
-            onDismiss=close,onRename={},onChooseShell={},onActivate={},onCloseSession={terminated++}) }
+            onDismiss=close,onRename={},onNewSession={},onActivate={},onCloseSession={terminated++}) }
         swipeAway(); assertRemovedAndTapUnderlying(); assertEquals(0,terminated)
     }
     @Test fun paletteGuideSwipeClosesWholePalette() {
@@ -286,7 +329,7 @@ class ModalLifecycleUiTest {
     @Test fun sessionConfirmationCancelThenSwipeNeverTerminates() {
         var terminated=0
         host { close -> KlyroSessionSheet(sessionId=42,sessionName="Fixture",isActive=true,
-            onDismiss=close,onRename={},onChooseShell={},onActivate={},onCloseSession={terminated++}) }
+            onDismiss=close,onRename={},onNewSession={},onActivate={},onCloseSession={terminated++}) }
         ui.onNodeWithContentDescription("Close terminal").performClick()
         ui.onNodeWithText("Keep session").performClick()
         swipeAway(); assertRemovedAndTapUnderlying();assertEquals(0,terminated)
@@ -342,7 +385,8 @@ class ModalLifecycleUiTest {
         host { close -> KlyroWorkspaceSheet(entries=listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId="general",tabs=emptyList(),tabWorkspaces=emptyMap(),activeTabId=null,
             onSelectProject={},onCreateProject={true},onRenameProject={_,_->true},onDeleteProject={},
-            onAssignCurrentTab={},onSwitchTab={},onDismiss=close) }
+            onAssignCurrentTab={},onSwitchTab={},onNewSession={},
+            launchingSession=false,runtimeReady=true,onDismiss=close) }
         ui.onNodeWithText("New").performClick()
         ui.onNodeWithText("Workspace name").performClick()
         try {

@@ -5,6 +5,7 @@ P=Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal/ui"
 S=(P/"KlyroSessionSheets.kt").read_text()
 U=(P/"KlyroUiComponents.kt").read_text()
 T=(P/"TerminalPane.kt").read_text()
+W=(P/"KlyroWorkspaceSheet.kt").read_text()
 class SessionLimitConsistency(unittest.TestCase):
  def test_action_row_has_disabled_semantics(self):
   self.assertIn('enabled: Boolean = true',U)
@@ -15,15 +16,15 @@ class SessionLimitConsistency(unittest.TestCase):
   self.assertIn('canCreateSession = tabs.size < 8',T)
   self.assertIn('enabled = canCreateSession',S)
   self.assertIn('"Maximum 8 sessions"',S)
- def test_shell_chooser_disables_command_at_limit(self):
-  self.assertIn('canStartBash = tabs.size < 8',T)
-  self.assertIn('.clickable(enabled = canStartBash',S)
-  self.assertIn('Maximum 8 sessions. Close a terminal first.',S)
- def test_chooser_dismiss_navigates_to_previous_sheet(self):
-  self.assertIn('KlyroSheet(onDismissRequest = onBack)',S)
-  self.assertIn('sessionSheetId = sourceId',T)
+ def test_direct_new_bash_action_respects_session_limit(self):
+  self.assertIn('val canCreateSession = tabs.size < 8 && !launchingSession && runtimeReady',W)
+  self.assertIn('enabled = canCreateSession',S)
+  self.assertIn('"New Bash terminal"',W)
+  self.assertIn('onNewSession: () -> Unit',W)
+  self.assertIn('onNewSession = {',T)
+  self.assertIn('onNewTab()',T)
  def test_stale_session_modals_released(self):
-  self.assertIn('LaunchedEffect(tabs, sessionSheetId, renameDialogId, shellChooserSourceId)',T)
+  self.assertIn('LaunchedEffect(tabs, sessionSheetId, renameDialogId)',T)
   self.assertIn('if (renameDialogId != null && renameDialogId !in availableIds)',T)
   self.assertIn('if (sessionSheetId != null && sessionSheetId !in availableIds)',T)
 if __name__=="__main__":unittest.main()

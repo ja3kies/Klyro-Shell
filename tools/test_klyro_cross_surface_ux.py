@@ -190,14 +190,14 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
             self.assertIn(("root", "."), excluded)
             self.assertIn(("device_root", "."), excluded)
 
-    def test_sessions_shell_picker_and_launcher_remain_safe(self):
+    def test_sessions_start_only_verified_shell_and_launcher_remains_safe(self):
         sessions = READ(UI / "KlyroSessionSheets.kt")
         manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
         self.assertIn('Text("Keep session")', sessions)
         self.assertIn('TerminalActionPolicy.runIfCurrent(expected, sessionId, true, onCloseSession)', sessions)
-        self.assertIn('KlyroSheetTitle("Choose shell")', sessions)
-        self.assertIn('Text(if (canStartBash) "/bin/bash"', sessions)
-        self.assertIn('.clickable(enabled = canStartBash', sessions)
+        self.assertIn('KlyroActionRow("New Bash terminal"', sessions)
+        self.assertIn('onNewSession: () -> Unit', sessions)
+        self.assertNotIn('KlyroChooseShellSheet', sessions)
         app_tag = manifest.find("application")
         a = "{http://schemas.android.com/apk/res/android}"
         self.assertEqual(app_tag.attrib[a + "icon"], "@mipmap/ic_launcher")

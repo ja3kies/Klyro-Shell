@@ -13,7 +13,7 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-04 | Shared menus | Menu actions expose a consistent accessible name | Source contract |
 | UX02-05 | Rename session | Empty invalid name has in-place explanatory feedback | Source contract |
 | UX02-06 | Rename session | Name-length constraint is explained before Save | Source contract |
-| UX02-07 | Choose shell | Available Bash selection is explicitly a button with a minimum touch area | Source contract |
+| UX02-07 | New terminal | The only verified shell, Bash, launches directly from the session sheet; the eight-session limit remains disabled and explained | Compose interaction regression |
 | UX02-08 | Palette | Search text can be cleared without dismissing the palette | Source contract |
 | UX02-09 | Palette | Empty search results offer Show all commands | Source contract |
 | UX02-10 | Palette | Rejected plugin command insertion gives a visible reason | Source contract |
