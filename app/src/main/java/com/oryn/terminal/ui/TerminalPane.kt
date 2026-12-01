@@ -13,6 +13,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -239,18 +243,22 @@ fun TerminalPane(
         pinnedStore.removeMissingWorkspaces(workspaces.map { it.id }.toSet())
     }
     val pinnedWorkspaceName = workspaces.firstOrNull { it.id == pinnedWorkspaceId }?.name ?: "General"
-    val keyboardPager = rememberPagerState(pageCount = { 2 })
     val keyboardPagerScope = rememberCoroutineScope()
     val keyboardMotionEnabled = com.oryn.terminal.rememberHomeMotionEnabled()
     var keyboardDockExpanded by rememberSaveable { mutableStateOf(true) }
     val keyboardDockGlass = rememberTerminalDockGlass()
     val compactDock = rememberTerminalDockCompact()
-    fun selectDockPage(page: Int) {
-        keyboardDockExpanded = true
-        keyboardPagerScope.launch {
-            if (keyboardMotionEnabled) keyboardPager.animateScrollToPage(page)
-            else keyboardPager.scrollToPage(page)
-        }
+    val adaptiveHeaderPreference = rememberAdaptiveTerminalHeader()
+    val adaptiveToolbarPreference = rememberAdaptiveTerminalToolbar()
+    val sessionDrawerPreference = rememberTerminalSessionDrawer()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    var focusMode by rememberSaveable { mutableStateOf(false) }
+    fun openDrawer() { keyboardPagerScope.launch { drawerState.open() } }
+    fun closeDrawer(after: () -> Unit = {}) {
+        keyboardPagerScope.launch { drawerState.close(); after() }
+    }
+    LaunchedEffect(sessionDrawerPreference) {
+        if (!sessionDrawerPreference && drawerState.isOpen) drawerState.close()
     }
     var clipboardAvailable by remember(session) {
         mutableStateOf(ClipboardTextReader.hasPlainText(clipboardManager))
@@ -550,13 +558,13 @@ fun TerminalPane(
         activeTabId, activeTerminalView, sessionSheetId, renameDialogId,
         shellChooserSourceId, showWorkspaceSheet, showCommandPalette, showToolsMenu,
         showTerminalSettings, showTranscriptSearch, showEndSessionConfirmation,
-        selectedOutput, pendingMultilinePaste
+        selectedOutput, pendingMultilinePaste, drawerState.currentValue
     ) {
         if (sessionSheetId == null && renameDialogId == null &&
             shellChooserSourceId == null && !showWorkspaceSheet &&
             !showCommandPalette && !showToolsMenu && !showTerminalSettings &&
             !showTranscriptSearch && !showEndSessionConfirmation &&
-            selectedOutput == null && pendingMultilinePaste == null
+            selectedOutput == null && pendingMultilinePaste == null && drawerState.isClosed
         ) {
             activeTerminalView?.takeIf { it.isAttachedToWindow && it.getCurrentSession() === session && currentSessionId() == activeTabId }?.let { view ->
                 view.isFocusableInTouchMode = true
@@ -572,11 +580,36 @@ fun TerminalPane(
             pendingMultilinePaste == null && selectedOutput == null &&
             sessionSheetId == null && renameDialogId == null && shellChooserSourceId == null
     ) {
-        onReturnHome()
+        when {
+            drawerState.isOpen -> closeDrawer()
+            focusMode -> focusMode = false
+            else -> onReturnHome()
+        }
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val compact = maxHeight < 300.dp
+    val imeOpen = diagnosticImeBottom > 0
+    val adaptiveHeader = compact || (adaptiveHeaderPreference && imeOpen)
+    val keyWidth = 48f * maxOf(1f, density.fontScale / 1.15f)
+    val adaptiveKeyCount = ((maxWidth.value - 56f + 3f) / (keyWidth + 3f)).toInt().coerceIn(1, 7)
+    // At very large accessibility font scales keep the full layout rather than clipping keys.
+    val adaptiveToolbar = adaptiveToolbarPreference && imeOpen && adaptiveKeyCount >= 4
+    val adaptivePageCount = (18 + adaptiveKeyCount - 1) / adaptiveKeyCount + 1
+    val regularPager = rememberPagerState(pageCount = { 2 })
+    val narrowPager = rememberPagerState(pageCount = { adaptivePageCount })
+    val keyboardPager = if (adaptiveToolbar) narrowPager else regularPager
+    fun selectDockPage(page: Int) {
+        keyboardDockExpanded = true
+        keyboardPagerScope.launch {
+            val target = page.coerceIn(0, keyboardPager.pageCount - 1)
+            if (keyboardMotionEnabled) keyboardPager.animateScrollToPage(target)
+            else keyboardPager.scrollToPage(target)
+        }
+    }
+    LaunchedEffect(adaptivePageCount) {
+        if (narrowPager.currentPage >= adaptivePageCount) narrowPager.scrollToPage(adaptivePageCount - 1)
+    }
     fun selectTerminalOutput(expectedSelection: Boolean) {
         // Honor the action shown at touch-down, not a different action caused
         // by terminal output changing between composition and the tap.
@@ -596,7 +629,7 @@ fun TerminalPane(
         }
     }
     // Never reduce key targets below Android's 48dp minimum: scroll narrow rows.
-    val singleKeyRow = compact && maxWidth >= 784.dp
+    val singleKeyRow = compact && maxWidth >= 784.dp && !adaptiveToolbar
     val canSendKeys = session.isRunning() && session.emulator != null && activeTabId !in finishedTabIds
     LaunchedEffect(canSendKeys, viewClient, outputRevision) {
         // Clear sticky modifiers when a PTY exits while a key is held.
@@ -636,18 +669,24 @@ fun TerminalPane(
                         showToolsMenu = false
                         showCommandPalette = true
                     }
-                    val showPinned = keyboardPager.currentPage == 0
+                    val pinsPage = keyboardPager.pageCount - 1
+                    val showPinned = keyboardPager.currentPage != pinsPage
                     KlyroMenuItem(
                         if (showPinned) "Show pinned commands" else "Show terminal keys",
                         R.drawable.hugeicons_terminal
                     ) {
                         showToolsMenu = false
-                        keyboardDockExpanded = true
-                        keyboardPagerScope.launch {
-                            val page = if (showPinned) 1 else 0
-                            if (keyboardMotionEnabled) keyboardPager.animateScrollToPage(page)
-                            else keyboardPager.scrollToPage(page)
+                        selectDockPage(if (showPinned) pinsPage else 0)
+                    }
+                    if (sessionDrawerPreference) {
+                        KlyroMenuItem("Sessions", R.drawable.hugeicons_terminal) {
+                            showToolsMenu = false
+                            openDrawer()
                         }
+                    }
+                    KlyroMenuItem("Focus mode", R.drawable.hugeicons_terminal) {
+                        showToolsMenu = false
+                        focusMode = true
                     }
                     KlyroMenuItem("Workspaces", R.drawable.hugeicons_grid2x2) {
                         showToolsMenu = false
@@ -672,86 +711,76 @@ fun TerminalPane(
     }
     val tabStripScroll = rememberScrollState()
     val selectedTabRequester = remember { BringIntoViewRequester() }
-    LaunchedEffect(activeTabId, tabs, compact) {
+    LaunchedEffect(activeTabId, tabs, adaptiveHeader, sessionDrawerPreference, focusMode) {
         // Real tab widths vary with titles, activity badges and accessibility font scaling.
-        if (activeTabId != null && tabs.any { it.first == activeTabId }) {
+        if (!adaptiveHeader && !sessionDrawerPreference && !focusMode && activeTabId != null && tabs.any { it.first == activeTabId }) {
             withFrameNanos { }
             selectedTabRequester.bringIntoView()
         }
     }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(TerminalBackground)
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = sessionDrawerPreference && drawerState.isOpen,
+        drawerContent = {
+            KlyroSessionDrawerContent(drawerState,
+                sessions = tabs.map { (id, name) ->
+                    KlyroDrawerSession(id, name, workspaces.firstOrNull {
+                        it.id == (tabWorkspaces[id] ?: KlyroWorkspaceCatalog.GENERAL)
+                    }?.name ?: "General", activitySpeech(id), compactActivity(id), id in tabsWithUnreadOutput)
+                },
+                activeId = activeTabId, canCreate = tabs.size < 8 && !launchingBash,
+                onSelect = { id -> closeDrawer { if (tabs.any { it.first == id }) onSelectTab(id) } },
+                onManage = { id -> closeDrawer { openSessionSheet(id) } },
+                onNew = { closeDrawer { onNewTab() } })
+        }
     ) {
-        if (!compact) {
-            Box(
-                modifier = Modifier.fillMaxWidth()
-                    .background(TerminalSurface)
-                    .heightIn(min = 52.dp)
-                    .padding(horizontal = 10.dp)
-            ) {
-                Text(
-                    "TERMINAL",
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    color = TerminalMuted,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.sp
-                )
-                Surface(
-                    modifier = Modifier.align(Alignment.Center)
-                        .widthIn(max = 160.dp)
-                        .heightIn(min = KlyroUiMetrics.minTouch)
-                        .clickable(
-                            onClickLabel = "Choose workspace",
-                            role = Role.Button,
-                            onClick = { showWorkspaceSheet = true }
-                        )
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = "Workspace: $currentProject"
-                        },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                        KlyroUiMetrics.controlCorner
-                    ),
-                    color = inactiveTabSurface
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            currentProject,
-                            modifier = Modifier.weight(1f, fill = false).widthIn(max = 118.dp),
-                            color = TerminalText,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                        Icon(
-                            painter = painterResource(R.drawable.hugeicons_chevron_right),
-                            contentDescription = null,
-                            modifier = Modifier.rotate(90f).size(16.dp),
-                            tint = TerminalMuted
-                        )
-                    }
-                }
-                Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                    toolsMenu()
+    Column(Modifier.fillMaxSize().background(TerminalBackground)) {
+        if (focusMode) {
+            Row(Modifier.fillMaxWidth().background(TerminalSurface), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { focusMode = false }, modifier = Modifier.heightIn(min = 48.dp)
+                    .semantics { testTag = "terminal-exit-focus" }) {
+                    Text("Exit focus mode", color = TerminalText)
                 }
             }
+        } else {
+            // Rainline: the centered workspace name remains the single workspace entry.
+            Box(Modifier.fillMaxWidth().background(TerminalSurface)
+                .heightIn(min = if (adaptiveHeader || sessionDrawerPreference) 48.dp else 56.dp)
+                .padding(horizontal = 8.dp)) {
+                if (sessionDrawerPreference) Box(Modifier.align(Alignment.CenterStart)) {
+                    KlyroSessionDrawerHandle(::openDrawer)
+                }
+                Column(Modifier.align(Alignment.Center)
+                    .widthIn(max = 220.dp).heightIn(min = KlyroUiMetrics.minTouch)
+                    .clickable(onClickLabel = "Choose workspace and sessions", role = Role.Button,
+                        onClick = { showWorkspaceSheet = true })
+                    .semantics(mergeDescendants = true) { contentDescription = "Workspace: $currentProject" }
+                    .padding(horizontal = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    if (!adaptiveHeader && !sessionDrawerPreference) {
+                        Text("WORKSPACE", color = TerminalMuted, fontSize = 9.sp,
+                            letterSpacing = 1.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(currentProject, color = TerminalText,
+                            fontSize = if (adaptiveHeader) 13.sp else 16.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false))
+                        if (adaptiveHeader || sessionDrawerPreference) {
+                            Text("  /  ", color = TerminalMuted, fontSize = 11.sp)
+                            Text(activeSession?.second ?: "Session", color = TerminalText, fontSize = 12.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            KlyroRainlineActivity(activeTabId?.let(::compactActivity), keyboardMotionEnabled)
+                        }
+                    }
+                }
+                Box(Modifier.align(Alignment.CenterEnd)) { toolsMenu() }
+            }
         }
-
-        // The new-session action remains reachable even with 8 horizontally scrolling tabs.
-        Row(
-            modifier = Modifier.fillMaxWidth().background(TerminalSurface),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Pin the menu beside the tab scroller so the active tab can never
-            // scroll the only visible route to session management off-screen.
-            if (compact) toolsMenu()
+        // Keep the entire regular tab strip unless an opt-in layout replaces it.
+        if (!focusMode && !adaptiveHeader && !sessionDrawerPreference) {
+        Row(Modifier.fillMaxWidth().background(TerminalSurface), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 modifier = Modifier.weight(1f)
                     .horizontalScroll(tabStripScroll)
@@ -774,6 +803,7 @@ fun TerminalPane(
                     showUnreadOutput = id in tabsWithUnreadOutput,
                     modifier = if (active) Modifier.bringIntoViewRequester(selectedTabRequester)
                         else Modifier,
+                    motionEnabled = keyboardMotionEnabled,
                     onSelect = { onSelectTab(id) },
                     onManage = { openSessionSheet(id) }
                 )
@@ -802,10 +832,8 @@ fun TerminalPane(
                     // A translucent affordance, distinct from the active tab.
                     color = if (tabs.size < 8 && !launchingBash) TerminalAccent.copy(alpha = 0.14f) else inactiveTabSurface,
                     contentColor = if (tabs.size < 8 && !launchingBash) TerminalAccent else TerminalMuted,
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    border = if (tabs.size < 8 && !launchingBash) androidx.compose.foundation.BorderStroke(
-                        1.dp, TerminalAccent.copy(alpha = 0.25f)
-                    ) else null
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    border = null
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         if (launchingBash) {
@@ -825,6 +853,7 @@ fun TerminalPane(
             }
         }
 
+        }
         val finishedMessage = sessionFailureMessage ?: if (activeTabId in finishedTabIds)
             "Session finished. Output is retained until you close this tab." else null
         if (finishedMessage != null) {
@@ -1082,7 +1111,7 @@ fun TerminalPane(
         val secondRow: @Composable RowScope.() -> Unit = {
             shiftKey(); fnKey(); leftKey(); upKey(); downKey(); rightKey(); clearKey()
         }
-        KlyroTerminalKeyDock(
+        if (!focusMode) KlyroTerminalKeyDock(
             expanded = keyboardDockExpanded,
             selectedPage = keyboardPager.currentPage,
             motionEnabled = keyboardMotionEnabled,
@@ -1166,6 +1195,7 @@ fun TerminalPane(
         }
 
         }
+    }
     }
 
     }
