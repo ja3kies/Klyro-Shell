@@ -200,12 +200,12 @@ internal fun KlyroPinnedCommandBar(
     if (editorOpen) {
         var label by rememberSaveable(editing?.id) { mutableStateOf(editing?.label.orEmpty()) }
         var command by rememberSaveable(editing?.id) { mutableStateOf(editing?.command.orEmpty()) }
-        var global by rememberSaveable(editing?.id) { mutableStateOf(editing?.workspaceId == null) }
+        var global by rememberSaveable(editing?.id) { mutableStateOf(editing != null && editing?.workspaceId == null) }
         var runImmediately by rememberSaveable(editing?.id) { mutableStateOf(editing?.runImmediately ?: false) }
         var error by remember { mutableStateOf<String?>(null) }
         var inputRejected by remember { mutableStateOf(false) }
         val dirty = label != editing?.label.orEmpty() || command != editing?.command.orEmpty() ||
-            global != (editing?.workspaceId == null) || runImmediately != (editing?.runImmediately ?: false)
+            global != (editing != null && editing?.workspaceId == null) || runImmediately != (editing?.runImmediately ?: false)
         AlertDialog(onDismissRequest = { if (!dirty) editorOpen = false }, containerColor = colors.sheet,
             shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = { Text(if (editing == null) "Pin command" else "Edit command") },

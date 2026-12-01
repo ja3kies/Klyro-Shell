@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.oryn.terminal.ui.motion.klyroPressScale
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.combinedClickable
@@ -54,11 +56,13 @@ internal fun KlyroTerminalSessionTab(
     val contentInk = if (active) colors.onAccent else colors.foreground
     val interactions = remember { MutableInteractionSource() }
     val focused = interactions.collectIsFocusedAsState()
+    val pressed = interactions.collectIsPressedAsState()
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
             .widthIn(min = KlyroUiMetrics.minTouch)
             .clip(RoundedCornerShape(24.dp))
+            .klyroPressScale(pressed.value)
             .combinedClickable(
                 interactionSource = interactions,
                 indication = null,

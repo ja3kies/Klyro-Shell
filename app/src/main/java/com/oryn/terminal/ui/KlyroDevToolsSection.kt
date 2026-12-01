@@ -99,6 +99,7 @@ internal fun KlyroDevToolsSection(
     onInsertCommand: (KlyroDevToolEntry, String?) -> Boolean,
     onRunCommand: (KlyroDevToolEntry, String?) -> Boolean = { _, _ -> false },
     onUnavailableFeedback: (KlyroDevToolEntry) -> Unit = {},
+    onClearFilters: () -> Unit = {},
     onImportManifest: (Uri) -> Unit = {},
     onExportManifest: (Uri) -> Unit = {},
     pinnedOnly: Boolean = false,
@@ -250,7 +251,7 @@ internal fun KlyroDevToolsSection(
                 title = "No developer tools match",
                 detail = "Clear filters, rescan Klyro's private runtime, or import a custom collection.",
                 actionLabel = "Clear filters",
-                onAction = { categoryFilter = null }
+                onAction = { categoryFilter = null; onClearFilters() }
             )
         } else {
             filtered.forEach { entry ->
@@ -351,7 +352,7 @@ internal fun KlyroDevToolsSection(
                 Button(onClick = { val p = pending; pendingConfirmation = null; dispatch(p.entry, p.argument) },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) {
-                    Text(if (pending.entry.execution == KlyroDevToolExecution.INSERT_ONLY) "Insert" else "Run command")
+                    Text(if (pending.entry.execution == KlyroDevToolExecution.INSERT_ONLY && !pending.entry.stateChanging) "Insert" else "Run command")
                 }
             },
             dismissButton = { TextButton(onClick = { pendingConfirmation = null },

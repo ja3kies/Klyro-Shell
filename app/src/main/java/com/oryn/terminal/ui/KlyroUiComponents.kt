@@ -96,10 +96,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.oryn.terminal.R
 
 /**
- * Transparent touch indication for the entire Klyro Compose surface.
+ * Consistent, low-noise touch feedback for the entire Klyro Compose surface.
  *
  * Keep clicks, haptics, drag gestures, selection and accessibility semantics.
- * Touch presses and drags have zero visual overlay, while keyboard focus
+ * Press/drag/hover use subtle ripple alpha, while keyboard focus
  * retains a visible accent state. Foundation clickables read LocalIndication;
  * Material3 controls read RippleConfiguration.
  * This intentionally does not change Android system views or the terminal IME.
@@ -109,9 +109,9 @@ import com.oryn.terminal.R
 internal fun KlyroTransparentTouchFeedback(content: @Composable () -> Unit) {
     val focusAccent = LocalKlyroColors.current.accent
     val quietAlpha = RippleAlpha(
-        pressedAlpha = 0f,
-        draggedAlpha = 0f,
-        hoveredAlpha = 0f,
+        pressedAlpha = .08f,
+        draggedAlpha = .06f,
+        hoveredAlpha = .04f,
         focusedAlpha = .14f
     )
     CompositionLocalProvider(

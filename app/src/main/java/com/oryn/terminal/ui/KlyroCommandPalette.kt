@@ -371,7 +371,7 @@ internal fun KlyroCommandPalette(
                             .heightIn(max = KlyroUiMetrics.paletteListMax),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (matches.isEmpty() && pluginMatches.isEmpty()) {
+                        if (matches.isEmpty() && pluginMatches.isEmpty() && filteredDevTools.isEmpty()) {
                             item {
                                 Column(Modifier.fillMaxWidth().padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
@@ -585,6 +585,7 @@ internal fun KlyroCommandPalette(
                         onInsertCommand = onInsertDevTool,
                         onRunCommand = onRunDevTool,
                         onUnavailableFeedback = onDevToolUnavailableFeedback,
+                        onClearFilters = { pinnedOnly = false; availableOnly = false },
                         onImportManifest = onImportDevTools,
                         onExportManifest = onExportDevTools,
                         pinnedOnly = pinnedOnly,
