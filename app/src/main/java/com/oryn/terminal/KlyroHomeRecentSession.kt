@@ -1,7 +1,10 @@
 package com.oryn.terminal
 
 /** Only an existing tab can be resumed; never synthesize or resurrect a PTY. */
-internal data class HomeRecentSession(val id: Long, val title: String, val workspace: String, val finished: Boolean)
+internal data class HomeRecentSession(val id: Long, val title: String, val workspace: String, val finished: Boolean) {
+    val actionLabel: String
+        get() = if (finished) "Open finished session $title" else "Resume $title"
+}
 
 internal fun homeRecentSession(
     activeId: Long?, tabs: List<Pair<Long, String>>, membership: Map<Long, String>,

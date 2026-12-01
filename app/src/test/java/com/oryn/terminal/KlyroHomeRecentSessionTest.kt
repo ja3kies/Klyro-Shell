@@ -11,6 +11,12 @@ class KlyroHomeRecentSessionTest {
         assertNull(homeRecentSession(3L, listOf(1L to "First"), emptyMap(), emptyMap(), emptySet()))
         assertNull(homeRecentSession(null, emptyList(), emptyMap(), emptyMap(), emptySet()))
     }
+    @Test fun actionLabelDoesNotPromiseToResumeAnExitedProcess() {
+        val active = HomeRecentSession(1L, "Shell", "General", false)
+        val finished = HomeRecentSession(2L, "Build", "Projects", true)
+        assertEquals("Resume Shell", active.actionLabel)
+        assertEquals("Open finished session Build", finished.actionLabel)
+    }
     @Test fun folderIsRelativeOnlyWhenInsideHome() {
         assertEquals("~/projects", homeDisplayDirectory("/data/home/projects", "/data/home"))
         assertEquals("/data/home2", homeDisplayDirectory("/data/home2", "/data/home"))

@@ -115,6 +115,10 @@ Status vocabulary:
     bounded UTF-16 safely but described those code units as characters. The
     review now reports code-point counts; a JVM test checks the displayed
     preview/source count inputs with supplementary characters.
+16. **Home labelled an exited session as resumable.** The card disclosed that
+    output was retained, but its accessibility action still promised “Resume”.
+    Finished sessions now say “Open finished session” and identify the exited
+    state; active sessions retain “Resume”. A JVM test covers both labels.
 
 ## Verification split
 
@@ -122,17 +126,17 @@ Status vocabulary:
 |---|---|
 | Python source contracts | **673 tests, OK** |
 | Kotlin compile (`:app:compileDebugKotlin`) | **BUILD SUCCESSFUL** |
-| JVM unit tests (`:app:testDebugUnitTest`) | **492 tests, 0 failures, 0 errors, 1 skipped** |
+| JVM unit tests (`:app:testDebugUnitTest`) | **493 tests, 0 failures, 0 errors, 1 skipped** |
 | Android Lint (`:app:lintDebug`) | **BUILD SUCCESSFUL — 0 errors, 54 warnings** (native configure/build excluded) |
 | Compose instrumented tests | Updated and compiled; require an emulator or device to execute |
 | Screenshot / TalkBack / large-font / rotation | **Blocked** — no device attached; APK is ARM64-only and the hosted x86 emulator cannot load its native libraries |
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 5 in this follow-up; tracked total is 14/150. Tests,
+- **Distinct UX fixes:** 6 in this follow-up; tracked total is 15/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
-- **App JVM tests:** 492 tests, 0 failures, 0 errors, 1 skipped.
+- **App JVM tests:** 493 tests, 0 failures, 0 errors, 1 skipped.
 - **Kotlin compile:** `:app:compileDebugKotlin` passed.
 - **Instrumented test compile:** `:app:compileDebugAndroidTestKotlin` passed;
   tests were not run because `adb devices -l` listed no device or emulator.
@@ -154,6 +158,10 @@ Status vocabulary:
   limit and Save callback. `:app:compileDebugAndroidTestKotlin` passed with it;
   it was not run because no Android device is attached. Updated the Python
   source contract to assert the code-point rule; all 673 Python tests pass.
+- **Home finished-session follow-up:** the policy test covers both live and
+  exited-session action labels; `:app:testDebugUnitTest` passed with 493 tests,
+  and instrumented test compilation passed. Physical screen-reader traversal
+  remains unverified.
 
 ## Open findings / next priorities
 

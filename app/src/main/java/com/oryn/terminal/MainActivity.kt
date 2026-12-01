@@ -1545,7 +1545,7 @@ private fun OrynTerminalApp(
                 recentSession?.let { recent ->
                     Surface(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(KlyroUiMetrics.cardCorner))
-                            .clickable(role = Role.Button, onClickLabel = "Resume " + recent.title) {
+                            .clickable(role = Role.Button, onClickLabel = recent.actionLabel) {
                                 resumeHomeTab(recent.id)
                             },
                         color = ui.tile,
@@ -1565,7 +1565,7 @@ private fun OrynTerminalApp(
                                     Text(recentDirectory ?: recent.workspace, color = ui.muted,
                                         style = MaterialTheme.typography.bodySmall,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (recent.finished) Text("Output retained", color = ui.muted,
+                                    if (recent.finished) Text("Session finished · output retained", color = ui.muted,
                                         style = MaterialTheme.typography.labelSmall)
                                 }
                                 Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = ui.muted,
