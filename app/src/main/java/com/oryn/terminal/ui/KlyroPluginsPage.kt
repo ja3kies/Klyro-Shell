@@ -51,7 +51,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -511,15 +510,14 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                     }
                 }
                 if (query.isBlank()) Surface(color = colors.chrome,
-                    shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
-                    border = BorderStroke(1.dp, colors.muted.copy(alpha = .2f))) {
+                    shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
                     Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Import a pack", color = colors.foreground,
                             fontWeight = FontWeight.SemiBold)
                         Text("Choose a JSON file up to 16 KiB. Review its commands before installing.",
                             color = colors.muted, fontSize = 12.sp)
-                        OutlinedButton(
+                        KlyroSecondaryButton(
                             onClick = {
                                 // Common SAF providers expose JSON as application/json,
                                 // text/plain or octet-stream. Avoid showing every media file.
@@ -530,8 +528,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                             },
                             enabled = !registryLoading && !previewBusy && !mutationBusy && !confirmedMutationPending && !registryReadFailed &&
                                 pendingImportUri == null,
-                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                         ) {
                             Icon(painterResource(R.drawable.hugeicons_file_01),
                                 contentDescription = null, modifier = Modifier.size(18.dp))
@@ -748,13 +745,12 @@ internal fun KlyroExplorePluginCard(
                         Text("Installed", color = colors.foreground, fontSize = 13.sp)
                     }
                 } else {
-                    OutlinedButton(
+                    KlyroSecondaryButton(
                         enabled = enabled, onClick = onAdd,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).semantics {
                             contentDescription = "Review and add ${plugin.name}"
                         },
-                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.foreground)
+                        accentAction = false
                     ) { Text("Review") }
                 }
             }
