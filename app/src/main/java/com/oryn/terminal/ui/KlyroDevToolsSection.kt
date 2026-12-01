@@ -264,17 +264,15 @@ internal fun KlyroDevToolsSection(
                 val needsArg = selectedArgEntry == entry.id && entry.hasArgumentPicker
                 val stateChanging = entry.needsConfirmation
                 Surface(
-                    modifier = Modifier.fillMaxWidth().clickable(
-                        role = Role.Button,
-                        onClickLabel = if (!isAvailable) "Requirements for ${entry.label}"
-                            else if (entry.hasArgumentPicker && selectedArgEntry != entry.id)
-                                "Enter arguments for ${entry.label}"
-                            else if (entry.hasArgumentPicker && !canConfirmArgument(entry))
-                                "Complete arguments for ${entry.label}"
-                            else if (stateChanging) "Review ${entry.label}"
-                            else "${entry.execution.label} ${entry.label}",
-                        onClick = { onEntryClicked(entry) }
-                    ).semantics {
+                    modifier = Modifier.fillMaxWidth()
+                        .then(if (needsArg) Modifier else Modifier.clickable(
+                            role = Role.Button,
+                            onClickLabel = if (!isAvailable) "Requirements for ${entry.label}"
+                                else if (entry.hasArgumentPicker) "Enter arguments for ${entry.label}"
+                                else if (stateChanging) "Review ${entry.label}"
+                                else "${entry.execution.label} ${entry.label}",
+                            onClick = { onEntryClicked(entry) }
+                        )).semantics {
                         stateDescription = buildString {
                             append(if (isAvailable) "Available" else "Unavailable")
                             append("; "); append(if (stateChanging) "state-changing; confirmation required" else "no extra Klyro confirmation")
@@ -328,7 +326,8 @@ internal fun KlyroDevToolsSection(
                                 TextButton(onClick = { selectedArgEntry = null; argumentInput = ""; executionFeedback = null },
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
                                 Button(onClick = { confirmArgument(entry) }, enabled = canConfirmArgument(entry),
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).weight(1f),
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).weight(1f)
+                                        .testTag("devtool-argument-submit"),
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) {
                                     Text(if (entry.needsConfirmation) "Continue" else entry.execution.label)
                                 }

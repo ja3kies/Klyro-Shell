@@ -24,6 +24,7 @@ import com.oryn.terminal.plugins.KlyroDevToolExecution
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 
 /** A cancelled confirmation must not consume an argument the user typed. */
 class KlyroDevToolsArgumentUiTest {
@@ -204,14 +205,42 @@ class KlyroDevToolsArgumentUiTest {
 
         tool.performClick()
 
-        assertEquals("Complete arguments for Custom command",
-            tool.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
         ui.onNodeWithTag("devtool-argument-input").assertExists()
         ui.onNodeWithText("Confirm Custom command").assertDoesNotExist()
+        assertFalse(tool.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
 
         ui.onNodeWithTag("devtool-argument-input").performTextInput("release")
-        assertEquals("Review Custom command",
-            tool.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        assertFalse(tool.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+    }
+
+    @Test fun expandedArgumentRowCannotRunToolWithoutTheContinueButton() {
+        val runEntry = entry.copy(
+            id = "run-with-argument",
+            execution = KlyroDevToolExecution.RUN,
+            stateChanging = false
+        )
+        var dispatches = 0
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroDevToolsSection(
+                        devToolEntries = listOf(runEntry),
+                        availableIds = setOf(runEntry.id),
+                        onInsertCommand = { _, _ -> false },
+                        onRunCommand = { _, _ -> dispatches++; true }
+                    )
+                }
+            }
+        }
+
+        val row = ui.onNodeWithText("Custom command")
+        row.performClick()
+        ui.onNodeWithTag("devtool-argument-input").performTextInput("release")
+
+        assertFalse(row.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+        ui.runOnIdle { assertEquals(0, dispatches) }
+        ui.onNodeWithTag("devtool-argument-submit").performClick()
+        ui.runOnIdle { assertEquals(1, dispatches) }
     }
 
     @Test fun favoriteButtonDoesNotDispatchItsContainingTool() {

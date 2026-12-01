@@ -208,6 +208,11 @@ Status vocabulary:
 36. **Imported choice arguments could have no options.** The bridge then
     treated them as freeform input, contradicting the CHOICE contract. Import
     now rejects such a definition; a JVM regression reproduces the rejection.
+37. **An expanded argument card could dispatch from its background.** The
+    card stayed clickable after revealing its field, so tapping empty card space
+    could run an argument command without using the visible Continue button.
+    The card action is now removed while its argument picker is open; an
+    instrumented regression verifies that only Continue dispatches it.
 
 ## Verification split
 
@@ -222,7 +227,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 26 in this follow-up; tracked total is 35/150. Tests,
+- **Distinct UX fixes:** 27 in this follow-up; tracked total is 36/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Developer Tool argument entry:** selecting an argument-taking tool now
   focuses the field, requests the keyboard, and brings it into view. The
@@ -236,6 +241,10 @@ Status vocabulary:
   execution remains pending.
 - **Imported choice definitions:** CHOICE manifests without a non-empty option
   list are now rejected before display; a JVM regression covers this failure.
+- **Developer Tool dispatch:** an expanded argument card no longer remains a
+  second, less-visible dispatch target; only its explicit Continue button can
+  deliver the configured command. The Compose regression compiles but has not
+  been executed on Android.
 - **Python contracts:** 674 tests, all passed on this workspace state.
 - **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped.
 - **Android test compilation:** `:app:compileDebugAndroidTestKotlin` passed;
