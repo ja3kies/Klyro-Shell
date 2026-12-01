@@ -6,13 +6,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -83,12 +89,17 @@ internal fun KlyroTerminalKeyDock(
         animationSpec = if (motionEnabled) tween(180) else snap(),
         label = "terminalDockTone"
     )
-    val reveal = remember { Animatable(1f) }
+    // Retain the mounted page for the exit animation, but commit PTY geometry
+    // only once per completed transition. A reversal continues from its current value.
+    var pagesMounted by remember { mutableStateOf(expanded) }
+    val reveal = remember { Animatable(if (expanded) 1f else 0f) }
     LaunchedEffect(expanded, motionEnabled) {
-        if (expanded && motionEnabled) {
-            reveal.snapTo(0f)
-            reveal.animateTo(1f, tween(180))
-        } else reveal.snapTo(1f)
+        if (expanded) pagesMounted = true
+        val target = if (expanded) 1f else 0f
+        if (motionEnabled) {
+            reveal.animateTo(target, tween(if (expanded) 240 else 180, easing = FastOutSlowInEasing))
+        } else reveal.snapTo(target)
+        if (!expanded) pagesMounted = false
     }
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val keyWidth = KlyroUiMetrics.minTouch.value * maxOf(1f, LocalDensity.current.fontScale / 1.15f)
@@ -105,7 +116,7 @@ internal fun KlyroTerminalKeyDock(
                 .testTag("terminal-key-dock"),
             shape = shape,
             color = colors.chrome.copy(alpha = progress),
-            border = if (glassEnabled) BorderStroke(.5.dp, colors.foreground.copy(alpha = .14f)) else null
+            border = null
         ) {
             val collapseControl: @Composable () -> Unit = {
                 IconButton(
@@ -128,15 +139,24 @@ internal fun KlyroTerminalKeyDock(
             }
             val pages: @Composable () -> Unit = {
                 // Commit terminal geometry once; swipe only moves the pager.
+                val closingGuard = if (expanded) Modifier else Modifier
+                    .clearAndSetSemantics { }
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                        }
+                    }
+                Box(Modifier.clipToBounds().then(closingGuard)) {
                 Column(Modifier.graphicsLayer {
                     alpha = reveal.value
-                    translationY = (1f - reveal.value) * 8.dp.toPx()
+                    translationY = (1f - reveal.value) * 12.dp.toPx()
                 }) {
                     CompositionLocalProvider(LocalTerminalDockMotion provides motionEnabled,
                         LocalTerminalDockFlat provides compact) { content() }
                 }
+                }
             }
-            if (expanded && sideRail) {
+            if (pagesMounted && sideRail) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)
                     .testTag("terminal-dock-side-rail"),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -156,7 +176,7 @@ internal fun KlyroTerminalKeyDock(
                         Spacer(Modifier.weight(1f))
                         Spacer(Modifier.size(KlyroUiMetrics.minTouch))
                     }
-                    if (expanded) pages()
+                    if (pagesMounted) pages()
                 }
             }
         }
