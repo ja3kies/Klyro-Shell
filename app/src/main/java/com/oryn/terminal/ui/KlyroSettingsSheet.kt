@@ -712,6 +712,17 @@ internal fun KlyroSettingsSheet(
                         }
                     }
                     "keyboard" -> {
+                        KlyroSectionHeading("Layout & gestures")
+                        val layoutPrefs = remember(context) { KlyroTerminalDockPreferences(context) }
+                        KlyroAnimatedSwitchRow("Adaptive header", "Use one header row while typing.",
+                            checked = rememberAdaptiveTerminalHeader(), motionEnabled = motionEnabled,
+                            onCheckedChange = layoutPrefs::setAdaptiveHeaderEnabled)
+                        KlyroAnimatedSwitchRow("Adaptive toolbar", "Use one row of swipeable keys while typing.",
+                            checked = rememberAdaptiveTerminalToolbar(), motionEnabled = motionEnabled,
+                            onCheckedChange = layoutPrefs::setAdaptiveToolbarEnabled)
+                        KlyroAnimatedSwitchRow("Session drawer", "Replace tabs with a left-side session panel.",
+                            checked = rememberTerminalSessionDrawer(), motionEnabled = motionEnabled,
+                            onCheckedChange = layoutPrefs::setSessionDrawerEnabled)
                         KlyroSectionHeading("Keyboard")
                         Text("Modifier status", color = colors.muted,
                             style = MaterialTheme.typography.labelMedium)
