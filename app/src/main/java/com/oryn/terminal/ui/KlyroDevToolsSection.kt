@@ -320,7 +320,10 @@ internal fun KlyroDevToolsSection(
                         if (!isAvailable) Text("Not installed in Klyro's private runtime. Install inside Klyro or import a compatible definition.",
                             color = colors.muted, style = MaterialTheme.typography.bodySmall)
                         if (needsArg) {
-                            ArgumentPicker(entry, argumentInput, { argumentInput = KlyroTextLimit.takeCodePoints(it, KlyroDevToolsCatalog.MAX_ARGUMENT_LENGTH) })
+                            ArgumentPicker(entry, argumentInput, {
+                                argumentInput = KlyroTextLimit.takeCodePoints(it, KlyroDevToolsCatalog.MAX_ARGUMENT_LENGTH)
+                                executionFeedback = null
+                            })
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 TextButton(onClick = { selectedArgEntry = null; argumentInput = "" },
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }

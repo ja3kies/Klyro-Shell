@@ -60,6 +60,28 @@ class KlyroDevToolsArgumentUiTest {
         ui.onNodeWithTag("devtool-argument-input").assertTextContains("release")
     }
 
+    @Test fun editingAnArgumentClearsStaleValidationFeedback() {
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroDevToolsSection(
+                        devToolEntries = listOf(entry),
+                        availableIds = setOf(entry.id),
+                        onInsertCommand = { _, _ -> true },
+                        onRunCommand = { _, _ -> true }
+                    )
+                }
+            }
+        }
+
+        ui.onNodeWithText("Custom command").performClick()
+        ui.onNodeWithText("Custom command").performClick()
+        ui.onNodeWithText("Error: enter a valid argument before continuing.").assertExists()
+        ui.onNodeWithTag("devtool-argument-input").performTextInput("release")
+
+        ui.onNodeWithText("Error: enter a valid argument before continuing.").assertDoesNotExist()
+    }
+
     @Test fun cancellingConfirmationKeepsTheTypedArgument() {
         ui.setContent {
             CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
