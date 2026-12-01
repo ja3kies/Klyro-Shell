@@ -1357,12 +1357,11 @@ private fun OrynTerminalApp(
     val compactHomeHeight = LocalConfiguration.current.screenHeightDp < 660
     val bannerHeight = if (compactHomeHeight) 148.dp else 256.dp
     val bannerSpace = if (compactHomeHeight) 80.dp else 194.dp
-    // The cover is dark in every theme, so its status-bar icons must stay light.
-    // Restore normal light-theme icons when navigating away from Home.
-    LaunchedEffect(homeVisible, darkChrome, screenChrome) {
+    // The Home status inset is a solid chrome surface, so icon contrast follows the theme.
+    LaunchedEffect(homeVisible, darkChrome) {
         (context as? ComponentActivity)?.let { activity ->
             WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-                .isAppearanceLightStatusBars = !homeVisible && !darkChrome
+                .isAppearanceLightStatusBars = !darkChrome
         }
     }
 
@@ -1372,6 +1371,7 @@ private fun OrynTerminalApp(
                 animate = (!showHomeSettings && !showHomeWorkspaces) || homePatternVisibility.shouldAnimate,
                 onBoundsChanged = { homePatternVisibility.coverBounds = it })
         }
+        KlyroStatusBarBackdrop(screenChrome, Modifier.align(Alignment.TopCenter))
         Surface(
             modifier = Modifier.fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)

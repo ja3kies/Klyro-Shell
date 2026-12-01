@@ -165,6 +165,12 @@ Status vocabulary:
     `animateContentSize()` used the default spring outside the motion gate. The
     shared Klyro size modifier now snaps when motion is disabled; a Compose
     clock test checks the target size on the first frame.
+27. **Home illustration covered the status-bar surface and its color animation
+    retriggered system-bar synchronization every frame.** A solid backdrop now
+    fills the status inset with the active Klyro chrome; icon contrast follows
+    the theme. The effect now keys only on navigation and theme. A Compose
+    pixel test checks the backdrop color. GitHub issue #13 remains open pending
+    Pixel portrait/landscape verification.
 
 ## Verification split
 
@@ -179,7 +185,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 16 in this follow-up; tracked total is 25/150. Tests,
+- **Distinct UX fixes:** 17 in this follow-up; tracked total is 26/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 496 tests, 0 failures, 0 errors, 1 skipped.
@@ -228,6 +234,9 @@ Status vocabulary:
 - **Home status-card motion:** Compose test checks immediate size after expand
   when motion is disabled and an intermediate frame when motion is enabled;
   instrumented execution is pending.
+- **Status-bar surface:** Compose pixel test covers the production inset
+  backdrop; the Pixel 9 status/navigation inset and icon contrast checks for
+  issue #13 remain pending.
 
 ## Open findings / next priorities
 
@@ -243,3 +252,5 @@ Status vocabulary:
 5. Terminal tab-strip width under the smallest supported device remains a
    device-validation item; current Compose coverage confirms 200% label and
    selected semantics, not the narrowest hardware layout.
+6. Validate the Home status-bar surface and icon contrast for issue #13 on
+   Pixel portrait and landscape; no device is connected in this environment.

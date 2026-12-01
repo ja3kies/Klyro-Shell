@@ -12,11 +12,16 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
@@ -49,6 +54,13 @@ import kotlin.math.sin
 import com.oryn.terminal.ui.LocalKlyroColors
 
 internal const val HOME_PATTERN_PERIOD_MS = 20_000
+
+@Composable
+internal fun KlyroStatusBarBackdrop(color: Color, modifier: Modifier = Modifier) {
+    Spacer(modifier.fillMaxWidth()
+        .windowInsetsTopHeight(WindowInsets.statusBars)
+        .background(color))
+}
 
 /** Four tile translations per color cycle, so motion is visible within a second. */
 internal fun homePatternOffsetCells(degrees: Float): Float = (degrees / 360f * 64f) % 16f
