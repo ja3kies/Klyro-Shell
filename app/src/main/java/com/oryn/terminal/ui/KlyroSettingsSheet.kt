@@ -51,7 +51,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Switch
 import androidx.compose.foundation.selection.toggleable
 import com.oryn.terminal.HomeIllustration
 import com.oryn.terminal.HomeIllustrationSettings
@@ -306,35 +305,26 @@ internal fun KlyroSettingsSheet(
                 ) {
                 when (section) {
                     "home" -> {
-                        KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
-                            Box(Modifier.weight(1f)) {
-                                SettingsBentoTile("Appearance", "Themes & type", R.drawable.hugeicons_palette) { section = "appearance" }
-                            }
-                            Box(Modifier.weight(1f)) {
-                                SettingsBentoTile("Keyboard", "Keys & modifiers", R.drawable.ic_klyro_keyboard_keys) {
-                                    section = "keyboard"
-                                }
-                            }
-                            Box(Modifier.weight(1f)) {
-                                SettingsBentoTile("Storage", "Files & folders", R.drawable.hugeicons_folder_01) {
-                                    section = "files"
-                                }
-                            }
-                            Box(Modifier.weight(1f)) {
-                                SettingsBentoTile("Privacy", "Local controls", R.drawable.hugeicons_shield_01) {
-                                    section = "privacy"
-                                }
-                            }
+                        Column {
+                            KlyroSectionHeading("Preferences")
+                            SettingsRowLink("Appearance", "Themes & type", R.drawable.hugeicons_palette) { section = "appearance" }
+                            SettingsListDivider()
+                            SettingsRowLink("Keyboard", "Keys & modifiers", R.drawable.ic_klyro_keyboard_keys) { section = "keyboard" }
+                            SettingsListDivider()
+                            SettingsRowLink("Storage", "Files & folders", R.drawable.hugeicons_folder_01) { section = "files" }
+                            SettingsListDivider()
+                            SettingsRowLink("Privacy", "Local controls", R.drawable.hugeicons_shield_01) { section = "privacy" }
                         }
-                        SettingsRowLink("Diagnostics", "Environment checks and reports",
-                            R.drawable.hugeicons_pulse_rectangle_01) {
-                            section = "diagnostics"
-                        }
-                        SettingsRowLink("App updates", "Check and install Klyro updates",
-                            R.drawable.hugeicons_download_01) { section = "updates" }
-                        SettingsRowLink("About", "Build information and licences",
-                            R.drawable.hugeicons_information_square) {
-                            section = "about"
+                        Column {
+                            KlyroSectionHeading("Support")
+                            SettingsRowLink("Diagnostics", "Environment checks and reports",
+                                R.drawable.hugeicons_pulse_rectangle_01) { section = "diagnostics" }
+                            SettingsListDivider()
+                            SettingsRowLink("App updates", "Check and install Klyro updates",
+                                R.drawable.hugeicons_download_01) { section = "updates" }
+                            SettingsListDivider()
+                            SettingsRowLink("About", "Build information and licences",
+                                R.drawable.hugeicons_information_square) { section = "about" }
                         }
                     }
                     "appearance" -> {
@@ -475,23 +465,9 @@ internal fun KlyroSettingsSheet(
                             KlyroAppearanceGroup("Terminal controls") {
                                 val glassEnabled = rememberTerminalDockGlass()
                                 val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .heightIn(min = KlyroUiMetrics.minTouch)
-                                        .toggleable(glassEnabled, role = Role.Switch,
-                                            onValueChange = dockPreferences::setGlassEnabled),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Glass key bar", color = colors.foreground,
-                                            style = MaterialTheme.typography.bodyMedium)
-                                        Text("Use translucent terminal controls.", color = colors.muted,
-                                            style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    Switch(checked = glassEnabled, onCheckedChange = null,
-                                        modifier = Modifier.clearAndSetSemantics { })
-                                }
+                                KlyroAnimatedSwitchRow("Glass key bar", "Use translucent terminal controls.",
+                                    checked = glassEnabled, motionEnabled = motionEnabled,
+                                    onCheckedChange = dockPreferences::setGlassEnabled)
                             }
                             KlyroAppearanceGroup("Terminal text") {
                                 val displayedFontSize = KlyroTerminalFonts.normalizeSize(fontSizeSp)
@@ -689,24 +665,11 @@ internal fun KlyroSettingsSheet(
                                         }
                                     }
                                 }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .heightIn(min = KlyroUiMetrics.minTouch)
-                                        .toggleable(illustration.advanced, role = Role.Switch) { enabled ->
-                                            illustrationPrefs.edit().putBoolean("advanced", enabled).apply()
-                                        },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Advanced settings", color = colors.foreground,
-                                            style = MaterialTheme.typography.bodyMedium)
-                                        Text("Customize animation behavior", color = colors.muted,
-                                            style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    Switch(checked = illustration.advanced, onCheckedChange = null,
-                                        modifier = Modifier.clearAndSetSemantics { })
-                                }
+                                KlyroAnimatedSwitchRow("Advanced settings", "Customize animation behavior",
+                                    checked = illustration.advanced, motionEnabled = motionEnabled,
+                                    onCheckedChange = { enabled ->
+                                        illustrationPrefs.edit().putBoolean("advanced", enabled).apply()
+                                    })
                                 if (illustration.advanced) {
                                     val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1219,51 +1182,16 @@ internal fun KlyroFolderAccessSummary(count: Int) {
 
 @Composable
 private fun SettingsRowLink(title: String, subtitle: String, icon: Int, onClick: () -> Unit) {
-    val colors = LocalKlyroColors.current
-    Surface(
-        color = colors.tile,
-        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-    ) {
-        KlyroActionRow(
-            label = title, subtitle = subtitle, icon = icon, onClick = onClick,
-            trailing = true, iconWell = true
-        )
-    }
+    KlyroActionRow(label = title, subtitle = subtitle, icon = icon, onClick = onClick,
+        trailing = true, iconWell = false)
 }
 
 @Composable
-private fun SettingsBentoTile(
-    title: String,
-    subtitle: String,
-    icon: Int,
-    onClick: () -> Unit
-) {
-    val colors = LocalKlyroColors.current
-    Surface(
-        modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.bentoMinHeight)
-            .clickable(role = Role.Button, onClickLabel = "Open " + title, onClick = onClick),
-        shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner),
-        color = colors.tile
-    ) {
-        Column(Modifier.padding(KlyroUiMetrics.bentoInnerPadding),
-            verticalArrangement = Arrangement.SpaceBetween) {
-            Box(
-                modifier = Modifier.size(KlyroUiMetrics.iconWell)
-                    .background(colors.sheet, RoundedCornerShape(KlyroUiMetrics.controlCorner)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(painterResource(icon), contentDescription = null,
-                    tint = colors.muted, modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
-            }
-            Column {
-                Text(title, color = colors.foreground,
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.titleSmall)
-                Text(subtitle, color = colors.muted,
-                    style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
+private fun SettingsListDivider() {
+    androidx.compose.material3.HorizontalDivider(
+        modifier = Modifier.padding(start = 48.dp),
+        color = LocalKlyroColors.current.muted.copy(alpha = .16f)
+    )
 }
 
 @Composable
