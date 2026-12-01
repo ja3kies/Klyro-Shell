@@ -42,6 +42,9 @@ internal object KlyroFavoriteColors {
     fun selectableAccentId(favorite: Favorite): String? =
         normalizeHex(favorite.hex)?.let { "custom:$it" }
 
+    fun accessibleName(favorite: Favorite): String =
+        "${normalizeLabel(favorite.label)}, ${normalizeHex(favorite.hex) ?: favorite.hex}"
+
     /** Do not silently delete a saved color when the six-slot collection is full. */
     fun canSaveWithoutEviction(favorites: List<Favorite>, hex: String): Boolean {
         val value = normalizeHex(hex) ?: return false

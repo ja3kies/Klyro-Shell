@@ -50,8 +50,9 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-41 | Developer Tools | Rejected dispatch retains the typed argument for an explicit retry | Compose failure-path interaction test (compiled; device execution pending) |
 | UX02-42 | Workspaces | Duplicate names show an inline conflict and disable Save before submission, using the catalogue's case-insensitive uniqueness rule | JVM catalog regression + Compose interaction test (compiled; device execution pending) |
 | UX02-43 | Motion / Accessibility | Home and UI motion now stop when any window, transition, or animator scale is zero; observer watches all three settings | JVM motion-policy regression (setting observer requires device validation) |
+| UX02-44 | Color picker / Accessibility | Use, edit, and remove actions include the saved HEX value so same-named colors remain distinguishable to screen readers | JVM naming rule + Compose semantics test (compiled; device execution pending) |
 
-**Scope warning:** this is a source-level change ledger, not evidence that all 43 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
+**Scope warning:** this is a source-level change ledger, not evidence that all 44 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
 
 ## Release gates
 1. Run all Python, app JVM, terminal-emulator JVM and lint checks on the final cycle commit.

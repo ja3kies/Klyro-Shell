@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,7 +29,7 @@ class KlyroSavedAccentUiTest {
 
     @Test fun tappingSavedSwatchAppliesExactArgbAndClosesPicker() {
         prefs.edit().putString("custom_favorites",
-            "#804488CC|Ocean\n#FFBDCC64|Lime").commit()
+            "#804488CC|Custom\n#FFBDCC64|Custom").commit()
         val applied = mutableStateOf<String?>(null)
         val visible = mutableStateOf(true)
         ui.setContent {
@@ -41,6 +42,8 @@ class KlyroSavedAccentUiTest {
             }
         }
         ui.onNodeWithText("Opacity & saved colors").performClick()
+        ui.onNodeWithContentDescription("Use saved color Custom, #804488CC").assertExists()
+        ui.onNodeWithContentDescription("Edit saved color Custom, #FFBDCC64").assertExists()
         ui.onNodeWithTag("saved-color-use-#804488CC").performClick()
         ui.waitForIdle()
         ui.runOnIdle {

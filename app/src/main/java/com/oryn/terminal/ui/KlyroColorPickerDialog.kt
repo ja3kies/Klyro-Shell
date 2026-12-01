@@ -447,6 +447,7 @@ internal fun KlyroColorPickerDialog(
                             color = colors.muted, style = MaterialTheme.typography.labelSmall)
                         favorites.forEach { favorite ->
                             val reusableId = KlyroFavoriteColors.selectableAccentId(favorite)
+                            val accessibleName = KlyroFavoriteColors.accessibleName(favorite)
                             val active = reusableId == colors.accentId
                             Row(
                                 modifier = Modifier.fillMaxWidth()
@@ -461,10 +462,10 @@ internal fun KlyroColorPickerDialog(
                                         .clickable(
                                             enabled = reusableId != null,
                                             role = Role.Button,
-                                            onClickLabel = "Use saved color ${favorite.label}"
+                                            onClickLabel = "Use saved color $accessibleName"
                                         ) { reusableId?.let(onApply) }
                                         .semantics {
-                                            contentDescription = "Use saved color ${favorite.label}"
+                                            contentDescription = "Use saved color $accessibleName"
                                             if (active) {
                                                 selected = true
                                                 stateDescription = "Current accent"
@@ -494,7 +495,9 @@ internal fun KlyroColorPickerDialog(
                                 }
                                 TextButton(
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                        .semantics { contentDescription = "Edit saved color ${favorite.label}" },
+                                        .semantics {
+                                            contentDescription = "Edit saved color $accessibleName"
+                                        },
                                     onClick = {
                                         favoriteName = favorite.label
                                         val favArgb = AndroidColor.parseColor(favorite.hex)
@@ -511,7 +514,9 @@ internal fun KlyroColorPickerDialog(
                                 ) { Text("Edit") }
                                 TextButton(
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                        .semantics { contentDescription = "Remove saved color ${favorite.label}" },
+                                        .semantics {
+                                            contentDescription = "Remove saved color $accessibleName"
+                                        },
                                     onClick = { pendingFavoriteDeletionHex = favorite.hex }
                                 ) { Text("Remove", color = colors.danger) }
                             }

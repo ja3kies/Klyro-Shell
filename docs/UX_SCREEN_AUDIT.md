@@ -144,6 +144,10 @@ Status vocabulary:
     not stop Klyro's decorative motion. It now observes all three Android
     scales and disables motion if any is zero. A JVM policy test covers each
     scale and invalid input; device settings-change behavior remains untested.
+22. **Duplicate saved-color names were indistinguishable to screen readers.**
+    Existing favorites may share the default name “Custom”; use, edit, and remove
+    actions now append the saved HEX value to their accessible names. JVM and
+    Compose semantics tests cover duplicate labels without changing stored names.
 
 ## Verification split
 
@@ -158,7 +162,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 11 in this follow-up; tracked total is 20/150. Tests,
+- **Distinct UX fixes:** 12 in this follow-up; tracked total is 21/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 493 tests, 0 failures, 0 errors, 1 skipped.
@@ -194,6 +198,9 @@ Status vocabulary:
 - **Reduced-motion settings:** JVM policy test verifies that each zero Android
   animation scale disables Klyro motion. Activity observer response to live
   setting changes remains pending device validation.
+- **Saved-color accessibility:** JVM verifies distinct accessible names for
+  duplicate labels; Compose semantics test checks the actual picker actions.
+  The test is compiled but not yet executed on Android.
 
 ## Open findings / next priorities
 

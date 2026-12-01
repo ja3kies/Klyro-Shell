@@ -50,4 +50,13 @@ class KlyroFavoriteColorsTest {
         val wanted = "a".repeat(21) + "😀"
         assertEquals(wanted, KlyroFavoriteColors.normalizeLabel(wanted + "x"))
     }
+
+    @Test fun accessibleNamesDisambiguateDuplicateFavoriteLabels() {
+        val first = KlyroFavoriteColors.Favorite("#FF112233", "Custom")
+        val second = KlyroFavoriteColors.Favorite("#FF445566", "Custom")
+        assertEquals("Custom, #FF112233", KlyroFavoriteColors.accessibleName(first))
+        assertEquals("Custom, #FF445566", KlyroFavoriteColors.accessibleName(second))
+        assertFalse(KlyroFavoriteColors.accessibleName(first) ==
+            KlyroFavoriteColors.accessibleName(second))
+    }
 }
