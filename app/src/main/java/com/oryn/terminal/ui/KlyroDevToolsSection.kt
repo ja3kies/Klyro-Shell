@@ -400,10 +400,13 @@ private fun ArgumentPicker(entry: KlyroDevToolEntry, value: String, onValueChang
     val focusRequester = remember(entry.id) { FocusRequester() }
     val bringIntoViewRequester = remember(entry.id) { BringIntoViewRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(entry.id) {
+    val fixedChoices = entry.argumentKind == KlyroDevToolArgumentKind.CHOICE && entry.argumentChoices.isNotEmpty()
+    LaunchedEffect(entry.id, fixedChoices) {
         androidx.compose.runtime.withFrameNanos { }
-        focusRequester.requestFocus()
-        keyboard?.show()
+        if (!fixedChoices) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
         bringIntoViewRequester.bringIntoView()
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

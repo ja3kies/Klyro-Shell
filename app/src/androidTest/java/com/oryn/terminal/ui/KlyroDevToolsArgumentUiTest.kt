@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -101,8 +102,35 @@ class KlyroDevToolsArgumentUiTest {
         ui.onNodeWithText("Error: enter a valid argument before continuing.").assertExists()
         ui.onNodeWithText("Cancel").performClick()
 
-        ui.onNodeWithTag("devtool-argument-input").assertDoesNotExist()
+        ui.onNodeWithTag("devtool-argument-input").assertIsNotFocused()
         ui.onNodeWithText("Error: enter a valid argument before continuing.").assertDoesNotExist()
+    }
+
+    @Test fun fixedChoicePickerDoesNotMoveFocusToTheTextField() {
+        val choiceEntry = entry.copy(
+            id = "jdk-choice",
+            label = "Switch JDK",
+            argumentKind = KlyroDevToolArgumentKind.CHOICE,
+            argumentChoices = listOf("17", "21")
+        )
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroDevToolsSection(
+                        devToolEntries = listOf(choiceEntry),
+                        availableIds = setOf(choiceEntry.id),
+                        onInsertCommand = { _, _ -> true },
+                        onRunCommand = { _, _ -> true }
+                    )
+                }
+            }
+        }
+
+        ui.onNodeWithText("Switch JDK").performClick()
+
+        ui.onNodeWithText("17").assertExists()
+        ui.onNodeWithText("21").assertExists()
+        ui.onNodeWithTag("devtool-argument-input").assertDoesNotExist()
     }
 
     @Test fun cancellingConfirmationKeepsTheTypedArgument() {
