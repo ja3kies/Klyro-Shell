@@ -9,31 +9,27 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import com.oryn.terminal.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 internal val LocalTerminalDockMotion = staticCompositionLocalOf { false }
+internal val LocalTerminalDockFlat = staticCompositionLocalOf { false }
 
 @Composable
 internal fun KlyroTerminalKeyRow(
@@ -50,7 +47,7 @@ internal fun KlyroTerminalKeyRow(
 ) {
     val fontScale = LocalDensity.current.fontScale
     val minKeyWidth = (48f * maxOf(1f, fontScale / 1.15f)).dp
-    val gap = 3.dp
+    val gap = if (LocalTerminalDockFlat.current) 0.dp else 3.dp
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val requiredWidth = minKeyWidth * keyCount + gap * (keyCount - 1)
         if (maxWidth < requiredWidth) {
@@ -79,10 +76,14 @@ internal fun KlyroTerminalKeyDock(
     onToggle: () -> Unit,
     onSelectPage: (Int) -> Unit,
     glassEnabled: Boolean = false,
+    compact: Boolean = true,
+    wideRow: Boolean = false,
+    moreContent: @Composable (dismiss: () -> Unit) -> Unit = {},
     content: @Composable () -> Unit
 ) {
     val colors = LocalKlyroColors.current
-    val shape = RoundedCornerShape(19.dp)
+    val shape = RoundedCornerShape(12.dp)
+    var showMore by remember { mutableStateOf(false) }
     val progress by animateFloatAsState(
         targetValue = if (!glassEnabled) 1f else if (expanded) .90f else .80f,
         animationSpec = if (motionEnabled) tween(180) else snap(),
@@ -95,85 +96,56 @@ internal fun KlyroTerminalKeyDock(
             reveal.animateTo(1f, tween(180))
         } else reveal.snapTo(1f)
     }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp)
+        modifier = Modifier.widthIn(max = if (wideRow) 760.dp else if (compact) 350.dp else 420.dp)
+            .fillMaxWidth(if (compact) .91f else .97f)
+            .padding(vertical = 3.dp)
             .testTag("terminal-key-dock"),
         shape = shape,
         color = colors.chrome.copy(alpha = progress),
-        border = BorderStroke(0.5.dp, colors.foreground.copy(alpha = if (glassEnabled) .14f else .05f))
+        border = if (glassEnabled) BorderStroke(.5.dp, colors.foreground.copy(alpha = .14f)) else null
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 1.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val selection by animateFloatAsState(
-                    targetValue = selectedPage.coerceIn(0, 1).toFloat(),
-                    animationSpec = if (motionEnabled) spring(dampingRatio = .86f, stiffness = 650f) else snap(),
-                    label = "terminalDockSegment"
-                )
-                val trackColor = colors.terminal.copy(alpha = if (glassEnabled) .65f else 1f)
-                val selectedColor = lerp(colors.key, colors.accent, .20f)
-                Row(
-                    Modifier.weight(1f, fill = false).width(152.dp)
-                        .selectableGroup()
-                        .drawBehind {
-                            // A 32dp visual track inside a 48dp touch region.
-                            val h = maxOf(32.dp.toPx(), size.height - 16.dp.toPx()).coerceAtMost(size.height)
-                            val y = (size.height - h) / 2f
-                            val inset = 3.dp.toPx()
-                            drawRoundRect(trackColor, Offset(0f, y), Size(size.width, h),
-                                CornerRadius(h / 2))
-                            val w = (size.width / 2f - inset * 2).coerceAtLeast(0f)
-                            val logicalPosition = selection.coerceIn(0f, 1f)
-                            val visualPosition = if (layoutDirection == LayoutDirection.Rtl) 1f - logicalPosition else logicalPosition
-                            drawRoundRect(selectedColor,
-                                Offset(inset + size.width / 2f * visualPosition, y + inset),
-                                Size(w, (h - inset * 2).coerceAtLeast(0f)),
-                                CornerRadius((h - inset * 2) / 2))
-                        },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf("Keys", "Pins").forEachIndexed { index, label ->
-                        val selected = selectedPage == index
-                        val ink by animateColorAsState(
-                            targetValue = if (selected) colors.foreground else colors.muted,
-                            animationSpec = if (motionEnabled) tween(150) else snap(),
-                            label = "terminalDockLabel"
-                        )
-                        Box(
-                            modifier = Modifier.weight(1f)
-                                .heightIn(min = KlyroUiMetrics.minTouch)
-                                .clip(RoundedCornerShape(24.dp))
-                                .selectable(selected = selected, role = Role.Tab,
-                                    onClick = { onSelectPage(index) })
-                                .testTag("terminal-dock-page-" + index),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(label, style = MaterialTheme.typography.labelMedium, color = ink)
-                        }
-                    }
-                }
-                Surface(
+                IconButton(
                     onClick = onToggle,
                     modifier = Modifier.size(KlyroUiMetrics.minTouch)
                         .testTag("terminal-dock-toggle")
                         .semantics {
                             contentDescription = if (expanded) "Collapse terminal keys" else "Expand terminal keys"
                             stateDescription = if (expanded) "Expanded" else "Collapsed"
-                        },
-                    shape = RoundedCornerShape(14.dp),
-                    color = androidx.compose.ui.graphics.Color.Transparent
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(34.dp).background(
-                            if (expanded) colors.key.copy(alpha = if (glassEnabled) .85f else 1f)
-                            else lerp(colors.key, colors.accent, .20f), RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center) {
-                            KlyroKeyboardMorph(expanded = expanded, motionEnabled = motionEnabled,
-                                tint = if (expanded) colors.foreground else colors.accent)
                         }
+                ) {
+                    KlyroKeyboardMorph(expanded, motionEnabled,
+                        tint = if (expanded) colors.muted else colors.accent)
+                }
+                // A quiet center marker balances the icon-only controls; no fake drag handle.
+                Spacer(Modifier.weight(1f))
+                IconButton(
+                    onClick = { onSelectPage(if (selectedPage == 1) 0 else 1) },
+                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                        .testTag("terminal-dock-pins")
+                        .semantics { selected = selectedPage == 1 }
+                ) {
+                    Icon(painterResource(R.drawable.hugeicons_pin),
+                        contentDescription = if (selectedPage == 1) "Show terminal keys" else "Show pinned commands",
+                        tint = if (selectedPage == 1) colors.accent else colors.muted,
+                        modifier = Modifier.size(20.dp))
+                }
+                Box {
+                    IconButton(onClick = { showMore = true },
+                        modifier = Modifier.size(KlyroUiMetrics.minTouch).testTag("terminal-dock-more")) {
+                        Icon(painterResource(R.drawable.hugeicons_more_vertical),
+                            contentDescription = "More shortcuts", tint = colors.muted,
+                            modifier = Modifier.size(20.dp))
+                    }
+                    DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false },
+                        containerColor = colors.sheet) {
+                        moreContent { showMore = false }
                     }
                 }
             }
@@ -185,9 +157,11 @@ internal fun KlyroTerminalKeyDock(
                     alpha = reveal.value
                     translationY = (1f - reveal.value) * 8.dp.toPx()
                 }) {
-                    CompositionLocalProvider(LocalTerminalDockMotion provides motionEnabled) { content() }
+                    CompositionLocalProvider(LocalTerminalDockMotion provides motionEnabled,
+                        LocalTerminalDockFlat provides compact) { content() }
                 }
             }
         }
     }
+}
 }
