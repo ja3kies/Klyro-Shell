@@ -1972,8 +1972,8 @@ internal fun TerminalExtraKey(
     val focused by interaction.collectIsFocusedAsState()
     var activation by remember { mutableStateOf(0) }
     var recentPress by remember { mutableStateOf(false) }
-    LaunchedEffect(activation, enabled) {
-        if (activation == 0 || !enabled) { recentPress = false; return@LaunchedEffect }
+    LaunchedEffect(activation) {
+        if (activation == 0) return@LaunchedEffect
         delay(150)
         recentPress = false
     }
@@ -1998,11 +1998,11 @@ internal fun TerminalExtraKey(
     val visuals = KlyroShortcutTonePolicy.resolve(colors, tone, keyState)
     val flat = LocalTerminalDockFlat.current
     val motion = LocalTerminalDockMotion.current
-    val cautionHeld = cautionOnPress && engaged && enabled
+    val cautionHeld = cautionOnPress && ((held && enabled) || recentPress)
     val stateInk by androidx.compose.animation.animateColorAsState(
         targetValue = when {
-            !enabled -> colors.muted.copy(alpha = .52f)
             cautionHeld -> colors.warningInk
+            !enabled -> colors.muted.copy(alpha = .52f)
             active -> colors.accent
             else -> visuals.ink
         },
