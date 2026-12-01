@@ -105,7 +105,7 @@ Run in this worktree with `ANDROID_HOME=/data/data/com.termux/files/home/android
 1. `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin` — passed.
 2. `:app:testDebugUnitTest` — **495 tests, 0 failures, 0 errors, 1 skipped**.
 3. Targeted `KlyroWorkspaceStoreTransactionTest` — **1 test passed**.
-4. `python3 -m unittest discover -s tools -p 'test_*.py'` — **677 tests, OK** in the current worktree; two tests belong to separate unstaged edits and are excluded from this branch commit.
+4. `python3 -m unittest discover -s tools -p 'test_*.py'` — **678 tests, OK**.
 5. `git diff --check` — passed.
 6. Workspace and session-close Compose tests compiled; no attached Android device, so they were not executed.
 

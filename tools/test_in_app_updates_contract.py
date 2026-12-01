@@ -113,6 +113,10 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('.openInstaller(context, readyFile)', click)
         self.assertNotIn('KlyroUpdateInstaller.install(', click)
 
+    def test_settings_sheet_cannot_be_dismissed_mid_install_verification(self):
+        dismissal = SETTINGS.split('val canDismissSheet =', 1)[1].split('BackHandler', 1)[0]
+        self.assertIn('!updateInstalling', dismissal)
+
     def test_file_provider_is_confined_to_update_cache(self):
         self.assertIn('android:exported="false"', MANIFEST)
         self.assertIn('android:grantUriPermissions="true"', MANIFEST)

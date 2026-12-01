@@ -23,9 +23,10 @@ handoff. Four additional blind spots were closed: the Command Palette no longer
 uses the same “Pinned” label as executable terminal slots; developer-tools
 read failures have a working retry and a distinct empty state; Home's workspace
 sheet now exposes and assigns the active session; the read-failure/empty state
-no longer presents duplicate Retry actions; and session-close consequences now
-come from one shared dialog across Terminal, Session, and Workspace. Current
-demonstrated count: **22/150**.
+no longer presents duplicate Retry actions; session-close consequences now
+come from one shared dialog across Terminal, Session, and Workspace; and leaving
+Settings is blocked during final APK verification to avoid silent cancellation.
+Current demonstrated count: **23/150**.
 Test-contract maintenance and CI repair are not counted as UX fixes.
 
 ## Evidence available
@@ -64,9 +65,7 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 
 ## Verification for the continued fixes
 
-- Python regression suite: **677 tests passed in the current worktree**; two
-  additional tests are in unrelated unstaged files and are not part of this
-  branch commit.
+- Python regression suite: **678 tests passed**.
 - JVM unit tests: **495 tests, 0 failures, 0 errors, 1 skipped**.
 - `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin`: **passed**
   after the App Updates change.
@@ -125,8 +124,7 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 - **Evidence:** update contract regression checks the IO validation path and
   confirms the click path no longer calls the old synchronous installer. The
   focused contract suite passed (17 tests), as did the full local Python suite
-  (677 tests) and Android/Kotlin Gradle tasks. The extra two Python tests are
-  uncommitted parallel edits and are excluded from this branch's diff.
+  (678 tests) and Android/Kotlin Gradle tasks, including the dismissal guard.
 - **Limit:** no real update APK installation was exercised on an Android
   device; permission prompts and Package Installer behavior remain unverified.
 
@@ -142,15 +140,17 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
   Terminal route.
 - **Session-close consistency:** all three entry points use one shared dialog
   for running and finished sessions. Caller-owned target checks are preserved.
+- **Update verification lifecycle:** system Back, Close, and sheet dismissal
+  are disabled while final APK validation runs, so leaving Settings cannot
+  silently cancel the operation.
 - **Evidence:** Compose regression for the duplicate retry compiles, and Python
-  contracts pass (677 in the current worktree). Full JVM suite and Android main
+  contracts pass (678). Full JVM suite and Android main
   and instrumented-source compilation pass (495 JVM tests, 0 failures, 1
   skipped). Instrumented tests were not run on a device.
 
 ## Concrete next design work
 
 - Validate the Home summary/CTA hierarchy and touch perception on a physical Android device.
-- Extract one session-close API used by session sheet, terminal banner, and workspace sheet.
 - Add atomic reorder with undo.
 - Add press/hover state and explicit semantics to session tabs.
 - Verify shell readline state before run-now pins.

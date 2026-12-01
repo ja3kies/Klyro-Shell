@@ -81,7 +81,7 @@ guarantees. This was test maintenance, not a UX change.
 
 | Check | Result |
 |---|---|
-| Python source contracts | **677 tests, OK** |
+| Python source contracts | **678 tests, OK** |
 | `:app:compileDebugKotlin` | **BUILD SUCCESSFUL** (no warnings) |
 | `:app:compileDebugAndroidTestKotlin` | **BUILD SUCCESSFUL** |
 | `:app:testDebugUnitTest` | **495 tests, 0 failures, 0 errors, 1 skipped, 76 files** |

@@ -224,7 +224,8 @@ internal fun KlyroSettingsSheet(
     // routes different stranded users who expected Back to return to the
     // section list.
     val canDismissSheet = !showColorPicker && !showFontLicense &&
-        !showHugeiconsLicense && !showIllustrationLicense && !brandUpdating
+        !showHugeiconsLicense && !showIllustrationLicense && !brandUpdating &&
+        !updateInstalling
     BackHandler(enabled = canDismissSheet) { navigateBack() }
     val version = com.oryn.terminal.BuildConfig.VERSION_NAME
     val installedUpdateVersion = remember {

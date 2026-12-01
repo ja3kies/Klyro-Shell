@@ -98,7 +98,7 @@ Status vocabulary:
 
 | Layer | Result |
 |---|---|
-| Python source contracts | **677 tests, OK** |
+| Python source contracts | **678 tests, OK** |
 | Kotlin compile (`:app:compileDebugKotlin`) | **BUILD SUCCESSFUL** |
 | Android test compile (`:app:compileDebugAndroidTestKotlin`) | **BUILD SUCCESSFUL** |
 | JVM unit tests (`:app:testDebugUnitTest`) | **495 tests, 0 failures, 0 errors, 1 skipped** |
