@@ -1481,6 +1481,11 @@ private fun OrynTerminalApp(
                 ) {
                     // An existing PTY remains reachable while runtime checks fail or run.
                     if (homeAction != KlyroHomeAction.NONE) {
+                        if (homeAction == KlyroHomeAction.RESUME_SESSION && recentSession != null) {
+                            KlyroHomeRecentSessionCard(recentSession, recentDirectory) {
+                                resumeHomeTab(recentSession.id)
+                            }
+                        } else {
                         val launchSource = remember { MutableInteractionSource() }
                         val launchPressed by launchSource.collectIsPressedAsState()
                         Button(
@@ -1541,11 +1546,9 @@ private fun OrynTerminalApp(
                             )
                         }
                     }
+                        }
                 }
 
-                recentSession?.let { recent ->
-                    KlyroHomeRecentSessionCard(recent, recentDirectory)
-                }
                 // Workspaces is a top-level destination, so it must stay
                 // reachable from Home even before a second workspace exists.
                 // Hiding this row until `size > 1` made the only Home route to
