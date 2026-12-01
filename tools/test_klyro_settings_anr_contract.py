@@ -32,7 +32,7 @@ class SettingsAnrContracts(unittest.TestCase):
 
     def test_selector_does_not_read_entire_scrollback_per_output_revision(self):
         area = PANE.split('val canSelect = remember(session, outputRevision, terminalActionRevision)', 1)[1].split(
-            'TerminalExtraKey(\n                "ALL"', 1)[0]
+            'val escapeKey:', 1)[0]
         self.assertIn('screen.activeTranscriptRows > 0', area)
         self.assertIn('screen.getSelectedText(', area)
         self.assertNotIn('transcriptText', area)
