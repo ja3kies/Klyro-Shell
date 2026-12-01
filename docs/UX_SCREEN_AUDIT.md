@@ -181,6 +181,10 @@ Status vocabulary:
     filtering, preserving insertion position while invalid characters are
     discarded. JVM mapping tests and a Compose interaction regression cover
     insertion in the middle of a partial value.
+30. **Command Palette empty state ignored Developer Tool matches.** Searching
+    a custom tool could display “No matching commands” alongside that tool.
+    The empty-state condition now requires built-in, plugin, and Developer Tool
+    results all to be empty; a Compose search test covers the contradictory UI.
 
 ## Verification split
 
@@ -195,7 +199,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 19 in this follow-up; tracked total is 28/150. Tests,
+- **Distinct UX fixes:** 20 in this follow-up; tracked total is 29/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped (JUnit XML
@@ -252,6 +256,9 @@ Status vocabulary:
   by IME Done; device IME behavior and Back/outside dismissal remain pending.
 - **HEX editor:** JVM cursor mapping tests and the mid-string Compose test are
   present; instrumented execution and real keyboard behavior remain pending.
+- **Command Palette search:** the Compose regression checks a matching developer
+  tool and absence of the contradictory empty state; instrumented execution is
+  pending.
 
 ## Open findings / next priorities
 

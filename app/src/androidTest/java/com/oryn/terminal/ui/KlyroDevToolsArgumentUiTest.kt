@@ -6,10 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.semantics.SemanticsActions
@@ -138,5 +141,32 @@ class KlyroDevToolsArgumentUiTest {
         ui.onNodeWithContentDescription("Remove global favorite Custom command globally").assertExists()
         ui.onNodeWithText("Confirm Custom command").assertDoesNotExist()
         ui.runOnIdle { org.junit.Assert.assertEquals(0, dispatches) }
+    }
+
+    @Test fun matchingDeveloperToolDoesNotShowCommandEmptyState() {
+        val searchable = entry.copy(
+            id = "unique-test-tool",
+            label = "Klyro UX Regression QXZ",
+            description = "Unique searchable developer tool fixture"
+        )
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroCommandPalette(
+                        installedPrefix = null,
+                        pluginCommands = emptyList(),
+                        onInsert = { true },
+                        onDismiss = {},
+                        devToolEntries = listOf(searchable),
+                        devToolAvailableIds = setOf(searchable.id)
+                    )
+                }
+            }
+        }
+
+        ui.onNode(hasSetTextAction()).performTextInput("Klyro UX Regression QXZ")
+
+        ui.onNodeWithText("Klyro UX Regression QXZ").assertExists()
+        ui.onAllNodesWithText("No matching commands.").assertCountEquals(0)
     }
 }

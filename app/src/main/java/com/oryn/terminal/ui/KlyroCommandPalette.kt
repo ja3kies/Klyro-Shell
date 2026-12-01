@@ -358,7 +358,7 @@ internal fun KlyroCommandPalette(
                             .heightIn(max = KlyroUiMetrics.paletteListMax),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (matches.isEmpty() && pluginMatches.isEmpty()) {
+                        if (matches.isEmpty() && pluginMatches.isEmpty() && filteredDevTools.isEmpty()) {
                             item {
                                 Column(Modifier.fillMaxWidth().padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
