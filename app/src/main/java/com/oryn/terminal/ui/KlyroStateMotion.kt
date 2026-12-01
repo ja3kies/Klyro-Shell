@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.oryn.terminal.R
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -92,7 +93,7 @@ internal fun KlyroAnimatedSwitchRow(
     }
 }
 
-/** Animate the authentic Hugeicons keyboard vector without redrawing its geometry. */
+/** Keep the authentic keyboard silhouette at full size in both states. */
 @Composable
 internal fun KlyroKeyboardMorph(expanded: Boolean, motionEnabled: Boolean, tint: Color, modifier: Modifier = Modifier) {
     val progress by animateFloatAsState(
@@ -100,9 +101,13 @@ internal fun KlyroKeyboardMorph(expanded: Boolean, motionEnabled: Boolean, tint:
         animationSpec = if (motionEnabled) spring(dampingRatio = .86f, stiffness = 650f) else snap(),
         label = "keyboardMorph"
     )
-    Icon(painterResource(R.drawable.hugeicons_keyboard),
-        contentDescription = null, tint = tint,
-        modifier = modifier.size(20.dp).graphicsLayer {
-            scaleY = .60f + .40f * progress.coerceIn(0f, 1f)
-        })
+    val ink by animateColorAsState(targetValue = tint,
+        animationSpec = if (motionEnabled) tween(150) else snap(), label = "keyboardInk")
+    Box(modifier.size(34.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.matchParentSize().background(
+            LocalKlyroColors.current.accent.copy(alpha = .14f * (1f - progress.coerceIn(0f, 1f))),
+            RoundedCornerShape(10.dp)))
+        Icon(painterResource(R.drawable.hugeicons_keyboard),
+            contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+    }
 }
