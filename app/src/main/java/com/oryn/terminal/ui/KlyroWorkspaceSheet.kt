@@ -488,20 +488,11 @@ internal fun KlyroWorkspaceSheet(
         }
         closeSessionId?.let { id ->
             val target = tabs.firstOrNull { it.first == id }
-            if (target != null) AlertDialog(
-                onDismissRequest = { closeSessionId = null },
-                title = { Text("Close ${target.second.ifBlank { "session" }}?") },
-                text = { Text(if (id in finishedTabIds)
-                    "The process has exited. Closing this tab discards its retained output. Other sessions remain open."
-                    else "Closing a session stops its shell and any running commands. Other sessions remain open.") },
-                confirmButton = { TextButton(onClick = { onCloseTab(id); closeSessionId = null },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                    Text("Close session", color = c.danger)
-                } },
-                dismissButton = { TextButton(onClick = { closeSessionId = null },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Keep session") } },
-                containerColor = c.sheet,
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner)
+            if (target != null) KlyroCloseSessionDialog(
+                sessionName = target.second,
+                sessionRunning = id !in finishedTabIds,
+                onDismiss = { closeSessionId = null },
+                onConfirm = { onCloseTab(id); closeSessionId = null }
             )
         }
 

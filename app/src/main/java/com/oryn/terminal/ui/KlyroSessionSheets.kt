@@ -141,30 +141,14 @@ internal fun KlyroSessionSheet(
             }
         }
         if (confirmClose) {
-            AlertDialog(
-                onDismissRequest = { closeTargetId = null },
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
-                containerColor = colors.sheet,
-                title = { Text("Close ${sessionName.ifBlank { "session" }}?") },
-                text = {
-                    Text(if (sessionRunning)
-                        "This stops its Bash process and running child commands. Other sessions remain open."
-                        else "This removes the retained output. Its process has already exited. Other sessions remain open.")
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        val expected = closeTargetId
-                        closeTargetId = null
-                        TerminalActionPolicy.runIfCurrent(expected, sessionId, true, onCloseSession)
-                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text("Close session", color = colors.danger, fontWeight = FontWeight.SemiBold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { closeTargetId = null },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text("Keep session")
-                    }
+            KlyroCloseSessionDialog(
+                sessionName = sessionName,
+                sessionRunning = sessionRunning,
+                onDismiss = { closeTargetId = null },
+                onConfirm = {
+                    val expected = closeTargetId
+                    closeTargetId = null
+                    TerminalActionPolicy.runIfCurrent(expected, sessionId, true, onCloseSession)
                 }
             )
         }

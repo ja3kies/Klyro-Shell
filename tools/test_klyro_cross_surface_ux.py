@@ -193,7 +193,9 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
     def test_session_creation_and_launcher_remain_safe(self):
         sessions = READ(UI / "KlyroSessionSheets.kt")
         manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
-        self.assertIn('Text("Keep session")', sessions)
+        dialog = READ(UI / "KlyroCloseSessionDialog.kt")
+        self.assertIn('Text("Keep session")', dialog)
+        self.assertIn("KlyroCloseSessionDialog(", sessions)
         self.assertIn('TerminalActionPolicy.runIfCurrent(expected, sessionId, true, onCloseSession)', sessions)
         self.assertIn('KlyroActionRow("New terminal"', sessions)
         self.assertIn("onNewTerminal", sessions)

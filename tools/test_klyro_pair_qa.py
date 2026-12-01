@@ -14,9 +14,10 @@ APP = ROOT / "app/src/main/java/com/oryn/terminal"
 class KlyroPairQaTest(unittest.TestCase):
     def test_close_requires_explicit_confirmation(self):
         session = (APP / "ui/KlyroSessionSheets.kt").read_text()
-        self.assertIn('title = { Text("Close ', session)
-        self.assertIn('Text("Keep session")', session)
-        self.assertIn('onDismissRequest = { closeTargetId = null }', session)
+        dialog = (APP / "ui/KlyroCloseSessionDialog.kt").read_text()
+        self.assertIn('title = { Text("Close ', dialog)
+        self.assertIn('Text("Keep session")', dialog)
+        self.assertIn('onDismiss = { closeTargetId = null }', session)
         self.assertIn('TerminalActionPolicy.runIfCurrent(expected, sessionId, true, onCloseSession)', session)
         self.assertIn('onDismissRequest = onDismiss, dismissEnabled = !confirmClose', session)
 

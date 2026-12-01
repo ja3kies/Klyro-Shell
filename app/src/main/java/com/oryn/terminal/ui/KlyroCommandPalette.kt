@@ -102,6 +102,7 @@ internal fun KlyroCommandPalette(
     onDevToolUnavailableFeedback: (KlyroDevToolEntry) -> Unit = {},
     onImportDevTools: (android.net.Uri) -> Unit = {},
     onExportDevTools: (android.net.Uri) -> Unit = {},
+    onRetryDevTools: () -> Unit = {},
     devToolReadFailed: Boolean = false,
     devToolErrorMessage: String? = null
 ) {
@@ -156,7 +157,7 @@ internal fun KlyroCommandPalette(
         val next = KlyroCommandQuickAccess.togglePinned(pinnedIds, id)
         if (next == pinnedIds && id !in pinnedIds) {
             unsafeFeedback = false
-            info = "Up to 8 pinned commands. Unpin one to make room."
+            info = "Quick access holds up to 8 commands. Remove one to make room."
             return
         }
         pinnedIds = next
@@ -299,7 +300,7 @@ internal fun KlyroCommandPalette(
                             modifier = Modifier.weight(1f)
                                 .heightIn(min = KlyroUiMetrics.minTouch),
                             label = {
-                                Text("Pinned ${pinnedIds.size}/8")
+                                Text("Quick access ${pinnedIds.size}/8")
                             },
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                             colors = FilterChipDefaults.filterChipColors(
@@ -376,13 +377,13 @@ internal fun KlyroCommandPalette(
                                 Column(Modifier.fillMaxWidth().padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
                                     Text(
-                                        if (pinnedOnly && pinnedIds.isEmpty()) "No pinned commands yet."
+                                        if (pinnedOnly && pinnedIds.isEmpty()) "No quick-access commands yet."
                                         else if (availableOnly) "No available commands match."
                                         else "No matching commands.",
                                         color = colors.muted
                                     )
                                     if (pinnedOnly && pinnedIds.isEmpty()) {
-                                        Text("Pin a command from the full list to find it here.",
+                                        Text("Use the pin on any command to add it here.",
                                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
                                     }
                                     if (query.isNotBlank() && (pinnedOnly || availableOnly)) {
@@ -531,7 +532,7 @@ internal fun KlyroCommandPalette(
                                         )
                                         if (entry.command in pinnedIds || entry.command in recentIds) {
                                             Text(
-                                                if (entry.command in pinnedIds) "Pinned"
+                                                if (entry.command in pinnedIds) "Quick access"
                                                 else "Recently inserted",
                                                 color = colors.muted,
                                                 style = MaterialTheme.typography.labelSmall
@@ -555,7 +556,8 @@ internal fun KlyroCommandPalette(
                                             onCheckedChange = { togglePin(entry.command) },
                                             modifier = Modifier.semantics {
                                                 contentDescription = if (pinned)
-                                                    "Unpin ${entry.command}" else "Pin ${entry.command}"
+                                                    "Remove ${entry.command} from quick access"
+                                                    else "Add ${entry.command} to quick access"
                                             }
                                         ) {
                                             Icon(
@@ -586,6 +588,7 @@ internal fun KlyroCommandPalette(
                         onRunCommand = onRunDevTool,
                         onUnavailableFeedback = onDevToolUnavailableFeedback,
                         onClearFilters = { pinnedOnly = false; availableOnly = false },
+                        onRetry = onRetryDevTools,
                         onImportManifest = onImportDevTools,
                         onExportManifest = onExportDevTools,
                         pinnedOnly = pinnedOnly,
@@ -660,8 +663,8 @@ internal fun KlyroCommandPalette(
                 containerColor = colors.sheet,
                 title = { Text("Clear recent insertions?") },
                 text = {
-                    Text("Only this quick-access list is cleared. Running sessions, " +
-                        "Bash history and pinned commands stay unchanged.")
+                    Text("Only the recently inserted list is cleared. Running sessions, " +
+                        "Bash history and terminal pinned commands stay unchanged.")
                 },
                 confirmButton = {
                     TextButton(onClick = {

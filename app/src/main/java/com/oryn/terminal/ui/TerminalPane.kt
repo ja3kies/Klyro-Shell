@@ -1782,6 +1782,10 @@ isPluginCommandActive = pluginManager::isActiveCommand,
             },
             devToolReadFailed = devToolStore.readFailed,
             devToolErrorMessage = devToolError,
+            onRetryDevTools = {
+                devToolError = null
+                devToolRevision += 1
+            },
             onInsert = { snippet ->
                 // A curated command is pasted, never submitted with Enter.
                 // Full-screen applications retain their own keyboard focus.
@@ -1806,39 +1810,21 @@ isPluginCommandActive = pluginManager::isActiveCommand,
     }
 
     if (showEndSessionConfirmation) {
-        KlyroModalTheme {
-        AlertDialog(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
-            containerColor = ui.sheet,
-            onDismissRequest = { endSessionTargetId = null },
-            title = { Text("Close ${tabs.firstOrNull { it.first == endSessionTargetId }?.second ?: "session"}?") },
-            text = { Text(if (session.isRunning())
-                "This will stop the running shell and its child processes."
-                else "The shell has exited. Closing this tab discards its retained output.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    val expected = endSessionTargetId
-                    endSessionTargetId = null
-                    if (expected != null && expected == currentSessionId() &&
-                        tabs.any { it.first == expected }) {
-                        onCloseTab(expected)
-                    } else {
-                        Toast.makeText(context, "Session changed; close cancelled",
-                            Toast.LENGTH_SHORT).show()
-                    }
-                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                    if (session.isRunning()) Text("End session", color = ui.danger, fontWeight = FontWeight.SemiBold)
-                    else Text("Close finished tab", color = ui.danger, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { endSessionTargetId = null },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                    Text("Keep session")
+        val targetName = tabs.firstOrNull { it.first == endSessionTargetId }?.second ?: "session"
+        KlyroCloseSessionDialog(
+            sessionName = targetName,
+            sessionRunning = session.isRunning(),
+            onDismiss = { endSessionTargetId = null },
+            onConfirm = {
+                val expected = endSessionTargetId
+                endSessionTargetId = null
+                if (expected != null && expected == currentSessionId() && tabs.any { it.first == expected }) {
+                    onCloseTab(expected)
+                } else {
+                    Toast.makeText(context, "Session changed; close cancelled", Toast.LENGTH_SHORT).show()
                 }
             }
         )
-        }
     }
 }
 

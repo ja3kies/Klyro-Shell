@@ -162,6 +162,49 @@ class KlyroMobileDesignAudit(unittest.TestCase):
             "fun requestConfirmationOrDispatch(", 1)[0]
         self.assertIn('argumentInput = ""', dispatch)
 
+    def test_palette_quick_access_does_not_collide_with_terminal_pins(self):
+        palette = src(UI / "KlyroCommandPalette.kt")
+        # "Pinned" names the terminal's four executable slots. The palette's
+        # eight saved commands must not reuse the same word, or users expect
+        # palette pins on the terminal Pinned page.
+        self.assertNotIn('Text("Pinned ${pinnedIds.size}/8")', palette)
+        self.assertIn('Text("Quick access ${pinnedIds.size}/8")', palette)
+        self.assertIn('"Remove ${entry.command} from quick access"', palette)
+        self.assertIn('"Add ${entry.command} to quick access"', palette)
+        self.assertIn("Only the recently inserted list is cleared.", palette)
+        self.assertNotIn('"Unpin ${entry.command}"', palette)
+
+        switch = src(UI / "KlyroKeyboardModeSwitch.kt")
+        self.assertIn('if (pinnedVisible) "Pinned" else "Keys"', switch)
+
+    def test_devtools_read_failure_offers_retry_and_home_sheet_keeps_active_session(self):
+        devtools = src(UI / "KlyroDevToolsSection.kt")
+        # A read failure cannot be fixed by "Clear filters"; give it its own
+        # recovery action instead of a misleading one.
+        self.assertIn("onRetry: () -> Unit = {}", devtools)
+        self.assertIn('Text("Retry developer tools")', devtools)
+        self.assertIn('title = "Developer tools unavailable"', devtools)
+        self.assertIn('actionLabel = "Retry"', devtools)
+        self.assertIn('onAction = onRetry', devtools)
+        self.assertNotIn(
+            'detail = "Clear filters, rescan Klyro\'s private runtime, or import a custom collection.",',
+            devtools)
+
+        palette = src(UI / "KlyroCommandPalette.kt")
+        self.assertIn("onRetryDevTools: () -> Unit = {}", palette)
+        self.assertIn("onRetry = onRetryDevTools,", palette)
+
+        pane = src(UI / "TerminalPane.kt")
+        self.assertIn("onRetryDevTools = {", pane)
+        self.assertIn("devToolRevision += 1", pane)
+
+        home = src(APP / "MainActivity.kt")
+        # Home opens the same workspace sheet; passing a null active tab hid
+        # the Current badge and removed "Move current session here".
+        self.assertNotIn("tabWorkspaces = tabWorkspaces, activeTabId = null,", home)
+        self.assertIn("tabWorkspaces = tabWorkspaces, activeTabId = activeTabId,", home)
+        self.assertIn("onAssignCurrentTab = { workspace ->", home)
+
     def test_shared_sheet_menu_action_and_license_components_prevent_style_drift(self):
         shared = src(UI / "KlyroUiComponents.kt")
         for component in ("KlyroSheet(", "KlyroSectionHeading(",

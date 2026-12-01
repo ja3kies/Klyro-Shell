@@ -48,7 +48,7 @@ class FailedPtyRecoveryContracts(unittest.TestCase):
 
     def test_finished_tab_allows_explicit_close(self):
         block = UI.split("if (showEndSessionConfirmation) {", 1)[1].split("internal enum class ShortcutState", 1)[0]
-        self.assertIn('Text("Close finished tab",', block)
+        self.assertIn("KlyroCloseSessionDialog(", block)
         self.assertIn('Text("Close tab",', UI)
         self.assertIn("onCloseTab", block)
         self.assertNotIn("session.isRunning()) {\n                            expected?.let(onCloseTab)", block)

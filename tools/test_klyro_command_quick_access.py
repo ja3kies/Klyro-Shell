@@ -12,10 +12,10 @@ class CommandQuickAccessContract(unittest.TestCase):
   self.assertNotIn('recordInsertion(command.insert)',S)
  def test_pin_and_recent_ui(self):
   self.assertIn('togglePin(entry.command)',S)
-  self.assertIn('No pinned commands yet.',S)
+  self.assertIn('No quick-access commands yet.',S)
   self.assertIn('Recently inserted',S)
   self.assertIn('You can pin up to 8 commands',S) if False else None
-  self.assertIn('Up to 8 pinned commands.',S)
+  self.assertIn('Quick access holds up to 8 commands.',S)
  def test_only_explicit_caution_acceptance_records_insertion(self):
   self.assertIn('pendingCautionId = entry.command',S)
   review=S.split('pendingCautionCommand?.let { command ->',1)[1]
@@ -31,5 +31,5 @@ class CommandQuickAccessContract(unittest.TestCase):
   self.assertIn('if (confirmClearRecent)',S)
   self.assertIn('prefs.edit().remove("recent_inserts").apply()',S)
   self.assertNotIn('prefs.edit().clear()',S)
-  self.assertIn('Bash history and pinned commands stay unchanged.',S)
+  self.assertIn('Bash history and terminal pinned commands stay unchanged.',S)
 if __name__=="__main__":unittest.main()

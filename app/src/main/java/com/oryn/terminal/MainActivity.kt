@@ -1806,10 +1806,12 @@ private fun OrynTerminalApp(
             KlyroWorkspaceSheet(
                 entries = workspaces, selectedId = selectedWorkspaceId,
                 tabs = tabs, finishedTabIds = finishedTabIds,
-                tabWorkspaces = tabWorkspaces, activeTabId = null,
+                tabWorkspaces = tabWorkspaces, activeTabId = activeTabId,
                 onSelectProject = onSelectWorkspace, onCreateProject = onCreateWorkspace,
                 onRenameProject = onRenameWorkspace, onDeleteProject = onDeleteWorkspace,
-                onAssignCurrentTab = {},
+                onAssignCurrentTab = { workspace ->
+                    activeTabId?.let { onAssignWorkspace(it, workspace) }
+                },
                 onSwitchTab = ::resumeHomeTab, onRenameTab = onRenameTab, onCloseTab = onCloseTab,
                 onDismiss = { showHomeWorkspaces = false }
             )

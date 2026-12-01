@@ -100,6 +100,7 @@ internal fun KlyroDevToolsSection(
     onRunCommand: (KlyroDevToolEntry, String?) -> Boolean = { _, _ -> false },
     onUnavailableFeedback: (KlyroDevToolEntry) -> Unit = {},
     onClearFilters: () -> Unit = {},
+    onRetry: () -> Unit = {},
     onImportManifest: (Uri) -> Unit = {},
     onExportManifest: (Uri) -> Unit = {},
     pinnedOnly: Boolean = false,
@@ -215,6 +216,15 @@ internal fun KlyroDevToolsSection(
             modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
         if (readFailed || errorMessage != null) {
             KlyroInlineNotice(errorMessage ?: "Developer-tool data could not be read. It was not overwritten.", isError = true)
+            // A read failure has a real recovery path; without this the only
+            // visible action was "Clear filters", which cannot fix a read error.
+            if (filtered.isNotEmpty()) {
+                TextButton(onClick = onRetry,
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                        .testTag("devtool-retry")) {
+                    Text("Retry developer tools")
+                }
+            }
         }
         KlyroInlineNotice(
             "Klyro reads only its private runtime. Termux files are never scanned directly; " +
@@ -247,12 +257,21 @@ internal fun KlyroDevToolsSection(
         }
 
         if (filtered.isEmpty()) {
-            KlyroEmptyState(
-                title = "No developer tools match",
-                detail = "Clear filters, rescan Klyro's private runtime, or import a custom collection.",
-                actionLabel = "Clear filters",
-                onAction = { categoryFilter = null; onClearFilters() }
-            )
+            if (readFailed) {
+                KlyroEmptyState(
+                    title = "Developer tools unavailable",
+                    detail = "Klyro could not read its developer-tool catalog. Existing commands were not changed.",
+                    actionLabel = "Retry",
+                    onAction = onRetry
+                )
+            } else {
+                KlyroEmptyState(
+                    title = "No developer tools match",
+                    detail = "Clear the search, category or availability filter to see every tool again.",
+                    actionLabel = "Clear filters",
+                    onAction = { categoryFilter = null; onClearFilters() }
+                )
+            }
         } else {
             filtered.forEach { entry ->
                 val isAvailable = entry.id in availableIds
