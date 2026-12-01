@@ -23,7 +23,7 @@ class FinishedSessionUiTest {
             }
         }
         ui.onNodeWithContentDescription("Close terminal").performClick()
-        ui.onNodeWithText("This removes the retained output. Its process has already exited. Other sessions remain open.")
+        ui.onNodeWithText("The shell has already exited. Closing removes retained output. Other sessions remain open.")
             .assertExists()
         ui.onNodeWithText("Keep session").performClick()
         ui.runOnIdle { assertEquals(0, removals) }
@@ -76,7 +76,7 @@ class FinishedSessionUiTest {
         ui.onNodeWithContentDescription("Session actions for Build").performClick()
         ui.onNodeWithText("Close session").performClick()
         ui.onNodeWithText(
-            "The process has exited. Closing this tab discards its retained output. Other sessions remain open."
+            "The shell has already exited. Closing removes retained output. Other sessions remain open."
         ).assertExists()
     }
 
@@ -97,7 +97,7 @@ class FinishedSessionUiTest {
         ui.onNodeWithContentDescription("Session actions for Build").performClick()
         ui.onNodeWithText("Close session").performClick()
         ui.onNodeWithText(
-            "Closing a session stops its shell and any running commands. Other sessions remain open."
+            "This stops its shell and any running child commands. Other sessions remain open."
         ).assertExists()
     }
 

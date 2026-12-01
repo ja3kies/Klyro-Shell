@@ -15,18 +15,12 @@ internal fun KlyroCloseSessionDialog(
     sessionName: String,
     sessionRunning: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    retainedOutputWillBeRemoved: Boolean = true,
-    otherSessionsRemainOpen: Boolean = true,
-    additionalWarning: String? = null
+    onConfirm: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
-    val others = if (otherSessionsRemainOpen) " Other sessions remain open." else ""
     val consequence = if (sessionRunning)
-        "This stops its shell and any running child commands." + others
-    else if (retainedOutputWillBeRemoved)
-        "The shell has already exited. Closing removes retained output." + others
-    else "The shell has already exited. Closing closes this tab." + others
+        "This stops its shell and any running child commands. Other sessions remain open."
+    else "The shell has already exited. Closing removes retained output. Other sessions remain open."
     KlyroModalTheme {
         AlertDialog(
             onDismissRequest = onDismiss,
@@ -35,7 +29,7 @@ internal fun KlyroCloseSessionDialog(
             title = { Text("Close ${sessionName.ifBlank { "session" }}?") },
             text = {
                 Text(
-                    consequence + additionalWarning.orEmpty(),
+                    consequence,
                     color = colors.foreground
                 )
             },

@@ -88,6 +88,14 @@ android {
         }
     }
 
+    lint {
+        // The bundled UElementAsPsi detector throws in
+        // AsyncExecutionService.getService on this AGP/toolchain combination,
+        // aborting the whole run before any finding is reported. Disable only
+        // that detector so every other check still runs.
+        disable += "UElementAsPsi"
+    }
+
     packaging {
         jniLibs {
             // Extract APK-native runtime files into the executable nativeLibraryDir.

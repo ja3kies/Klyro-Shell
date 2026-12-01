@@ -38,10 +38,12 @@ The only button was **Clear filters**, which cannot recover from a read failure,
 and the section had no retry path at all. A transient filesystem or manifest
 error left the palette stuck until the user left and re-entered the terminal.
 
-**Correction.** `KlyroDevToolsSection` takes `onRetry`; a read failure renders
-**Retry developer tools** next to the error notice and the empty state becomes
-“Developer tools unavailable” with a **Retry** action. The filter-specific
-empty state remains for real filter misses. `KlyroCommandPalette` forwards
+**Correction.** `KlyroDevToolsSection` takes `onRetry`. When a read failure
+leaves cached entries visible, **Retry developer tools** appears next to the
+error notice; when the list is empty, the empty state becomes “Developer tools
+unavailable” with a single **Retry** action, so the user never sees two
+duplicate retry buttons. The filter-specific “No developer tools match” state
+remains for real filter misses. `KlyroCommandPalette` forwards
 `onRetryDevTools`, and `TerminalPane` clears the stale error and bumps
 `devToolRevision` so discovery runs again.
 
@@ -83,7 +85,16 @@ guarantees. This was test maintenance, not a UX change.
 | `:app:compileDebugKotlin` | **BUILD SUCCESSFUL** (no warnings) |
 | `:app:compileDebugAndroidTestKotlin` | **BUILD SUCCESSFUL** |
 | `:app:testDebugUnitTest` | **495 tests, 0 failures, 0 errors, 1 skipped, 76 files** |
-| `:app:lintDebug` | **BUILD SUCCESSFUL — 0 errors** (71 pre-existing advisory warnings) |
+| `:app:lintDebug` | **BUILD SUCCESSFUL — 0 errors** (73 advisory warnings; `UElementAsPsi` disabled, see below) |
+
+## Lint tooling note
+
+`UElementAsPsi` throws `IllegalStateException` in
+`AsyncExecutionService.getService` on this AGP/toolchain and aborts the entire
+run before reporting anything. `app/build.gradle.kts` now disables that one
+detector with a comment; every other check runs, and the result above is from
+that run. This is a tooling workaround, not a suppression of a finding in Klyro
+code.
 
 ## Not validated
 

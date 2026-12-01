@@ -19,7 +19,13 @@ pins now show the exact command, warn about Readline input and close the review
 if the target session changes. Workspace mutations publish candidate state
 only after persistence succeeds, and failed deletion remains retryable. Current
 APK verification now runs on IO before the main-thread Package Installer
-handoff. Current demonstrated count: **17/150**.
+handoff. Four additional blind spots were closed: the Command Palette no longer
+uses the same “Pinned” label as executable terminal slots; developer-tools
+read failures have a working retry and a distinct empty state; Home's workspace
+sheet now exposes and assigns the active session; the read-failure/empty state
+no longer presents duplicate Retry actions; and session-close consequences now
+come from one shared dialog across Terminal, Session, and Workspace. Current
+demonstrated count: **22/150**.
 Test-contract maintenance and CI repair are not counted as UX fixes.
 
 ## Evidence available
@@ -123,6 +129,23 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
   uncommitted parallel edits and are excluded from this branch's diff.
 - **Limit:** no real update APK installation was exercised on an Android
   device; permission prompts and Package Installer behavior remain unverified.
+
+## Cross-surface navigation and recovery
+
+- **Command Palette terminology:** its saved list is now “Quick access,” while
+  terminal executable slots retain “Pinned.” Accessible labels and recent-clear
+  wording now identify the correct collection.
+- **Developer-tools recovery:** catalog read failure offers a retry that bumps
+  discovery; an empty filtered failure state has exactly one retry action.
+- **Home workspace assignment:** the Home route now passes the actual active
+  session and delegates workspace assignment to the same state owner as the
+  Terminal route.
+- **Session-close consistency:** all three entry points use one shared dialog
+  for running and finished sessions. Caller-owned target checks are preserved.
+- **Evidence:** Compose regression for the duplicate retry compiles, and Python
+  contracts pass (677 in the current worktree). Full JVM suite and Android main
+  and instrumented-source compilation pass (495 JVM tests, 0 failures, 1
+  skipped). Instrumented tests were not run on a device.
 
 ## Concrete next design work
 

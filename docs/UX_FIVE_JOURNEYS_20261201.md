@@ -86,6 +86,11 @@
 - The Install control is disabled during verification and displays progress text, preventing duplicate handoffs.
 - The trust checks remain in place; on-device installation and permission flow remain unverified.
 
+### Consistent session-close consequences
+- Terminal, Session, and Workspace entry points now use `KlyroCloseSessionDialog`.
+- The same running/finished copy names process termination or retained-output removal, and every path retains the session-target check in its caller.
+- Compose assertions were updated to the shared wording; device interaction remains unverified.
+
 ### Pinned-command draft safety
 - `editorOpen`, label, command, scope, run mode are saveable.
 - `rememberSaveable` is imported explicitly.
@@ -102,7 +107,7 @@ Run in this worktree with `ANDROID_HOME=/data/data/com.termux/files/home/android
 3. Targeted `KlyroWorkspaceStoreTransactionTest` — **1 test passed**.
 4. `python3 -m unittest discover -s tools -p 'test_*.py'` — **677 tests, OK** in the current worktree; two tests belong to separate unstaged edits and are excluded from this branch commit.
 5. `git diff --check` — passed.
-6. Workspace Compose tests compiled; no attached Android device, so they were not executed.
+6. Workspace and session-close Compose tests compiled; no attached Android device, so they were not executed.
 
 ## Evidence-based unresolved friction
 
@@ -111,7 +116,7 @@ These were identified but not claimed as fully solved:
 1. **No process-death session snapshot/restore.** `KlyroSessionService` is `START_NOT_STICKY`; no tab/order/rename/workspace/output snapshot is persisted. Recovery is honest new-session creation, not resumed work. A future safe feature must not replay commands or claim PTY restoration.
 2. **No retained-output export before close.** Closing discards output; `CLEAR` discards scrollback. No undo/session archive.
 3. **No shell-readline-empty proof.** `KlyroJobProbe` detects foreground process, not typed input. Run-now pins now preview the exact command and require confirmation, but cannot prove Bash input is empty.
-4. **Three close-confirm paths remain.** `KlyroSessionSheet`, `TerminalPane`, and `KlyroWorkspaceSheet` still have separate implementations. The workspace sheet now distinguishes running shells from retained finished output.
+4. **Session-close wording is shared.** `KlyroSessionSheet`, `TerminalPane`, and `KlyroWorkspaceSheet` now call the same dialog; target checks remain in each owner. Live physical confirmation remains pending.
 5. **Workspace pinned pruning timing.** `KlyroPinnedCommandStore.removeMissingWorkspaces` is called by `TerminalPane`, not immediately on workspace deletion from Home. Workspace store mutations now publish state only after persistence succeeds, and the delete sheet exposes failure with retry.
 6. **Home resume reachability needs device validation.** The active session summary and standalone Resume action are now one contextual card; physical reachability remains unverified.
 7. **Workspace filtering.** Selecting a workspace does not filter the global tab strip; pinned commands use active-tab workspace. No per-session workspace move from Home.
