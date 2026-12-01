@@ -979,6 +979,8 @@ internal fun KlyroSettingsSheet(
                                             updateChannel = channel
                                             updatePreferences.edit().putString("channel", channel.storageValue).apply()
                                             updateResult = null
+                                            updateError = null
+                                            updateStalePreview = false
                                             downloadedUpdate?.delete()
                                             downloadedUpdate = null
                                         }

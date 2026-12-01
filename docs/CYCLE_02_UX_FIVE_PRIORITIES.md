@@ -59,8 +59,9 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-50 | Session rename | A whitespace-only edit is treated as unchanged consistently; IME Done dismisses instead of silently doing nothing, and Back/outside dismissal stays available | Compose interaction regression covers a trailing-space edit followed by IME Done (compiled; device execution pending) |
 | UX02-51 | Appearance / HEX color input | Sanitizing HEX keystrokes now preserves the caret, so consecutive edits in the middle stay at the insertion point | Compose interaction regression inserts two characters mid-value; JVM tests cover cursor mapping (instrumented execution pending) |
 | UX02-52 | Command Palette / Developer Tools | The empty-command message no longer contradicts a matching Developer Tool result | Compose UI test searches a unique tool and asserts its result appears without the empty state (instrumented execution pending) |
+| UX02-53 | Settings / App updates | Changing update channels clears stale errors and the old Preview-expired prompt instead of showing feedback for the previous channel | Update UI state contract covers both resets; physical network/channel flow pending |
 
-**Scope warning:** this is a source-level change ledger, not evidence that all 52 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
+**Scope warning:** this is a source-level change ledger, not evidence that all 53 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
 
 ## Release gates
 1. Run all Python, app JVM, terminal-emulator JVM and lint checks on the final cycle commit.

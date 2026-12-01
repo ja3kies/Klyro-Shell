@@ -83,6 +83,11 @@ class InAppUpdateContractTest(unittest.TestCase):
     def test_channel_switch_is_disabled_while_checking_or_downloading(self):
         self.assertIn('enabled = !updateDownloading && !updateChecking', SETTINGS)
 
+    def test_channel_switch_clears_channel_specific_error_and_stale_preview_state(self):
+        switch = SETTINGS.split('if (updateChannel != channel) {', 1)[1].split('\n                                    },', 1)[0]
+        self.assertIn('updateError = null', switch)
+        self.assertIn('updateStalePreview = false', switch)
+
     def test_invalid_and_replaced_apks_are_removed_from_cache(self):
         self.assertIn('if (sha256(source) != normalized) {\n                source.delete()', REPO)
         self.assertIn('unverifiedDownload?.delete()', SETTINGS)

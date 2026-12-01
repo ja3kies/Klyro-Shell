@@ -185,6 +185,10 @@ Status vocabulary:
     a custom tool could display “No matching commands” alongside that tool.
     The empty-state condition now requires built-in, plugin, and Developer Tool
     results all to be empty; a Compose search test covers the contradictory UI.
+31. **App update feedback leaked across channel changes.** A stale Preview
+    error and “Find a newer Preview” prompt could remain visible after choosing
+    another channel. Channel selection now clears channel-specific errors and
+    stale-preview state before the next check.
 
 ## Verification split
 
@@ -199,7 +203,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 20 in this follow-up; tracked total is 29/150. Tests,
+- **Distinct UX fixes:** 21 in this follow-up; tracked total is 30/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped (JUnit XML
@@ -259,6 +263,8 @@ Status vocabulary:
 - **Command Palette search:** the Compose regression checks a matching developer
   tool and absence of the contradictory empty state; instrumented execution is
   pending.
+- **Update channel switch:** source-contract test covers stale-error and expired
+  Preview state reset; real network/channel behavior remains unverified.
 
 ## Open findings / next priorities
 
