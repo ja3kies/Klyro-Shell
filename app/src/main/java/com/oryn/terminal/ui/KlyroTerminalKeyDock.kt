@@ -8,17 +8,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.selected
-import com.oryn.terminal.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -75,12 +74,10 @@ internal fun KlyroTerminalKeyDock(
     glassEnabled: Boolean = false,
     compact: Boolean = true,
     wideRow: Boolean = false,
-    moreContent: @Composable (dismiss: () -> Unit) -> Unit = {},
     content: @Composable () -> Unit
 ) {
     val colors = LocalKlyroColors.current
     val shape = RoundedCornerShape(12.dp)
-    var showMore by remember { mutableStateOf(false) }
     val progress by animateFloatAsState(
         targetValue = if (!glassEnabled) 1f else if (expanded) .90f else .80f,
         animationSpec = if (motionEnabled) tween(180) else snap(),
@@ -97,7 +94,8 @@ internal fun KlyroTerminalKeyDock(
     // Prefer the approved compact width, but fit all seven 48dp targets when space permits.
     val preferred = minOf(maxWidth * (if (compact) .91f else .97f),
         if (wideRow) 760.dp else if (compact) 350.dp else 420.dp)
-    val required = (if (wideRow) 14 else 7) * KlyroUiMetrics.minTouch.value +
+    val keyWidth = KlyroUiMetrics.minTouch.value * maxOf(1f, LocalDensity.current.fontScale / 1.15f)
+    val required = (if (wideRow) 14 else 7) * keyWidth +
         (if (compact) 0 else if (wideRow) 39 else 18) + 6
     val dockWidth = maxOf(preferred, required.dp).coerceAtMost(maxWidth)
     Surface(
@@ -125,31 +123,32 @@ internal fun KlyroTerminalKeyDock(
                     KlyroKeyboardMorph(expanded, motionEnabled,
                         tint = if (expanded) colors.muted else colors.accent)
                 }
-                // Leave the central area empty instead of introducing a nonfunctional handle.
-                Spacer(Modifier.weight(1f))
-                IconButton(
-                    onClick = { onSelectPage(if (selectedPage == 1) 0 else 1) },
-                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                        .testTag("terminal-dock-pins")
-                        .semantics { selected = selectedPage == 1 }
-                ) {
-                    Icon(painterResource(R.drawable.ic_klyro_dock_pin),
-                        contentDescription = if (selectedPage == 1) "Show terminal keys" else "Show pinned commands",
-                        tint = if (selectedPage == 1) colors.accent else colors.muted,
-                        modifier = Modifier.size(20.dp))
-                }
-                Box {
-                    IconButton(onClick = { showMore = true },
-                        modifier = Modifier.size(KlyroUiMetrics.minTouch).testTag("terminal-dock-more")) {
-                        Icon(painterResource(R.drawable.hugeicons_more_vertical),
-                            contentDescription = "More shortcuts", tint = colors.muted,
-                            modifier = Modifier.size(20.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Row(Modifier.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+                        listOf("Main terminal keys", "Extra keys and pinned commands").forEachIndexed { index, label ->
+                            val selected = selectedPage == index
+                            val markerWidth by animateDpAsState(
+                                targetValue = if (selected) 18.dp else 5.dp,
+                                animationSpec = if (motionEnabled) spring(dampingRatio = .86f, stiffness = 650f) else snap(),
+                                label = "terminalDockPage"
+                            )
+                            Box(
+                                Modifier.size(KlyroUiMetrics.minTouch)
+                                    .selectable(selected = selected, role = Role.Tab,
+                                        onClick = { onSelectPage(index) })
+                                    .semantics { contentDescription = label }
+                                    .testTag("terminal-dock-page-" + index),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(Modifier.size(markerWidth, 5.dp).background(
+                                    if (selected) colors.foreground else colors.muted.copy(alpha = .55f),
+                                    RoundedCornerShape(50)))
+                            }
+                        }
                     }
-                    DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false },
-                        containerColor = colors.sheet) {
-                        moreContent { showMore = false }
-                    }
                 }
+                // Balance the keyboard control without adding a redundant action.
+                Spacer(Modifier.size(KlyroUiMetrics.minTouch))
             }
             // Commit the PTY geometry once, not on every animation frame.
             // Only the chrome tone animates; removing keys frees real viewport space.
