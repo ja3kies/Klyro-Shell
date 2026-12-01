@@ -26,10 +26,9 @@ class KlyroPreviewSelectionTest {
         val update = available(101, "main")
         assertEquals(update, newestPreview(UpdateLookup.NonePublished, update))
         assertEquals(update, newestPreview(update, UpdateLookup.NonePublished))
-        assertEquals(UpdateLookup.Current,
-            newestPreview(UpdateLookup.Current, UpdateLookup.NonePublished))
-        assertEquals(UpdateLookup.Current,
-            newestPreview(UpdateLookup.NonePublished, UpdateLookup.Current))
+        val current = UpdateLookup.Current(update.candidate)
+        assertEquals(current, newestPreview(current, UpdateLookup.NonePublished))
+        assertEquals(current, newestPreview(UpdateLookup.NonePublished, current))
         assertEquals(UpdateLookup.NonePublished,
             newestPreview(UpdateLookup.NonePublished, UpdateLookup.NonePublished))
     }
@@ -41,7 +40,7 @@ class KlyroPreviewSelectionTest {
     }
 
     @Test fun technicalOnlyLegacyNotesNeverReachUpdateCard() {
-        assertEquals("Maintenance and reliability update. Detailed release notes are not available for this build.",
+        assertEquals("Detailed release notes are not available for this build.",
             previewUserNotes("", "Signed Android build for integration. CI run: 1. Commit: abc."))
     }
 
