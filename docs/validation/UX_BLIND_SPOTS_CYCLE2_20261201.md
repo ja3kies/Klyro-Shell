@@ -85,16 +85,14 @@ guarantees. This was test maintenance, not a UX change.
 | `:app:compileDebugKotlin` | **BUILD SUCCESSFUL** (no warnings) |
 | `:app:compileDebugAndroidTestKotlin` | **BUILD SUCCESSFUL** |
 | `:app:testDebugUnitTest` | **495 tests, 0 failures, 0 errors, 1 skipped, 76 files** |
-| `:app:lintDebug` | **BUILD SUCCESSFUL — 0 errors** (73 advisory warnings; `UElementAsPsi` disabled, see below) |
+| `:app:lintDebug` | **NOT VERIFIED on this Termux toolchain** — a local run reported a detector exception before results; no lint detector is disabled in source. The prior GitHub CI lint passed before this commit. |
 
 ## Lint tooling note
 
-`UElementAsPsi` throws `IllegalStateException` in
-`AsyncExecutionService.getService` on this AGP/toolchain and aborts the entire
-run before reporting anything. `app/build.gradle.kts` now disables that one
-detector with a comment; every other check runs, and the result above is from
-that run. This is a tooling workaround, not a suppression of a finding in Klyro
-code.
+The Termux-hosted lint run encountered a `UElementAsPsi` exception in
+`AsyncExecutionService.getService` before results were reported. The detector
+remains enabled. Re-run lint in GitHub CI (or a supported local Android
+toolchain) before treating this commit as lint-validated.
 
 ## Not validated
 
