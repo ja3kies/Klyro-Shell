@@ -91,7 +91,7 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
 
     def test_select_and_paste_have_independent_availability(self):
         self.assertIn("enabled = canSelect", self.pane)
-        self.assertIn("enabled = canSendKeys && pendingMultilinePaste == null && nativePasteRequest == null", self.pane)
+        self.assertIn("enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null && nativePasteRequest == null", self.pane)
 
     def test_paste_has_no_sticky_active_state(self):
         paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
