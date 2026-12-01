@@ -12,11 +12,14 @@ clickable paths to the same active tab; a run-now pin could submit unseen text
 already present at the Bash prompt without a final review; and a pending run
 review was not bound to the session that opened it; workspace deletion hid
 write failures while the store changed its in-memory catalog before commit;
-and the deletion confirmation closed even when persistence failed. Run-now
+the deletion confirmation closed even when persistence failed; and the final
+APK revalidation synchronously hashed and inspected the package on the UI
+thread. Run-now
 pins now show the exact command, warn about Readline input and close the review
 if the target session changes. Workspace mutations publish candidate state
 only after persistence succeeds, and failed deletion remains retryable. Current
-demonstrated count: **16/150**.
+APK verification now runs on IO before the main-thread Package Installer
+handoff. Current demonstrated count: **17/150**.
 Test-contract maintenance and CI repair are not counted as UX fixes.
 
 ## Evidence available
@@ -55,9 +58,12 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 
 ## Verification for the continued fixes
 
-- Python regression suite: **674 tests passed**.
+- Python regression suite: **677 tests passed in the current worktree**; two
+  additional tests are in unrelated unstaged files and are not part of this
+  branch commit.
 - JVM unit tests: **495 tests, 0 failures, 0 errors, 1 skipped**.
-- `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin`: **passed**.
+- `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin`: **passed**
+  after the App Updates change.
 - Compose interaction tests were compiled, not executed; no Android device is
   attached. Physical visual, TalkBack, and touch validation remains pending.
 
@@ -100,6 +106,23 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
   attached.
 - **Limit:** Compose interaction was not physically executed; storage failure
   and process interruption still need device validation.
+
+## App update install responsiveness
+
+- **Finding:** the Download action had already hashed the APK and inspected its
+  package on `Dispatchers.IO`; tapping Install repeated file hashing and
+  `getPackageArchiveInfo` synchronously from the Compose click callback.
+- **Change:** final APK/signature/version validation and install-permission
+  lookup now run on IO. Only the user-approved Settings or Package Installer
+  activity handoff runs on the main thread. The button exposes a disabled
+  “Verifying update…” state and remains protected against a second tap.
+- **Evidence:** update contract regression checks the IO validation path and
+  confirms the click path no longer calls the old synchronous installer. The
+  focused contract suite passed (17 tests), as did the full local Python suite
+  (677 tests) and Android/Kotlin Gradle tasks. The extra two Python tests are
+  uncommitted parallel edits and are excluded from this branch's diff.
+- **Limit:** no real update APK installation was exercised on an Android
+  device; permission prompts and Package Installer behavior remain unverified.
 
 ## Concrete next design work
 

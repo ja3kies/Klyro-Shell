@@ -157,6 +157,7 @@ internal fun KlyroSettingsSheet(
             updatePreferences.getString("channel", "stable")))
     }
     var updateChecking by remember { mutableStateOf(false) }
+    var updateInstalling by remember { mutableStateOf(false) }
     var updateError by remember { mutableStateOf<String?>(null) }
     var updateStalePreview by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<com.oryn.terminal.updates.UpdateLookup?>(null) }
@@ -1045,19 +1046,36 @@ internal fun KlyroSettingsSheet(
                                         onClick = {
                                             val readyFile = downloadedUpdate
                                             if (readyFile != null) {
-                                                try {
-                                                    val action = com.oryn.terminal.updates.KlyroUpdateInstaller.install(
-                                                        context, readyFile, result.candidate)
-                                                    if (action == com.oryn.terminal.updates.InstallAction.PermissionRequired)
-                                                        updateError = "Allow Klyro to install updates in Android settings, then tap Install again."
-                                                } catch (failure: Exception) {
-                                                    if (failure is com.oryn.terminal.updates.UpdateException) {
-                                                        downloadedUpdate?.delete()
-                                                        downloadedUpdate = null
+                                                if (!updateInstalling) scope.launch {
+                                                    updateInstalling = true
+                                                    try {
+                                                        val canInstall = withContext(Dispatchers.IO) {
+                                                            com.oryn.terminal.updates.KlyroUpdateInstaller.validate(
+                                                                context, readyFile, result.candidate)
+                                                            com.oryn.terminal.updates.KlyroUpdateInstaller
+                                                                .canInstallPackages(context)
+                                                        }
+                                                        if (canInstall) {
+                                                            com.oryn.terminal.updates.KlyroUpdateInstaller
+                                                                .openInstaller(context, readyFile)
+                                                        } else {
+                                                            com.oryn.terminal.updates.KlyroUpdateInstaller
+                                                                .requestPackageInstallPermission(context)
+                                                            updateError = "Allow Klyro to install updates in Android settings, then tap Install again."
+                                                        }
+                                                    } catch (failure: CancellationException) {
+                                                        throw failure
+                                                    } catch (failure: Exception) {
+                                                        if (failure is com.oryn.terminal.updates.UpdateException) {
+                                                            downloadedUpdate?.delete()
+                                                            downloadedUpdate = null
+                                                        }
+                                                        updateStalePreview = (failure as? com.oryn.terminal.updates.UpdateException)
+                                                            ?.stalePreview == true
+                                                        updateError = failure.message ?: "The APK could not be verified."
+                                                    } finally {
+                                                        updateInstalling = false
                                                     }
-                                                    updateStalePreview = (failure as? com.oryn.terminal.updates.UpdateException)
-                                                        ?.stalePreview == true
-                                                    updateError = failure.message ?: "The APK could not be verified."
                                                 }
                                             } else if (!updateDownloading) {
                                                 updateDownloading = true
@@ -1097,7 +1115,7 @@ internal fun KlyroSettingsSheet(
                                                 }
                                             }
                                         },
-                                        enabled = !updateDownloading && !updateStalePreview,
+                                        enabled = !updateDownloading && !updateInstalling && !updateStalePreview,
                                         modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
                                         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent,
@@ -1105,6 +1123,7 @@ internal fun KlyroSettingsSheet(
                                     ) {
                                         Text(when {
                                             updateDownloading -> "Downloading…"
+                                            updateInstalling -> "Verifying update…"
                                             downloadedUpdate != null -> "Install update"
                                             else -> "Download update"
                                         })

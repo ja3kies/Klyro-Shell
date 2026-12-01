@@ -105,6 +105,14 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('Intent.ACTION_VIEW', INSTALLER)
         self.assertIn('FLAG_GRANT_READ_URI_PERMISSION', INSTALLER)
 
+    def test_final_apk_validation_is_off_main_before_installer_handoff(self):
+        click = ' '.join(SETTINGS.split('if (readyFile != null)', 1)[1]
+                         .split('else if (!updateDownloading)', 1)[0].split())
+        self.assertIn('withContext(Dispatchers.IO)', click)
+        self.assertIn('KlyroUpdateInstaller.validate(', click)
+        self.assertIn('.openInstaller(context, readyFile)', click)
+        self.assertNotIn('KlyroUpdateInstaller.install(', click)
+
     def test_file_provider_is_confined_to_update_cache(self):
         self.assertIn('android:exported="false"', MANIFEST)
         self.assertIn('android:grantUriPermissions="true"', MANIFEST)

@@ -10,27 +10,23 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.security.MessageDigest
 
-internal sealed interface InstallAction {
-    data object Started : InstallAction
-    data object PermissionRequired : InstallAction
-}
-
 /** Validates the APK locally before the Android package installer receives it. */
 internal object KlyroUpdateInstaller {
-    fun install(context: Context, file: File, candidate: KlyroUpdateCandidate): InstallAction {
-        if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}")))
-            return InstallAction.PermissionRequired
-        }
-        validate(context, file, candidate)
+    fun canInstallPackages(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
+
+    fun requestPackageInstallPermission(context: Context) {
+        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}")))
+    }
+
+    fun openInstaller(context: Context, file: File) {
         val uri = FileProvider.getUriForFile(context,
             "${context.packageName}.updates", file)
         context.startActivity(Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         })
-        return InstallAction.Started
     }
 
     @Suppress("DEPRECATION")

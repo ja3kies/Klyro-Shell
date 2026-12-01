@@ -81,6 +81,11 @@
 - Failed writes restore the previous records and active workspace before exposing failure; the UI keeps a retryable confirmation.
 - No silent successful save when commit fails.
 
+### App update install responsiveness
+- Final APK digest, package/version/signer verification, and install-permission lookup run on `Dispatchers.IO`; only launching Android Settings or Package Installer runs on the UI thread.
+- The Install control is disabled during verification and displays progress text, preventing duplicate handoffs.
+- The trust checks remain in place; on-device installation and permission flow remain unverified.
+
 ### Pinned-command draft safety
 - `editorOpen`, label, command, scope, run mode are saveable.
 - `rememberSaveable` is imported explicitly.
@@ -90,12 +95,12 @@
 
 ## Validation
 
-Run in this worktree with `ANDROID_HOME=/data/data/com.termux/files/home/android-sdk`:
+Run in this worktree with `ANDROID_HOME=/data/data/com.termux/files/home/android-sdk` (latest rerun includes the update installer change):
 
 1. `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin` — passed.
 2. `:app:testDebugUnitTest` — **495 tests, 0 failures, 0 errors, 1 skipped**.
 3. Targeted `KlyroWorkspaceStoreTransactionTest` — **1 test passed**.
-4. `python3 -m unittest discover -s tools -p 'test_*.py'` — **674 tests, OK**.
+4. `python3 -m unittest discover -s tools -p 'test_*.py'` — **677 tests, OK** in the current worktree; two tests belong to separate unstaged edits and are excluded from this branch commit.
 5. `git diff --check` — passed.
 6. Workspace Compose tests compiled; no attached Android device, so they were not executed.
 
