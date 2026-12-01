@@ -792,7 +792,7 @@ internal fun KlyroSettingsSheet(
                     }
                     "privacy" -> {
                         KlyroSectionHeading("Privacy")
-                        Text("Terminal output may contain secrets. Use the ALL shortcut to select and copy it. Multiline pastes require confirmation; diagnostics exclude transcripts.",
+                        Text("Terminal output may contain secrets. Swipe the key bar left and use Select output to copy it. Multiline pastes require confirmation; diagnostics exclude transcripts.",
                             style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
                         Surface(color = colors.tile,
                             shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner)) {
