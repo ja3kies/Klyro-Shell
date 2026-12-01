@@ -88,9 +88,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -1991,6 +1993,7 @@ internal fun TerminalExtraKey(
     onClick: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
+    val haptic = LocalHapticFeedback.current
     val tooltipOffset = with(LocalDensity.current) { (-60).dp.roundToPx() }
     val interaction = remember { MutableInteractionSource() }
     val held by interaction.collectIsPressedAsState()
@@ -2079,7 +2082,10 @@ internal fun TerminalExtraKey(
     Box(modifier, contentAlignment = Alignment.Center) {
     if (onLongClick == null) {
         Button(
-            onClick = onClick,
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
             enabled = enabled,
             modifier = Modifier
                 .heightIn(min = KlyroUiMetrics.minTouch)
@@ -2115,8 +2121,14 @@ internal fun TerminalExtraKey(
                     role = Role.Button,
                     onClickLabel = description ?: label,
                     onLongClickLabel = longClickDescription ?: "Long press",
-                    onLongClick = onLongClick,
-                    onClick = onClick
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick()
+                    },
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClick()
+                    }
                 )
                 .semantics {
                     contentDescription = description ?: label

@@ -45,8 +45,9 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-36 | Sessions | Rename input accepts the same 32-code-point limit as the session metadata model | Compose interaction test (compiled; device execution pending) |
 | UX02-37 | Terminal paste review | Preview and source lengths are reported by Unicode code point while the byte count stays explicit | JVM regression |
 | UX02-38 | Home recent session | Accessibility action distinguishes opening retained output from resuming an active process | JVM regression |
+| UX02-39 | Terminal shortcuts | Tap and long press provide distinct haptic feedback without changing key dispatch | Compose interaction test (compiled; device execution pending) |
 
-**Scope warning:** this is a source-level change ledger, not evidence that all 38 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
+**Scope warning:** this is a source-level change ledger, not evidence that all 39 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
 
 ## Release gates
 1. Run all Python, app JVM, terminal-emulator JVM and lint checks on the final cycle commit.

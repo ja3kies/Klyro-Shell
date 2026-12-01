@@ -119,6 +119,11 @@ Status vocabulary:
     output was retained, but its accessibility action still promised “Resume”.
     Finished sessions now say “Open finished session” and identify the exited
     state; active sessions retain “Resume”. A JVM test covers both labels.
+17. **Terminal shortcut presses had no explicit haptic feedback.** Added a
+    light tap response and a distinct long-press response to the custom key
+    controls. Compose interaction tests assert exactly one response and that a
+    long press still does not dispatch the short key; device execution remains
+    pending.
 
 ## Verification split
 
@@ -133,7 +138,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 6 in this follow-up; tracked total is 15/150. Tests,
+- **Distinct UX fixes:** 7 in this follow-up; tracked total is 16/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
 - **App JVM tests:** 493 tests, 0 failures, 0 errors, 1 skipped.
