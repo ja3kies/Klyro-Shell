@@ -1,5 +1,6 @@
 package com.oryn.terminal.ui;
 
+import com.oryn.terminal.core.KlyroTextLimit;
 import org.junit.Test;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.Assert.*;
@@ -39,6 +40,12 @@ public class TerminalPasteReviewTest {
         assertEquals(3071, review.getPreview().length());
         assertFalse(Character.isHighSurrogate(review.getPreview().charAt(review.getPreview().length() - 1)));
         assertEquals(content, review.getText());
+    }
+
+    @Test public void previewAndSourceLengthsCanBeReportedAsUnicodeCharacters() {
+        TerminalPasteReview review = new TerminalPasteReview(1L, "😀".repeat(2000));
+        assertEquals(1536, KlyroTextLimit.codePointCount(review.getPreview()));
+        assertEquals(2000, KlyroTextLimit.codePointCount(review.getText()));
     }
 
     @Test public void countsCrLfAndLoneBreaksWithoutDoubleCounting() {

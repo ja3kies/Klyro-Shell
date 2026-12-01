@@ -66,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import com.oryn.terminal.R
+import com.oryn.terminal.core.KlyroTextLimit
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
@@ -1285,7 +1286,7 @@ fun TerminalPane(
                     )
                     if (review.isPreviewTruncated) {
                         Text(
-                            "Only the first ${review.preview.length} of ${review.text.length} characters are shown. The entire script will be pasted.",
+                            "Only the first ${KlyroTextLimit.codePointCount(review.preview)} of ${KlyroTextLimit.codePointCount(review.text)} characters are shown. The entire script will be pasted.",
                             style = MaterialTheme.typography.labelSmall
                         )
                     } else {

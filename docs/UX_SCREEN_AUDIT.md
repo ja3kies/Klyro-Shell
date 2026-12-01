@@ -111,6 +111,10 @@ Status vocabulary:
     shared catalog accepts. The guard now counts code points; an instrumented
     regression test checks accepted input, rejects the 33rd point, and verifies
     that Save forwards the complete name.
+15. **Multiline-paste review overstated Unicode text length.** Its preview
+    bounded UTF-16 safely but described those code units as characters. The
+    review now reports code-point counts; a JVM test checks the displayed
+    preview/source count inputs with supplementary characters.
 
 ## Verification split
 
@@ -118,17 +122,17 @@ Status vocabulary:
 |---|---|
 | Python source contracts | **673 tests, OK** |
 | Kotlin compile (`:app:compileDebugKotlin`) | **BUILD SUCCESSFUL** |
-| JVM unit tests (`:app:testDebugUnitTest`) | **491 tests, 0 failures, 0 errors, 1 skipped** |
+| JVM unit tests (`:app:testDebugUnitTest`) | **492 tests, 0 failures, 0 errors, 1 skipped** |
 | Android Lint (`:app:lintDebug`) | **BUILD SUCCESSFUL — 0 errors, 54 warnings** (native configure/build excluded) |
 | Compose instrumented tests | Updated and compiled; require an emulator or device to execute |
 | Screenshot / TalkBack / large-font / rotation | **Blocked** — no device attached; APK is ARM64-only and the hosted x86 emulator cannot load its native libraries |
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 4 in this follow-up; tracked total is 13/150. Tests,
+- **Distinct UX fixes:** 5 in this follow-up; tracked total is 14/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Python contracts:** 673 tests, all passed.
-- **App JVM tests:** 491 tests, 0 failures, 0 errors, 1 skipped.
+- **App JVM tests:** 492 tests, 0 failures, 0 errors, 1 skipped.
 - **Kotlin compile:** `:app:compileDebugKotlin` passed.
 - **Instrumented test compile:** `:app:compileDebugAndroidTestKotlin` passed;
   tests were not run because `adb devices -l` listed no device or emulator.
@@ -140,7 +144,7 @@ Status vocabulary:
 - **Unresolved hardware checks:** Pixel validation, TalkBack focus traversal,
   minimum-width layout, 200% system font, landscape, and actual touch/focus
   restoration remain pending device execution.
-- **Unicode counter follow-up:** `:app:testDebugUnitTest` passed (491 tests,
+- **Unicode counter follow-up:** `:app:testDebugUnitTest` passed (492 tests,
   0 failures, 0 errors, 1 skipped); `:app:compileDebugAndroidTestKotlin`
   passed with a Compose test asserting that one emoji leaves 31 characters.
   The instrumented test was compiled but not executed because no device is

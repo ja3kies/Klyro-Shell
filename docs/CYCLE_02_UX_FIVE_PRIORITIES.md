@@ -43,8 +43,9 @@ Branch: `feat/ux-five-priorities-cycle-02`. Baseline: `integration/cycle-01`.
 | UX02-34 | Plugins | Bundled-install navigation changes only after a successful installation | Source contract |
 | UX02-35 | Workspaces | Name clipping, validation and the remaining-character counter treat supplementary Unicode consistently | JVM regression + Compose interaction test (compiled; device execution pending) |
 | UX02-36 | Sessions | Rename input accepts the same 32-code-point limit as the session metadata model | Compose interaction test (compiled; device execution pending) |
+| UX02-37 | Terminal paste review | Preview and source lengths are reported by Unicode code point while the byte count stays explicit | JVM regression |
 
-**Scope warning:** this is a source-level change ledger, not evidence that all 36 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
+**Scope warning:** this is a source-level change ledger, not evidence that all 37 rows are proven on hardware. Some items are complementary subbehaviors of the same interaction. Do not use the count alone as a release verdict.
 
 ## Release gates
 1. Run all Python, app JVM, terminal-emulator JVM and lint checks on the final cycle commit.
