@@ -190,6 +190,11 @@ class KlyroDevToolsProductionTest {
             KlyroDevToolsBridge.parseManifest("""{"schema":"klyro-devtools-v1","commands":[
                 {"id":"x-cmd","label":"X","template":"x; rm -rf /","description":""}]}""")
         }
+        assertFails {
+            KlyroDevToolsBridge.parseManifest("""{"schema":"klyro-devtools-v1","commands":[
+                {"id":"choice-cmd","label":"Choose","template":"choose","description":"pick",
+                 "requiresArgument":true,"argumentKind":"CHOICE"}]}""")
+        }
     }
 
     @Test fun favoritesSupportGlobalAndWorkspaceScopes() {

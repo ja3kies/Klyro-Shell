@@ -116,6 +116,9 @@ object KlyroDevToolsBridge {
         require(argHint.length <= 120 && !argHint.any { it.isISOControl() }) { "Invalid argument hint for '$id'" }
         val choices = parseChoices(obj.optJSONArray("argumentChoices"), id)
         val kind = parseArgumentKind(obj.optString("argumentKind", ""), choices, obj.optBoolean("requiresArgument", false))
+        require(kind != KlyroDevToolArgumentKind.CHOICE || choices.isNotEmpty()) {
+            "Choice argument for '$id' needs at least one option"
+        }
         val localized = parseLocalized(obj.optJSONObject("localizedDescriptions"), id)
         KlyroDevToolEntry(
             id = id,

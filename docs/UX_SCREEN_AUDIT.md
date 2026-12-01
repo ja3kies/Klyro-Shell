@@ -205,6 +205,9 @@ Status vocabulary:
     software keyboard.** The JDK selector accepts only predefined versions.
     Fixed-choice entries now show only the options, avoiding rejected input and
     the IME; a Compose regression selects an option through confirmation.
+36. **Imported choice arguments could have no options.** The bridge then
+    treated them as freeform input, contradicting the CHOICE contract. Import
+    now rejects such a definition; a JVM regression reproduces the rejection.
 
 ## Verification split
 
@@ -219,7 +222,7 @@ Status vocabulary:
 
 ## Follow-up verification — 2026-12-01
 
-- **Distinct UX fixes:** 25 in this follow-up; tracked total is 34/150. Tests,
+- **Distinct UX fixes:** 26 in this follow-up; tracked total is 35/150. Tests,
   cleanup, and validation gaps do not increment the count.
 - **Developer Tool argument entry:** selecting an argument-taking tool now
   focuses the field, requests the keyboard, and brings it into view. The
@@ -231,6 +234,8 @@ Status vocabulary:
 - **Fixed-choice Developer Tools:** enumerated arguments now render only their
   options; the Compose regression checks selection through confirmation. Device
   execution remains pending.
+- **Imported choice definitions:** CHOICE manifests without a non-empty option
+  list are now rejected before display; a JVM regression covers this failure.
 - **Python contracts:** 674 tests, all passed on this workspace state.
 - **App JVM tests:** 498 tests, 0 failures, 0 errors, 1 skipped.
 - **Android test compilation:** `:app:compileDebugAndroidTestKotlin` passed;
