@@ -83,8 +83,10 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertIn("glyph = R.drawable.hugeicons_clipboard_paste", self.pane)
         self.assertIn('description = "Paste clipboard"', self.pane)
 
-    def test_select_icon_matches_select_action(self):
-        self.assertIn("R.drawable.hugeicons_clipboard_list", self.pane)
+    def test_select_label_matches_select_action(self):
+        select = self.pane.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
+        self.assertIn('TerminalExtraKey("SELECT"', select)
+        self.assertNotIn("glyph =", select)
         self.assertIn('"Select terminal output"', self.pane)
 
     def test_select_and_paste_have_independent_availability(self):
