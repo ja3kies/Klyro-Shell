@@ -291,9 +291,9 @@ class KlyroMobileDesignAudit(unittest.TestCase):
                 self.assertTrue(all(p.get(ns + "pathData") for p in paths))
 
         settings = src(UI / "KlyroSettingsSheet.kt")
-        self.assertIn("private fun SettingsBentoTile(", settings)
+        self.assertIn("private fun SettingsRowLink(", settings)
         self.assertIn("icon: Int,", settings)
-        self.assertIn("Icon(painterResource(icon)", settings)
+        self.assertIn("Icon(painterResource(icon)", src(UI / "KlyroUiComponents.kt"))
         for token in ('"⌨"', '"▣"', '"◇"', 'glyph = "↓"', 'glyph = "↑"'):
             self.assertNotIn(token, settings)
         self.assertNotIn('Text("‹  Settings")', settings)
