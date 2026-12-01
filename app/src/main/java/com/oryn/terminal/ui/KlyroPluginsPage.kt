@@ -791,7 +791,7 @@ private fun PluginHeading(plugin: KlyroPluginRecord, detail: String, modifier: M
                 "app.klyro.git-review" -> R.drawable.hugeicons_clipboard_list
                 "app.klyro.storage" -> R.drawable.hugeicons_information_square
                 "app.klyro.project" -> R.drawable.hugeicons_grid2x2
-                else -> R.drawable.ic_klyro_plugins
+                else -> R.drawable.hugeicons_puzzle
             }),
                 contentDescription = null, tint = colors.muted,
                 modifier = Modifier.padding(10.dp).size(20.dp))
