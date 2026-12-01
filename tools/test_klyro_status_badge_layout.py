@@ -18,8 +18,13 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         self.assertIn('contentDescription = "Recheck environment"', action)
         self.assertIn('heightIn(min = 48.dp)', action)
         self.assertIn('enabled = !verifyingRuntime && !installing', action)
-        self.assertIn('ButtonDefaults.outlinedButtonColors(', action)
-        self.assertIn('RoundedCornerShape(KlyroUiMetrics.controlCorner)', action)
+        shared = (Path(__file__).resolve().parents[1] /
+            "app/src/main/java/com/oryn/terminal/ui/KlyroUiComponents.kt").read_text().split(
+                "internal fun KlyroSecondaryButton(", 1)[1]
+        self.assertIn('ButtonDefaults.filledTonalButtonColors(', shared)
+        self.assertIn('RoundedCornerShape(KlyroUiMetrics.controlCorner)', shared)
+        self.assertIn('disabledContentColor', shared)
+        self.assertIn('accentAction = true', action)
 
     def test_bento_adapts_to_width_and_font_scale(self):
         home = MAIN.split('BoxWithConstraints(modifier = Modifier.fillMaxWidth())', 1)[1]
