@@ -259,6 +259,8 @@ internal fun KlyroDevToolsSection(
                         onClickLabel = if (!isAvailable) "Requirements for ${entry.label}"
                             else if (entry.hasArgumentPicker && selectedArgEntry != entry.id)
                                 "Enter arguments for ${entry.label}"
+                            else if (entry.hasArgumentPicker && !canConfirmArgument(entry))
+                                "Complete arguments for ${entry.label}"
                             else if (stateChanging) "Review ${entry.label}"
                             else "${entry.execution.label} ${entry.label}",
                         onClick = { onEntryClicked(entry) }

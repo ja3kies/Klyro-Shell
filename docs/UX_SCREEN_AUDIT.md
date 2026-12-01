@@ -126,9 +126,9 @@ Status vocabulary:
     pending.
 18. **Developer tools announced the wrong first action for argument commands.**
     The row said “Review” or “Insert” although its first activation only opens
-    the argument form. Its accessible action label now says “Enter arguments”
-    until that form is open; a Compose semantics test checks the label before
-    and after activation.
+    the argument form. Its accessible action label now follows the actual step:
+    enter arguments, complete a required value, then review. A Compose
+    semantics test checks the label at each transition.
 
 ## Verification split
 

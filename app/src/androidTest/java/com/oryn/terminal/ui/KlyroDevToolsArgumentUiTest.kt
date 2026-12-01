@@ -81,10 +81,14 @@ class KlyroDevToolsArgumentUiTest {
 
         tool.performClick()
 
-        assertEquals("Review Custom command",
+        assertEquals("Complete arguments for Custom command",
             tool.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
         ui.onNodeWithTag("devtool-argument-input").assertExists()
         ui.onNodeWithText("Confirm Custom command").assertDoesNotExist()
+
+        ui.onNodeWithTag("devtool-argument-input").performTextInput("release")
+        assertEquals("Review Custom command",
+            tool.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
     }
 
     @Test fun favoriteButtonDoesNotDispatchItsContainingTool() {
