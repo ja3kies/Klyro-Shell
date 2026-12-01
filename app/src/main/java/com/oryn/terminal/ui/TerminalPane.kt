@@ -242,6 +242,7 @@ fun TerminalPane(
     val keyboardPagerScope = rememberCoroutineScope()
     val keyboardMotionEnabled = com.oryn.terminal.rememberHomeMotionEnabled()
     var keyboardDockExpanded by rememberSaveable { mutableStateOf(true) }
+    val keyboardDockGlass = rememberTerminalDockGlass()
     fun selectDockPage(page: Int) {
         keyboardDockExpanded = true
         keyboardPagerScope.launch {
@@ -1047,7 +1048,8 @@ fun TerminalPane(
             selectedPage = keyboardPager.currentPage,
             motionEnabled = keyboardMotionEnabled,
             onToggle = { keyboardDockExpanded = !keyboardDockExpanded },
-            onSelectPage = ::selectDockPage
+            onSelectPage = ::selectDockPage,
+            glassEnabled = keyboardDockGlass
         ) {
         HorizontalPager(state = keyboardPager, userScrollEnabled = false, modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top) { page ->
