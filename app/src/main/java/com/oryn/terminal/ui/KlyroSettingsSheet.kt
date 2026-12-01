@@ -465,6 +465,9 @@ internal fun KlyroSettingsSheet(
                             KlyroAppearanceGroup("Terminal controls") {
                                 val glassEnabled = rememberTerminalDockGlass()
                                 val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
+                                KlyroAnimatedSwitchRow("Compact key bar", "Flat shortcuts in a narrower toolbar.",
+                                    checked = rememberTerminalDockCompact(), motionEnabled = motionEnabled,
+                                    onCheckedChange = dockPreferences::setCompactEnabled)
                                 KlyroAnimatedSwitchRow("Glass key bar", "Use translucent terminal controls.",
                                     checked = glassEnabled, motionEnabled = motionEnabled,
                                     onCheckedChange = dockPreferences::setGlassEnabled)
