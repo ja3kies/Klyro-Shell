@@ -22,9 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
@@ -53,7 +51,7 @@ internal fun KlyroAnimatedSwitchRow(
         label = "switchPress"
     )
     val track by animateColorAsState(
-        targetValue = if (checked) colors.accent else colors.key,
+        targetValue = if (checked) colors.accent else lerp(colors.key, colors.foreground, .14f),
         animationSpec = if (motionEnabled) tween(180) else snap(),
         label = "switchTrack"
     )
@@ -77,14 +75,6 @@ internal fun KlyroAnimatedSwitchRow(
             val radius = 10.dp.toPx()
             val center = Offset(14.dp.toPx() + (size.width - 28.dp.toPx()) * direction, size.height / 2)
             drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
-            if (!checked) {
-                val stroke = 1.dp.toPx()
-                drawRoundRect(colors.muted.copy(alpha = .7f),
-                    topLeft = Offset(stroke / 2, stroke / 2),
-                    size = Size(size.width - stroke, size.height - stroke),
-                    cornerRadius = CornerRadius((size.height - stroke) / 2),
-                    style = Stroke(stroke))
-            }
             drawCircle(Color.Black.copy(alpha = .12f), radius * thumbScale,
                 center + Offset(0f, 1.dp.toPx()))
             drawCircle(lerp(colors.foreground, colors.onAccent, p),
