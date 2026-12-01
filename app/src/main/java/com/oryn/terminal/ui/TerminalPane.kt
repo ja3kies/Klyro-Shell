@@ -595,7 +595,7 @@ fun TerminalPane(
         }
     }
     // Never reduce key targets below Android's 48dp minimum: scroll narrow rows.
-    val singleKeyRow = compact && maxWidth >= 736.dp
+    val singleKeyRow = compact && maxWidth >= 784.dp
     val canSendKeys = session.isRunning() && session.emulator != null && activeTabId !in finishedTabIds
     LaunchedEffect(canSendKeys, viewClient, outputRevision) {
         // Clear sticky modifiers when a PTY exits while a key is held.
@@ -1012,7 +1012,6 @@ fun TerminalPane(
         }
         val selectKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("SELECT", description = "Select terminal output",
-                glyph = R.drawable.hugeicons_clipboard_list,
                 modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSelect) {
                 selectTerminalOutput(expectedSelection = true)
             }
@@ -1053,7 +1052,7 @@ fun TerminalPane(
         }
         val clearKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("CLEAR", description = "Clear scrollback; preserve current screen and input", glyph = R.drawable.hugeicons_eraser,
-                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = session.emulator != null && session.emulator?.isAlternateBufferActive != true) {
+                cautionOnPress = true, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = session.emulator != null && session.emulator?.isAlternateBufferActive != true) {
                 clearDockOutput()
             }
         }
@@ -1088,12 +1087,13 @@ fun TerminalPane(
             onSelectPage = ::selectDockPage,
             glassEnabled = keyboardDockGlass,
             compact = compactDock,
-            wideRow = singleKeyRow
+            wideRow = singleKeyRow,
+            pageProgress = { keyboardPager.currentPage + keyboardPager.currentPageOffsetFraction }
         ) {
         HorizontalPager(state = keyboardPager, userScrollEnabled = true, modifier = Modifier.fillMaxWidth(),
             beyondViewportPageCount = 1, verticalAlignment = Alignment.CenterVertically) { page ->
             if (page == 1) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 116.dp)
+                Row(Modifier.fillMaxWidth().heightIn(min = 96.dp)
                     .drawBehind {
                         val x = size.width / 2f
                         drawLine(ui.muted.copy(alpha = .22f),
@@ -1149,7 +1149,7 @@ fun TerminalPane(
                     secondRow()
                 }
             } else {
-                Column(Modifier.fillMaxWidth().heightIn(min = 116.dp), verticalArrangement = Arrangement.Center) {
+                Column(Modifier.fillMaxWidth().heightIn(min = 96.dp), verticalArrangement = Arrangement.Center) {
                     KlyroTerminalKeyRow(keyCount = 7) { firstRow() }
                     KlyroTerminalKeyRow(keyCount = 7) { secondRow() }
                 }
@@ -1952,6 +1952,7 @@ internal fun TerminalExtraKey(
     longClickDescription: String? = null,
     iconCaption: String? = null,
     tone: KlyroShortcutTone = KlyroShortcutTone.NEUTRAL,
+    cautionOnPress: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
@@ -1978,11 +1979,17 @@ internal fun TerminalExtraKey(
     // Only persistent modifier states receive accent; actions remain neutral.
     val visuals = KlyroShortcutTonePolicy.resolve(colors, tone, keyState)
     val flat = LocalTerminalDockFlat.current
-    val stateInk = if (active && enabled) colors.accent else visuals.ink
     val motion = LocalTerminalDockMotion.current
+    val cautionHeld = cautionOnPress && held && enabled
+    val stateInk by androidx.compose.animation.animateColorAsState(
+        targetValue = if (cautionHeld) colors.warningInk else if (active && enabled) colors.accent else visuals.ink,
+        animationSpec = if (motion && !cautionHeld) androidx.compose.animation.core.tween(140)
+            else androidx.compose.animation.core.snap(), label = "keyInk"
+    )
     val stateBackground by androidx.compose.animation.animateColorAsState(
-        targetValue = if (flat && !held && !active) Color.Transparent else visuals.background,
-        animationSpec = if (motion) androidx.compose.animation.core.tween(110) else androidx.compose.animation.core.snap(),
+        targetValue = if (cautionHeld) colors.warningContainer
+            else if (flat && !held && !active) Color.Transparent else visuals.background,
+        animationSpec = if (motion && !cautionHeld) androidx.compose.animation.core.tween(140) else androidx.compose.animation.core.snap(),
         label = "keyTone"
     )
     val keyScale by androidx.compose.animation.core.animateFloatAsState(
