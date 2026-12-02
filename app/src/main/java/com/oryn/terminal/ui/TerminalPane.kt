@@ -1074,11 +1074,21 @@ fun TerminalPane(
                 findDockOutput()
             }
         }
+        val mainScreenActive = session.emulator?.isAlternateBufferActive == false
+        val shellHasForegroundJob = tabJobActivity[activeTabId]?.sample?.hasForegroundJob() == true
         val clearKey: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("CLEAR", description = "Clear scrollback; preserve current screen and input", glyph = R.drawable.hugeicons_eraser,
-                cautionOnPress = true, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys && session.emulator?.isAlternateBufferActive != true &&
-                    (session.emulator?.screen?.activeTranscriptRows ?: 0) > 0) {
-                clearDockOutput()
+            TerminalExtraKey("CLEAR", description = "Clear screen (Ctrl+L)", glyph = R.drawable.hugeicons_eraser,
+                cautionOnPress = true, modifier = Modifier.weight(1f), darkChrome = darkChrome,
+                enabled = canSendKeys && mainScreenActive && !shellHasForegroundJob,
+                longClickDescription = "Clear scrollback",
+                onLongClick = { if (activeTabId == currentSessionId()) clearDockOutput() }) {
+                if (session.emulator?.isAlternateBufferActive == false && activeTabId == currentSessionId()) {
+                    activeTerminalView?.setTopRow(0)
+                    sendCodePointIfRunning(session, 12)
+                    activeTerminalView?.invalidate()
+                    // Re-evaluate selection/search affordances immediately, not only after PTY output.
+                    terminalActionRevision++
+                }
             }
         }
         val homeKey: @Composable RowScope.() -> Unit = {
