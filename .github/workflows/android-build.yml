@@ -73,6 +73,8 @@ jobs:
   debug-apk:
     needs: fast-gate
     runs-on: ubuntu-latest
+    outputs:
+      preview_signed: ${{ steps.preview_signing.outputs.available }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -259,6 +261,7 @@ jobs:
           retention-days: 14
 
       - name: Detect optional signing credentials
+        id: preview_signing
         shell: bash
         env:
           KEYSTORE_B64: ${{ secrets.KLYRO_KEYSTORE_BASE64 }}
@@ -268,8 +271,10 @@ jobs:
         run: |
           if [[ -n "$KEYSTORE_B64" && -n "$STORE_PASS" && -n "$KEY_PASS" && -n "$KEY_ALIAS" ]]; then
             echo "KLYRO_SIGNING_AVAILABLE=true" >> "$GITHUB_ENV"
+            echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "KLYRO_SIGNING_AVAILABLE=false" >> "$GITHUB_ENV"
+            echo "available=false" >> "$GITHUB_OUTPUT"
             echo "Signing credentials unavailable; standard Android debug-key APK retained for CI."
           fi
 
@@ -424,7 +429,11 @@ jobs:
             --title "$GITHUB_REF_NAME" --generate-notes
 
   publish-preview:
-    if: github.ref_type == 'branch' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: >-
+      github.ref_type == 'branch' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.debug-apk.outputs.preview_signed == 'true' &&
+      needs.debug-apk.result == 'success'
     strategy:
       fail-fast: false
       matrix:

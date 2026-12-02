@@ -178,7 +178,7 @@ internal fun KlyroCommandPalette(
     }
     val matches = remember(query, pinnedIds, recentIds, pinnedOnly, availableOnly, installedPrefix) {
         val ranked = KlyroCommandQuickAccess.rank(
-            KlyroCommandCatalog.search(query), pinnedIds, recentIds
+            KlyroCommandCatalog.search(query), pinnedIds, recentIds, query
         )
         val selected = if (pinnedOnly) ranked.filter { it.command in pinnedIds } else ranked
         if (availableOnly) KlyroCommandQuickAccess.available(selected, installedPrefix) else selected

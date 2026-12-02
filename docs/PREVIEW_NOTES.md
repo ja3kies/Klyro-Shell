@@ -9,5 +9,8 @@
 - Theme transitions respect the selected appearance and reduced-motion setting. Workspace selection honors reduced motion.
 - Incomplete custom color drafts are protected from accidental dismissal.
 - Preview updates now show feature highlights instead of build identifiers.
+- Preview publication now requires a verified Klyro-signed APK and never silently falls back to debug signing for distribution.
+- Preview version codes increase across retries, metadata commit and branch values are checked against the built source, stale cumulative publications are rejected, and publication remains serialized.
+- Command Palette keeps pinned/recent quick access for blank searches, while explicit searches rank exact commands, prefixes, command matches, then contextual description matches.
 
 These are cumulative Preview highlights, not a list of changes relative to every installed version.

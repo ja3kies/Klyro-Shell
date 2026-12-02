@@ -18,4 +18,13 @@ public class KlyroCommandSearchTest {
         assertTrue(KlyroCommandSearch.matches("scrollback", "Find", "Search terminal scrollback"));
         assertFalse(KlyroCommandSearch.matches("export", "Find", "Search terminal scrollback"));
     }
+
+    @Test public void relevancePrefersExactCommandThenPrefixThenDetails() {
+        int exact = KlyroCommandSearch.relevance("pkg install", "pkg install", "Install package");
+        int prefix = KlyroCommandSearch.relevance("pkg ins", "pkg install", "Install package");
+        int details = KlyroCommandSearch.relevance("package", "pkg install", "Install package");
+        assertTrue(exact > prefix);
+        assertTrue(prefix > details);
+        assertEquals(0, KlyroCommandSearch.relevance("", "pwd", ""));
+    }
 }
