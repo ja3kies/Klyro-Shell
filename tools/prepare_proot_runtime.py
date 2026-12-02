@@ -56,15 +56,19 @@ def package_records(index):
         if name not in PACKAGES:
             continue
         if fields.get("Version") != PACKAGES[name] or fields.get("Architecture") != "aarch64":
-            raise ValueError(f"Pinned ARM64 version unavailable: {name}={PACKAGES[name]}")
+            continue
+        if name in records:
+            raise ValueError(f"Duplicate pinned ARM64 package record: {name}={PACKAGES[name]}")
         path = PurePosixPath(fields["Filename"])
         if path.is_absolute() or ".." in path.parts or not str(path).startswith("pool/"):
             raise ValueError("Unsafe package filename")
         if not re.fullmatch("[0-9a-f]{64}", fields.get("SHA256", "")):
             raise ValueError("Missing package SHA256")
         records[name] = fields
-    if records.keys() != PACKAGES.keys():
-        raise ValueError("Pinned packages missing from signed index")
+    missing = PACKAGES.keys() - records.keys()
+    if missing:
+        raise ValueError("Pinned ARM64 version unavailable: " + ", ".join(
+            f"{name}={PACKAGES[name]}" for name in sorted(missing)))
     return records
 
 

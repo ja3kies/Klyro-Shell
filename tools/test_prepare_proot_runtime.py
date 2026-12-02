@@ -16,6 +16,13 @@ class SignedRepositoryParsingTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package_records(broken)
 
+    def test_selects_pinned_version_after_newer_versions(self):
+        proot = next(record for record in self.records().split("\n\n")
+                     if "Package: proot\n" in record)
+        newer = proot.replace("Version: 5.1.107.102", "Version: 5.1.107.104")
+        selected = package_records(newer + "\n\n" + self.records())
+        self.assertEqual("5.1.107.102", selected["proot"]["Version"])
+
     def test_rejects_traversal_absolute_paths_and_missing_hashes(self):
         for filename in ("/data/local/tmp/payload", "pool/../../payload", "https://example.com/pkg"):
             with self.assertRaises(ValueError):
