@@ -1,0 +1,12 @@
+{
+  "metric": "Android am start -W TotalTime, process cold; filesystem cache warm",
+  "previous": {
+    "measurementError": "Android did not report a successful cold Klyro launch",
+    "commitSha": "3f04bb1f4b624bb327d97305031ccc5fedfede35"
+  },
+  "candidate": {
+    "measurementError": "Android did not report a successful cold Klyro launch",
+    "commitSha": "cf0e38ac290cbd4aee3eb76838afcc482e6f30df"
+  },
+  "emulator": "google/sdk_gphone_x86_64/generic_x86_64_arm64:11/RSR1.240422.006/12134477:userdebug/dev-keys"
+}

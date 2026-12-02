@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #include <termios.h>
@@ -52,6 +55,15 @@ static char* utf8_string(JNIEnv* env, jstring value)
     return result;
 }
 
+// The synthetic signed-device test reads these static names from its kernel trace.
+static void startup_stage(int enabled, const char *name) {
+#ifdef __linux__
+    if (enabled) (void) prctl(PR_SET_NAME, name, 0L, 0L, 0L);
+#else
+    (void) enabled; (void) name;
+#endif
+}
+
 static int create_subprocess(JNIEnv* env,
         char const* cmd,
         char const* cwd,
@@ -94,6 +106,9 @@ static int create_subprocess(JNIEnv* env,
     struct winsize sz = { .ws_row = (unsigned short) rows, .ws_col = (unsigned short) columns };
     ioctl(ptm, TIOCSWINSZ, &sz);
 
+    int probe = 0;
+    for (char **var = envp; var && *var; ++var)
+        if (strcmp(*var, "KLYRO_PTY_STARTUP_PROBE=1") == 0) probe = 1;
     pid_t pid = fork();
     if (pid < 0) {
         close(ptm);
@@ -102,22 +117,27 @@ static int create_subprocess(JNIEnv* env,
         *pProcessId = (int) pid;
         return ptm;
     } else {
+        startup_stage(probe, "pty-forked");
         // Clear signals which the Android java process may have blocked:
         sigset_t signals_to_unblock;
         sigfillset(&signals_to_unblock);
         sigprocmask(SIG_UNBLOCK, &signals_to_unblock, 0);
 
+        startup_stage(probe, "pty-signals");
         int reset_signals[] = {SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGPIPE, SIGCHLD, SIGTSTP, SIGTTIN, SIGTTOU};
         for (size_t i = 0; i < sizeof(reset_signals) / sizeof(reset_signals[0]); ++i)
             signal(reset_signals[i], SIG_DFL);
+        startup_stage(probe, "pty-setsid");
         close(ptm);
         // The child PID becomes its process-group ID; Java can then terminate
         // the shell and all descendants with kill(-pid, signal).
         if (setsid() < 0) _exit(126);
 
+        startup_stage(probe, "pty-slave-open");
         int pts = open(devname, O_RDWR);
         if (pts < 0) _exit(126);
 
+        startup_stage(probe, "pty-dup");
         for (int fd = 0; fd < 3; ++fd) {
             if (dup2(pts, fd) < 0) _exit(126);
         }
@@ -126,6 +146,7 @@ static int create_subprocess(JNIEnv* env,
         // Keep runtime-owned descriptors usable until exec, but never pass
         // them to the command. Closing the slave above reserves a slot for
         // enumeration even when the process is at its descriptor limit.
+        startup_stage(probe, "pty-list-fds");
         DIR* self_dir = opendir("/proc/self/fd");
         if (!self_dir) _exit(126);
         int self_dir_fd = dirfd(self_dir);
@@ -141,8 +162,10 @@ static int create_subprocess(JNIEnv* env,
             if (fd > 2 && fd != self_dir_fd && fcntl(fd, F_SETFD, FD_CLOEXEC) < 0)
                 _exit(126);
         }
+        startup_stage(probe, "pty-close-dir");
         closedir(self_dir);
 
+        startup_stage(probe, "pty-chdir");
         if (chdir(cwd) != 0) {
             char* error_message;
             // No need to free asprintf()-allocated memory since doing execvp() or exit() below.
@@ -150,9 +173,19 @@ static int create_subprocess(JNIEnv* env,
             perror(error_message);
             _exit(126);
         }
+        // Absolute and relative path commands already have a complete envp.
+        // Avoid mutating libc environment state in the forked, multithreaded app.
+        // execvp retains its PATH and script-without-shebang fallback below.
+        if (strchr(cmd, '/') != NULL) {
+            startup_stage(probe, "pty-execve");
+            execve(cmd, argv, envp);
+            if (errno != ENOEXEC) goto exec_failed;
+        }
+        startup_stage(probe, "pty-env");
         clearenv();
         if (envp) for (; *envp; ++envp) putenv(*envp);
         execvp(cmd, argv);
+exec_failed:;
         // Show terminal output about failing exec() call:
         char* error_message;
         if (asprintf(&error_message, "exec(\"%s\")", cmd) == -1) error_message = "exec()";

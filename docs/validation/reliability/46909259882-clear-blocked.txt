@@ -1,0 +1,56 @@
+INSTRUMENTATION_STATUS: class=com.oryn.terminal.ui.TerminalClearLiveUiTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+com.oryn.terminal.ui.TerminalClearLiveUiTest:
+INSTRUMENTATION_STATUS: test=clearRearmsOnOutputAndPreservesThePendingLine
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.oryn.terminal.ui.TerminalClearLiveUiTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Waiting for 'READY': pid=-1 exit=-11 read=0 parsed=0 screen=[Process completed (signal 11) - close this tab when finished] launchedPid=4269 shellEntered=false processBuilderControl=42
+	at com.oryn.terminal.ui.TerminalClearLiveUiTest.clearRearmsOnOutputAndPreservesThePendingLine$awaitText(TerminalClearLiveUiTest.kt:65)
+	at com.oryn.terminal.ui.TerminalClearLiveUiTest.clearRearmsOnOutputAndPreservesThePendingLine(TerminalClearLiveUiTest.kt:97)
+	... 52 trimmed
+Caused by: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:441)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:306)
+	at com.oryn.terminal.ui.TerminalClearLiveUiTest.clearRearmsOnOutputAndPreservesThePendingLine$awaitText(TerminalClearLiveUiTest.kt:43)
+	... 54 more
+
+INSTRUMENTATION_STATUS: stream=
+Error in clearRearmsOnOutputAndPreservesThePendingLine(com.oryn.terminal.ui.TerminalClearLiveUiTest):
+java.lang.AssertionError: Waiting for 'READY': pid=-1 exit=-11 read=0 parsed=0 screen=[Process completed (signal 11) - close this tab when finished] launchedPid=4269 shellEntered=false processBuilderControl=42
+	at com.oryn.terminal.ui.TerminalClearLiveUiTest.clearRearmsOnOutputAndPreservesThePendingLine$awaitText(TerminalClearLiveUiTest.kt:65)
+	at com.oryn.terminal.ui.TerminalClearLiveUiTest.clearRearmsOnOutputAndPreservesThePendingLine(TerminalClearLiveUiTest.kt:97)
+	... 52 trimmed
+Caused by: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:441)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:306)
+	at com.oryn.terminal.ui.TerminalClearLiveUiTest.clearRearmsOnOutputAndPreservesThePendingLine$awaitText(TerminalClearLiveUiTest.kt:43)
+	... 54 more
+
+INSTRUMENTATION_STATUS: test=clearRearmsOnOutputAndPreservesThePendingLine
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 13.239
+There was 1 failure:
+1) clearRearmsOnOutputAndPreservesThePendingLine(com.oryn.terminal.ui.TerminalClearLiveUiTest)
+java.lang.AssertionError: Waiting for 'READY': pid=-1 exit=-11 read=0 parsed=0 screen=[Process completed (signal 11) - close this tab when finished] launchedPid=4269 shellEntered=false processBuilderControl=42
+	at com.oryn.terminal.ui.TerminalClearLiveUiTest.clearRearmsOnOutputAndPreservesThePendingLine$awaitText(TerminalClearLiveUiTest.kt:65)
+	at com.oryn.terminal.ui.TerminalClearLiveUiTest.clearRearmsOnOutputAndPreservesThePendingLine(TerminalClearLiveUiTest.kt:97)
+	... 52 trimmed
+Caused by: androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:441)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:306)
+	at com.oryn.terminal.ui.TerminalClearLiveUiTest.clearRearmsOnOutputAndPreservesThePendingLine$awaitText(TerminalClearLiveUiTest.kt:43)
+	... 54 more
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

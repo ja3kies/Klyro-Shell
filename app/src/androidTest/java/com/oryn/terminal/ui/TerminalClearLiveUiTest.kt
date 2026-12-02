@@ -37,7 +37,7 @@ class TerminalClearLiveUiTest {
             echo "received:<${'$'}answer>"
             read -r finish""".trimIndent()
         val session = TerminalSession("/system/bin/sh", context.filesDir.absolutePath, arrayOf("sh", "-c", child),
-            arrayOf("PATH=/system/bin", "TERM=xterm-256color", "KLYRO_FIXTURE_MARKER=" + marker.absolutePath), 1000, client)
+            arrayOf("PATH=/system/bin", "TERM=xterm-256color", "KLYRO_PTY_STARTUP_PROBE=1", "KLYRO_FIXTURE_MARKER=" + marker.absolutePath), 1000, client)
         fun awaitText(value: String) {
             try {
                 ui.waitUntil(10_000) {
@@ -55,7 +55,7 @@ class TerminalClearLiveUiTest {
                     val p = ProcessBuilder("/system/bin/sh", "-c", "exit 42")
                         .directory(context.filesDir).apply {
                             environment().clear()
-                            environment().putAll(mapOf("PATH" to "/system/bin", "TERM" to "xterm-256color",
+                            environment().putAll(mapOf("PATH" to "/system/bin", "TERM" to "xterm-256color", "KLYRO_PTY_STARTUP_PROBE" to "1",
                                 "KLYRO_FIXTURE_MARKER" to marker.absolutePath))
                         }.start()
                     try {

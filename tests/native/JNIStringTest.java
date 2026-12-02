@@ -20,6 +20,20 @@ public final class JNIStringTest {
             } finally {
                 JNI.close(fd);
             }
+            // Preserve execvp's PATH search and executable-text fallback when execve returns ENOEXEC.
+            java.nio.file.Path scriptPath = directory.resolve("fixture-command");
+            Files.writeString(scriptPath, "test \"$VALUE\" = expected || exit 3; exit 42\n");
+            if (!scriptPath.toFile().setExecutable(true)) throw new AssertionError("chmod failed");
+            try {
+                for (String command : new String[]{"fixture-command", scriptPath.toString()}) {
+                    int fixtureFd = JNI.createSubprocess(command, directory.toString(),
+                            new String[]{command}, new String[]{"PATH=" + directory, "VALUE=expected"},
+                            pid, 24, 80);
+                    try {
+                        if (JNI.waitFor(pid[0]) != 42) throw new AssertionError("exec fallback: " + command);
+                    } finally { JNI.close(fixtureFd); }
+                }
+            } finally { Files.delete(scriptPath); }
             try {
                 JNI.createSubprocess(shell, directory.toString(),
                         new String[]{"sh", "bad\u0000argument"}, new String[0], pid, 24, 80);

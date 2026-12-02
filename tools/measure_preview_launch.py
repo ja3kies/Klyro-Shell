@@ -6,11 +6,11 @@ from run_android_acceptance import APP, command
 
 
 def total_time(report):
-    fields = dict(re.findall(r"^(Status|LaunchState|TotalTime|Activity):\s*([^\n]+)$", report, re.M))
+    fields = dict(re.findall(r"^(Status|LaunchState|TotalTime|Activity):\s*([^\n]+)$", report.replace("\r", ""), re.M))
     if (fields.get("Status") != "ok" or fields.get("LaunchState") != "COLD"
             or not fields.get("Activity", "").startswith(APP + "/")
             or not re.fullmatch(r"[1-9][0-9]*", fields.get("TotalTime", ""))):
-        raise ValueError("Android did not report a successful cold Klyro launch")
+        raise ValueError(f"Android did not report a successful cold Klyro launch: {str(fields)[:240]}")
     return int(fields["TotalTime"])
 
 
