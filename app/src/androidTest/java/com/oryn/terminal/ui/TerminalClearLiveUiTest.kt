@@ -12,6 +12,8 @@ import com.termux.terminal.TerminalSession
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
+import java.util.concurrent.TimeUnit
 
 /** Tap the real key while a private Android PTY has an unsubmitted line. */
 class TerminalClearLiveUiTest {
@@ -23,7 +25,10 @@ class TerminalClearLiveUiTest {
         val viewClient = OrynTerminalViewClient(context)
         val revision = mutableLongStateOf(0L)
         client.setOutputObserver { revision.longValue++ }
-        val child = """test -t 0 || { echo NO_TTY; exit 1; }
+        val marker = File.createTempFile("clear-child-", ".probe", context.cacheDir)
+        var launchedPid = -1
+        val child = """printf started > "${'$'}KLYRO_FIXTURE_MARKER"
+            test -t 0 || { echo NO_TTY; exit 1; }
             echo READY
             read -r first
             seq 240
@@ -32,7 +37,7 @@ class TerminalClearLiveUiTest {
             echo "received:<${'$'}answer>"
             read -r finish""".trimIndent()
         val session = TerminalSession("/system/bin/sh", context.filesDir.absolutePath, arrayOf("sh", "-c", child),
-            arrayOf("PATH=/system/bin", "TERM=xterm-256color"), 1000, client)
+            arrayOf("PATH=/system/bin", "TERM=xterm-256color", "KLYRO_FIXTURE_MARKER=" + marker.absolutePath), 1000, client)
         fun awaitText(value: String) {
             try {
                 ui.waitUntil(10_000) {
@@ -44,11 +49,25 @@ class TerminalClearLiveUiTest {
                     "pid=${session.pid} exit=${session.exitStatus} read=${session.diagnosticBytesRead} " +
                         "parsed=${session.diagnosticBytesParsed} screen=${session.emulator?.screen?.transcriptText?.takeLast(300)}"
                 }
-                throw AssertionError("Waiting for '$value': $details", timeout)
+                // Same UID, cwd, shell and environment, without the PTY fork path.
+                // This control is evidence only; it cannot satisfy the failed assertion.
+                val control = runCatching {
+                    val p = ProcessBuilder("/system/bin/sh", "-c", "exit 42")
+                        .directory(context.filesDir).apply {
+                            environment().clear()
+                            environment().putAll(mapOf("PATH" to "/system/bin", "TERM" to "xterm-256color",
+                                "KLYRO_FIXTURE_MARKER" to marker.absolutePath))
+                        }.start()
+                    try {
+                        if (p.waitFor(3, TimeUnit.SECONDS)) p.exitValue().toString() else "timeout"
+                    } finally { p.destroyForcibly() }
+                }.getOrElse { it.javaClass.simpleName }
+                throw AssertionError("Waiting for '$value': $details launchedPid=$launchedPid " +
+                    "shellEntered=${marker.length() > 0} processBuilderControl=$control", timeout)
             }
         }
         try {
-            ui.runOnUiThread { session.updateSize(80, 24) }
+            ui.runOnUiThread { session.updateSize(80, 24); launchedPid = session.pid }
             ui.setContent {
                 MaterialTheme {
                     TerminalPane(
@@ -90,6 +109,7 @@ class TerminalClearLiveUiTest {
             awaitText("received:<partial-line>")
         } finally {
             ui.runOnUiThread { session.finishIfRunning(); client.dispose() }
+            marker.delete()
         }
     }
 }

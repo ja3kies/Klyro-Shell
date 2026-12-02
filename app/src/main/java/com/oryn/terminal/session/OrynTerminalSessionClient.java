@@ -42,7 +42,6 @@ public final class OrynTerminalSessionClient implements TerminalSessionClient {
     private final AtomicBoolean uiActive = new AtomicBoolean(true);
     private final AtomicBoolean outputReceivedWhilePaused = new AtomicBoolean(false);
     private final AtomicBoolean disposed = new AtomicBoolean(false);
-    private final AtomicBoolean inputRejectedWhilePaused = new AtomicBoolean(false);
     private final InputRejectionNotice inputRejections;
     private volatile String latestTitle;
     private final AtomicBoolean titleDirty = new AtomicBoolean(false);
@@ -55,7 +54,6 @@ public final class OrynTerminalSessionClient implements TerminalSessionClient {
         inputRejections = new InputRejectionNotice(android.os.SystemClock::uptimeMillis,
                 (task, at) -> uiHandler.postAtTime(task, at), uiHandler::removeCallbacks, () -> {
                     if (disposed.get()) return;
-                    if (!uiActive.get()) { inputRejectedWhilePaused.set(true); return; }
                     Toast.makeText(this.context,
                             "Terminal input was not sent because its buffer was full. Wait and retry.",
                             Toast.LENGTH_LONG).show();
@@ -86,6 +84,7 @@ public final class OrynTerminalSessionClient implements TerminalSessionClient {
     public void setUiActive(boolean active) {
         if (disposed.get()) return;
         uiActive.set(active);
+        inputRejections.setUiActive(active);
         if (active) {
             if (titleDirty.get()) titleUpdates.mark(0L);
             // Refresh only when output arrived during pause or a terminal
@@ -129,7 +128,6 @@ public final class OrynTerminalSessionClient implements TerminalSessionClient {
         disposed.set(true);
         titleUpdates.close();
         inputRejections.close();
-        inputRejectedWhilePaused.set(false);
         terminalView = null;
         outputObserver = null;
         uiHandler.removeCallbacksAndMessages(null);
@@ -266,12 +264,6 @@ public final class OrynTerminalSessionClient implements TerminalSessionClient {
     @Override
     public void onInputRejected(@NonNull com.termux.terminal.TerminalSession session) {
         if (disposed.get()) return;
-        if (!uiActive.get()) {
-            inputRejectedWhilePaused.set(true);
-            // A worker may race the main-thread resume which consumes this flag.
-            if (uiActive.get() && inputRejectedWhilePaused.getAndSet(false)) inputRejections.reject();
-            return;
-        }
         inputRejections.reject();
     }
 

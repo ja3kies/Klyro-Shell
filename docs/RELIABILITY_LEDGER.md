@@ -51,7 +51,20 @@ The previous 13 closures were recorded on their identified revisions. Merge `257
 | R28 Medium — Unicode release subject truncated | Splitting Git output on every Unicode line separator silently dropped part of a subject. | Parse only Git's record delimiter. `test_notes_preserve_unicode_line_separators_in_a_git_subject` failed before and passes with the complete bilingual subject. |
 | R29 Medium — repeated work on each palette keystroke | Filtering normalized the same query for every catalog entry; the sort comparator rescored entries repeatedly. | Prepare normalized search content once, split each query once and score each matching entry once. Reproduce with `bash scripts/benchmark-palette.sh 2576b117` and `bash scripts/benchmark-palette.sh`. Same order digest for a nine-query trace; 1,346,736 versus 78,424 allocated bytes per trace on JDK 17. These are model operations, not frame timing. |
 
-**Verified closure: 20/270** (13 prior, seven additional host-verifiable defects or performance priorities; R25 remains open). The 50% goal requires Android workflow measurements. The published manifest was read back at `69ebbbe0`, versionCode 188232; the signed build for `14c04323` passed the palette route but its PTY exited with signal 11 before Clear. Neither is evidence of delivery for this merge.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8e0c43b8ed7c444f10beaef5e46d403cb3c89192e6bf45123c750cbbb1040321 -->
+
+| ID / priority | Root cause and impact | Repair and regression evidence |
+|---|---|---|
+| R30 High — Select Output discarded text below the clipboard bound | The backward estimate counted blank terminal cell padding later removed by selection, truncating a 60,035-unit sparse transcript to 43,240 under a 2,097,152-unit budget. | Count the units the actual selection renders (including hard newlines and wrapped spaces). Red/green production TerminalBuffer tests cover 30,000 rows, the exact cap ±1, surrogates and wrapped whitespace. Eight bounds tests and 35 consumer tests passed. |
+| R31 High — rejected input warning lost across pause/resume | A deferred flag was set when input was dropped in the background, but resume never consumed it. | Run deferral, cooldown and resume scheduling in the same synchronized InputRejectionNotice. Two JVM cases failed on the old behavior; 13 scheduler tests pass, including 100 rejection/resume races and disposal. Android notification display is still unverified; excluded from count. |
+| R32 Medium — lost-session message overwritten before Home displays | Process restoration writes the notice into transient installer status; the normal installed-runtime verification immediately replaces that message. | Discovered by following MainActivity.onCreate → VERIFY_PROOT → installProotRuntime. Open: preserve recovery state independently and test process recreation, setup updates and rotation. |
+| R33 Medium — long shared prefixes stall Find | The offset loop can call regionMatches at almost every character and compare almost the entire query. | Open. Real 12,000-row wrapped fixture and a 128-character near miss consumed 108.74 ms thread CPU versus 23.15 ms for an immediate miss on host JDK 17. Physical frame cost remains unmeasured. |
+
+**Verified closure: 21/270** (13 previous, eight further closures verified at their affected model, parser or host PTY boundary). Provider truncation and notification display remain open at the Android boundary. The 50% goal requires Android workflow measurements. [Signed run 46906961652](https://github.com/ja3kies/Klyro-Shell/actions/runs/46906961652) tested commit `700ed517`: upgrade and palette passed, the Rainline image matched the previous signed capture byte for byte, and Clear was blocked before interaction by child SIGSEGV with zero bytes read. The release jobs were skipped. The public manifest last checked was `69ebbbe0`, versionCode 188232.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

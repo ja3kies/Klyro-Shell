@@ -8,6 +8,7 @@ import java.util.function.LongSupplier;
 public final class InputRejectionNotice implements AutoCloseable {
     public static final long COOLDOWN_MS = 4000L;
     private long nextNotice;
+    private boolean uiActive = true, deferred, closed;
     private final OutputUpdateBatch pending;
     private Runnable flush;
     private final Runnable dispatch = () -> {
@@ -25,11 +26,29 @@ public final class InputRejectionNotice implements AutoCloseable {
                 },
                 task -> cancel.accept(dispatch),
                 ids -> {
+                    if (!uiActive) { deferred = true; return; }
                     nextNotice = uptime.getAsLong() + COOLDOWN_MS;
                     notify.run();
                 });
     }
 
-    public synchronized void reject() { pending.mark(0L); }
-    @Override public synchronized void close() { pending.close(); }
+    public synchronized void reject() {
+        if (closed) return;
+        if (uiActive) pending.mark(0L);
+        else deferred = true;
+    }
+
+    public synchronized void setUiActive(boolean active) {
+        uiActive = active;
+        if (active && deferred) {
+            deferred = false;
+            pending.mark(0L);
+        }
+    }
+
+    @Override public synchronized void close() {
+        closed = true;
+        deferred = false;
+        pending.close();
+    }
 }

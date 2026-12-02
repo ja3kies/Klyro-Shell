@@ -49,7 +49,15 @@ public final class TerminalBuffer {
         int first = mScreenRows - 1;
         long units = 0;
         while (first >= -mActiveTranscriptRows) {
-            units += mLines[externalToInternalRow(first)].getSpaceUsed() + 1L;
+            TerminalRow line = mLines[externalToInternalRow(first)];
+            int end = line.getSpaceUsed();
+            // A wrap preserves trailing spaces and joins to the next row. Hard lines
+            // discard padding and add a newline except at the bottom of the screen.
+            if (!line.mLineWrap) {
+                end = endWithoutPadding(line.mText, 0, end);
+                if (first < mScreenRows - 1) units++;
+            }
+            units += end;
             if (units >= limit) break;
             first--;
         }
@@ -60,6 +68,11 @@ public final class TerminalBuffer {
         if (start > 0 && Character.isLowSurrogate(text.charAt(start)) &&
                 Character.isHighSurrogate(text.charAt(start - 1))) start++;
         return new TranscriptText(text.substring(start), truncated);
+    }
+
+    private static int endWithoutPadding(char[] text, int start, int end) {
+        while (end > start && text[end - 1] == ' ') end--;
+        return end;
     }
 
     public String getTranscriptText() {
@@ -107,16 +120,13 @@ public final class TerminalBuffer {
             }
             char[] line = lineObject.mText;
             int lastPrintingCharIndex = -1;
-            int i;
             boolean rowLineWrap = getLineWrap(row);
             if (rowLineWrap && x2 == columns) {
                 // If the line was wrapped, we shouldn't lose trailing space:
                 lastPrintingCharIndex = x2Index - 1;
             } else {
-                for (i = x1Index; i < x2Index; ++i) {
-                    char c = line[i];
-                    if (c != ' ') lastPrintingCharIndex = i;
-                }
+                int end = endWithoutPadding(line, x1Index, x2Index);
+                if (end > x1Index) lastPrintingCharIndex = end - 1;
             }
             if (lastPrintingCharIndex != -1)
                 builder.append(line, x1Index, lastPrintingCharIndex - x1Index + 1);

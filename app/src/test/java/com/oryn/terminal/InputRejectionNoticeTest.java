@@ -44,6 +44,70 @@ public class InputRejectionNoticeTest {
         c.advance(InputRejectionNotice.COOLDOWN_MS); assertEquals(2, c.notices.size());
         c.advance(100000); assertEquals(2, c.notices.size()); assertTrue(c.tasks.isEmpty());
     }
+    @Test public void queuedWarningThatFiresWhilePausedIsDeliveredOnceOnResume() {
+        Clock c = new Clock();
+        c.notice.reject();
+        c.notice.setUiActive(false);
+        c.advance(0); // already-scheduled callback fires while the UI is paused
+        assertTrue(c.notices.isEmpty());
+        assertTrue(c.tasks.isEmpty());
+        c.notice.setUiActive(true);
+        c.notice.setUiActive(true);
+        c.advance(100000);
+        assertEquals(1, c.notices.size());
+        c.notice.setUiActive(false);
+        c.notice.setUiActive(true);
+        c.advance(200000);
+        assertEquals(1, c.notices.size());
+    }
+
+    @Test public void backgroundBurstDoesNotScheduleUntilResumeAndHonorsCooldown() {
+        Clock c = new Clock();
+        c.notice.reject();
+        c.advance(0);
+        c.notice.setUiActive(false);
+        for (int i = 0; i < 1000; i++) c.notice.reject();
+        assertTrue(c.tasks.isEmpty());
+        c.notice.setUiActive(true);
+        c.advance(InputRejectionNotice.COOLDOWN_MS - 1);
+        assertEquals(1, c.notices.size());
+        c.advance(InputRejectionNotice.COOLDOWN_MS);
+        assertEquals(2, c.notices.size());
+        assertTrue(c.tasks.isEmpty());
+    }
+
+    @Test public void disposingAPausedClientDiscardsItsDeferredWarning() {
+        Clock c = new Clock();
+        c.notice.setUiActive(false);
+        c.notice.reject();
+        c.notice.close();
+        c.notice.setUiActive(true);
+        c.advance(100000);
+        assertTrue(c.notices.isEmpty());
+        assertTrue(c.tasks.isEmpty());
+    }
+
+    @Test(timeout = 10000) public void rejectionRacingResumeIsNotLost() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            for (int run = 0; run < 100; run++) {
+                Clock c = new Clock();
+                c.notice.setUiActive(false);
+                CountDownLatch go = new CountDownLatch(1);
+                Future<?> rejection = worker.submit(() -> {
+                    go.await();
+                    c.notice.reject();
+                    return null;
+                });
+                go.countDown();
+                c.notice.setUiActive(true);
+                rejection.get();
+                c.advance(100000);
+                assertEquals(1, c.notices.size());
+            }
+        } finally { worker.shutdownNow(); }
+    }
+
     @Test public void rejectionDuringNotificationCannotBypassCooldown() {
         Clock c = new Clock(); c.duringNotice = () -> { if (c.notices.size() == 1) c.notice.reject(); };
         c.notice.reject(); c.advance(0); assertEquals(1, c.notices.size());
