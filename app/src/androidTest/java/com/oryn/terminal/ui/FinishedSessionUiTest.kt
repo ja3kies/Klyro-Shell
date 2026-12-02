@@ -73,7 +73,7 @@ class FinishedSessionUiTest {
             }
         }
 
-        ui.onNodeWithText("Sessions").assertIsHeading()
+        ui.onNodeWithText("Sessions").assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
         ui.onNodeWithContentDescription("Session actions for Build").performClick()
         ui.onNodeWithText("Close session").performClick()
         ui.onNodeWithText(
