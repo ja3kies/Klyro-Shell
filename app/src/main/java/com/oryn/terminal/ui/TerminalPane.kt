@@ -964,6 +964,17 @@ fun TerminalPane(
         fun toggleDockFn() { fnActive = !fnActive; viewClient.setFnDown(fnActive) }
         fun findDockOutput() { searchIndex = 0; showTranscriptSearch = true }
         fun clearDockOutput() {
+            // Ctrl-L is a user-requested shell input, never a synthetic escape
+            // sequence or command followed by Enter. Recheck the foreground group.
+            keyboardPagerScope.launch {
+                val sample = withContext(Dispatchers.IO) { KlyroJobProbe.sample(session) }
+                if (currentSessionId() != activeTabId || !session.isRunning()) return@launch
+                if (sample.state == KlyroJobProbe.State.SHELL_FOREGROUND &&
+                    session.emulator?.isAlternateBufferActive == false) {
+                    sendCodePointIfRunning(session, 12)
+                    activeTerminalView?.setTopRow(0)
+                    return@launch
+                }
             when (TerminalDisplayActions.clearSafely(session)) {
                 TerminalDisplayActions.ClearResult.SCROLLBACK_ONLY -> {
                     terminalActionRevision++
@@ -978,6 +989,7 @@ fun TerminalPane(
                         "Clear unavailable in full-screen programs or a closed terminal",
                         Toast.LENGTH_SHORT).show()
                 }
+            }
             }
         }
         val escapeKey: @Composable RowScope.() -> Unit = {
@@ -1016,7 +1028,6 @@ fun TerminalPane(
         }
         val pasteKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("PASTE", description = "Paste clipboard",
-                glyph = R.drawable.hugeicons_clipboard_paste,
                 modifier = Modifier.weight(1f), darkChrome = darkChrome,
                 enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null && nativePasteRequest == null) {
                 pasteClipboard()
@@ -1024,6 +1035,7 @@ fun TerminalPane(
         }
         val selectKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("SELECT", description = "Select terminal output", active = selectedOutput != null,
+                glyph = R.drawable.klyro_select_output,
                 modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSelect) {
                 selectTerminalOutput(expectedSelection = true)
             }
@@ -1064,9 +1076,9 @@ fun TerminalPane(
             }
         }
         val clearKey: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("CLEAR", description = "Clear scrollback; preserve current screen and input", glyph = R.drawable.hugeicons_eraser,
+            TerminalExtraKey("CLEAR", description = "Clear terminal screen at shell; otherwise clear scrollback", glyph = R.drawable.hugeicons_eraser,
                 cautionOnPress = true, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys && session.emulator?.isAlternateBufferActive != true &&
-                    (session.emulator?.screen?.activeTranscriptRows ?: 0) > 0) {
+                    (canSelect || (session.emulator?.screen?.activeTranscriptRows ?: 0) > 0)) {
                 clearDockOutput()
             }
         }
@@ -1088,7 +1100,7 @@ fun TerminalPane(
             }
         }
         val firstRow: @Composable RowScope.() -> Unit = {
-            escapeKey(); tabKey(); ctrlKey(); altKey(); homeKey(); lineEndKey(); pasteKey()
+            escapeKey(); tabKey(); ctrlKey(); altKey(); homeKey(); lineEndKey(); selectKey()
         }
         val secondRow: @Composable RowScope.() -> Unit = {
             shiftKey(); fnKey(); leftKey(); upKey(); downKey(); rightKey(); clearKey()
@@ -1128,7 +1140,7 @@ fun TerminalPane(
                         verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
                         KlyroTerminalKeyRow(keyCount = 2) { pageUpKey(); pageDownKey() }
-                        KlyroTerminalKeyRow(keyCount = 2) { findKey(); selectKey() }
+                        KlyroTerminalKeyRow(keyCount = 2) { findKey(); pasteKey() }
                     }
                     Column(Modifier.weight(1f)) {
                 KlyroPinnedCommandBar(

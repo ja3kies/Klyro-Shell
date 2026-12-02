@@ -27,6 +27,10 @@ class InAppUpdateContractTest(unittest.TestCase):
 
     def test_stable_source_selects_latest_release_and_named_apk(self):
         self.assertIn('"$api/releases/latest"', REPO)
+        self.assertIn('"$api/releases/tags/stable-latest"', REPO)
+        self.assertIn('tag="stable-latest"', WORKFLOW)
+        self.assertIn("expectedPrerelease = true", REPO)
+        self.assertIn("Executors.newFixedThreadPool(2)", REPO)
         self.assertIn('findByName("klyro-shell.apk")', REPO)
         self.assertIn('findByName("klyro-update.json")', REPO)
 
@@ -44,7 +48,7 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn("github.event_name == 'push'", preview)
         self.assertIn("github.event_name == 'workflow_dispatch'", preview)
         self.assertIn("needs: debug-apk", preview)
-        self.assertIn("scope: [branch, global]", preview)
+        self.assertIn("scope: [branch, global, stable]", preview)
         self.assertIn('tag="preview-latest"', preview)
         self.assertIn('CONSOLIDATED_BRANCH="integration/senior-release-20261121"', preview)
         self.assertIn('"$PREVIEW_SCOPE" == global && "$GITHUB_REF_NAME" != "$CONSOLIDATED_BRANCH"', preview)

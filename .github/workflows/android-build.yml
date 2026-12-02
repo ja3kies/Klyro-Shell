@@ -452,9 +452,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [branch, global]
+        scope: [branch, global, stable]
     concurrency:
-      group: preview-publish-${{ matrix.scope == 'global' && 'global' || github.ref }}
+      group: preview-publish-${{ matrix.scope == 'global' && 'global' || matrix.scope == 'stable' && 'stable' || github.ref }}
       cancel-in-progress: false
     needs: debug-apk
     runs-on: ubuntu-latest
@@ -473,11 +473,15 @@ jobs:
         run: |
           set -euo pipefail
           CONSOLIDATED_BRANCH="integration/senior-release-20261121"
+          if [[ "$PREVIEW_SCOPE" == stable && "$GITHUB_REF_NAME" != main ]] || [[ "$PREVIEW_SCOPE" != stable && "$GITHUB_REF_NAME" == main ]]; then
+            echo "Channel does not match source branch; skip publication."
+            exit 0
+          fi
           if [[ "$PREVIEW_SCOPE" == global && "$GITHUB_REF_NAME" != "$CONSOLIDATED_BRANCH" ]]; then
             echo "Isolated branch: publish its own Preview only."
             exit 0
           fi
-          if [[ "$GITHUB_REF_NAME" == "$CONSOLIDATED_BRANCH" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "$CONSOLIDATED_BRANCH" || "$PREVIEW_SCOPE" == stable ]]; then
             head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)"
             if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
               echo "A newer cumulative source revision exists; skip superseded publication."
@@ -490,6 +494,9 @@ jobs:
           if [[ "$PREVIEW_SCOPE" == global ]]; then
             tag="preview-latest"
             title="Klyro Preview · Cumulative integration"
+          elif [[ "$PREVIEW_SCOPE" == stable ]]; then
+            tag="stable-latest"
+            title="Klyro Stable · Validated main build"
           fi
           python3 - <<'PY'
           import hashlib, json, os
@@ -513,8 +520,8 @@ jobs:
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern klyro-update.json --dir "$prior"
             old_code="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["versionCode"]))' "$prior/klyro-update.json")"
             new_code="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["versionCode"]))' release-assets/klyro-update.json)"
-            if [[ "$GITHUB_REF_NAME" == "$CONSOLIDATED_BRANCH" ]]; then
-              old_sha="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("commitSha","") if d.get("branch")==sys.argv[2] else "")' "$prior/klyro-update.json" "$CONSOLIDATED_BRANCH")"
+            if [[ "$GITHUB_REF_NAME" == "$CONSOLIDATED_BRANCH" || "$PREVIEW_SCOPE" == stable ]]; then
+              old_sha="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("commitSha","") if d.get("branch")==sys.argv[2] else "")' "$prior/klyro-update.json" "$GITHUB_REF_NAME")"
               if [[ -n "$old_sha" ]]; then
                 [[ "$old_sha" =~ ^[0-9a-f]{40}$ ]]
                 lineage="$(gh api "repos/$GITHUB_REPOSITORY/compare/$old_sha...$GITHUB_SHA" --jq .status)"

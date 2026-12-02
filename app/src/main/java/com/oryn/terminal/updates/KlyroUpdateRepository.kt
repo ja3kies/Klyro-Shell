@@ -10,6 +10,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.Executors
 import java.util.zip.ZipInputStream
 
 internal data class KlyroUpdateCandidate(
@@ -77,8 +78,11 @@ internal class KlyroUpdateRepository(private val context: Context) {
             UpdateChannel.PREVIEW -> checkPreview(installed)
         }
 
-    private fun checkStable(installed: KlyroVersion): UpdateLookup =
-        checkRelease("$api/releases/latest", UpdateChannel.STABLE, installed)
+    private fun checkStable(installed: KlyroVersion): UpdateLookup = parallelLookup(
+        { checkRelease("$api/releases/latest", UpdateChannel.STABLE, installed) },
+        { checkRelease("$api/releases/tags/stable-latest", UpdateChannel.STABLE, installed,
+            branch = "main", expectedPrerelease = true) }
+    )
 
     private fun checkPreview(installed: KlyroVersion): UpdateLookup {
         val safeBranch = KlyroUpdatePolicy.CONSOLIDATED_PREVIEW_BRANCH
@@ -89,23 +93,34 @@ internal class KlyroUpdateRepository(private val context: Context) {
         // The branch-scoped publication also protects against old workflow revisions
         // that can still overwrite the legacy global tag.
         // A temporary publication race or failed endpoint must not hide a valid peer.
-        val local = runCatching { checkRelease("$api/releases/tags/preview-$branchHash",
-            UpdateChannel.PREVIEW, installed, safeBranch) }
-        val latest = runCatching { checkRelease("$api/releases/tags/preview-latest",
-            UpdateChannel.PREVIEW, installed, safeBranch, ignoreOtherBranch = true) }
-        val best = newestPreview(latest.getOrDefault(UpdateLookup.NonePublished),
-            local.getOrDefault(UpdateLookup.NonePublished))
-        if (best == UpdateLookup.NonePublished) {
-            local.exceptionOrNull()?.let { throw it }
-            latest.exceptionOrNull()?.let { throw it }
+        return parallelLookup(
+            { checkRelease("$api/releases/tags/preview-$branchHash",
+                UpdateChannel.PREVIEW, installed, safeBranch) },
+            { checkRelease("$api/releases/tags/preview-latest",
+                UpdateChannel.PREVIEW, installed, safeBranch, ignoreOtherBranch = true) }
+        )
+    }
+
+    /** Independent endpoints run concurrently; both results are considered before
+     * declaring the installation current. No persistent executor or stale cache. */
+    private fun parallelLookup(first: () -> UpdateLookup, second: () -> UpdateLookup): UpdateLookup {
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            val a = executor.submit<Result<UpdateLookup>> { runCatching(first) }
+            val b = executor.submit<Result<UpdateLookup>> { runCatching(second) }
+            val local = a.get()
+            val latest = b.get()
+            val best = newestPreview(latest.getOrDefault(UpdateLookup.NonePublished),
+                local.getOrDefault(UpdateLookup.NonePublished))
+            if (best !is UpdateLookup.Available) {
+                local.exceptionOrNull()?.let { throw it }
+                latest.exceptionOrNull()?.let { throw it }
+            }
+            return if (best is UpdateLookup.Available && (local.isFailure || latest.isFailure))
+                best.copy(candidate = best.candidate.copy(partialCheck = true)) else best
+        } finally {
+            executor.shutdownNow()
         }
-        // Do not announce that the device is current if one source failed.
-        if (best is UpdateLookup.Current || best is UpdateLookup.AheadOfChannel) {
-            local.exceptionOrNull()?.let { throw it }
-            latest.exceptionOrNull()?.let { throw it }
-        }
-        return if (best is UpdateLookup.Available && (local.isFailure || latest.isFailure))
-            best.copy(candidate = best.candidate.copy(partialCheck = true)) else best
     }
 
     private fun checkRelease(
@@ -113,7 +128,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
         channel: UpdateChannel,
         installed: KlyroVersion,
         branch: String? = null,
-        ignoreOtherBranch: Boolean = false
+        ignoreOtherBranch: Boolean = false,
+        expectedPrerelease: Boolean = channel == UpdateChannel.PREVIEW
     ): UpdateLookup {
         val release = try {
             getJson(url)
@@ -122,7 +138,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
             throw failure
         }
         if (release.optBoolean("draft", true) ||
-            release.optBoolean("prerelease") != (channel == UpdateChannel.PREVIEW)) {
+            release.optBoolean("prerelease") != expectedPrerelease) {
             return UpdateLookup.NonePublished
         }
         val assets = release.optJSONArray("assets")
@@ -143,7 +159,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
         }
         val candidate = manifest.toCandidate(
             channel = channel,
-            notes = if (channel == UpdateChannel.PREVIEW)
+            notes = if (expectedPrerelease)
                 previewUserNotes(manifest.optString("releaseNotes"), release.optString("body"))
             else release.optString("body").take(8_000),
             downloadUrl = apk.optString("browser_download_url"),

@@ -31,6 +31,12 @@ class ShortcutRegressionContracts(unittest.TestCase):
         self.assertIn("Scrollback cleared; current program and input preserved", PANE)
         self.assertNotIn("only at an idle Klyro prompt", PANE)
 
+    def test_swap_paste_select_positions_and_appearance(self):
+        self.assertIn("lineEndKey(); selectKey()", PANE)
+        self.assertIn("findKey(); pasteKey()", PANE)
+        self.assertIn("glyph = R.drawable.klyro_select_output", PANE)
+        self.assertIn("sendCodePointIfRunning(session, 12)", PANE)
+
     def test_paste_available_when_selection_mode_appears(self):
         paste = PANE.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
         select = PANE.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
