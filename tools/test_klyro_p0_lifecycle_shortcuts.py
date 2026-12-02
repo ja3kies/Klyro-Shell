@@ -162,7 +162,7 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         review = (APP / "ui/TerminalPasteReview.java").read_text()
         self.assertIn("private static final int PREVIEW_LIMIT = 3072", review)
         self.assertIn("review.preview,", self.pane)
-        self.assertIn("if (review.isPreviewTruncated)", self.pane)
+        self.assertIn("if (review.isPreviewTruncated && !expanded)", self.pane)
         self.assertIn("The entire script will be pasted.", self.pane)
         self.assertIn("Character.isHighSurrogate(text.charAt(end - 1))", review)
         self.assertNotIn("pendingMultilinePaste.orEmpty().take(500)", self.pane)

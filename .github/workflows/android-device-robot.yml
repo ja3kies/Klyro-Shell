@@ -23,7 +23,7 @@ jobs:
     runs-on: [self-hosted, linux, klyro-android-device]
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Verify authorized Android device
         shell: bash
         run: |
@@ -52,7 +52,7 @@ jobs:
           python3 tools/klyro_ui_robot.py --mode smoke --output "$RUNNER_TEMP/klyro-robot" --source-root app/src/main/java
       - name: Upload device screenshots and UX evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: klyro-device-robot-evidence
           path: |

@@ -46,18 +46,24 @@ internal fun FreezeReportsPane(
             status = if (reports.isEmpty()) "No recorded incidents. This does not prove that no freeze occurred." else "Local heuristics are not official Android ANRs. An unfinished report means recovery was not observed."
         } catch (e: Exception) { status = "Unable to load diagnostics (${e.javaClass.simpleName}). Retry." }
     }
+    var exportSnapshot by remember { mutableStateOf<List<Pair<String,String>>>(emptyList()) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null && !busy) scope.launch {
+        val snapshot = exportSnapshot
+        exportSnapshot = emptyList()
+        if (uri != null && snapshot.isEmpty()) status = "Export interrupted. Review the reports and retry."
+        if (uri != null && snapshot.isNotEmpty() && !busy) scope.launch {
             busy = true
             status = "Exporting ZIP…"
             try {
                 withContext(Dispatchers.IO) {
                     val output = context.contentResolver.openOutputStream(uri, "w")
                         ?: throw java.io.IOException("Destination unavailable")
-                    output.use {
-                        val store = storeProvider()
-                        FreezeRecorder.snapshotStabilityTimeline(store)
-                        store.exportZip(it)
+                    java.util.zip.ZipOutputStream(output).use { zip ->
+                        for ((id, preview) in snapshot) {
+                            zip.putNextEntry(java.util.zip.ZipEntry("$id.txt"))
+                            zip.write(preview.toByteArray(Charsets.UTF_8))
+                            zip.closeEntry()
+                        }
                     }
                 }
                 status = "Diagnostic ZIP exported."
@@ -72,8 +78,8 @@ internal fun FreezeReportsPane(
         Row {
             TextButton(onClick = { revision++ }, enabled = !busy,
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Refresh") }
-            TextButton(onClick = { export.launch("klyro-freeze-diagnostics.zip") }, enabled = !busy && reports.isNotEmpty(),
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Export ZIP") }
+            TextButton(onClick = { exportSnapshot = reports.toList(); export.launch("klyro-freeze-diagnostics.zip") }, enabled = !busy && reports.isNotEmpty(),
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Export displayed reports (${reports.size})") }
         }
         for ((id, body) in reports) {
             Column(Modifier.fillMaxWidth().testTag("freeze-report-$id")) {

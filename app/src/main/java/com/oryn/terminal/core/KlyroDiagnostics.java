@@ -43,6 +43,6 @@ public final class KlyroDiagnostics {
 
     public static String summarize(Throwable problem) {
         if (problem == null) return "Unknown error";
-        return problem.getClass().getSimpleName() + ": " + sanitize(problem.getMessage());
+        return problem.getClass().getSimpleName();
     }
 }
