@@ -7,16 +7,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** Persistent custom command collection. Unreadable data is never overwritten. */
-class KlyroDevToolsStore(context: Context) {
-    private val preferences: SharedPreferences =
+class KlyroDevToolsStore internal constructor(private val preferences: SharedPreferences) {
+    constructor(context: Context) : this(
         context.applicationContext.getSharedPreferences("klyro_devtools_custom_v1", Context.MODE_PRIVATE)
+    )
 
-    var custom by mutableStateOf(read())
+    var custom by mutableStateOf(emptyList<KlyroDevToolEntry>())
         private set
     var readFailed by mutableStateOf(false)
         private set
     var lastError by mutableStateOf<String?>(null)
         private set
+
+    init { reload() }
 
     fun reload() {
         custom = read()
@@ -126,14 +129,17 @@ data class KlyroDevToolFavorites(
 }
 
 /** Persistent favorites with global + per-workspace scopes and fail-closed reads. */
-class KlyroDevToolFavoritesStore(context: Context) {
-    private val preferences: SharedPreferences =
+class KlyroDevToolFavoritesStore internal constructor(private val preferences: SharedPreferences) {
+    constructor(context: Context) : this(
         context.applicationContext.getSharedPreferences("klyro_devtools_favorites_v1", Context.MODE_PRIVATE)
+    )
 
-    var favorites by mutableStateOf(read())
+    var favorites by mutableStateOf(KlyroDevToolFavorites())
         private set
     var readFailed by mutableStateOf(false)
         private set
+
+    init { reload() }
 
     fun reload() { favorites = read() }
 

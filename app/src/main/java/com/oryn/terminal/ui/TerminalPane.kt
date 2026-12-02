@@ -1901,9 +1901,11 @@ isPluginCommandActive = pluginManager::isActiveCommand,
                     Toast.makeText(context, devToolError, Toast.LENGTH_LONG).show()
                 }
             },
-            devToolReadFailed = devToolStore.readFailed,
+            devToolReadFailed = devToolStore.readFailed || devToolFavoritesStore.readFailed,
             devToolErrorMessage = devToolError,
             onRetryDevTools = {
+                devToolStore.reload()
+                devToolFavoritesStore.reload()
                 devToolError = null
                 devToolRevision += 1
             },
