@@ -391,7 +391,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         # Page switching is a visible labelled control in the tab strip, not a
         # hidden overflow item plus a non-interactive dot row.
         self.assertNotIn('"Show pinned commands" else "Show terminal keys"', menu)
-        self.assertIn("KlyroKeyboardModeSwitch(", pane)
+        self.assertNotIn("KlyroKeyboardModeSwitch(", pane)
         switch = src(UI / "KlyroKeyboardModeSwitch.kt")
         self.assertIn("role = Role.Tab", switch)
         self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", switch)

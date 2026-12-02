@@ -246,12 +246,6 @@ fun TerminalPane(
     var keyboardDockExpanded by rememberSaveable { mutableStateOf(true) }
     val keyboardDockGlass = rememberTerminalDockGlass()
     val compactDock = rememberTerminalDockCompact()
-    fun showKeyboardPage(page: Int) {
-        keyboardPagerScope.launch {
-            if (keyboardMotionEnabled) keyboardPager.animateScrollToPage(page)
-            else keyboardPager.scrollToPage(page)
-        }
-    }
     fun selectDockPage(page: Int) {
         keyboardDockExpanded = true
         keyboardPagerScope.launch {
@@ -776,6 +770,7 @@ fun TerminalPane(
                         it.id == (tabWorkspaces[id] ?: KlyroWorkspaceCatalog.GENERAL)
                     }?.name ?: "General",
                     active = active,
+                    motionEnabled = keyboardMotionEnabled && lifecycleOwner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true,
                     activityTag = activityTag,
                     activityAnnouncement = activitySpeech(id),
                     showUnreadOutput = id in tabsWithUnreadOutput,
@@ -838,13 +833,7 @@ fun TerminalPane(
                     }
                 }
             }
-            KlyroKeyboardModeSwitch(
-                pinnedVisible = keyboardPager.currentPage == 1,
-                onToggle = {
-                    showKeyboardPage(if (keyboardPager.currentPage == 1) 0 else 1)
-                },
-                modifier = Modifier.padding(end = 6.dp)
-            )
+
         }
 
         val finishedMessage = sessionFailureMessage ?: if (activeTabId in finishedTabIds)
