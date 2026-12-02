@@ -6,12 +6,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/** Compare snapshots across palette windows before replacing an entire registry. */
+private class PalettePreference(val prefs: SharedPreferences, val key: String) {
+    private var loaded: String? = null
+    fun read(): String? = synchronized(lock) { prefs.getString(key, null).also { loaded = it } }
+
+    fun write(value: String, onConflict: () -> Unit): Boolean = synchronized(lock) {
+        if (prefs.all[key] != loaded) {
+            onConflict()
+            return false
+        }
+        if (!prefs.edit().putString(key, value).commit()) return false
+        loaded = value
+        true
+    }
+
+    private companion object { val lock = Any() }
+}
+
 /** Persistent custom command collection. Unreadable data is never overwritten. */
 class KlyroDevToolsStore internal constructor(private val preferences: SharedPreferences) {
     constructor(context: Context) : this(
         context.applicationContext.getSharedPreferences("klyro_devtools_custom_v1", Context.MODE_PRIVATE)
     )
 
+    private val stored = PalettePreference(preferences, KEY_COMMANDS)
     var custom by mutableStateOf(emptyList<KlyroDevToolEntry>())
         private set
     var readFailed by mutableStateOf(false)
@@ -63,12 +82,12 @@ class KlyroDevToolsStore internal constructor(private val preferences: SharedPre
     private fun save(next: List<KlyroDevToolEntry>): Boolean {
         if (readFailed) return false
         val json = try {
-            KlyroDevToolsBridge.exportManifest(next)
+            KlyroDevToolsBridge.exportManifest(next).also { KlyroDevToolsBridge.parseStored(it) }
         } catch (e: Exception) {
             lastError = e.message ?: "Could not encode custom commands"
             return false
         }
-        val ok = preferences.edit().putString(KEY_COMMANDS, json).commit()
+        val ok = stored.write(json, ::reload)
         if (!ok) {
             lastError = "Could not write command collection"
             return false
@@ -79,8 +98,8 @@ class KlyroDevToolsStore internal constructor(private val preferences: SharedPre
     }
 
     private fun read(): List<KlyroDevToolEntry> = try {
-        val raw = preferences.getString(KEY_COMMANDS, null)
-        val parsed = if (raw.isNullOrBlank()) emptyList() else KlyroDevToolsBridge.parseStored(raw)
+        val raw = stored.read()
+        val parsed = if (raw == null) emptyList() else KlyroDevToolsBridge.parseStored(raw)
         readFailed = false
         lastError = null
         parsed.filter { it.origin == KlyroDevToolOrigin.IMPORTED && it.id !in KlyroDevToolsCatalog.all().map { b -> b.id }.toSet() }
@@ -117,7 +136,7 @@ data class KlyroDevToolFavorites(
             KlyroDevToolFavoriteScope.WORKSPACE -> {
                 require(!workspaceId.isNullOrBlank()) { "Workspace required for workspace favorite" }
                 val next = workspace[workspaceId].orEmpty().let { toggle(it, id) }
-                copy(workspace = workspace + (workspaceId to next))
+                copy(workspace = if (next.isEmpty()) workspace - workspaceId else workspace + (workspaceId to next))
             }
         }
     }
@@ -134,6 +153,7 @@ class KlyroDevToolFavoritesStore internal constructor(private val preferences: S
         context.applicationContext.getSharedPreferences("klyro_devtools_favorites_v1", Context.MODE_PRIVATE)
     )
 
+    private val stored = PalettePreference(preferences, KEY_FAVORITES)
     var favorites by mutableStateOf(KlyroDevToolFavorites())
         private set
     var readFailed by mutableStateOf(false)
@@ -150,7 +170,8 @@ class KlyroDevToolFavoritesStore internal constructor(private val preferences: S
         } catch (_: Exception) {
             return false
         }
-        val ok = preferences.edit().putString(KEY_FAVORITES, encode(next)).commit()
+        if (next == favorites || next.workspace.size > MAX_WORKSPACES) return false
+        val ok = stored.write(encode(next), ::reload)
         if (ok) favorites = next
         return ok
     }
@@ -158,14 +179,14 @@ class KlyroDevToolFavoritesStore internal constructor(private val preferences: S
     fun removeWorkspace(workspaceId: String): Boolean {
         if (readFailed) return false
         val next = favorites.copy(workspace = favorites.workspace - workspaceId)
-        val ok = preferences.edit().putString(KEY_FAVORITES, encode(next)).commit()
+        val ok = stored.write(encode(next), ::reload)
         if (ok) favorites = next
         return ok
     }
 
     private fun read(): KlyroDevToolFavorites = try {
-        val raw = preferences.getString(KEY_FAVORITES, null)
-        val parsed = if (raw.isNullOrBlank()) KlyroDevToolFavorites() else decode(raw)
+        val raw = stored.read()
+        val parsed = if (raw == null) KlyroDevToolFavorites() else decode(raw)
         readFailed = false
         parsed
     } catch (_: Exception) {
@@ -181,7 +202,8 @@ class KlyroDevToolFavoritesStore internal constructor(private val preferences: S
             val root = org.json.JSONObject()
             root.put("global", org.json.JSONArray(favorites.global))
             val workspaces = org.json.JSONObject()
-            favorites.workspace.entries.take(MAX_WORKSPACES).forEach { (key, value) ->
+            require(favorites.workspace.size <= MAX_WORKSPACES) { "Too many workspace favorites" }
+            favorites.workspace.entries.forEach { (key, value) ->
                 workspaces.put(key, org.json.JSONArray(value))
             }
             root.put("workspace", workspaces)
