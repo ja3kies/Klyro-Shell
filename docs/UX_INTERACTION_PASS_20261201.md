@@ -26,7 +26,7 @@ sheet now exposes and assigns the active session; the read-failure/empty state
 no longer presents duplicate Retry actions; session-close consequences now
 come from one shared dialog across Terminal, Session, and Workspace; and leaving
 Settings is blocked during final APK verification to avoid silent cancellation.
-Current demonstrated count: **23/150**.
+A failed update check now retains the verified APK when the candidate is unchanged; changed or withdrawn candidates invalidate it. The Install action is disabled during recheck. Current demonstrated count: **24/150**.
 Test-contract maintenance and CI repair are not counted as UX fixes.
 
 ## Evidence available
@@ -54,7 +54,7 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 
 1. Home now has one contextual resume action; physical reachability and TalkBack reading order remain unverified.
 2. The chooser composable had no remaining caller after the direct-flow change; it and its stale state/focus bookkeeping were removed. The callback now names the actual action (`onNewTerminal`).
-3. Three session-close confirmations remain separate implementations; the workspace confirmation now uses the correct live/finished consequence, but shared dialog consolidation is deferred until the action semantics are aligned.
+3. Terminal, Session, and Workspace now share one session-close confirmation while retaining caller-owned target checks. Device behavior remains unverified.
 4. `onClose`, `closeBash`, `closeSession`, and other unused callbacks remain.
 5. `KlyroPinnedCommands` uses immediate per-step reorder saving; no atomic undo/cancel redesign was implemented.
 6. `KlyroTerminalSessionTab` deliberately suppresses ripple through the app's quiet-touch theme; its scale modifier reflects press and its border reflects keyboard focus. This is not a missing pressed state. Physical perception and disabled-state semantics are not validated here.
@@ -66,7 +66,7 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 ## Verification for the continued fixes
 
 - Python regression suite: **678 tests passed**.
-- JVM unit tests: **495 tests, 0 failures, 0 errors, 1 skipped**.
+- JVM unit tests: **496 tests, 0 failures, 0 errors, 1 skipped**.
 - `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin`: **passed**
   after the App Updates change.
 - Compose interaction tests were compiled, not executed; no Android device is
@@ -155,3 +155,10 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 - Add press/hover state and explicit semantics to session tabs.
 - Verify shell readline state before run-now pins.
 - Run device screenshots, TalkBack, large-font, narrow-screen, one-handed reachability, keyboard/system-Back, and interaction-cost studies.
+
+## Preserve verified update downloads during recheck
+
+- **Finding:** entering App Updates or tapping Check deleted the already verified APK before the network lookup completed. An offline or failed request therefore forced a full download again.
+- **Change:** retain the current result while checking; on a successful lookup, keep the APK only when channel, version, URL, digest, and archive format still match. Remove it when the candidate changes or is withdrawn. Disable Install during recheck.
+- **Evidence:** JVM policy test covers same candidate, changed candidate, no published update, and missing prior candidate. Python contracts and Gradle unit/source compilation pass.
+- **Limit:** end-to-end update download and installation require Android and network testing; not run on a device.

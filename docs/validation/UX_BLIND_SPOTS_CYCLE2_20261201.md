@@ -84,7 +84,7 @@ guarantees. This was test maintenance, not a UX change.
 | Python source contracts | **678 tests, OK** |
 | `:app:compileDebugKotlin` | **BUILD SUCCESSFUL** (no warnings) |
 | `:app:compileDebugAndroidTestKotlin` | **BUILD SUCCESSFUL** |
-| `:app:testDebugUnitTest` | **495 tests, 0 failures, 0 errors, 1 skipped, 76 files** |
+| `:app:testDebugUnitTest` | **496 tests, 0 failures, 0 errors, 1 skipped, 76 files** |
 | `:app:lintDebug` | **NOT VERIFIED on this Termux toolchain** — a local run reported a detector exception before results; no lint detector is disabled in source. The prior GitHub CI lint passed before this commit. |
 
 ## Lint tooling note

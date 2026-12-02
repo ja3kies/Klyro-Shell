@@ -103,7 +103,7 @@
 Run in this worktree with `ANDROID_HOME=/data/data/com.termux/files/home/android-sdk` (latest rerun includes the update installer change):
 
 1. `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin` — passed.
-2. `:app:testDebugUnitTest` — **495 tests, 0 failures, 0 errors, 1 skipped**.
+2. `:app:testDebugUnitTest` — **496 tests, 0 failures, 0 errors, 1 skipped**.
 3. Targeted `KlyroWorkspaceStoreTransactionTest` — **1 test passed**.
 4. `python3 -m unittest discover -s tools -p 'test_*.py'` — **678 tests, OK**.
 5. `git diff --check` — passed.

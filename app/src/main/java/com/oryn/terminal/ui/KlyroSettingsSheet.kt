@@ -234,20 +234,25 @@ internal fun KlyroSettingsSheet(
     }
     fun checkForUpdates() {
         if (updateChecking || updateDownloading) return
+        val downloadedCandidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)
+            ?.candidate
         updateChecking = true
         updateError = null
-        updateStalePreview = false
-        updateResult = null
-        downloadedUpdate?.delete()
-        downloadedUpdate = null
         scope.launch {
             try {
-                updateResult = withContext(Dispatchers.IO) {
+                val latest = withContext(Dispatchers.IO) {
                     com.oryn.terminal.updates.KlyroUpdateRepository(context).check(
                         updateChannel,
                         installedUpdateVersion
                     )
                 }
+                if (downloadedUpdate != null && !com.oryn.terminal.updates.keepDownloadedUpdate(
+                        downloadedCandidate, latest)) {
+                    downloadedUpdate?.delete()
+                    downloadedUpdate = null
+                }
+                updateStalePreview = false
+                updateResult = latest
             } catch (failure: Exception) {
                 updateError = failure.message ?: "Could not check for updates. Try again."
             } finally { updateChecking = false }
@@ -769,8 +774,56 @@ internal fun KlyroSettingsSheet(
                             Text(if (activeModifiers.isEmpty()) "All modifiers released"
                                 else "Release active modifiers")
                         }
-                        Text("Hold a direction key for its extended action; swipe the shortcut row in landscape.",
+                        Text("Hold a direction key for its extended action.",
                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        KlyroSectionHeading("Terminal layout", "Optional; defaults preserve current layout")
+                        val terminalPrefs = remember(context) {
+                            context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, android.content.Context.MODE_PRIVATE)
+                        }
+                        var adaptiveHeader by remember { mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_HEADER, false)) }
+                        var adaptiveToolbar by remember { mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, false)) }
+                        var sessionDrawer by remember { mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, false)) }
+                        var shortcutLayout by remember {
+                            mutableStateOf(KlyroTerminalShortcutLayout.fromStored(
+                                terminalPrefs.getString(KlyroTerminalUiPreferences.SHORTCUT_LAYOUT, null)).storageValue)
+                        }
+                        fun setBoolean(key: String, enabled: Boolean, assign: (Boolean) -> Unit) {
+                            assign(enabled); terminalPrefs.edit().putBoolean(key, enabled).apply()
+                        }
+                        Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).toggleable(
+                            adaptiveHeader, role = Role.Switch) { setBoolean(KlyroTerminalUiPreferences.ADAPTIVE_HEADER, it) { value -> adaptiveHeader = value } },
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { Text("Adaptive header"); Text("Compact header when keyboard open or text is large", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+                            Switch(checked = adaptiveHeader, onCheckedChange = null)
+                        }
+                        Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).toggleable(
+                            adaptiveToolbar, role = Role.Switch) { setBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, it) { value -> adaptiveToolbar = value } },
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { Text("Adaptive toolbar"); Text("Compact chrome while keyboard open", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+                            Switch(checked = adaptiveToolbar, onCheckedChange = null)
+                        }
+                        Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).toggleable(
+                            sessionDrawer, role = Role.Switch) { setBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, it) { value -> sessionDrawer = value } },
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { Text("Session drawer"); Text("Optional session switcher", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+                            Switch(checked = sessionDrawer, onCheckedChange = null)
+                        }
+                        KlyroSettingsChoiceGrid(columns = 3, selectionGroup = true) {
+                            KlyroTerminalShortcutLayout.entries.forEach { layout ->
+                                val selected = shortcutLayout == layout.storageValue
+                                Surface(modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).clickable(
+                                    role = androidx.compose.ui.semantics.Role.RadioButton,
+                                    onClickLabel = "Use ${layout.name.lowercase()} shortcuts",
+                                    onClick = {
+                                        shortcutLayout = layout.storageValue
+                                        terminalPrefs.edit().putString(KlyroTerminalUiPreferences.SHORTCUT_LAYOUT, layout.storageValue).apply()
+                                    }).semantics { this.selected = selected },
+                                    color = if (selected) colors.accent.copy(alpha = .17f) else colors.key,
+                                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) { Text(layout.name.lowercase().replaceFirstChar { it.titlecase() }) }
+                                }
+                            }
+                        }
                     }
                     "files" -> {
                         val authorized = authorizedFolderCount > 0
@@ -1116,7 +1169,8 @@ internal fun KlyroSettingsSheet(
                                                 }
                                             }
                                         },
-                                        enabled = !updateDownloading && !updateInstalling && !updateStalePreview,
+                                        enabled = !updateChecking && !updateDownloading && !updateInstalling &&
+                                            !updateStalePreview,
                                         modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
                                         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent,

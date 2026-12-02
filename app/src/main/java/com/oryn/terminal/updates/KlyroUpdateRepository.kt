@@ -29,6 +29,16 @@ internal sealed interface UpdateLookup {
     data object NonePublished : UpdateLookup
 }
 
+internal fun keepDownloadedUpdate(
+    downloaded: KlyroUpdateCandidate?,
+    latest: UpdateLookup
+): Boolean {
+    val candidate = (latest as? UpdateLookup.Available)?.candidate ?: return false
+    return downloaded != null && downloaded.channel == candidate.channel &&
+        downloaded.version == candidate.version && downloaded.downloadUrl == candidate.downloadUrl &&
+        downloaded.expectedDigest == candidate.expectedDigest && downloaded.isArchive == candidate.isArchive
+}
+
 /** Branch and global publications can finish independently. Never prefer a lower version. */
 internal fun newestPreview(global: UpdateLookup, branch: UpdateLookup): UpdateLookup =
     listOf(global, branch).filterIsInstance<UpdateLookup.Available>()

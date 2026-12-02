@@ -101,7 +101,7 @@ Status vocabulary:
 | Python source contracts | **678 tests, OK** |
 | Kotlin compile (`:app:compileDebugKotlin`) | **BUILD SUCCESSFUL** |
 | Android test compile (`:app:compileDebugAndroidTestKotlin`) | **BUILD SUCCESSFUL** |
-| JVM unit tests (`:app:testDebugUnitTest`) | **495 tests, 0 failures, 0 errors, 1 skipped** |
+| JVM unit tests (`:app:testDebugUnitTest`) | **496 tests, 0 failures, 0 errors, 1 skipped** |
 | Android Lint (`:app:lintDebug`) | **BUILD SUCCESSFUL — 0 errors, 71 warnings** (UseKtx 33, UnusedResources 20, GradleDependency 6, remaining single-instance advisories) |
 | Compose instrumented tests | Added/updated; require an emulator or device |
 | Screenshot / TalkBack / large-font / rotation | **Blocked** — no device attached; APK is ARM64-only and the hosted x86 emulator cannot load its native libraries |
