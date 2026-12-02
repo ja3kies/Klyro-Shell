@@ -277,14 +277,16 @@ internal fun KlyroDevToolsSection(
                     title = "Developer tools unavailable",
                     detail = "Klyro could not read its developer-tool catalog. Existing commands were not changed.",
                     actionLabel = "Retry",
-                    onAction = onRetry
+                    onAction = onRetry,
+                    trailing = false
                 )
             } else {
                 KlyroEmptyState(
                     title = "No developer tools match",
                     detail = "Clear the search, category or availability filter to see every tool again.",
                     actionLabel = "Clear filters",
-                    onAction = { categoryFilter = null; onClearFilters() }
+                    onAction = { categoryFilter = null; onClearFilters() },
+                    trailing = false
                 )
             }
         } else {

@@ -81,10 +81,10 @@ guarantees. This was test maintenance, not a UX change.
 
 | Check | Result |
 |---|---|
-| Python source contracts | **678 tests, OK** |
+| Python source contracts | **680 tests, OK** |
 | `:app:compileDebugKotlin` | **BUILD SUCCESSFUL** (no warnings) |
 | `:app:compileDebugAndroidTestKotlin` | **BUILD SUCCESSFUL** |
-| `:app:testDebugUnitTest` | **496 tests, 0 failures, 0 errors, 1 skipped, 76 files** |
+| `:app:testDebugUnitTest` | **496 tests passed** on prior code; new update-operation policy test is pending Gradle completion |
 | `:app:lintDebug` | **NOT VERIFIED on this Termux toolchain** — a local run reported a detector exception before results; no lint detector is disabled in source. The prior GitHub CI lint passed before this commit. |
 
 ## Lint tooling note

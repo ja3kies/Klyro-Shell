@@ -38,6 +38,7 @@ class KlyroHomeRecentSessionCardUiTest {
         assertEquals(Role.Button, summary.config[SemanticsProperties.Role])
         ui.onNodeWithText("Return to terminal").assertExists()
         ui.onNodeWithText("Build").assertExists()
+        ui.onNodeWithText("General").assertExists()
         ui.onNodeWithText("~/project").assertExists()
         ui.onNodeWithText("Output retained").assertExists()
         ui.onNodeWithTag("home-current-session-summary").performClick()

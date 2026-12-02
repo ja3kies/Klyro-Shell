@@ -26,7 +26,7 @@ sheet now exposes and assigns the active session; the read-failure/empty state
 no longer presents duplicate Retry actions; session-close consequences now
 come from one shared dialog across Terminal, Session, and Workspace; and leaving
 Settings is blocked during final APK verification to avoid silent cancellation.
-A failed update check now retains the verified APK when the candidate is unchanged; changed or withdrawn candidates invalidate it. The Install action is disabled during recheck. Current demonstrated count: **24/150**.
+A failed update check now retains the verified APK when the candidate is unchanged; changed or withdrawn candidates invalidate it. The Install action is disabled during recheck. A recheck could also race with installation verification and delete its APK. One shared busy guard now prevents channel changes, checks, and install taps from overlapping. The Plugins screen also had misleading chevrons on Retry/Clear filters, ambiguous counts such as “1 commands,” and a removal confirmation that called an item unavailable while its catalog was still loading and blocked Cancel. These now use action affordances, singular-aware counts, and a cancellable loading state. Current demonstrated count: **28/150**.
 Test-contract maintenance and CI repair are not counted as UX fixes.
 
 ## Evidence available
@@ -65,7 +65,7 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 
 ## Verification for the continued fixes
 
-- Python regression suite: **678 tests passed**.
+- Python regression suite: **680 tests passed**.
 - JVM unit tests: **496 tests, 0 failures, 0 errors, 1 skipped**.
 - `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin`: **passed**
   after the App Updates change.
@@ -124,7 +124,7 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 - **Evidence:** update contract regression checks the IO validation path and
   confirms the click path no longer calls the old synchronous installer. The
   focused contract suite passed (17 tests), as did the full local Python suite
-  (678 tests) and Android/Kotlin Gradle tasks, including the dismissal guard.
+  (679 tests) and Android/Kotlin Gradle tasks, including the dismissal guard.
 - **Limit:** no real update APK installation was exercised on an Android
   device; permission prompts and Package Installer behavior remain unverified.
 
@@ -162,3 +162,17 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 - **Change:** retain the current result while checking; on a successful lookup, keep the APK only when channel, version, URL, digest, and archive format still match. Remove it when the candidate changes or is withdrawn. Disable Install during recheck.
 - **Evidence:** JVM policy test covers same candidate, changed candidate, no published update, and missing prior candidate. Python contracts and Gradle unit/source compilation pass.
 - **Limit:** end-to-end update download and installation require Android and network testing; not run on a device.
+
+## Serialize update operations
+
+- **Finding:** the Preview/Stable selector and manual Check remained enabled during final installer verification. Changing channel deleted the APK while the IO worker validated it; Check could also run concurrently and invalidate the same file.
+- **Change:** one `KlyroUpdatePolicy.operationsIdle` invariant gates channel selection, recheck, and update actions.
+- **Evidence:** JVM policy covers each busy state; Python contract ensures all four UI entry points use the guard. Python passes; Gradle and CI verification for this guard remain pending.
+- **Limit:** no on-device rapid-tap or Package Installer race test is available here.
+
+## Plugin catalog feedback
+
+- **Findings:** Retry and Clear filters looked like navigation; singular plugin counts were grammatically wrong; a stale removal confirmation hid the catalog-loading state and prevented cancellation.
+- **Change:** remove the navigation chevron from both recovery actions, format item counts with `KlyroCounts`, and keep Cancel available while the plugin catalog loads.
+- **Evidence:** full Python suite passes (680 tests); Android build and UI test compilation are pending on CI run [46787345325](https://github.com/ja3kies/Klyro-Shell/actions/runs/46787345325). The build previously failed before compilation because the signed Termux index exposed multiple PRoot versions; the parser fix is in commit `c9c617d3`.
+- **Limit:** no physical device interaction was run. Compose test execution remains unverified.

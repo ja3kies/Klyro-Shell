@@ -1731,7 +1731,7 @@ private fun OrynTerminalApp(
                                 ) {
                                     Text(
                                         if (warningLines.size == 1) "1 distinct runtime warning"
-                                        else "${warningLines.size} distinct runtime warnings",
+                                        else "${warningLines.size} distinct runtime warnings · first shown; open technical details for all",
                                         color = ui.warningInk, fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )

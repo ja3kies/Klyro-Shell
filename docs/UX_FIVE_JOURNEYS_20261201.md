@@ -100,12 +100,12 @@
 
 ## Validation
 
-Run in this worktree with `ANDROID_HOME=/data/data/com.termux/files/home/android-sdk` (latest rerun includes the update installer change):
+Run in this worktree with `ANDROID_HOME=/data/data/com.termux/files/home/android-sdk`; the 496-test full run predates update-operation serialization:
 
 1. `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin` — passed.
 2. `:app:testDebugUnitTest` — **496 tests, 0 failures, 0 errors, 1 skipped**.
 3. Targeted `KlyroWorkspaceStoreTransactionTest` — **1 test passed**.
-4. `python3 -m unittest discover -s tools -p 'test_*.py'` — **678 tests, OK**.
+4. `python3 -m unittest discover -s tools -p 'test_*.py'` — **680 tests, OK** (local run after the signed repository parser regression test).
 5. `git diff --check` — passed.
 6. Workspace and session-close Compose tests compiled; no attached Android device, so they were not executed.
 
