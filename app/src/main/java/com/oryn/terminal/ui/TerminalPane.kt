@@ -1082,17 +1082,10 @@ fun TerminalPane(
                             Toast.makeText(context, "Return to the current Bash prompt first.", Toast.LENGTH_SHORT).show()
                             return@execute
                         }
-                        val accepted = if (item.runImmediately)
-                            TerminalActionPolicy.runCommandIfCurrent(expected, currentSessionId(),
-                                currentSessionId() == expected && session.isRunning(),
-                                item.command) { emulator.submitPasteWithResult(it) }
-                        else emulator.insertPinnedCommandWithResult(item.command)
-                        if (!accepted) {
-                            Toast.makeText(context, if (item.runImmediately) "Command could not be queued. Try again."
-                                else "Not inserted. Multiline or tabbed commands need bracketed paste; check your Bash prompt.",
-                                Toast.LENGTH_SHORT).show()
-                        } else if (!item.runImmediately) {
-                            Toast.makeText(context, "Command inserted; press Enter to run", Toast.LENGTH_SHORT).show()
+                        if (emulator.insertPinnedCommandWithResult(item.command)) {
+                            Toast.makeText(context, "Command inserted; review the prompt and press Enter to run", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Insertion failed. Check the prompt and bracketed paste mode.", Toast.LENGTH_SHORT).show()
                         }
                     }
                 )
@@ -1306,6 +1299,7 @@ fun TerminalPane(
     }
 
     pendingMultilinePaste?.let { review ->
+        var expanded by remember(review) { mutableStateOf(false) }
         KlyroModalTheme {
         AlertDialog(
             shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
@@ -1318,17 +1312,18 @@ fun TerminalPane(
                     Text("${review.lineCount} lines • ${review.utf8ByteCount} UTF-8 bytes",
                         style = MaterialTheme.typography.labelMedium)
                     Text(
-                        review.preview,
+                        if (expanded) review.text else review.preview,
                         modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
                             .verticalScroll(rememberScrollState()),
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.bodySmall
                     )
-                    if (review.isPreviewTruncated) {
+                    if (review.isPreviewTruncated && !expanded) {
                         Text(
                             "Only the first ${review.preview.length} of ${review.text.length} characters are shown. The entire script will be pasted.",
                             style = MaterialTheme.typography.labelSmall
                         )
+                        TextButton(onClick = { expanded = true }) { Text("Show complete text") }
                     } else {
                         Text("Complete clipboard text shown above.",
                             style = MaterialTheme.typography.labelSmall)
@@ -1336,7 +1331,7 @@ fun TerminalPane(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !review.isPreviewTruncated || expanded, onClick = {
                     val requested = pendingMultilinePaste
                     pendingMultilinePaste = null
                     val emulator = session.emulator

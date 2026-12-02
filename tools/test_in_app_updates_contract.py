@@ -100,7 +100,7 @@ class InAppUpdateContractTest(unittest.TestCase):
     def test_installer_checks_package_version_and_same_signer(self):
         self.assertIn('candidateInfo.packageName != KlyroUpdatePolicy.PACKAGE_NAME', INSTALLER)
         self.assertIn('candidateCode <= installedCode', INSTALLER)
-        self.assertIn('candidateSigners.map', INSTALLER)
+        self.assertIn('installedSigners.toSet() == candidateSigners.toSet()', INSTALLER)
 
     def test_installer_requires_user_approved_android_handoff(self):
         self.assertIn('canRequestPackageInstalls()', INSTALLER)

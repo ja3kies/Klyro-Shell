@@ -7,10 +7,7 @@ public class KlyroDiagnosticsTest {
     @Test public void avoidsSensitivePathsAndStackTraces() {
         String text = KlyroDiagnostics.summarize(
                 new IllegalStateException("Cannot read /data/data/com.klyro.shell/files/private.key"));
-        assertTrue(text.startsWith("IllegalStateException:"));
-        assertFalse(text.contains("private.key"));
-        assertFalse(text.contains("/data/data"));
-        assertTrue(text.contains("[private-path]"));
+        assertEquals("IllegalStateException", text);
     }
     @Test public void limitsAndFiltersControls() {
         assertEquals("No further details", KlyroDiagnostics.sanitize(null));
