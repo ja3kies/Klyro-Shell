@@ -24,15 +24,24 @@ class KlyroWorkspaceStore internal constructor(private val prefs: android.conten
     var lastError by mutableStateOf<String?>(null)
         private set
 
-    private val rawRecords: String? = runCatching {
-        prefs.getString("records", "") ?: ""
-    }.getOrNull()
-    private val rawActive: String = runCatching {
-        prefs.getString("active", KlyroWorkspaceCatalog.GENERAL) ?: KlyroWorkspaceCatalog.GENERAL
-    }.getOrDefault(KlyroWorkspaceCatalog.GENERAL)
-    private var persistedRecords = rawRecords ?: ""
-    private var persistedActive = rawActive
-    private var catalog = KlyroWorkspaceCatalog.decode(rawRecords ?: "", rawActive)
+    private data class Snapshot(val records: String?, val active: String?) {
+        fun decode() = KlyroWorkspaceCatalog.decode(records, active)
+    }
+
+    private companion object {
+        val storageLock = Any()
+    }
+
+    private fun readSnapshot(): Snapshot? = try {
+        val values = prefs.all
+        Snapshot(values["records"] as String?, values["active"] as String?)
+            .takeIf { KlyroWorkspaceCatalog.readableEnvelope(it.records) }
+    } catch (_: Exception) {
+        null
+    }
+
+    private var persisted = readSnapshot()
+    private var catalog = persisted?.decode() ?: KlyroWorkspaceCatalog()
 
     var entries: List<KlyroWorkspaceCatalog.Entry> by mutableStateOf(catalog.entries().toList())
         private set
@@ -40,16 +49,36 @@ class KlyroWorkspaceStore internal constructor(private val prefs: android.conten
         private set
 
     init {
-        readFailed = rawRecords == null
-        lastError = if (readFailed) "Workspace data could not be read; it was not overwritten." else null
+        readFailed = persisted == null
+        if (readFailed) lastError = "Workspace data could not be read; it was not overwritten."
     }
 
-    private fun persist(candidate: KlyroWorkspaceCatalog): Boolean {
-        val candidateRecords = candidate.encode()
-        val candidateActive = candidate.activeId()
+    private fun show(snapshot: Snapshot, decoded: KlyroWorkspaceCatalog) {
+        persisted = snapshot
+        catalog = decoded
+        entries = decoded.entries().toList()
+        activeId = decoded.activeId()
+    }
+
+    private fun write(snapshot: Snapshot) = prefs.edit().putString("records", snapshot.records)
+        .putString("active", snapshot.active).commit()
+
+    private fun persist(candidate: KlyroWorkspaceCatalog): Boolean = synchronized(storageLock) {
+        val current = readSnapshot()
+        if (current == null) {
+            readFailed = true
+            lastError = "Workspace data could not be read; it was not overwritten."
+            return@synchronized false
+        }
+        if (current != persisted) {
+            show(current, current.decode())
+            writeFailed = true
+            lastError = "Workspaces changed in another window. Review the list and try again."
+            return@synchronized false
+        }
+        val next = Snapshot(candidate.encode(), candidate.activeId())
         val saved = try {
-            prefs.edit().putString("records", candidateRecords)
-                .putString("active", candidateActive).commit()
+            write(next)
         } catch (e: Exception) {
             lastError = e.message ?: "Workspace could not be saved."
             false
@@ -57,41 +86,35 @@ class KlyroWorkspaceStore internal constructor(private val prefs: android.conten
         writeFailed = !saved
         if (saved) {
             lastError = null
-            persistedRecords = candidateRecords
-            persistedActive = candidateActive
-            catalog = candidate
-            entries = catalog.entries().toList()
-            activeId = catalog.activeId()
+            show(next, candidate)
         } else {
             if (lastError == null) lastError = "Workspace could not be saved. Check it is still listed before retrying."
-            runCatching {
-                prefs.edit().putString("records", persistedRecords)
-                    .putString("active", persistedActive).commit()
-            }
+            // Android may update memory before commit reports a disk failure.
+            runCatching { write(current) }
         }
-        return saved
+        saved
     }
 
-    fun create(name: String): String? {
+    @Synchronized fun create(name: String): String? {
         if (readFailed) return null
         val candidate = copyCatalog()
         val id = candidate.create(name) ?: return null
         return if (persist(candidate)) id else null
     }
 
-    fun rename(id: String, name: String): Boolean {
+    @Synchronized fun rename(id: String, name: String): Boolean {
         if (readFailed) return false
         val candidate = copyCatalog()
         return candidate.rename(id, name) && persist(candidate)
     }
 
-    fun delete(id: String): Boolean {
+    @Synchronized fun delete(id: String): Boolean {
         if (readFailed) return false
         val candidate = copyCatalog()
         return candidate.delete(id) && persist(candidate)
     }
 
-    fun select(id: String): Boolean {
+    @Synchronized fun select(id: String): Boolean {
         if (readFailed) return false
         val candidate = copyCatalog()
         return candidate.select(id) && persist(candidate)

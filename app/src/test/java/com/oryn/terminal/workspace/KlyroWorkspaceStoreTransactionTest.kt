@@ -8,6 +8,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KlyroWorkspaceStoreTransactionTest {
+    @Test fun unrecognizedOrOversizedCatalogCannotBeOverwritten() {
+        listOf("v2\nreserved-format", "v1\n" + "x".repeat(16 * 1024)).forEach { records ->
+            val prefs = MemoryPreferences()
+            prefs.edit().putString("records", records).putString("active", "future-id").commit()
+            val store = KlyroWorkspaceStore(prefs)
+            assertNull(store.create("New workspace"))
+            assertTrue(store.readFailed)
+            assertEquals(records, prefs.getString("records", null))
+            assertEquals("future-id", prefs.getString("active", null))
+        }
+    }
+
+    @Test fun staleWindowCannotEraseAnotherWorkspaceAndCanRetry() {
+        val prefs = MemoryPreferences()
+        val first = KlyroWorkspaceStore(prefs)
+        val second = KlyroWorkspaceStore(prefs)
+        val savedId = requireNotNull(first.create("Firmware"))
+        assertNull(second.create("Logs"))
+        assertEquals(savedId, second.activeId)
+        assertTrue(second.writeFailed)
+        assertTrue(second.create("Logs") != null)
+        assertEquals(listOf("General", "Firmware", "Logs"), KlyroWorkspaceStore(prefs).entries.map { it.name })
+    }
+
     @Test fun failedMutationsDoNotChangeVisibleWorkspaceSnapshot() {
         val prefs = MemoryPreferences()
         val emptyStore = KlyroWorkspaceStore(prefs)

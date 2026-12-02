@@ -131,6 +131,11 @@ public final class KlyroWorkspaceCatalog {
         return output.toString();
     }
 
+    static boolean readableEnvelope(String records) {
+        return records == null || records.isEmpty() ||
+                (records.length() <= MAX_RECORD_BYTES && records.startsWith("v1\n"));
+    }
+
     public static KlyroWorkspaceCatalog decode(String source, String requestedActive) {
         KlyroWorkspaceCatalog catalog = new KlyroWorkspaceCatalog();
         if (source != null && source.length() <= MAX_RECORD_BYTES && source.startsWith("v1\n")) {

@@ -23,7 +23,7 @@ class TerminalClearLiveUiTest {
         val viewClient = OrynTerminalViewClient(context)
         val revision = mutableLongStateOf(0L)
         client.setOutputObserver { revision.longValue++ }
-        val child = """test -t 0 || exit 1
+        val child = """test -t 0 || { echo NO_TTY; exit 1; }
             echo READY
             read -r first
             seq 240
@@ -31,12 +31,24 @@ class TerminalClearLiveUiTest {
             read -r answer
             echo "received:<${'$'}answer>"
             read -r finish""".trimIndent()
-        val session = TerminalSession("/system/bin/sh", "/", arrayOf("sh", "-c", child),
+        val session = TerminalSession("/system/bin/sh", context.filesDir.absolutePath, arrayOf("sh", "-c", child),
             arrayOf("PATH=/system/bin", "TERM=xterm-256color"), 1000, client)
-        fun awaitText(value: String) = ui.waitUntil(10_000) {
-            ui.runOnUiThread { session.emulator?.screen?.transcriptText?.contains(value) == true }
+        fun awaitText(value: String) {
+            try {
+                ui.waitUntil(10_000) {
+                    ui.runOnUiThread { session.emulator?.screen?.transcriptText?.contains(value) == true }
+                }
+            } catch (timeout: ComposeTimeoutException) {
+                // Only this synthetic test shell is ever included in CI evidence.
+                val details = ui.runOnUiThread {
+                    "pid=${session.pid} exit=${session.exitStatus} read=${session.diagnosticBytesRead} " +
+                        "parsed=${session.diagnosticBytesParsed} screen=${session.emulator?.screen?.transcriptText?.takeLast(300)}"
+                }
+                throw AssertionError("Waiting for '$value': $details", timeout)
+            }
         }
         try {
+            ui.runOnUiThread { session.updateSize(80, 24) }
             ui.setContent {
                 MaterialTheme {
                     TerminalPane(

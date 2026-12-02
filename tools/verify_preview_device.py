@@ -31,11 +31,14 @@ def verify():
     command(["adb", "install", "-r", str(candidate)], timeout=120)
     command(["adb", "shell", "run-as", "com.klyro.shell", "test", "-f", "preview-upgrade-sentinel"])
     command(["adb", "install", str(inputs / "tests/klyro-shell-tests-signed.apk")], timeout=120)
-    cases = {
-        "com.oryn.terminal.ui.TerminalSessionManagementRouteUiTest": "centeredRainlineOpensPaletteAndRestoresSearch",
-        "com.oryn.terminal.ui.TerminalClearLiveUiTest": "clearRearmsOnOutputAndPreservesThePendingLine",
-    }
-    for cls, method in cases.items():
+    cases = (
+        ("com.oryn.terminal.ui.TerminalSessionManagementRouteUiTest", "centeredRainlineOpensPaletteAndRestoresSearch"),
+        ("com.oryn.terminal.ui.TerminalClearLiveUiTest", "clearRearmsOnOutputAndPreservesThePendingLine"),
+        ("com.oryn.terminal.ui.KlyroDevToolsArgumentUiTest", "onlyAConfirmedAvailableCommandRuns"),
+        ("com.oryn.terminal.ui.KlyroDevToolsArgumentUiTest", "emptyFilterResetAndArgumentCancelDoNotRunCommands"),
+        ("com.oryn.terminal.workspace.KlyroWorkspaceStoreFailureTest", "failedMutationsDoNotChangeVisibleWorkspaceSnapshot"),
+    )
+    for cls, method in cases:
         # One invocation per method: another passing method cannot replace the selected case.
         log = evidence / (method + ".txt")
         rc = capture_instrumentation(["adb", "shell", "am", "instrument", "-w", "-r",
@@ -45,12 +48,17 @@ def verify():
         if (result["status"] != "VALIDATED" or result["tests_completed"] != 1
                 or {line.removeprefix("INSTRUMENTATION_STATUS: test=") for line in output.splitlines()
                     if line.startswith("INSTRUMENTATION_STATUS: test=")} != {method}):
+            # Only bounded system diagnostics from this disposable synthetic fixture.
+            with (evidence / (method + "-logcat.txt")).open("w") as target:
+                subprocess.run(["adb", "logcat", "-d", "-t", "1500", "TerminalSession:V",
+                    "libc:F", "AndroidRuntime:E", "DEBUG:E", "*:S"], stdout=target, timeout=30, check=True)
             raise ValueError("Instrumentation failed: " + method)
-    with (evidence / "rainline-terminal.png").open("wb") as image:
-        subprocess.run(["adb", "exec-out", "run-as", "com.klyro.shell", "cat", "cache/rainline-terminal.png"],
-                       stdout=image, check=True, timeout=30)
-    if not (evidence / "rainline-terminal.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
-        raise ValueError("Missing Rainline capture")
+        if method == "centeredRainlineOpensPaletteAndRestoresSearch":
+            with (evidence / "rainline-terminal.png").open("wb") as image:
+                subprocess.run(["adb", "exec-out", "run-as", "com.klyro.shell", "cat", "cache/rainline-terminal.png"],
+                               stdout=image, check=True, timeout=30)
+            if not (evidence / "rainline-terminal.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError("Missing Rainline capture")
     (evidence / "candidate.json").write_bytes(manifest.read_bytes())
 
 
