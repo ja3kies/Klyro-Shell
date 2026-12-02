@@ -19,7 +19,7 @@ pins now show the exact command, warn about Readline input and close the review
 if the target session changes. Workspace mutations publish candidate state
 only after persistence succeeds, and failed deletion remains retryable. Current
 APK verification now runs on IO before the main-thread Package Installer
-handoff. Four additional blind spots were closed: the Command Palette no longer
+handoff. Six cross-surface blind spots were closed: the Command Palette no longer
 uses the same “Pinned” label as executable terminal slots; developer-tools
 read failures have a working retry and a distinct empty state; Home's workspace
 sheet now exposes and assigns the active session; the read-failure/empty state
