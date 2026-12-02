@@ -21,7 +21,10 @@ class ToolbeltStatePolishTest(unittest.TestCase):
         clear = pane.split("val clearKey:", 1)[1].split("val homeKey:", 1)[0]
         self.assertIn("clipboardAvailable", paste)
         self.assertNotIn("active =", paste)
-        self.assertIn("activeTranscriptRows ?: 0) > 0", clear)
+        self.assertIn("mainScreenActive && !shellHasForegroundJob", clear)
+        self.assertNotIn("activeTranscriptRows", clear)
+        self.assertIn("sendCodePointIfRunning(session, 12)", clear)
+        self.assertIn("clearDockOutput()", clear)
         self.assertIn("canSendKeys", clear)
         self.assertIn("cautionOnPress = true", clear)
         key = pane.split("internal fun TerminalExtraKey(", 1)[1]

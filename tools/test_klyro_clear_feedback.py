@@ -23,8 +23,10 @@ class ClearFeedbackTest(unittest.TestCase):
         self.assertIn("Scrollback cleared; current program and input preserved", S)
         clear = S.split("val clearKey:", 1)[1].split("val homeKey:", 1)[0]
         self.assertIn("enabled = canSendKeys", clear)
-        self.assertIn("isAlternateBufferActive != true", clear)
-        self.assertIn("activeTranscriptRows ?: 0) > 0", clear)
+        self.assertIn("mainScreenActive && !shellHasForegroundJob", clear)
+        self.assertNotIn("activeTranscriptRows", clear)
+        self.assertIn("sendCodePointIfRunning(session, 12)", clear)
+        self.assertIn("clearDockOutput()", clear)
         self.assertIn("terminalActionRevision++", S)
 
 if __name__ == "__main__":
