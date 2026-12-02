@@ -82,6 +82,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.oryn.terminal.core.KlyroCounts
 import com.oryn.terminal.core.KlyroTextLimit
 import com.oryn.terminal.R
 import com.oryn.terminal.plugins.KlyroPluginManager
@@ -426,7 +427,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                     color = colors.muted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 if (visible.isEmpty()) KlyroEmptyState(
                     title = "No matches", detail = "Try a pack name or a shell command.",
-                    actionLabel = "Show all packs", onAction = ::closeSearch)
+                    actionLabel = "Show all packs", onAction = ::closeSearch,
+                    trailing = false)
             }
             if (page == "installed") {
                 if (query.isBlank() && installed.isEmpty() && !registryLoading && !registryReadFailed) {
@@ -446,7 +448,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                             .animateContentSize(if (motionEnabled) tween(180) else snap())
                             .padding(KlyroUiMetrics.cardPadding),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PluginHeading(plugin, "v${plugin.version} · ${plugin.commands.size} commands")
+                            PluginHeading(plugin, "v${plugin.version} · ${KlyroCounts.of(plugin.commands.size, "command")}")
                             val expanded = expandedId == plugin.id
                             TextButton(onClick = { expandedId = if (expanded) null else plugin.id },
                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
@@ -563,7 +565,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                     ) {
                         item {
-                            Text("${record.commands.size} command suggestions · bundled offline pack",
+                            Text("${KlyroCounts.of(record.commands.size, "command suggestion")} · bundled offline pack",
                                 color = colors.muted)
                         }
                         item {
@@ -642,7 +644,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
-                        Text("${record.commands.size} proposed command shortcuts · v${record.version}",
+                        Text("${KlyroCounts.of(record.commands.size, "proposed command shortcut")} · v${record.version}",
                             color = colors.muted)
                     }
                     items(record.commands) { command ->
@@ -694,12 +696,19 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                 }
             },
             containerColor = colors.sheet,
-            title = { Text(if (item != null) "Remove ${item.name}?" else "Plugin unavailable") },
+            title = { Text(when {
+                item != null -> "Remove ${item.name}?"
+                registryLoading -> "Loading plugin…"
+                else -> "Plugin unavailable"
+            }) },
             text = {
                 Column {
-                    Text(if (item != null)
-                        "This removes its command suggestions. Terminal sessions and user files are not affected."
-                        else "This plugin is no longer installed. Close this dialog.")
+                    Text(when {
+                        item != null ->
+                            "This removes its command suggestions. Terminal sessions and user files are not affected."
+                        registryLoading -> "Klyro is still reading the installed plugin list. This will update when loading finishes."
+                        else -> "This plugin is no longer installed. Close this dialog."
+                    })
                     error?.let { KlyroInlineNotice(it, isError = true) }
                 }
             },
@@ -721,7 +730,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                     onClick = {
                         removeId = null; confirmedRemovalId = null; error = null
                     },
-                    enabled = !registryLoading && !mutationBusy && !confirmedMutationPending,
+                    enabled = !mutationBusy && !confirmedMutationPending,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                 ) { Text("Cancel") }
             }
@@ -764,7 +773,7 @@ internal fun KlyroExplorePluginCard(
             }
             if (stacked) {
                 Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                    PluginHeading(plugin, "${plugin.commands.size} commands")
+                    PluginHeading(plugin, KlyroCounts.of(plugin.commands.size, "command"))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { addAction() }
                 }
             } else {
@@ -772,7 +781,7 @@ internal fun KlyroExplorePluginCard(
                     horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    PluginHeading(plugin, "${plugin.commands.size} commands", Modifier.weight(1f))
+                    PluginHeading(plugin, KlyroCounts.of(plugin.commands.size, "command"), Modifier.weight(1f))
                     addAction()
                 }
             }
