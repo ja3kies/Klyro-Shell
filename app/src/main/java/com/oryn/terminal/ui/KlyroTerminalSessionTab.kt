@@ -84,7 +84,7 @@ internal fun KlyroTerminalSessionTab(
             .semantics {
                 role = Role.Tab
                 selected = active
-                contentDescription = "$safeTitle, workspace $workspaceName"
+                contentDescription = "$safeTitle, project $workspaceName"
                 stateDescription = buildString {
                     append(if (active) "Selected terminal" else "Open terminal")
                     append(", ")
@@ -131,7 +131,7 @@ internal fun KlyroTerminalSessionTab(
                         "DONE" -> "Ended"
                         "OUT" -> "Output"
                         else -> when (activityAnnouncement) {
-                            "Shell foreground" -> "Shell"
+                            "Shell foreground" -> "Ready"
                             "Checking" -> "Checking"
                             else -> "Unknown"
                         }

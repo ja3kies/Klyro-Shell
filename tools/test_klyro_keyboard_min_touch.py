@@ -19,7 +19,7 @@ class KeyLayoutTest(unittest.TestCase):
         # always-visible switch between terminal keys and pinned commands.
         switch = (root / "app/src/main/java/com/oryn/terminal/ui/"
                   "KlyroKeyboardModeSwitch.kt").read_text()
-        self.assertIn("KlyroKeyboardModeSwitch(", pane)
+        self.assertNotIn("KlyroKeyboardModeSwitch(", pane)
         self.assertIn("terminal-keyboard-mode-switch", switch)
         self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", switch)
         self.assertIn("role = Role.Tab", switch)

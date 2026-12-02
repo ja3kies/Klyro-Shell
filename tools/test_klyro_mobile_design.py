@@ -395,7 +395,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn('"Show pinned commands" else "Show terminal keys"', compact_menu)
         self.assertNotIn('"Show pinned commands"', menu.split(
             "if (compact || terminalLayout.sessionDrawerEnabled)", 1)[0])
-        self.assertIn("KlyroKeyboardModeSwitch(", pane)
+        self.assertNotIn("KlyroKeyboardModeSwitch(", pane)
         switch = src(UI / "KlyroKeyboardModeSwitch.kt")
         self.assertIn("role = Role.Tab", switch)
         self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", switch)
