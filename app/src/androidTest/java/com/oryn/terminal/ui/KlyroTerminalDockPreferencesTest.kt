@@ -43,4 +43,29 @@ class KlyroTerminalDockPreferencesTest {
             context.deleteSharedPreferences(name)
         }
     }
+
+    @Test fun adaptiveModesAreIndependentAndOptIn() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val name = "layout-test-" + UUID.randomUUID()
+        val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+        try {
+            instrumentation.runOnMainSync {
+                val settings = KlyroTerminalDockPreferences(prefs)
+                assertFalse(settings.adaptiveHeaderEnabled)
+                assertFalse(settings.adaptiveToolbarEnabled)
+                assertFalse(settings.sessionDrawerEnabled)
+                settings.setAdaptiveHeaderEnabled(true)
+                assertTrue(KlyroTerminalDockPreferences(prefs).adaptiveHeaderEnabled)
+                assertFalse(settings.adaptiveToolbarEnabled)
+                assertFalse(settings.sessionDrawerEnabled)
+                settings.setAdaptiveToolbarEnabled(true)
+                settings.setSessionDrawerEnabled(true)
+                settings.setAdaptiveHeaderEnabled(false)
+                assertFalse(settings.adaptiveHeaderEnabled)
+                assertTrue(KlyroTerminalDockPreferences(prefs).adaptiveToolbarEnabled)
+                assertTrue(KlyroTerminalDockPreferences(prefs).sessionDrawerEnabled)
+            }
+        } finally { context.deleteSharedPreferences(name) }
+    }
 }
