@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+import com.oryn.terminal.workspace.KlyroWorkspaceStore
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -168,6 +169,58 @@ class ModalLifecycleUiTest {
         ui.onNodeWithText("Unsaved draft").assertExists()
         ui.runOnIdle { assertTrue(visible.value); assertEquals(0,closes) }
         ui.onNodeWithText("Cancel").performClick(); swipeAway(); assertRemovedAndTapUnderlying()
+    }
+    @Test fun workspaceCanSaveAStartFolderAndRequestAnExplicitLaunch() {
+        var folder by mutableStateOf("")
+        var opened = 0
+        host { close ->
+            KlyroWorkspaceSheet(
+                entries = listOf(KlyroWorkspaceCatalog.Entry("project", "Android app", folder)),
+                selectedId = "project", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,
+                onSelectProject = {}, onCreateProject = { false }, onRenameProject = { _, _ -> false },
+                onDeleteProject = {}, onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = close,
+                onSetStartDirectory = { id, value ->
+                    assertEquals("project", id)
+                    folder = value
+                    true
+                },
+                onOpenTerminal = { opened++ }
+            )
+        }
+        ui.onNodeWithContentDescription("Options for Android app").performClick()
+        ui.onNodeWithText("Start folder").performClick()
+        ui.onNodeWithText("Folder under ~").performTextInput("code/App é")
+        ui.onNodeWithText("Save").performClick()
+        ui.onNodeWithText("Start in ~/code/App é").assertExists()
+        ui.runOnIdle { assertEquals(0, opened) }
+        ui.onNodeWithText("Open terminal here").performClick()
+        ui.runOnIdle { assertEquals(1, opened); assertEquals(1, closes) }
+    }
+
+    @Test fun workspaceFolderSurvivesReopeningAndRenamingWithoutChangingTheOldCatalog() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val key = "workspace-test-${java.util.UUID.randomUUID()}"
+        val fixture = object : android.content.ContextWrapper(app) {
+            override fun getApplicationContext(): android.content.Context = this
+            override fun getSharedPreferences(name: String, mode: Int) =
+                app.getSharedPreferences(key, mode)
+        }
+        try {
+            val store = KlyroWorkspaceStore(fixture)
+            val id = requireNotNull(store.create("Project"))
+            assertTrue(store.setStartDirectory(id, "~/code/App é"))
+            assertTrue(store.rename(id, "New name"))
+            val reopened = KlyroWorkspaceStore(fixture)
+            assertEquals(id, reopened.activeId)
+            assertEquals("code/App é", reopened.entries.single { it.id == id }.startDirectory)
+            val legacy = app.getSharedPreferences(key, android.content.Context.MODE_PRIVATE)
+            val oldCatalog = KlyroWorkspaceCatalog.decode(legacy.getString("records", null), id)
+            assertEquals("New name", oldCatalog.entries().single { it.id == id }.name)
+            assertTrue(reopened.delete(id))
+            assertFalse(legacy.contains("directory:$id"))
+        } finally {
+            app.deleteSharedPreferences(key)
+        }
     }
     @Test fun sessionActionsSwipeDoesNotCloseSession() {
         var terminated=0

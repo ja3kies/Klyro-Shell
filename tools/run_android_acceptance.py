@@ -18,6 +18,10 @@ import time
 APP = "com.klyro.shell"
 TEST = APP + ".test"
 RUNNER = TEST + "/androidx.test.runner.AndroidJUnitRunner"
+# Android UserHandle reserves a UID block for each Android user.
+PER_USER_UID_RANGE = 100_000
+FIRST_APPLICATION_ID = 10_000
+LAST_APPLICATION_ID = 19_999
 CLASSES = (
     "com.oryn.terminal.ui.ModalLifecycleUiTest",
     "com.termux.terminal.NativePtyTest",
@@ -26,6 +30,7 @@ CLASSES = (
     "com.oryn.terminal.session.FinishedSessionRetentionTest",
     "com.oryn.terminal.ui.FinishedSessionUiTest",
     "com.oryn.terminal.ui.FinishedTerminalBackUiTest",
+    "com.oryn.terminal.ui.KlyroRoutinesUiTest",
 )
 
 
@@ -51,16 +56,34 @@ def select_device(output, serial=None):
     return devices[0][0]
 
 
-def instrumentation_result(output, returncode):
+def instrumentation_result(output, returncode, expected_classes=()):
     """Require completed test events, final Android result, and matching JUnit count."""
     codes = [int(value) for value in re.findall(r"^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$", output, re.M)]
     summaries = re.findall(r"^OK \((\d+) tests?\)\s*$", output, re.M)
     failures = re.search(r"INSTRUMENTATION_FAILED|FAILURES!!!|Process crashed|shortMsg=", output)
+    lines = output.splitlines()
+    terminal_codes = [line.strip() for line in lines if line.startswith("INSTRUMENTATION_CODE:")]
+    completed = []
+    fields = {}
+    for line in lines:
+        match = re.fullmatch(r"INSTRUMENTATION_STATUS: (class|test)=(.+)", line)
+        if match:
+            fields[match.group(1)] = match.group(2)
+        status = re.fullmatch(r"INSTRUMENTATION_STATUS_CODE: (-?\d+)", line.rstrip())
+        if status:
+            if status.group(1) == "0" and "class" in fields and "test" in fields:
+                completed.append((fields["class"], fields["test"]))
+            fields.clear()
     count = int(summaries[-1]) if summaries else 0
     if (returncode != 0 or failures or any(code < 0 for code in codes) or count == 0
-            or codes.count(0) != count or not re.search(r"^INSTRUMENTATION_CODE: -1\s*$", output, re.M)):
+            or codes.count(0) != count or terminal_codes != ["INSTRUMENTATION_CODE: -1"] or len(summaries) != 1
+            or output.strip().splitlines()[-1].strip() != "INSTRUMENTATION_CODE: -1"):
         return {"status": "BLOCKED", "tests_completed": codes.count(0),
                 "reason": "Failed, skipped, incomplete or zero-test instrumentation; inspect raw log."}
+    if (len(set(completed)) != count or len(completed) != count
+            or (expected_classes and {name for name, _ in completed} != set(expected_classes))):
+        return {"status": "BLOCKED", "tests_completed": len(set(completed)),
+                "reason": "Test identities were duplicated, missing, or outside the selected classes."}
     return {"status": "VALIDATED", "tests_completed": count,
             "scope": "Selected instrumented cases on this device/APK only; not cross-version parity."}
 
@@ -111,9 +134,20 @@ def package_metadata(output):
         if not match:
             raise Blocked("Installed package metadata is incomplete.")
         return match.group(1)
-    return {"uid": int(required(r"\buserId=(\d+)")),
-            "version_code": int(required(r"\bversionCode=(\d+)")),
+    return {"version_code": int(required(r"\bversionCode=(\d+)")),
             "version_name": required(r"\bversionName=([^\s]+)")}
+
+
+def installed_uid(output, package, user):
+    # pm list packages filters by substring, so match the full package name.
+    matches = re.findall(r"^package:" + re.escape(package) + r" uid:([0-9]+)[ \t]*$", output, re.M)
+    if len(matches) != 1:
+        raise Blocked(f"Cannot determine {package}'s installed UID for Android user {user}.")
+    uid = int(matches[0])
+    uid_user, app_id = divmod(uid, PER_USER_UID_RANGE)
+    if uid_user != user or not FIRST_APPLICATION_ID <= app_id <= LAST_APPLICATION_ID:
+        raise Blocked(f"Target package does not have an application UID for Android user {user}.")
+    return uid
 
 
 def execute(args):
@@ -140,12 +174,18 @@ def execute(args):
                             "emulator": shell("getprop", "ro.kernel.qemu") == "1"}
         if api not in range(34, 38) or "arm64-v8a" not in abi.split(","):
             raise Blocked("Acceptance requires Android API 34–37 and ARM64.")
-        report["app"] = package_metadata(shell("dumpsys", "package", APP))
-        if report["app"]["uid"] < 10000:
-            raise Blocked("Target package does not have an application UID.")
+        user = shell("am", "get-current-user")
+        if not re.fullmatch(r"[0-9]+", user):
+            raise Blocked("Cannot determine the current Android user.")
+        report["device"]["android_user"] = int(user)
+        uid = installed_uid(shell("pm", "list", "packages", "-U", "--user", user, APP), APP, int(user))
+        report["app"] = {"uid": uid, **package_metadata(shell("dumpsys", "package", APP))}
+        for supplied in (args.app_apk, args.test_apk):
+            if not supplied.is_file() or supplied.stat().st_size == 0:
+                raise Blocked("Expected both nonempty supplied APK files before device comparison.")
         report["apk"] = {}
         for package, supplied, label in [(APP, args.app_apk, "app"), (TEST, args.test_apk, "tests")]:
-            paths = shell("pm", "path", package).splitlines()
+            paths = shell("pm", "path", "--user", user, package).splitlines()
             if len(paths) != 1 or not re.fullmatch(r"package:/data/app/[^\s]+\.apk", paths[0]):
                 raise Blocked("Expected one installed base APK for " + package + "; split installs unsupported.")
             destination = out / (label + "-installed.apk")
@@ -160,11 +200,11 @@ def execute(args):
         if not args.dedicated_device:
             raise Blocked("Preflight complete. --dedicated-device is required: instrumentation can restart Klyro; finish user jobs first.")
         log = out / "instrumentation.txt"
-        invoke = adb + ["shell", "am", "instrument", "-w", "-r", "-e", "class", ",".join(CLASSES),
+        invoke = adb + ["shell", "am", "instrument", "--user", user, "-w", "-r", "-e", "class", ",".join(CLASSES),
                         "-e", "klyroRuntimeAcceptance", "true", RUNNER]
         report["instrumentation_command"] = invoke
         returncode = capture_instrumentation(invoke, log)
-        report["instrumentation"] = instrumentation_result(log.read_text(errors="replace"), returncode)
+        report["instrumentation"] = instrumentation_result(log.read_text(errors="replace"), returncode, CLASSES)
         report["status"] = report["instrumentation"]["status"]
     except (Blocked, OSError, ValueError, subprocess.TimeoutExpired) as error:
         report["reason"] = str(error)

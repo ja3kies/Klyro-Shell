@@ -53,19 +53,21 @@ def package_records(index):
         fields = dict(line.split(": ", 1) for line in paragraph.splitlines()
                       if ": " in line and not line.startswith(" "))
         name = fields.get("Package")
-        if name not in PACKAGES:
+        if name not in PACKAGES or fields.get("Version") != PACKAGES[name] or fields.get("Architecture") != "aarch64":
             continue
-        if fields.get("Version") != PACKAGES[name] or fields.get("Architecture") != "aarch64":
-            raise ValueError(f"Pinned ARM64 version unavailable: {name}={PACKAGES[name]}")
+        if name in records:
+            raise ValueError(f"Multiple signed index records for pinned ARM64 package: {name}={PACKAGES[name]}")
         path = PurePosixPath(fields["Filename"])
         if path.is_absolute() or ".." in path.parts or not str(path).startswith("pool/"):
             raise ValueError("Unsafe package filename")
         if not re.fullmatch("[0-9a-f]{64}", fields.get("SHA256", "")):
             raise ValueError("Missing package SHA256")
         records[name] = fields
-    if records.keys() != PACKAGES.keys():
-        raise ValueError("Pinned packages missing from signed index")
-    return records
+    missing = sorted(PACKAGES.keys() - records.keys())
+    if missing:
+        pins = ", ".join(f"{name}={PACKAGES[name]}" for name in missing)
+        raise ValueError(f"Pinned ARM64 version unavailable: {pins}")
+    return {name: records[name] for name in sorted(records)}
 
 
 def prepare(destination):

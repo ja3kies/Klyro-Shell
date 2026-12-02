@@ -1,0 +1,134 @@
+# Runbook: docs/ANDROID_RUNTIME_ACCEPTANCE_CI.md
+name: Klyro Android runtime acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Android build run for the current main commit
+        required: true
+        type: string
+      dedicated_device_ready:
+        description: Both signed APKs and the runtime are ready on a dedicated device with no user jobs
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  # Serialize this workflow with the UI robot if they share a device.
+  group: klyro-physical-robot
+  cancel-in-progress: false
+
+jobs:
+  verify-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify build run matches the trusted source commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          DEDICATED_DEVICE_READY: ${{ inputs.dedicated_device_ready }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main || "$DEDICATED_DEVICE_READY" != true ]]; then
+            echo "Dispatch from main and confirm the dedicated device is ready." >&2
+            exit 1
+          fi
+          [[ "$BUILD_RUN_ID" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid Android build run ID." >&2; exit 1; }
+          if ! gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" | jq -e \
+            --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '
+              .head_repository.full_name == $repo and
+              .path == ".github/workflows/android-build.yml" and
+              .head_branch == "main" and
+              (.event == "push" or .event == "workflow_dispatch") and
+              .head_sha == $sha and .status == "completed" and .conclusion == "success"
+            ' >/dev/null; then
+            echo "Use a successful Android build run for this exact main commit and repository." >&2
+            exit 1
+          fi
+
+  runtime-acceptance:
+    needs: verify-build
+    # Use a runner reserved for test devices; its service environment must
+    # provide KLYRO_ACCEPTANCE_SERIAL for the designated ADB target.
+    runs-on: [self-hosted, linux, klyro-android-acceptance]
+    timeout-minutes: 20
+    steps:
+      - name: Verify runner setup
+        id: setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${KLYRO_ACCEPTANCE_SERIAL:?Set the dedicated device serial in the runner service environment}"
+          for tool in adb python3 jq; do
+            command -v "$tool" >/dev/null || { echo "Missing runner dependency: $tool" >&2; exit 1; }
+          done
+          workdir="$(mktemp -d "$RUNNER_TEMP/klyro-acceptance.XXXXXX")"
+          echo "workdir=$workdir" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the tested source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download signed app APK
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          name: klyro-shell-debug
+          path: ${{ steps.setup.outputs.workdir }}/app
+
+      - name: Download matching signed test APK
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          name: klyro-shell-tests
+          path: ${{ steps.setup.outputs.workdir }}/tests
+
+      - name: Run installed runtime acceptance
+        id: acceptance
+        shell: bash
+        env:
+          WORKDIR: ${{ steps.setup.outputs.workdir }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          python3 tools/run_android_acceptance.py \
+            --source-commit "$GITHUB_SHA" \
+            --app-apk "$WORKDIR/app/klyro-shell-signed.apk" \
+            --test-apk "$WORKDIR/tests/klyro-shell-tests-signed.apk" \
+            --output "$WORKDIR/evidence" \
+            --serial="$KLYRO_ACCEPTANCE_SERIAL" --dedicated-device
+
+      - name: Prepare device evidence for upload
+        if: ${{ always() && (steps.acceptance.outcome == 'success' || steps.acceptance.outcome == 'failure') }}
+        id: evidence
+        shell: bash
+        env:
+          WORKDIR: ${{ steps.setup.outputs.workdir }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          set -euo pipefail
+          jq --arg serial "$KLYRO_ACCEPTANCE_SERIAL" --arg run_id "$BUILD_RUN_ID" '
+            del(.device.serial, .instrumentation_command) |
+            .build_run_id = $run_id |
+            if (.reason | type) == "string" then .reason |= (split($serial) | join("[device]")) else . end
+          ' "$WORKDIR/evidence/results.json" > "$WORKDIR/results.json"
+
+      - name: Upload device acceptance results
+        if: ${{ always() && steps.evidence.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: klyro-runtime-acceptance
+          path: ${{ steps.setup.outputs.workdir }}/results.json
+          if-no-files-found: error
+          retention-days: 14

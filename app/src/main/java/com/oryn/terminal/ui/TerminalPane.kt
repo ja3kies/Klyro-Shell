@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.Intent
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Color as AndroidColor
 import android.graphics.Typeface
 import android.os.SystemClock
 import android.widget.EditText
@@ -13,11 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -40,7 +35,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,7 +62,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -107,6 +104,7 @@ import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import com.oryn.terminal.core.OrynPaths
 import com.oryn.terminal.plugins.KlyroPluginManager
+import com.oryn.terminal.plugins.KlyroPluginCommand
 import java.io.File
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
@@ -167,6 +165,8 @@ fun TerminalPane(
     onClose: () -> Unit,
     runtimeHasWarnings: Boolean = false,
     verifyingRuntime: Boolean = false,
+    exportUiVisible: Boolean = false,
+    onSetWorkspaceDirectory: ((String, String) -> Boolean)? = null,
     modifier: Modifier = Modifier
 ) {
     val ui = LocalKlyroColors.current
@@ -380,6 +380,7 @@ fun TerminalPane(
     var showTranscriptSearch by rememberSaveable(session) { mutableStateOf(false) }
     var transcriptQuery by rememberSaveable(session) { mutableStateOf("") }
     var findMatchCase by rememberSaveable(session) { mutableStateOf(false) }
+    var findWholeWord by rememberSaveable(session) { mutableStateOf(false) }
     var searchIndex by rememberSaveable(session) { mutableStateOf(0) }
     var searchPage by rememberSaveable(session) { mutableStateOf(0) }
     var searchSnapshot by remember(session) {
@@ -391,6 +392,7 @@ fun TerminalPane(
     var pendingSearchPage by remember(session) { mutableStateOf(0) }
     var pendingSearchQuery by remember(session) { mutableStateOf("") }
     var pendingSearchCase by remember(session) { mutableStateOf(false) }
+    var pendingSearchWholeWord by remember(session) { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val ime = WindowInsets.ime
     val density = LocalDensity.current
@@ -398,40 +400,43 @@ fun TerminalPane(
     LaunchedEffect(diagnosticImeBottom) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.IME, diagnosticImeBottom.toLong())
     }
-    // Query changes are debounced. The mutable PTY buffer is read on the UI
+    val currentSearchRevision by rememberUpdatedState(outputRevision)
+    // Query changes restart the scan. Output updates are conflated, never used to cancel an in-flight scan.
+    // The mutable PTY buffer is read on the UI
     // thread after the delay, and only the most recent 300 matches are kept.
     LaunchedEffect(
-        showTranscriptSearch, transcriptQuery, findMatchCase, searchPage,
-        outputRevision, session
+        showTranscriptSearch, transcriptQuery, findMatchCase, searchPage, findWholeWord, session
     ) {
         if (!showTranscriptSearch || transcriptQuery.isBlank()) {
             searchSnapshot = null
             searchingTranscript = false
             return@LaunchedEffect
         }
-        searchingTranscript = true
-        delay(170)
-        val emulator = session.emulator
-        val snapshot = if (emulator == null) null else TranscriptSearch.scanPage(
-            emulator.screen, emulator.mColumns, emulator.mRows,
-            transcriptQuery, findMatchCase, searchPage
-        )
-        val previous = if (searchSnapshot?.pageFromNewest == searchPage) {
-            searchSnapshot?.newest?.getOrNull(searchIndex)
-        } else null
-        searchIndex = when {
-            snapshot == null -> 0
-            searchIndex == Int.MAX_VALUE -> snapshot.newest.lastIndex.coerceAtLeast(0)
-            previous != null -> TranscriptSearch.nearestIndex(
-                snapshot.newest, previous.row, previous.logicalOffset
+        snapshotFlow { currentSearchRevision }.collect {
+            searchingTranscript = searchSnapshot == null
+            delay(170)
+            val emulator = session.emulator
+            val snapshot = if (emulator == null) null else TranscriptSearch.scanPage(
+                emulator.screen, emulator.mColumns, emulator.mRows,
+                transcriptQuery, findMatchCase, searchPage, findWholeWord
             )
-            else -> 0
+            val previous = if (searchSnapshot?.pageFromNewest == searchPage) {
+                searchSnapshot?.newest?.getOrNull(searchIndex)
+            } else null
+            searchIndex = when {
+                snapshot == null -> 0
+                searchIndex == Int.MAX_VALUE -> snapshot.newest.lastIndex.coerceAtLeast(0)
+                previous != null -> TranscriptSearch.nearestIndex(
+                    snapshot.newest, previous.row, previous.logicalOffset
+                )
+                else -> 0
+            }
+            if (snapshot != null && snapshot.pageFromNewest != searchPage) {
+                searchPage = snapshot.pageFromNewest
+            }
+            searchSnapshot = snapshot
+            searchingTranscript = false
         }
-        if (snapshot != null && snapshot.pageFromNewest != searchPage) {
-            searchPage = snapshot.pageFromNewest
-        }
-        searchSnapshot = snapshot
-        searchingTranscript = false
     }
     LaunchedEffect(pendingSearch, session, activeTerminalView) {
         val targetRow = pendingSearch ?: return@LaunchedEffect
@@ -439,6 +444,7 @@ fun TerminalPane(
         val requestedPage = pendingSearchPage
         val requestedQuery = pendingSearchQuery
         val requestedCase = pendingSearchCase
+        val requestedWholeWord = pendingSearchWholeWord
         val view = activeTerminalView ?: return@LaunchedEffect
         // Dialog dismissal and IME animation resize the PTY and reset TerminalView's top row.
         var stableFrames = 0
@@ -455,7 +461,7 @@ fun TerminalPane(
             session.emulator?.let { emulator ->
                 val result = TranscriptSearch.scanPage(
                     emulator.screen, emulator.mColumns, emulator.mRows,
-                    requestedQuery, requestedCase, requestedPage
+                    requestedQuery, requestedCase, requestedPage, requestedWholeWord
                 )
                 val selected = result.newest.getOrNull(
                     TranscriptSearch.nearestIndex(result.newest, targetRow, targetOffset)
@@ -473,7 +479,7 @@ fun TerminalPane(
         // steal focus from a new dialog opened while the IME was resizing.
         pendingSearch = null
     }
-    fun openSessionSheet(id: Long, name: String) {
+    fun openSessionSheet(id: Long) {
         if (tabs.any { it.first == id }) {
             sessionSheetId = id
         }
@@ -487,15 +493,15 @@ fun TerminalPane(
     var warningNoteDismissed by rememberSaveable(session, runtimeHasWarnings) { mutableStateOf(false) }
 
     LaunchedEffect(
-        activeTabId, activeTerminalView, sessionSheetId, renameDialogId,
+        activeTabId, activeTerminalView, showToolsMenu, sessionSheetId, renameDialogId,
         shellChooserSourceId, showWorkspaceSheet, showCommandPalette,
         showTerminalSettings, showTranscriptSearch, showEndSessionConfirmation,
-        selectedOutput, pendingMultilinePaste
+        selectedOutput, pendingMultilinePaste, exportUiVisible
     ) {
-        if (sessionSheetId == null && renameDialogId == null &&
+        if (!exportUiVisible && sessionSheetId == null && renameDialogId == null &&
             shellChooserSourceId == null && !showWorkspaceSheet &&
             !showCommandPalette && !showTerminalSettings &&
-            !showTranscriptSearch && !showEndSessionConfirmation &&
+            !showTranscriptSearch && !showEndSessionConfirmation && !showToolsMenu &&
             selectedOutput == null && pendingMultilinePaste == null
         ) {
             activeTerminalView?.let { view ->
@@ -506,7 +512,7 @@ fun TerminalPane(
     }
 
     BackHandler(
-        enabled = !showEndSessionConfirmation && !showToolsMenu &&
+        enabled = !exportUiVisible && !showEndSessionConfirmation && !showToolsMenu &&
             !showTerminalSettings && !showTranscriptSearch &&
             !showWorkspaceSheet && !showCommandPalette &&
             pendingMultilinePaste == null && selectedOutput == null &&
@@ -647,7 +653,6 @@ fun TerminalPane(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (compact) toolsMenu()
                 tabs.forEach { (id, tabTitle) ->
                 val active = id == activeTabId
                 val activityTag = compactActivity(id)
@@ -660,9 +665,9 @@ fun TerminalPane(
                             onClickLabel = if (active) "Edit session" else "Switch session",
                             onLongClickLabel = "Edit session",
                             onClick = {
-                                if (active) openSessionSheet(id, tabTitle) else onSelectTab(id)
+                                if (active) openSessionSheet(id) else onSelectTab(id)
                             },
-                            onLongClick = { openSessionSheet(id, tabTitle) }
+                            onLongClick = { openSessionSheet(id) }
                         )
                         .semantics {
                             role = Role.Tab
@@ -719,6 +724,8 @@ fun TerminalPane(
                 }
             }
             }
+            // Keep tools reachable when a late tab scrolls into view.
+            if (compact) toolsMenu()
             Box(
                 modifier = Modifier
                     .size(48.dp)
@@ -811,12 +818,21 @@ fun TerminalPane(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Environment warnings detected. Review Diagnostics for details.",
+                        "Environment needs attention.",
                         color = ui.warningInk,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         modifier = Modifier.weight(1f)
                     )
+                    TextButton(
+                        onClick = {
+                            initialSettingsSection = "diagnostics"
+                            showTerminalSettings = true
+                        },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                    ) {
+                        Text("Diagnostics", color = TerminalText, fontSize = 12.sp)
+                    }
                     TextButton(
                         onClick = { warningNoteDismissed = true },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
@@ -1105,6 +1121,11 @@ fun TerminalPane(
                         val right = maxOf(start, end)
                         val hasSelection = left < right
                         val selection = if (hasSelection) value.substring(left, right) else value
+                        if (!TerminalActionPolicy.canCopySelection(selection)) {
+                            Toast.makeText(context, "Select a smaller part of the output to copy.",
+                                Toast.LENGTH_SHORT).show()
+                            return@TextButton
+                        }
                         val copied = runCatching {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
                                 as? ClipboardManager ?: error("Clipboard unavailable")
@@ -1386,6 +1407,19 @@ fun TerminalPane(
                         Checkbox(checked = findMatchCase, onCheckedChange = null)
                         Text("Match case", fontSize = 13.sp, color = ui.foreground)
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+                            .toggleable(value = findWholeWord, role = Role.Checkbox) {
+                                findWholeWord = it
+                                searchIndex = 0
+                                searchPage = 0
+                                searchSnapshot = null
+                            },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = findWholeWord, onCheckedChange = null)
+                        Text("Whole words", fontSize = 13.sp, color = ui.foreground)
+                    }
                     Text(
                         when {
                             transcriptQuery.isBlank() -> "Enter text to search"
@@ -1455,6 +1489,10 @@ fun TerminalPane(
                         }
                     }
                     if (matches.isNotEmpty()) {
+                        TextButton(onClick = {
+                            snapshot?.let { copyKlyroText(context, "Klyro matches",
+                                TranscriptSearch.pageExcerpts(it), "Match page copied") }
+                        }) { Text("Copy match page") }
                         Row(
                             modifier = Modifier.fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
@@ -1533,6 +1571,7 @@ fun TerminalPane(
                         // Snapshot the selected physical match before IME animation.
                         pendingSearchQuery = transcriptQuery
                         pendingSearchCase = findMatchCase
+                        pendingSearchWholeWord = findWholeWord
                         pendingSearchOffset = chosen.logicalOffset
                         pendingSearchPage = searchPage
                         pendingSearch = chosen.row
@@ -1569,6 +1608,8 @@ fun TerminalPane(
                 }
             },
             onSwitchTab = onSelectTab,
+            onSetStartDirectory = onSetWorkspaceDirectory,
+            onOpenTerminal = if (launchingBash) null else onNewTab,
             onDismiss = { showWorkspaceSheet = false }
         )
     }
@@ -1580,9 +1621,14 @@ fun TerminalPane(
                     File(context.applicationInfo.nativeLibraryDir)).prefix
             }.getOrNull()
         }
+        val pluginCommands by produceState(emptyList<KlyroPluginCommand>(), context) {
+            value = withContext(Dispatchers.IO) { KlyroPluginManager(context).activeCommands() }
+        }
         KlyroCommandPalette(
             installedPrefix = privatePrefix,
-            pluginCommands = remember(context) { KlyroPluginManager(context).activeCommands() },
+            pluginCommands = pluginCommands,
+            workspaceId = tabWorkspaces[activeTabId]?.takeUnless { it == KlyroWorkspaceCatalog.GENERAL },
+            workspaceName = workspaces.firstOrNull { it.id == tabWorkspaces[activeTabId] }?.name,
             onInsert = { snippet ->
                 // A curated command is pasted, never submitted with Enter.
                 // Full-screen applications retain their own keyboard focus.

@@ -123,4 +123,17 @@ public class TranscriptSearchTest {
         assertEquals(0, TranscriptSearch.topRow(23, 24, 100));
         assertEquals(0, TranscriptSearch.topRow(0, 4, 0));
     }
+
+    @Test public void wholeWordAndPageCopiesPreserveSearchOrder() {
+        TerminalBuffer screen = new TerminalBuffer(COLUMNS, 100, ROWS);
+        write(screen, 0, "prefix hit suffix");
+        write(screen, 1, "hits _hit hit42");
+        write(screen, 2, "界hit hit界");
+        write(screen, 3, "(hit) end");
+        TranscriptSearch.Snapshot snapshot =
+            TranscriptSearch.scanPage(screen, COLUMNS, ROWS, "hit", true, 0, true);
+        assertEquals(2, snapshot.totalCount);
+        assertEquals("prefix hit suffix\n(hit) end", TranscriptSearch.pageExcerpts(snapshot));
+        assertEquals(7, TranscriptSearch.scanPage(screen, COLUMNS, ROWS, "hit", true, 0).totalCount);
+    }
 }

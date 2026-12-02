@@ -7,6 +7,8 @@ import com.oryn.terminal.core.OrynPaths;
 import com.oryn.terminal.termux.TermuxBootstrapInstaller;
 import com.termux.terminal.TerminalSession;
 import org.junit.Test;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Map;
@@ -20,6 +22,10 @@ import static org.junit.Assume.assumeTrue;
  * Does not read user startup profiles or send input to an existing session. */
 public class InstalledRuntimeAcceptanceTest {
     private void runIsolated(String body) throws Exception {
+        runIsolated(body, false);
+    }
+
+    private void runIsolated(String body, boolean useWorkspace) throws Exception {
         assumeTrue("Requires explicit runtime acceptance opt-in on a dedicated device",
                 "true".equals(InstrumentationRegistry.getArguments().getString("klyroRuntimeAcceptance")));
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -28,8 +34,20 @@ public class InstalledRuntimeAcceptanceTest {
         TerminalSessionManager manager = new TerminalSessionManager(app);
         assertTrue("Complete first-install setup before runtime acceptance", manager.isRuntimeInstalled());
         OrynPaths paths = manager.getPaths();
+        Path workspace = useWorkspace ? Files.createTempDirectory(paths.getHome().toPath(), "klyro workspace é ") : null;
+        // The fixture directory name consists only of the fixed prefix and a random suffix.
+        String relative = workspace == null ? "" : workspace.getFileName().toString();
+        String verifyDirectory = workspace == null ? "" : "test \"$(pwd -P)\" = \"$HOME/" + relative + "\"; ";
+        try {
+            runIsolatedCommand(app, paths, verifyDirectory + body, relative);
+        } finally {
+            if (workspace != null) Files.delete(workspace);
+        }
+    }
+
+    private void runIsolatedCommand(Context app, OrynPaths paths, String body, String relative) throws Exception {
         ArrayList<String> command = new ArrayList<>(Arrays.asList(
-                new TermuxBootstrapInstaller(paths).buildLoginCommand()));
+                new TermuxBootstrapInstaller(paths).buildLoginCommand(relative)));
         assertEquals("--login", command.remove(command.size() - 1));
         command.addAll(Arrays.asList("--noprofile", "--norc", "-c", "set -e; " + body + "; printf '\\nKLYRO_ACCEPTANCE_DONE\\n'"));
         Map<String,String> host = TerminalSessionManager.buildHostEnvironment(paths);
@@ -88,5 +106,9 @@ public class InstalledRuntimeAcceptanceTest {
                 "node -e 'if (1 + 1 !== 2) process.exit(1)'; npm --version >/dev/null; " +
                 "curl --version >/dev/null; ssh -V 2>/dev/null; clang --version >/dev/null; " +
                 "make --version >/dev/null; nano --version >/dev/null; vim --version >/dev/null");
+    }
+
+    @Test public void workspaceStartsInPrivateFolderWithSpacesAndUnicode() throws Exception {
+        runIsolated("test -t 0", true);
     }
 }

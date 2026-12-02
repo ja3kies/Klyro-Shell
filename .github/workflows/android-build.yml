@@ -2,7 +2,8 @@ name: Android build
 
 on:
   push:
-    branches: [fix/modal-lifecycle-touch-freeze, fix/klyro-three-core-hardening-20261115, fix/klyro-three-major-ui-20261115, fix/klyro-six-ui-ux-20261115, fix/klyro-monotonic-apk-versioning-20261115, feat/klyro-progressive-ci-robot-20261115, fix/freeze-forensics-ux-completion, fix/p0-reliability-closure, feat/production-ready-terminal, main, chore/android-api-36, feat/terminal-keyboard-ux, feat/klyro-0110, fix/klyro-hi-terminal-resilience-20261106, fix/klyro-critical-session-20261107, feature/klyro-storage-ux-20261107, feature/klyro-multistorage-bento-monochrome-20261107, fix/klyro-acceptance-apple-slider-20261107, fix/klyro-hugeicons-audit-20261107, fix/klyro-visual-copy-components-20261107, fix/klyro-adversarial-ux-icons-20261108, fix/klyro-adversarial-final-20261108, feat/klyro-compact-sheets-plugins-20261108, feat/klyro-ux-systematic-audit-20261108, feat/klyro-dual-brand-smart-all-20261108, feat/p0-cycle1-25-actions-20261108, 'p0/**', 'p1/**', 'integration/**', 'feat/ux-five-priorities-cycle-02', 'fix/ux-t4-confirm-bundled-install', 'p1/ux-modal-keyboard-cycle-03', 'p0/select-paste-adversarial-audit-20261109']
+    # Use a ci/ branch for an APK before opening a pull request.
+    branches: [main, 'ci/**', 'p0/**', 'p1/**', 'integration/**']
     paths-ignore:
       # The fast robot-quality-gate workflow validates these changes
       # independently. Don't consume a full Android/Termux SDK build for
@@ -60,11 +61,7 @@ jobs:
         shell: bash
         env:
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          set -euo pipefail
-          python3 -m py_compile tools/ci_targeted_tests.py tools/ci_build_report.py
-          bash -n scripts/klyro-operational-gate.sh
-          python3 tools/ci_targeted_tests.py
+        run: bash scripts/check-project.sh fast
 
   debug-apk:
     needs: fast-gate
@@ -82,57 +79,18 @@ jobs:
       - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: "platforms;android-36 build-tools;36.0.0 ndk;27.0.12077973 cmake;3.22.1"
+          packages: "platforms;android-36 build-tools;36.0.0 ndk;27.0.12077973"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.11.1"
           cache-read-only: ${{ github.ref_name != 'main' }}
 
-      - name: Prepare signed ARM64 PRoot runtime assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 tools/prepare_proot_runtime.py "$RUNNER_TEMP/klyro-runtime"
-          mkdir -p app/src/main/jniLibs app/src/main/assets
-          cp -R "$RUNNER_TEMP/klyro-runtime/jniLibs/." app/src/main/jniLibs/
-          cp -R "$RUNNER_TEMP/klyro-runtime/assets/." app/src/main/assets/
-          for lib in app/src/main/jniLibs/arm64-v8a/*.so; do
-            readelf -h "$lib" | grep -q 'AArch64'
-          done
-          readelf -d app/src/main/jniLibs/arm64-v8a/libtalloc.so | grep -q 'SONAME.*libtalloc.so.2'
-          cat app/src/main/assets/proot/runtime-manifest.txt
-
-      # A pinned and verified open-font licence asset; no remote typography
-      # package or UI code is imported from DSH Go.
-      - name: Prepare verified JetBrains Mono terminal font
-        shell: bash
-        run: |
-          set -euo pipefail
-          SOURCE_COMMIT="20447ce63b9ce38ab1757d14137467f7d268224a"
-          FONT_DIR="app/src/main/assets/fonts"
-          mkdir -p "$FONT_DIR"
-          curl --fail --silent --show-error --location --retry 3 \
-            "https://raw.githubusercontent.com/ccch1mneyyy/dsh-Go/$SOURCE_COMMIT/app/assets/fonts/JetBrainsMono-Regular.ttf" \
-            --output "$FONT_DIR/JetBrainsMono-Regular.ttf"
-          test "$(git hash-object "$FONT_DIR/JetBrainsMono-Regular.ttf")" = \
-            "dff66cc50702c75abd025dcf49f62a4dcc2d72de"
-          test "$(git hash-object "$FONT_DIR/OFL.txt")" = \
-            "8bee4148c1d54dbf5dae6d6c117fc80414266abb"
-          test "$(wc -c < "$FONT_DIR/JetBrainsMono-Regular.ttf")" -eq 273900
-          echo "PASS: verified JetBrains Mono and OFL licence"
+      - name: Prepare verified ARM64 runtime and terminal font
+        run: bash scripts/prepare-android-assets.sh
 
       - name: Run JVM and native alignment auditor unit tests
-        run: |
-          bash -n scripts/klyro-operational-gate.sh
-          bash scripts/test-native-pty.sh
-          bash -n scripts/klyro-qa.sh
-          bash -n scripts/klyro-qa-bootstrap.sh
-          bash -n scripts/klyro-freeze-diagnostics.sh
-          python3 -m py_compile tools/klyro_ui_robot.py tools/klyro_robot_report_audit.py tools/klyro_ux_report.py
-          python3 -m unittest discover -s tools -p "test_*.py"
-          gradle :app:testDebugUnitTest :terminal-emulator:testDebugUnitTest
+        run: bash scripts/check-project.sh tests
 
       - name: Upload behavioral test evidence
         if: always()
@@ -149,15 +107,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          first="$(GITHUB_RUN_NUMBER=100 GITHUB_RUN_ATTEMPT=1 gradle -q :app:printKlyroVersion)"
-          retry="$(GITHUB_RUN_NUMBER=100 GITHUB_RUN_ATTEMPT=2 gradle -q :app:printKlyroVersion)"
-          next="$(GITHUB_RUN_NUMBER=101 GITHUB_RUN_ATTEMPT=1 gradle -q :app:printKlyroVersion)"
+          first="$(GITHUB_RUN_NUMBER=100 GITHUB_RUN_ATTEMPT=1 ./gradlew -q :app:printKlyroVersion)"
+          retry="$(GITHUB_RUN_NUMBER=100 GITHUB_RUN_ATTEMPT=2 ./gradlew -q :app:printKlyroVersion)"
+          next="$(GITHUB_RUN_NUMBER=101 GITHUB_RUN_ATTEMPT=1 ./gradlew -q :app:printKlyroVersion)"
           first_code="${first%%|*}"
           retry_code="${retry%%|*}"
           next_code="${next%%|*}"
           [[ "$first_code" =~ ^[0-9]+$ && "$retry_code" =~ ^[0-9]+$ && "$next_code" =~ ^[0-9]+$ ]]
           (( first_code < retry_code && retry_code < next_code ))
-          baseline="$(GITHUB_ACTIONS=false gradle -q :app:printKlyroVersion)"
+          baseline="$(GITHUB_ACTIONS=false ./gradlew -q :app:printKlyroVersion)"
           base_code="${baseline%%|*}"
           base_name="${baseline#*|}"
           [[ "$base_code" =~ ^[0-9]+$ ]]
@@ -166,7 +124,7 @@ jobs:
           [[ "$next" == "$((base_code + 10101))|${base_name}.101.1" ]]
 
       - name: Android lint and UI accessibility checks
-        run: gradle :app:lintDebug
+        run: bash scripts/check-project.sh lint
 
       - name: Upload Android lint report
         if: always()
@@ -178,7 +136,7 @@ jobs:
           retention-days: 14
 
       - name: Build ARM64 debug APK and instrumented test APK
-        run: gradle :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
+        run: bash scripts/check-project.sh package
 
       - name: Verify packaged APK metadata and native runtime
         shell: bash
@@ -187,7 +145,7 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           PACKAGE_INFO="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
-          EXPECTED_VERSION="$(gradle -q :app:printKlyroVersion)"
+          EXPECTED_VERSION="$(./gradlew -q :app:printKlyroVersion)"
           IFS='|' read -r EXPECTED_CODE EXPECTED_NAME <<< "$EXPECTED_VERSION"
           [[ "$EXPECTED_CODE" =~ ^[0-9]+$ && -n "$EXPECTED_NAME" ]]
           printf '%s\n' "$PACKAGE_INFO" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:"
@@ -197,6 +155,7 @@ jobs:
           grep -Fq "targetSdkVersion:'36'" <<< "$PACKAGE_INFO"
           APK_ENTRIES="$(unzip -Z1 "$APK")"
           for entry in \
+            lib/arm64-v8a/libtermux.so \
             lib/arm64-v8a/libproot.so \
             lib/arm64-v8a/libproot-loader.so \
             lib/arm64-v8a/libtalloc.so \

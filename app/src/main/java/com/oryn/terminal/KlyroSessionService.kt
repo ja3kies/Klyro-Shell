@@ -14,31 +14,26 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.oryn.terminal.diagnostics.FreezeEvents
+import com.oryn.terminal.diagnostics.FreezeRecorder
 
 /** Maintains PTYs independently of the UI task; never restarts after process death. */
 class KlyroSessionService : Service() {
     private val handler = Handler(Looper.getMainLooper())
-    private var foregroundReady = false
+    // Non-null only after onStartCommand has promoted this service.
+    private var publishedSessionCount: Int? = null
     private val check = object : Runnable {
         override fun run() {
-            if (KlyroSessionRuntime.sessions.hasRunningPtys()) {
-                if (foregroundReady) {
-                    showActiveSessionsNotification(KlyroSessionRuntime.sessions.runningPtyCount())
-                }
+            if (refreshSessionNotification()) {
                 handler.postDelayed(this, 60_000L)
-            } else stopSelf()
+            }
         }
     }
 
-    private val inventoryRefresh = Runnable {
-        if (!foregroundReady) return@Runnable
-        val liveCount = KlyroSessionRuntime.sessions.runningPtyCount()
-        if (liveCount == 0) stopSelf()
-        else showActiveSessionsNotification(liveCount)
-    }
+    private val inventoryRefresh = Runnable { refreshSessionNotification() }
 
     private fun scheduleInventoryRefresh() {
-        if (!foregroundReady) return
+        if (publishedSessionCount == null) return
         handler.removeCallbacks(inventoryRefresh)
         handler.post(inventoryRefresh)
     }
@@ -48,8 +43,8 @@ class KlyroSessionService : Service() {
         KlyroSessionRuntime.sessions.setRunningPtyInventoryListener {
             scheduleInventoryRefresh()
         }
-        com.oryn.terminal.diagnostics.FreezeRecorder.serviceActive = true
-        com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SERVICE_START)
+        FreezeRecorder.serviceActive = true
+        FreezeRecorder.event(FreezeEvents.Code.SERVICE_START)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "Active terminal sessions",
                 NotificationManager.IMPORTANCE_LOW).apply {
@@ -61,18 +56,45 @@ class KlyroSessionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!KlyroSessionRuntime.sessions.hasRunningPtys()) {
+        val liveCount = KlyroSessionRuntime.sessions.runningPtyCount()
+        if (liveCount == 0) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        showActiveSessionsNotification(KlyroSessionRuntime.sessions.runningPtyCount())
-        foregroundReady = true
+        val notification = sessionNotification(liveCount)
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+        publishedSessionCount = liveCount
         handler.removeCallbacks(check)
         handler.postDelayed(check, 60_000L)
         return START_NOT_STICKY
     }
 
-    private fun showActiveSessionsNotification(sessionCount: Int) {
+    /** Reconcile both the live inventory event and the periodic fallback. */
+    private fun refreshSessionNotification(): Boolean {
+        val published = publishedSessionCount ?: return false
+        val liveCount = KlyroSessionRuntime.sessions.runningPtyCount()
+        if (liveCount == 0) {
+            stopSelf()
+            return false
+        }
+        if (published != liveCount) {
+            try {
+                getSystemService(NotificationManager::class.java)
+                    .notify(NOTIFICATION_ID, sessionNotification(liveCount))
+                publishedSessionCount = liveCount
+            } catch (denied: SecurityException) {
+                android.util.Log.w("KlyroSessionService", "Cannot update session notification", denied)
+            }
+        }
+        return true
+    }
+
+    private fun sessionNotification(sessionCount: Int): Notification {
         val openApp = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java).apply {
@@ -80,7 +102,7 @@ class KlyroSessionService : Service() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(this, CHANNEL)
+        return NotificationCompat.Builder(this, CHANNEL)
             .setContentTitle("Klyro Shell")
             .setContentText("$sessionCount active terminal session" +
                 if (sessionCount == 1) "" else "s")
@@ -92,23 +114,13 @@ class KlyroSessionService : Service() {
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIFICATION_ID, notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
-    }
-
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
-        foregroundReady = false
+        publishedSessionCount = null
         KlyroSessionRuntime.sessions.setRunningPtyInventoryListener(null)
-        com.oryn.terminal.diagnostics.FreezeRecorder.serviceActive = false
-        com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SERVICE_STOP)
+        FreezeRecorder.serviceActive = false
+        FreezeRecorder.event(FreezeEvents.Code.SERVICE_STOP)
         handler.removeCallbacks(check)
         handler.removeCallbacks(inventoryRefresh)
         // The service is a notification owner, not the PTY owner. Android may
@@ -122,41 +134,6 @@ class KlyroSessionService : Service() {
     companion object {
         private const val CHANNEL = "klyro_sessions"
         private const val NOTIFICATION_ID = 1001
-        private fun sessionNotification(context: Context, sessionCount: Int): Notification {
-            val openApp = PendingIntent.getActivity(
-                context, 0,
-                Intent(context, MainActivity::class.java).apply {
-                    this.flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            return NotificationCompat.Builder(context, CHANNEL)
-                .setContentTitle("Klyro Shell")
-                .setContentText("$sessionCount active terminal session" +
-                    if (sessionCount == 1) "" else "s")
-                .setContentIntent(openApp)
-                .setCategory(NotificationCompat.CATEGORY_SERVICE)
-                .setOnlyAlertOnce(true)
-                .setSmallIcon(R.drawable.ic_klyro_mark_monochrome)
-                .setOngoing(true)
-                .setSilent(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .build()
-        }
-
-        /** Update an existing service notification; never restart an FGS from a background callback. */
-        fun refreshSessionNotification(context: Context) {
-            if (!KlyroSessionRuntime.sessions.hasRunningPtys()) {
-                stopIfEmpty(context)
-            } else if (com.oryn.terminal.diagnostics.FreezeRecorder.serviceActive) {
-                try {
-                    context.getSystemService(NotificationManager::class.java).notify(
-                        NOTIFICATION_ID, sessionNotification(context, KlyroSessionRuntime.sessions.runningPtyCount()))
-                } catch (denied: SecurityException) {
-                    android.util.Log.w("KlyroSessionService", "Cannot update session notification", denied)
-                }
-            }
-        }
 
         fun ensureRunning(context: Context) {
             if (!KlyroSessionRuntime.sessions.hasRunningPtys()) return

@@ -1,14 +1,14 @@
 # Upstream notices
 
-## Chimera Terminal — PTY implementation
+<!-- coderabbit-ai-generated:v1 -->
 
-The initial Klyro PTY adapter and native JNI bridge are derived from source code in:
+<!-- coderabbit-ai-generated-section:v1:f9635001c60b747922a4a1c65b60d18dceeb0839c72981dacc5ad289059d0867 -->
 
-- Repository: https://github.com/ChimeraAnt-DEV/Android-Terminal
-- Upstream components: `PtyProcess.java` and `pty_bridge.cpp`
-- Local Klyro components: `app/src/main/java/com/oryn/terminal/core/PtyProcess.java` and `app/src/main/cpp/pty_bridge.cpp`
+## Chimera Terminal — historical PTY implementation
 
-The code was adapted for Klyro's Java package, JNI symbols, and native library name. This notice records provenance; it is not a substitute for the upstream project's terms. Klyro is currently intended for personal use. Review the exact upstream terms and all dependency notices before redistributing source or binaries.
+The original prototype adapted `PtyProcess.java` and `pty_bridge.cpp` from [Chimera Terminal](https://github.com/ChimeraAnt-DEV/Android-Terminal). The adapter and its `liboryn_pty.so` library were retired after the app switched to the Termux JNI path below. This notice preserves attribution for earlier source revisions and APKs.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 
 ## Termux ARM64 proot runtime

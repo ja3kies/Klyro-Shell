@@ -4,7 +4,9 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.nio.file.Files
+import java.util.concurrent.CancellationException
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -107,6 +109,78 @@ class KlyroFileSafetyTest {
             fail("must enforce file size")
         } catch (expected: IOException) {
             assertTrue(expected.message!!.contains("32 MiB"))
+        }
+    }
+
+    @Test fun invalidAndOversizeSourcesNeverOpenDestination() {
+        val home = Files.createTempDirectory("klyro-export-").toFile()
+        try {
+            RandomAccessFile(File(home, "too-large.zip"), "rw").use {
+                it.setLength(KlyroFileSafety.MAX_FILE_BYTES + 1)
+            }
+            for (path in listOf("missing.zip", "too-large.zip")) {
+                assertThrows(KlyroFileSafety.InvalidExportSource::class.java) {
+                    KlyroFileSafety.exportTo(home, path, { error("Destination opened for ${path}") })
+                }
+            }
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    @Test fun cancelledExportNeverOpensDestination() {
+        val home = Files.createTempDirectory("klyro-export-").toFile()
+        try {
+            File(home, "source").writeText("data")
+            var checks = 0
+            assertThrows(CancellationException::class.java) {
+                KlyroFileSafety.exportTo(home, "source", { error("Destination opened after cancellation") }) {
+                    if (++checks == 2) throw CancellationException()
+                }
+            }
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    @Test fun exportReportsProviderCloseFailureEvenIfAllBytesWereWritten() {
+        val home = Files.createTempDirectory("klyro-export-").toFile()
+        try {
+            val data = byteArrayOf(0, 1, -1, 2)
+            File(home, "source").writeBytes(data)
+            val closeError = IOException("provider could not finish the write")
+            val output = object : ByteArrayOutputStream() {
+                override fun close() = throw closeError
+            }
+            val error = assertThrows(IOException::class.java) {
+                KlyroFileSafety.exportTo(home, "source", { output })
+            }
+            assertSame(closeError, error)
+            assertArrayEquals(data, output.toByteArray())
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    @Test fun importAndExportRejectAnIntermediateSymlinkEvenWhenItPointsInsideHome() {
+        val home = Files.createTempDirectory("klyro-safety-").toFile()
+        try {
+            val target = File(home, "real").apply { mkdir() }
+            val direct = File(target, "safe.txt").apply { writeText("data") }
+            Files.createSymbolicLink(File(home, "alias").toPath(), target.toPath())
+            assertEquals(direct, KlyroFileSafety.exportFile(home, "real/safe.txt"))
+            assertThrows(KlyroFileSafety.InvalidExportSource::class.java) {
+                KlyroFileSafety.exportFile(home, "alias/safe.txt")
+            }
+            assertThrows(IOException::class.java) {
+                KlyroFileSafety.verifyDestination(File(home, "alias/imports"), home)
+            }
+            assertFalse(File(target, "imports").exists())
+            KlyroFileSafety.verifyDestination(File(home, "real/imports"), home)
+            assertTrue(File(target, "imports").isDirectory)
+        } finally {
+            Files.deleteIfExists(File(home, "alias").toPath())
+            home.deleteRecursively()
         }
     }
 }

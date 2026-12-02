@@ -7,5 +7,5 @@ class GuideDismissParity(unittest.TestCase):
   self.assertIn("KlyroSheet(onDismissRequest = onDismiss,",P)
   self.assertIn("dismissEnabled = pendingCautionCommand == null && !confirmClearRecent",P)
   self.assertNotIn("showingGuide -> showingGuide = false",P)
-  self.assertIn('Text(if (showingGuide) "Commands" else "Welcome guide")',P)
+  self.assertIn('Text(if (showingGuide || showingRoutines) "Commands" else "Welcome guide")',P)
 if __name__=="__main__":unittest.main()

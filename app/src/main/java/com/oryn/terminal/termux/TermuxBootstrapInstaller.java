@@ -5,6 +5,7 @@ import android.os.Build;
 
 import com.oryn.terminal.core.OrynPaths;
 import com.oryn.terminal.core.KlyroDiagnostics;
+import com.oryn.terminal.workspace.KlyroWorkspaceDirectory;
 
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -238,7 +239,11 @@ public final class TermuxBootstrapInstaller {
      * paths are destinations inside Oryn's rootfs, not host filesystem paths.
      */
     public String[] buildLoginCommand() throws IOException {
-        return buildCommand(null);
+        return buildLoginCommand("");
+    }
+
+    public String[] buildLoginCommand(String workspaceDirectory) throws IOException {
+        return buildCommand(null, workspaceDirectory);
     }
 
     /** Builds the same isolated login path with a one-shot marker for startup verification. */
@@ -246,16 +251,17 @@ public final class TermuxBootstrapInstaller {
         if (marker == null || !marker.matches("[A-Z0-9_]{1,64}")) {
             throw new IllegalArgumentException("A safe verification marker is required.");
         }
-        return buildCommand(marker);
+        return buildCommand(marker, "");
     }
 
-    private String[] buildCommand(String verificationMarker) throws IOException {
+    private String[] buildCommand(String verificationMarker, String workspaceDirectory) throws IOException {
         if (!isInstalled()) throw new IOException("Klyro bootstrap is not installed.");
         if (!paths.isProotInstalled()) {
             throw new IOException("Klyro's APK-native PRoot runtime is not installed yet.");
         }
         String prefix = OrynPaths.TERMUX_VIRTUAL_PREFIX;
         String home = OrynPaths.TERMUX_VIRTUAL_HOME;
+        String workingDirectory = KlyroWorkspaceDirectory.guestPath(paths.getHome(), workspaceDirectory);
 
         java.util.ArrayList<String> args = new java.util.ArrayList<>();
         args.add(paths.getProot().getAbsolutePath());
@@ -281,7 +287,7 @@ public final class TermuxBootstrapInstaller {
         args.add("-b");
         args.add(paths.getHome().getAbsolutePath() + ":" + home);
         args.add("-w");
-        args.add(home);
+        args.add(workingDirectory);
         args.add("/usr/bin/env");
         args.add("-i");
         args.add("HOME=" + home);
@@ -294,7 +300,21 @@ public final class TermuxBootstrapInstaller {
         args.add("LANG=en_US.UTF-8");
         args.add("TMPDIR=" + prefix + "/tmp");
         args.add("LD_PRELOAD=" + prefix + "/lib/libtermux-exec.so");
-        args.add(prefix + "/bin/bash");
+        String bash = prefix + "/bin/bash";
+        args.add(bash);
+        if (!workingDirectory.equals(home)) {
+            // PRoot can fall back to "/" if the directory vanishes before exec.
+            // Check the real cwd before starting the user's login shell.
+            args.add("--noprofile");
+            args.add("--norc");
+            args.add("-c");
+            args.add("expected=$1; shift; "
+                    + "if [[ \"$(pwd -P)\" != \"$expected\" ]]; then "
+                    + "printf '%s\\n' 'Workspace start folder unavailable. Update it in Workspaces.' >&2; "
+                    + "exit 25; fi; exec \"$0\" \"$@\"");
+            args.add(bash);
+            args.add(workingDirectory);
+        }
         args.add("--login");
         if (verificationMarker != null) {
             args.add("-c");

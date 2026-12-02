@@ -40,12 +40,13 @@ class SessionNotificationLiveSync(unittest.TestCase):
         self.assertIn("handler.removeCallbacks(inventoryRefresh)", SERVICE)
 
     def test_refresh_updates_notification_or_stops_last_pty_without_waiting_a_minute(self):
-        refresh = SERVICE.split("private val inventoryRefresh = Runnable", 1)[1].split("override fun onCreate()", 1)[0]
+        self.assertIn("private val inventoryRefresh = Runnable { refreshSessionNotification() }", SERVICE)
+        refresh = SERVICE.split("private fun refreshSessionNotification()", 1)[1].split("private fun sessionNotification(", 1)[0]
         self.assertIn("KlyroSessionRuntime.sessions.runningPtyCount()", refresh)
         self.assertIn("stopSelf()", refresh)
-        self.assertIn("showActiveSessionsNotification", refresh)
-        self.assertIn("if (!foregroundReady)", refresh)
-        self.assertIn("private fun showActiveSessionsNotification(sessionCount: Int)", SERVICE)
+        self.assertIn("publishedSessionCount ?: return false", refresh)
+        self.assertIn("if (published != liveCount)", refresh)
+        self.assertIn(".notify(", refresh)
         self.assertIn("startForeground(NOTIFICATION_ID, notification", SERVICE)
 
     def test_service_destroy_unsubscribes_without_killing_ptys(self):

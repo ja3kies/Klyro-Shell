@@ -1,6 +1,5 @@
 package com.oryn.terminal.ui
 
-import androidx.activity.compose.BackHandler
 import android.content.Context
 
 import androidx.compose.foundation.clickable
@@ -38,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -61,6 +61,8 @@ import com.oryn.terminal.termux.KlyroWelcomeGuide
 import com.oryn.terminal.plugins.KlyroPluginManager
 import com.oryn.terminal.plugins.KlyroPluginCommand
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Command discovery, not a second Settings/tools menu. Selecting a command
@@ -72,7 +74,9 @@ internal fun KlyroCommandPalette(
     installedPrefix: File?,
     pluginCommands: List<KlyroPluginCommand>,
     onInsert: (String) -> Boolean,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    workspaceId: String? = null,
+    workspaceName: String? = null
 ) {
     val colors = LocalKlyroColors.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -99,8 +103,9 @@ internal fun KlyroCommandPalette(
     }
     var query by rememberSaveable { mutableStateOf("") }
     var showingGuide by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(showingGuide) {
-        if (!showingGuide) searchFocus.requestFocus()
+    var showingRoutines by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(showingGuide, showingRoutines) {
+        if (!showingGuide && !showingRoutines) searchFocus.requestFocus()
     }
     var info by remember { mutableStateOf<String?>(null) }
     var unsafeFeedback by remember { mutableStateOf(false) }
@@ -130,12 +135,18 @@ internal fun KlyroCommandPalette(
             KlyroCommandQuickAccess.encode(next, KlyroCommandQuickAccess.MAX_PINNED)).apply()
         info = null
     }
-    val matches = remember(query, pinnedIds, recentIds, pinnedOnly, availableOnly, installedPrefix) {
+    val availableCommands by produceState<Set<String>?>(null, installedPrefix) {
+        value = withContext(Dispatchers.IO) {
+            KlyroCommandQuickAccess.available(KlyroCommandCatalog.all(), installedPrefix)
+                .mapTo(mutableSetOf()) { it.command }
+        }
+    }
+    val matches = remember(query, pinnedIds, recentIds, pinnedOnly, availableOnly, availableCommands) {
         val ranked = KlyroCommandQuickAccess.rank(
             KlyroCommandCatalog.search(query), pinnedIds, recentIds
         )
         val selected = if (pinnedOnly) ranked.filter { it.command in pinnedIds } else ranked
-        if (availableOnly) KlyroCommandQuickAccess.available(selected, installedPrefix) else selected
+        if (availableOnly) selected.filter { it.command in availableCommands.orEmpty() } else selected
     }
     // Plugin templates have no verified executable/dependency status.
     // Do not include them when the user explicitly requests Available.
@@ -165,15 +176,19 @@ internal fun KlyroCommandPalette(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    KlyroSheetTitle(if (showingGuide) "Welcome to Klyro" else "Command Palette",
+                    KlyroSheetTitle(when {
+                        showingGuide -> "Welcome to Klyro"
+                        showingRoutines -> "Routines"
+                        else -> "Command Palette"
+                    },
                         modifier = Modifier.weight(1f))
                     TextButton(onClick = {
                         keyboard?.hide()
-                        showingGuide = !showingGuide
+                        if (showingRoutines) showingRoutines = false else showingGuide = !showingGuide
                         info = null
                         unsafeFeedback = false
                     }) {
-                        Text(if (showingGuide) "Commands" else "Welcome guide")
+                        Text(if (showingGuide || showingRoutines) "Commands" else "Welcome guide")
                     }
                 }
 
@@ -187,6 +202,9 @@ internal fun KlyroCommandPalette(
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.foreground)
                     }
+                } else if (showingRoutines) {
+                    KlyroRoutinesPage(onInsert = onInsert, onInserted = onDismiss,
+                        workspaceId = workspaceId, workspaceName = workspaceName)
                 } else {
                     OutlinedTextField(
                         value = query,
@@ -210,11 +228,20 @@ internal fun KlyroCommandPalette(
                         },
                         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                     )
-                    Text(
-                        "Insert only; press Enter to run. Recent items are not Bash history.",
-                        color = colors.muted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Insert only; press Enter to run. Recent items are not Bash history.",
+                            modifier = Modifier.weight(1f),
+                            color = colors.muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        TextButton(onClick = {
+                            keyboard?.hide()
+                            showingRoutines = true
+                        }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                            Text("Routines")
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
@@ -257,12 +284,12 @@ internal fun KlyroCommandPalette(
                     }
                     if (availableOnly) {
                         KlyroInlineNotice(
-                            "Available filters verified built-in commands. Plugin suggestions " +
-                                "are hidden because their dependencies cannot be verified."
+                            "Plugin commands are hidden; their dependencies cannot be verified."
                         )
                     }
                     Text(
-                        if (query.isBlank()) "$resultCount commands"
+                        if (availableCommands == null) "Checking installed commands…"
+                        else if (query.isBlank()) "$resultCount commands"
                         else "$resultCount matching commands",
                         color = colors.muted,
                         style = MaterialTheme.typography.labelMedium,
@@ -287,7 +314,7 @@ internal fun KlyroCommandPalette(
                             .heightIn(max = KlyroUiMetrics.paletteListMax),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (matches.isEmpty() && pluginMatches.isEmpty()) {
+                        if (availableCommands != null && matches.isEmpty() && pluginMatches.isEmpty()) {
                             item {
                                 Column(Modifier.fillMaxWidth().padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
@@ -359,9 +386,10 @@ internal fun KlyroCommandPalette(
                             }
                         }
                         items(matches, key = { it.command }) { entry ->
-                            val available = KlyroCommandCatalog.isInstalled(entry, installedPrefix)
+                            val available = entry.command in availableCommands.orEmpty()
                             Surface(
                                 modifier = Modifier.fillMaxWidth().clickable(
+                                    enabled = availableCommands != null,
                                     role = Role.Button,
                                     onClickLabel = if (available) "Insert " + entry.command
                                         else "Show command requirements",
@@ -423,13 +451,13 @@ internal fun KlyroCommandPalette(
                                         }
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            if (!available) "Info" else if (entry.caution)
-                                                "Review" else "Insert",
-                                            color = if (entry.caution) colors.warningInk
-                                                else colors.accent,
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
+                                        if (availableCommands != null) {
+                                            Text(
+                                                if (!available) "Info" else if (entry.caution) "Review" else "Insert",
+                                                color = if (entry.caution) colors.warningInk else colors.accent,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
                                         TextButton(
                                             onClick = { togglePin(entry.command) },
                                             colors = ButtonDefaults.textButtonColors(

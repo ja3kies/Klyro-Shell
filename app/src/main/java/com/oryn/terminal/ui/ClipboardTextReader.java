@@ -29,18 +29,17 @@ public final class ClipboardTextReader {
 
     @Nullable
     private static String readAccessiblePlainText(ClipboardManager manager) {
-        if (!manager.hasPrimaryClip()) return null;
-        ClipDescription description = manager.getPrimaryClipDescription();
+        ClipData clip = manager.getPrimaryClip();
+        if (clip == null || clip.getItemCount() != 1) return null;
+        ClipDescription description = clip.getDescription();
         if (description == null ||
                 !(description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
                   description.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML))) return null;
-        ClipData clip = manager.getPrimaryClip();
         // Never paste a silently truncated multi-item clipboard or an attached resource.
-        if (clip == null || clip.getItemCount() != 1) return null;
         ClipData.Item item = clip.getItemAt(0);
         if (item == null || item.getIntent() != null || item.getUri() != null) return null;
         CharSequence raw = item.getText();
-        if (raw == null) return null;
+        if (raw == null || raw.length() > ClipboardPastePolicy.MAX_CHARS) return null;
         String text = raw.toString();
         return ClipboardPastePolicy.canPaste(text) ? text : null;
     }

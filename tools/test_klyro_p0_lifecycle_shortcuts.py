@@ -39,8 +39,8 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertIn('if (sessionCount == 1) "" else "s"', self.service)
 
     def test_foreground_notification_refresh_does_not_realert(self):
-        refresh = self.service.split("fun refreshSessionNotification", 1)[1].split("fun ensureRunning", 1)[0]
-        self.assertIn("FreezeRecorder.serviceActive", refresh)
+        refresh = self.service.split("fun refreshSessionNotification", 1)[1].split("fun sessionNotification", 1)[0]
+        self.assertIn("publishedSessionCount ?: return false", refresh)
         self.assertIn(".notify(", refresh)
         self.assertNotIn("startForegroundService", refresh)
         self.assertNotIn("startForeground(", refresh)
@@ -64,8 +64,8 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertNotIn("START_STICKY", self.service)
 
     def test_service_stops_when_no_running_ptys_remain(self):
-        self.assertIn("if (KlyroSessionRuntime.sessions.hasRunningPtys())", self.service)
-        self.assertIn("else stopSelf()", self.service)
+        refresh = self.service.split("fun refreshSessionNotification", 1)[1].split("fun sessionNotification", 1)[0]
+        self.assertRegex(refresh, r"if \(liveCount == 0\)\s*\{\s*stopSelf\(\)")
 
     def test_foreground_notification_is_silent(self):
         self.assertIn(".setOngoing(true)", self.service)

@@ -21,7 +21,13 @@ public final class KlyroWorkspaceCatalog {
     public static final class Entry {
         public final String id;
         public final String name;
-        public Entry(String id, String name) { this.id = id; this.name = name; }
+        public final String startDirectory;
+        public Entry(String id, String name) { this(id, name, ""); }
+        public Entry(String id, String name, String startDirectory) {
+            this.id = id;
+            this.name = name;
+            this.startDirectory = startDirectory;
+        }
     }
 
     private final List<Entry> entries = new ArrayList<>();

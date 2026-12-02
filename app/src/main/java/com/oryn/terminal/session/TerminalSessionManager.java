@@ -237,13 +237,21 @@ public final class TerminalSessionManager {
             String name,
             com.termux.terminal.TerminalSessionClient client
     ) throws IOException {
+        return startBash(name, client, "");
+    }
+
+    public com.termux.terminal.TerminalSession startBash(
+            String name,
+            com.termux.terminal.TerminalSessionClient client,
+            String workspaceDirectory
+    ) throws IOException {
         if (!isRuntimeInstalled()) {
             throw new IOException("Klyro's private bootstrap and complete PRoot runtime are required.");
         }
 
         if (client == null) throw new IllegalArgumentException("TerminalSessionClient is required.");
         // Use the maintained Termux PTY + VT terminal engine, but only Oryn-owned paths.
-        String[] command = bootstrap.buildLoginCommand();
+        String[] command = bootstrap.buildLoginCommand(workspaceDirectory);
         // JNI calls execvp(cmd, argv): argv[0] must name the executable, not the first option.
         String[] args = buildTerminalArgv(command);
         Map<String, String> hostEnvironment = buildHostEnvironment(paths);

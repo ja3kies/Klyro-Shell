@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.oryn.terminal.R
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+import com.oryn.terminal.workspace.KlyroWorkspaceDirectory
 
 /** A workspace groups live PTYs but does not claim to restore dead processes. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,12 +73,16 @@ internal fun KlyroWorkspaceSheet(
     onDeleteProject: (String) -> Unit,
     onAssignCurrentTab: (String) -> Unit,
     onSwitchTab: (Long) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSetStartDirectory: ((String, String) -> Boolean)? = null,
+    onOpenTerminal: (() -> Unit)? = null
 ) {
     val c = LocalKlyroColors.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorText by rememberSaveable { mutableStateOf("") }
     var editorError by rememberSaveable { mutableStateOf(false) }
+    var editingDirectory by rememberSaveable { mutableStateOf(false) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
     var menuId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastAssignedWorkspaceId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -118,6 +123,7 @@ internal fun KlyroWorkspaceSheet(
         }
     }
     fun editProject(id: String, title: String) {
+        editingDirectory = false
         editorId = id
         editorText = title
         editorError = false
@@ -155,6 +161,24 @@ internal fun KlyroWorkspaceSheet(
                                 contentDescription = null, tint = tint,
                                 modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                             Text("New", color = tint)
+                        }
+                    }
+                }
+                if (editorId == null && (onOpenTerminal != null || onSetStartDirectory != null)) {
+                    Text(
+                        if (selected.startDirectory.isEmpty()) "Start in Home" else "Start in ~/${selected.startDirectory}",
+                        style = MaterialTheme.typography.bodySmall, color = c.muted,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onOpenTerminal != null) {
+                            Button(onClick = { onOpenTerminal(); onDismiss() }) { Text("Open terminal here") }
+                        }
+                        if (selected.startDirectory.isNotEmpty()) {
+                            TextButton(onClick = {
+                                val command = "cd -- \"\$HOME\"/" + KlyroRoutineCatalog.quote(selected.startDirectory)
+                                copyKlyroText(context, "Klyro workspace command", command, "Folder command copied")
+                            }) { Text("Copy cd command") }
                         }
                     }
                 }
@@ -257,6 +281,12 @@ internal fun KlyroWorkspaceSheet(
                                         KlyroMenuItem("Rename", R.drawable.hugeicons_pen_01) {
                                             editProject(entry.id, entry.name)
                                         }
+                                        if (onSetStartDirectory != null) {
+                                            KlyroMenuItem("Start folder", R.drawable.hugeicons_folder_01) {
+                                                editProject(entry.id, entry.startDirectory)
+                                                editingDirectory = true
+                                            }
+                                        }
                                         KlyroMenuItem(
                                             "Delete", R.drawable.hugeicons_trash,
                                             onClick = { menuId = null; deletingId = entry.id },
@@ -272,12 +302,15 @@ internal fun KlyroWorkspaceSheet(
                 if (editorId != null) {
                     val editing = !editorId.isNullOrEmpty()
                     val editTarget = entries.firstOrNull { it.id == editorId }
-                    val canSave = editorText.trim().isNotEmpty() &&
+                    val canSaveName = editorText.trim().isNotEmpty() &&
                         (!editing || (editTarget != null &&
                             editorText.trim() != editTarget.name))
+                    val canSave = if (editingDirectory) editTarget != null else canSaveName
                     fun saveWorkspaceEdit() {
                         if (!canSave || editorId == null) return
-                        val saved = if (editing) {
+                        val saved = if (editingDirectory) {
+                            editTarget != null && onSetStartDirectory?.invoke(editTarget.id, editorText) == true
+                        } else if (editing) {
                             editTarget != null && onRenameProject(editTarget.id, editorText)
                         } else onCreateProject(editorText)
                         if (saved) {
@@ -293,19 +326,21 @@ internal fun KlyroWorkspaceSheet(
                             verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                         ) {
                             KlyroInlineNotice("Save or Cancel this edit before closing Workspaces.")
-                            Text(if (editing) "Rename workspace" else "New workspace",
+                            Text(if (editingDirectory) "Start folder" else if (editing) "Rename workspace" else "New workspace",
                                 fontWeight = FontWeight.SemiBold, color = c.foreground)
                             OutlinedTextField(
                                 value = editorText,
                                 onValueChange = {
-                                    editorText = it.take(KlyroWorkspaceCatalog.MAX_NAME_CHARS)
+                                    if (!editingDirectory) editorText = it.take(KlyroWorkspaceCatalog.MAX_NAME_CHARS)
+                                    else if (it.length <= KlyroWorkspaceDirectory.MAX_CHARS) editorText = it
                                     editorError = false
                                 },
-                                label = { Text("Workspace name") },
+                                label = { Text(if (editingDirectory) "Folder under ~" else "Workspace name") },
                                 singleLine = true,
                                 isError = editorError,
                                 supportingText = {
-                                    Text("${KlyroWorkspaceCatalog.MAX_NAME_CHARS - editorText.length} characters remaining")
+                                    Text(if (editingDirectory) "Example: projects/my-app. Leave blank for Home."
+                                        else "${KlyroWorkspaceCatalog.MAX_NAME_CHARS - editorText.length} characters remaining")
                                 },
                                 modifier = Modifier.fillMaxWidth().focusRequester(editorFocus),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -317,7 +352,9 @@ internal fun KlyroWorkspaceSheet(
                                     color = c.danger,
                                     style = MaterialTheme.typography.bodySmall)
                             }
-                            if (editorError) Text("Choose a unique, non-empty name.",
+                            if (editorError) Text(
+                                if (editingDirectory) "Enter a folder under Home without parent directory steps."
+                                else "Choose a unique, non-empty name.",
                                 color = c.danger, style = MaterialTheme.typography.bodySmall)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

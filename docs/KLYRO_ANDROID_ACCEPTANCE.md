@@ -76,7 +76,14 @@ Screen recordings or screenshots must support visual observations; CI alone is i
 | OPS-03 | Configure two SAF folders; revoke access to one in Android settings; import from Settings. | Files from the remaining readable folder still import, skipped grants are counted, and no partial temporary file remains. Maximum 30 files total across folders. |
 | OPS-04 | In Appearance, select Contrast, OLED or Paper, then return to a colored theme. | Accent swatches are hidden when they cannot affect a monochrome palette; the previously chosen accent persists when the colored theme returns. |
 | OPS-05 | With TalkBack enabled, focus a workspace's folder/name row and its overflow. | Only one workspace-selection target is announced; overflow remains independently operable. |
-| OPS-06 | Open Files & storage > Export klyro-export.txt. | The app exports only the existing private `~/imports/klyro-export.txt`; an absent file returns a clear error and does not claim success. |
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:10cc3437024d22533425ebb54c59ba87acff2bed700ecdaa4e474cbd807e0b56 -->
+
+| OPS-06 | In Files & storage, export a small binary file from a nested path under Klyro HOME. Repeat with a missing path and a file over 32 MiB. | The valid file is byte-identical. The missing and oversized files are rejected before Android opens a destination picker. |
+| OPS-07 | Start exporting to a slow document provider and rotate while the write is in progress. Repeat with a provider write failure. | Rotation does not cancel the write, and completion is reported once. A write failure warns that the destination may be incomplete without removing the provider document. |
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Results log
 

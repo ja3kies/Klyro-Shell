@@ -35,7 +35,8 @@ class ThreeMajorUiRegressions(unittest.TestCase):
 
     def test_palette_search_has_ime_action_and_keyboard_safe_list(self):
         self.assertIn("FocusRequester()", PALETTE)
-        self.assertIn("LaunchedEffect(showingGuide)", PALETTE)
+        self.assertIn("LaunchedEffect(showingGuide, showingRoutines)", PALETTE)
+        self.assertIn("if (!showingGuide && !showingRoutines) searchFocus.requestFocus()", PALETTE)
         self.assertIn("focusRequester(searchFocus)", PALETTE)
         self.assertIn("ImeAction.Search", PALETTE)
         self.assertIn("keyboardActions = KeyboardActions(", PALETTE)

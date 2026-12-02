@@ -174,7 +174,6 @@ public final class OrynTerminalSessionClient implements TerminalSessionClient {
             uiHandler.post(() -> {
                 if (!disposed.get()) {
                     listener.onSessionFinished(session, status);
-                    com.oryn.terminal.KlyroSessionService.Companion.refreshSessionNotification(context);
                 }
             });
         }

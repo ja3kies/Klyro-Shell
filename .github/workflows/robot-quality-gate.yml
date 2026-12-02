@@ -2,7 +2,7 @@ name: Klyro robot quality gate
 
 on:
   push:
-    branches: ['p1/**', 'integration/**']
+    branches: [main, 'ci/**', 'p0/**', 'p1/**', 'integration/**']
     paths:
       - 'tools/**'
       - 'scripts/klyro-qa*.sh'

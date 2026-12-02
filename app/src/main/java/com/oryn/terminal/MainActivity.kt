@@ -17,14 +17,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -99,7 +103,9 @@ import com.oryn.terminal.session.TerminalSessionManager
 import com.oryn.terminal.core.KlyroDiagnostics
 import com.oryn.terminal.core.KlyroHealthReport
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+import com.oryn.terminal.workspace.KlyroWorkspaceDirectory
 import com.oryn.terminal.workspace.KlyroWorkspaceStore
+import com.oryn.terminal.ui.KlyroWorkspaceSheet
 import com.oryn.terminal.termux.ProotRuntimeInstaller
 import com.oryn.terminal.termux.TermuxBootstrapInstaller
 import com.oryn.terminal.termux.KlyroStorageCommandBridge
@@ -141,9 +147,12 @@ class MainActivity : ComponentActivity() {
     private var pendingStorageRequestToken: String? = null
     private var storageBridgePollInFlight = false
     private var deferredStorageFolderPicker = false
-    private var exportRelativePath by mutableStateOf("imports/klyro-export.txt")
+    private val fileExport by viewModels<KlyroFileExportModel>()
+    private var exportRelativePath by mutableStateOf("")
     private var showExportPathDialog by mutableStateOf(false)
-    private var pendingExportPath: String? = null
+    private var preparingExport by mutableStateOf(false)
+    private var exportPathError by mutableStateOf<String?>(null)
+    private var pendingExportPath by mutableStateOf<String?>(null)
     private val resumeFrame = Runnable {
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
             com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.FIRST_FRAME, 1)
@@ -234,6 +243,24 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    private companion object {
+        val storageImportLock = Mutex()
+    }
+
+    private fun launchStorageImport(work: suspend () -> Unit) {
+        if (!storageImportLock.tryLock()) {
+            Toast.makeText(this, "An import is already in progress", Toast.LENGTH_SHORT).show()
+            return
+        }
+        lifecycleScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            try { work() } finally { storageImportLock.unlock() }
+        }
+    }
+
+    private data class FolderImportSummary(
+        val imported: Int, val skippedFolders: Int, val skippedFiles: Int, val reachedLimit: Boolean
+    )
+
     private fun importFromAuthorizedFolder() {
         val preferences = getSharedPreferences("klyro_storage", MODE_PRIVATE)
         val folders = (preferences.getStringSet("tree_uris", emptySet()).orEmpty() +
@@ -243,23 +270,26 @@ class MainActivity : ComponentActivity() {
             chooseStorageFolder()
             return
         }
-        lifecycleScope.launch {
+        launchStorageImport {
             val result = withContext(Dispatchers.IO) {
                 val transferContext = currentCoroutineContext()
                 runCatching {
                     val paths = OrynPaths(applicationContext.filesDir,
                         File(applicationContext.applicationInfo.nativeLibraryDir))
                     val destination = File(paths.home, "storage-imports")
-                    KlyroFileSafety.verifyDestination(destination)
+                    KlyroFileSafety.verifyDestination(destination, paths.home)
                     val grants = contentResolver.persistedUriPermissions
                         .filter { it.isReadPermission }.map { it.uri }.toSet()
                     var imported = 0
                     var skippedFolders = 0
                     var readableFolders = 0
+                    var skippedFiles = 0
+                    var scanned = 0
+                    val scanLimit = 1000
                     for (raw in folders) {
                         transferContext.ensureActive()
                         // The limit applies across ALL granted folders, not per folder.
-                        if (imported >= 30) break
+                        if (imported >= 30 || scanned >= scanLimit) break
                         val tree = Uri.parse(raw)
                         if (tree !in grants) {
                             skippedFolders++
@@ -277,27 +307,36 @@ class MainActivity : ComponentActivity() {
                             )
                             contentResolver.query(children, projection, null, null, null)?.use { cursor ->
                                 readableFolders++
-                                while (imported < 30 && cursor.moveToNext()) {
+                                while (imported < 30 && scanned < scanLimit && cursor.moveToNext()) {
+                                    scanned++
                                     transferContext.ensureActive()
-                                    val mime = cursor.getString(2) ?: continue
+                                    val mime = cursor.getString(2)
                                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) continue
                                     val size = if (cursor.isNull(3)) -1L else cursor.getLong(3)
-                                    if (size > KlyroFileSafety.MAX_FILE_BYTES) continue
-                                    val name = KlyroFileSafety.safeName(cursor.getString(1), "file")
-                                    val item = DocumentsContract.buildDocumentUriUsingTree(
-                                        tree, cursor.getString(0))
-                                    val temporary = File.createTempFile(".klyro-", ".tmp", destination)
+                                    if (mime == null || size > KlyroFileSafety.MAX_FILE_BYTES) {
+                                        skippedFiles++
+                                        continue
+                                    }
                                     try {
-                                        contentResolver.openInputStream(item)?.use { input ->
-                                            FileOutputStream(temporary).use { output ->
-                                                KlyroFileSafety.copyLimited(input, output) { transferContext.ensureActive() }
-                                            }
-                                        } ?: continue
+                                        val name = KlyroFileSafety.safeName(cursor.getString(1), "file")
+                                        val item = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0))
+                                        KlyroFileSafety.verifyDestination(destination, paths.home)
+                                        val temporary = File.createTempFile(".klyro-", ".tmp", destination)
+                                        try {
+                                            contentResolver.openInputStream(item)?.use { input ->
+                                                FileOutputStream(temporary).use { output ->
+                                                    KlyroFileSafety.copyLimited(input, output) { transferContext.ensureActive() }
+                                                }
+                                            } ?: throw IOException("Cannot open file")
+                                            transferContext.ensureActive()
+                                            KlyroFileSafety.commitImport(temporary, destination, name, paths.home)
+                                            imported++
+                                        } finally {
+                                            temporary.delete()
+                                        }
+                                    } catch (_: Exception) {
                                         transferContext.ensureActive()
-                                        KlyroFileSafety.commitImport(temporary, destination, name)
-                                        imported++
-                                    } finally {
-                                        if (temporary.exists()) temporary.delete()
+                                        skippedFiles++
                                     }
                                 }
                             } ?: throw IOException("Cannot read authorized folder")
@@ -310,13 +349,16 @@ class MainActivity : ComponentActivity() {
                     if (readableFolders == 0) {
                         throw IOException("No readable authorized folders; reconnect a folder")
                     }
-                    Pair(imported, skippedFolders)
+                    FolderImportSummary(imported, skippedFolders, skippedFiles,
+                        imported >= 30 || scanned >= scanLimit)
                 }
             }
             val message = result.fold(
-                onSuccess = { (count, skipped) ->
-                    "Imported $count files to ~/storage-imports" +
-                        if (skipped > 0) " ($skipped folders unavailable; reconnect and retry)" else ""
+                onSuccess = { (count, skipped, skippedFiles, reachedLimit) ->
+                    (if (count == 0) "No files imported" else "Imported $count files to ~/storage-imports") +
+                        (if (skipped > 0) " · $skipped folders unavailable; reconnect and retry" else "") +
+                        (if (skippedFiles > 0) " · $skippedFiles files skipped" else "") +
+                        (if (reachedLimit) " · Import limit reached" else "")
                 },
                 onFailure = { "Storage import failed: " + KlyroDiagnostics.storageFailure(it) }
             )
@@ -331,7 +373,7 @@ class MainActivity : ComponentActivity() {
     private val importFileLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@registerForActivityResult
-            lifecycleScope.launch {
+            launchStorageImport {
                 val result = withContext(Dispatchers.IO) {
                     val transferContext = currentCoroutineContext()
                     runCatching {
@@ -340,7 +382,7 @@ class MainActivity : ComponentActivity() {
                             File(applicationContext.applicationInfo.nativeLibraryDir)
                         )
                         val destinationDir = File(paths.home, "imports")
-                        KlyroFileSafety.verifyDestination(destinationDir)
+                        KlyroFileSafety.verifyDestination(destinationDir, paths.home)
                         var sourceName = "imported-file"
                         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                             if (cursor.moveToFirst()) {
@@ -348,7 +390,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         val safeName = KlyroFileSafety.safeName(sourceName)
-                        var importedName = safeName
+                        KlyroFileSafety.verifyDestination(destinationDir, paths.home)
                         val temporary = File.createTempFile(".klyro-import-", ".tmp", destinationDir)
                         try {
                             contentResolver.openInputStream(uri)?.use { input ->
@@ -357,11 +399,10 @@ class MainActivity : ComponentActivity() {
                                 }
                             } ?: throw IOException("Cannot open selected file")
                             transferContext.ensureActive()
-                            importedName = KlyroFileSafety.commitImport(temporary, destinationDir, safeName).name
+                            KlyroFileSafety.commitImport(temporary, destinationDir, safeName, paths.home).name
                         } finally {
                             if (temporary.exists()) temporary.delete()
                         }
-                        importedName
                     }
                 }
                 result.onSuccess {
@@ -374,41 +415,46 @@ class MainActivity : ComponentActivity() {
 
     private val exportFileLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-            if (uri == null) {
-                pendingExportPath = null
-                return@registerForActivityResult
-            }
-            val relativePath = pendingExportPath ?: return@registerForActivityResult
+            val relativePath = pendingExportPath
             pendingExportPath = null
-            lifecycleScope.launch {
-                val outcome = withContext(Dispatchers.IO) {
-                    val transferContext = currentCoroutineContext()
-                    runCatching {
-                        val root = OrynPaths(
-                            applicationContext.filesDir,
-                            File(applicationContext.applicationInfo.nativeLibraryDir)
-                        )
-                        KlyroFileSafety.openExport(root.home, relativePath).use { input ->
-                            val stream = contentResolver.openOutputStream(uri, "w")
-                                ?: throw IOException("Unable to open destination")
-                            stream.use { output -> KlyroFileSafety.copyLimited(input, output) { transferContext.ensureActive() } }
-                        }
-                    }
-                }
-                val message = outcome.fold(
-                    onSuccess = { "Export completed" },
-                    onFailure = { "Export failed: " + KlyroDiagnostics.storageFailure(it) }
-                )
-                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
-            }
+            if (uri != null && relativePath != null) fileExport.export(relativePath, uri)
         }
 
     private fun chooseFileToExport() {
-        if (pendingExportPath != null) {
+        if (preparingExport || pendingExportPath != null ||
+            fileExport.transfer.value != KlyroFileExportModel.Transfer.Idle) {
             Toast.makeText(this, "Finish the current export first", Toast.LENGTH_SHORT).show()
             return
         }
+        exportPathError = null
         showExportPathDialog = true
+    }
+
+    private fun prepareExportDestination() {
+        if (preparingExport || pendingExportPath != null) return
+        val relativePath = exportRelativePath
+        preparingExport = true
+        exportPathError = null
+        lifecycleScope.launch {
+            try {
+                val sourceName = withContext(Dispatchers.IO) {
+                    val home = OrynPaths(filesDir, File(applicationInfo.nativeLibraryDir)).home
+                    KlyroFileSafety.exportFile(home, relativePath).name
+                }
+                if (!showExportPathDialog) return@launch
+                pendingExportPath = relativePath
+                exportFileLauncher.launch(sourceName)
+                showExportPathDialog = false
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                pendingExportPath = null
+                exportPathError = if (error is KlyroFileSafety.InvalidExportSource) error.message
+                    else KlyroDiagnostics.storageFailure(error)
+            } finally {
+                preparingExport = false
+            }
+        }
     }
 
     private fun chooseFileToImport() {
@@ -424,9 +470,18 @@ class MainActivity : ComponentActivity() {
             savedInstanceState?.getString("klyro_pending_storage_request")
         deferredStorageFolderPicker = savedInstanceState
             ?.getBoolean("klyro_deferred_storage_picker", false) ?: false
-        exportRelativePath = savedInstanceState?.getString("klyro_export_path") ?: "imports/klyro-export.txt"
+        exportRelativePath = savedInstanceState?.getString("klyro_export_path").orEmpty()
         showExportPathDialog = savedInstanceState?.getBoolean("klyro_export_dialog") ?: false
         pendingExportPath = savedInstanceState?.getString("klyro_pending_export_path")
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                fileExport.transfer.collect { result ->
+                    if (result is KlyroFileExportModel.Transfer.Finished && fileExport.consume(result)) {
+                        Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
         if (terminalState.hasLiveSessions()) KlyroSessionService.ensureRunning(this)
         // Navigation is Activity UI state, independent of live PTY ownership.
         showWelcomeScreen = savedInstanceState?.getBoolean("klyro_show_welcome", false) ?: false
@@ -600,6 +655,7 @@ class MainActivity : ComponentActivity() {
                     onSelectWorkspace = { workspaceStore.select(it) },
                     onCreateWorkspace = { workspaceStore.create(it) != null },
                     onRenameWorkspace = { id, name -> workspaceStore.rename(id, name) },
+                    onSetWorkspaceDirectory = workspaceStore::setStartDirectory,
                     onDeleteWorkspace = { id ->
                         if (workspaceStore.delete(id)) terminalState.resetWorkspace(id)
                     },
@@ -619,6 +675,7 @@ class MainActivity : ComponentActivity() {
                     onReturnHome = { showWelcomeScreen = true },
                     onImportFile = ::chooseFileToImport,
                     onExportFile = ::chooseFileToExport,
+                    exportUiVisible = showExportPathDialog || pendingExportPath != null,
                     onSetupStorage = ::chooseStorageFolder,
                     onImportStorageFolder = ::importFromAuthorizedFolder,
                     terminalTitle = terminalState.terminalTitle,
@@ -641,26 +698,26 @@ class MainActivity : ComponentActivity() {
                         onDismissRequest = { showExportPathDialog = false },
                         title = { Text("Export a private file") },
                         text = {
+                            val error = exportPathError
                             OutlinedTextField(
                                 value = exportRelativePath,
-                                onValueChange = { exportRelativePath = it },
+                                onValueChange = {
+                                    exportRelativePath = it
+                                    exportPathError = null
+                                },
                                 label = { Text("Path relative to HOME") },
+                                placeholder = { Text("project/build.log") },
+                                isError = error != null,
+                                supportingText = { Text(error ?: "Choose a file up to 32 MiB.") },
+                                enabled = !preparingExport,
                                 singleLine = true
                             )
                         },
                         confirmButton = {
-                            TextButton(onClick = {
-                                try {
-                                    val home = OrynPaths(filesDir, File(applicationInfo.nativeLibraryDir)).home
-                                    val source = KlyroFileSafety.exportFile(home, exportRelativePath)
-                                    showExportPathDialog = false
-                                    pendingExportPath = exportRelativePath
-                                    exportFileLauncher.launch(source.name)
-                                } catch (error: Exception) {
-                                    pendingExportPath = null
-                                    Toast.makeText(this@MainActivity, error.message ?: "Cannot export file", Toast.LENGTH_LONG).show()
-                                }
-                            }, enabled = exportRelativePath.isNotBlank()) { Text("Choose destination") }
+                            TextButton(
+                                onClick = ::prepareExportDestination,
+                                enabled = exportRelativePath.isNotBlank() && !preparingExport
+                            ) { Text(if (preparingExport) "Checking file…" else "Choose destination") }
                         },
                         dismissButton = {
                             TextButton(onClick = { showExportPathDialog = false }) { Text("Cancel") }
@@ -1042,6 +1099,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         val targetWorkspaceId = workspaceStore.activeId
+        val targetDirectory = workspaceStore.entries.firstOrNull { it.id == targetWorkspaceId }
+            ?.startDirectory.orEmpty()
         bashLaunchInProgress = true
         lifecycleScope.launch {
             val tabId = terminalState.reserveTabId()
@@ -1052,7 +1111,12 @@ class MainActivity : ComponentActivity() {
                 // Private directory and PRoot path resolution belongs on IO.
                 val newSession = withContext(Dispatchers.IO) {
                     val manager = TerminalSessionManager(applicationContext)
-                    manager.startBash("Bash", newSessionClient)
+                    manager.startBash("Bash", newSessionClient, targetDirectory)
+                }
+                if (workspaceStore.entries.none { it.id == targetWorkspaceId }) {
+                    Toast.makeText(this@MainActivity,
+                        "Workspace removed. Select another workspace and try again.", Toast.LENGTH_SHORT).show()
+                    return@launch
                 }
                 // Another entry point can fill the eighth slot while IO runs.
                 if (terminalState.sessions.size >= 8) {
@@ -1067,6 +1131,9 @@ class MainActivity : ComponentActivity() {
                 attached = true
                 KlyroSessionService.ensureRunning(this@MainActivity)
                 showWelcomeScreen = false
+            } catch (_: KlyroWorkspaceDirectory.Unavailable) {
+                Toast.makeText(this@MainActivity,
+                    "Start folder unavailable. Change or clear it in Workspaces.", Toast.LENGTH_LONG).show()
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 if (attached) {
                     terminalState.closeTab(tabId)
@@ -1158,6 +1225,7 @@ private fun OrynTerminalApp(
     onSelectWorkspace: (String) -> Unit,
     onCreateWorkspace: (String) -> Boolean,
     onRenameWorkspace: (String, String) -> Boolean,
+    onSetWorkspaceDirectory: (String, String) -> Boolean,
     onDeleteWorkspace: (String) -> Unit,
     onAssignWorkspace: (Long, String) -> Unit,
     currentSessionId: () -> Long?,
@@ -1168,6 +1236,7 @@ private fun OrynTerminalApp(
     onReturnHome: () -> Unit,
     onImportFile: () -> Unit,
     onExportFile: () -> Unit,
+    exportUiVisible: Boolean,
     onSetupStorage: () -> Unit,
     onImportStorageFolder: () -> Unit,
     terminalTitle: String,
@@ -1190,6 +1259,7 @@ private fun OrynTerminalApp(
     // Preserve the plugin route across rotation; navigating back never stops a PTY.
     var showPlugins by rememberSaveable { mutableStateOf(false) }
     var showHomeSettings by rememberSaveable { mutableStateOf(false) }
+    var showHomeWorkspaces by rememberSaveable { mutableStateOf(false) }
     var homeLauncherIcon by remember(context) {
         mutableStateOf(KlyroBrandChoice.DEFAULT)
     }
@@ -1316,6 +1386,7 @@ private fun OrynTerminalApp(
                 onSelectWorkspace = onSelectWorkspace,
                 onCreateWorkspace = onCreateWorkspace,
                 onRenameWorkspace = onRenameWorkspace,
+                onSetWorkspaceDirectory = onSetWorkspaceDirectory,
                 onDeleteWorkspace = onDeleteWorkspace,
                 onAssignWorkspace = onAssignWorkspace,
                 diagnosticReport = diagnosticReport,
@@ -1328,6 +1399,7 @@ private fun OrynTerminalApp(
                 onReturnHome = onReturnHome,
                 onImportFile = onImportFile,
                 onExportFile = onExportFile,
+                exportUiVisible = exportUiVisible,
                 onSetupStorage = onSetupStorage,
                 onImportStorageFolder = onImportStorageFolder,
                 sessionClient = sessionClient,
@@ -1584,6 +1656,10 @@ private fun OrynTerminalApp(
                                 )
                             }
                         }
+                        TextButton(onClick = { showHomeWorkspaces = true },
+                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                            Text("Workspaces")
+                        }
                         if (KlyroRuntimeRepairPolicy.canOffer(
                                 runtimeInstalled, runtimeVerified,
                                 technicalErrorDetails != null, hasLiveSessions,
@@ -1681,6 +1757,27 @@ private fun OrynTerminalApp(
 
             }
         }
+    }
+    if (showHomeWorkspaces && session == null && !showPlugins) {
+        KlyroWorkspaceSheet(
+            entries = workspaces,
+            selectedId = selectedWorkspaceId,
+            tabs = tabs,
+            tabWorkspaces = tabWorkspaces,
+            activeTabId = activeTabId,
+            onSelectProject = onSelectWorkspace,
+            onCreateProject = onCreateWorkspace,
+            onRenameProject = onRenameWorkspace,
+            onDeleteProject = onDeleteWorkspace,
+            onAssignCurrentTab = { workspace ->
+                activeTabId?.takeIf { jobSessions[it]?.isRunning() == true }
+                    ?.let { onAssignWorkspace(it, workspace) }
+            },
+            onSwitchTab = { id -> onSelectTab(id); onLaunch() },
+            onDismiss = { showHomeWorkspaces = false },
+            onSetStartDirectory = onSetWorkspaceDirectory,
+            onOpenTerminal = if (runtimeVerified && !installing && !verifyingRuntime && !launchingBash) onNewTab else null
+        )
     }
     if (showHomeSettings) {
         KlyroSettingsSheet(

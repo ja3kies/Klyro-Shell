@@ -144,7 +144,8 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertNotIn("Slider(", picker.replace("KlyroThinSlider(", ""))
         self.assertIn("CornerRadius(track / 2f)", picker)
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
-        self.assertEqual(workspace.count("KlyroMenuItem("), 2)
+        self.assertEqual(workspace.count("KlyroMenuItem("), 3)
+        self.assertIn('KlyroMenuItem("Start folder"', workspace)
         self.assertNotIn("Sessions · ", workspace)
         sessions = src(UI / "KlyroSessionSheets.kt")
         self.assertEqual(sessions.count("KlyroActionRow("), 4)
@@ -160,7 +161,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
 
         # One inaccessible provider may not abort remaining SAF grants.
-        self.assertIn("if (imported >= 30) break", activity)
+        self.assertIn("if (imported >= 30 || scanned >= scanLimit) break", activity)
         self.assertIn("readableFolders == 0", activity)
         self.assertIn("skippedFolders++", activity)
         self.assertIn("folders unavailable; reconnect and retry", activity)

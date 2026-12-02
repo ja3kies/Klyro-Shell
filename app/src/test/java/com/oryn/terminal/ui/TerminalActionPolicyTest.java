@@ -56,4 +56,12 @@ public class TerminalActionPolicyTest {
         assertTrue(TerminalActionPolicy.hasCopyableOutput("klyro ~ $\nfile.txt\nklyro ~ $"));
         assertTrue(TerminalActionPolicy.hasCopyableOutput("bash-5.3$"));
     }
+
+    @Test public void longPromptHistoryStaysSafeAndSelectionCopyHasABinderBudget() {
+        String history = "klyro ~/test $\r\n".repeat(20000);
+        assertFalse(TerminalActionPolicy.hasCopyableOutput(history));
+        assertTrue(TerminalActionPolicy.hasCopyableOutput(history + "test result"));
+        assertTrue(TerminalActionPolicy.canCopySelection("x".repeat(128 * 1024)));
+        assertFalse(TerminalActionPolicy.canCopySelection("x".repeat(128 * 1024 + 1)));
+    }
 }

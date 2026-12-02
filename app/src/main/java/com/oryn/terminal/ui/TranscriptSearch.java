@@ -90,7 +90,7 @@ public final class TranscriptSearch {
 
     /** Scans the physical buffer only; does not persist or modify terminal data. */
     private static int traverse(TerminalBuffer screen, int columns, int rows,
-            String query, boolean caseSensitive, MatchVisitor visitor) {
+            String query, boolean caseSensitive, boolean wholeWord, MatchVisitor visitor) {
         if (screen == null || columns <= 0 || rows <= 0 || query == null ||
                 query.length() > MAX_QUERY_CHARS || query.trim().isEmpty()) return 0;
         int count = 0;
@@ -105,6 +105,8 @@ public final class TranscriptSearch {
             int physicalRow = 0;
             for (int offset = 0; offset <= text.length() - query.length(); offset++) {
                 if (!text.regionMatches(!caseSensitive, offset, query, 0, query.length())) continue;
+                if (wholeWord && (!wordBoundary(text, offset) ||
+                        !wordBoundary(text, offset + query.length()))) continue;
                 while (physicalRow + 1 < starts.size() &&
                         starts.get(physicalRow + 1) <= offset) physicalRow++;
                 if (visitor != null) visitor.onMatch(logicalFirstRow + physicalRow, offset, text);
@@ -115,6 +117,17 @@ public final class TranscriptSearch {
             logicalFirstRow = row + 1;
         }
         return count;
+    }
+
+    private static boolean wordBoundary(String text, int index) {
+        if (index == 0 || index == text.length()) return true;
+        return !(wordCharacter(text.codePointBefore(index)) && wordCharacter(text.codePointAt(index)));
+    }
+
+    private static boolean wordCharacter(int cp) {
+        int type = Character.getType(cp);
+        return Character.isLetterOrDigit(cp) || cp == '_' ||
+                type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK;
     }
 
     private static Occurrence occurrence(int row, int offset, String text, int queryLength) {
@@ -136,8 +149,13 @@ public final class TranscriptSearch {
      */
     public static Snapshot scanRecent(TerminalBuffer screen, int columns, int rows,
             String query, boolean caseSensitive) {
+        return scanRecent(screen, columns, rows, query, caseSensitive, false);
+    }
+
+    private static Snapshot scanRecent(TerminalBuffer screen, int columns, int rows,
+            String query, boolean caseSensitive, boolean wholeWord) {
         java.util.ArrayDeque<Occurrence> tail = new java.util.ArrayDeque<>(MAX_VISIBLE_MATCHES);
-        int count = traverse(screen, columns, rows, query, caseSensitive, (row, offset, text) -> {
+        int count = traverse(screen, columns, rows, query, caseSensitive, wholeWord, (row, offset, text) -> {
             if (tail.size() == MAX_VISIBLE_MATCHES) tail.removeFirst();
             tail.addLast(occurrence(row, offset, text, query.length()));
         });
@@ -151,20 +169,32 @@ public final class TranscriptSearch {
      */
     public static Snapshot scanPage(TerminalBuffer screen, int columns, int rows,
             String query, boolean caseSensitive, int pageFromNewest) {
-        Snapshot latest = scanRecent(screen, columns, rows, query, caseSensitive);
+        return scanPage(screen, columns, rows, query, caseSensitive, pageFromNewest, false);
+    }
+
+    public static Snapshot scanPage(TerminalBuffer screen, int columns, int rows,
+            String query, boolean caseSensitive, int pageFromNewest, boolean wholeWord) {
+        Snapshot latest = scanRecent(screen, columns, rows, query, caseSensitive, wholeWord);
         if (pageFromNewest <= 0 || latest.pageCount <= 1) return latest;
         int page = Math.min(pageFromNewest, latest.pageCount - 1);
         int end = latest.totalCount - page * MAX_VISIBLE_MATCHES;
         int start = Math.max(0, end - MAX_VISIBLE_MATCHES);
         List<Occurrence> pageMatches = new ArrayList<>(MAX_VISIBLE_MATCHES);
         final int[] position = {0};
-        traverse(screen, columns, rows, query, caseSensitive, (row, offset, text) -> {
+        traverse(screen, columns, rows, query, caseSensitive, wholeWord, (row, offset, text) -> {
             int index = position[0]++;
             if (index >= start && index < end) {
                 pageMatches.add(occurrence(row, offset, text, query.length()));
             }
         });
         return new Snapshot(pageMatches, latest.totalCount, start, page);
+    }
+
+    /** Copy the visible result page, in terminal order, with one excerpt per match. */
+    public static String pageExcerpts(Snapshot snapshot) {
+        java.util.StringJoiner result = new java.util.StringJoiner("\n");
+        for (Occurrence occurrence : snapshot.newest) result.add(occurrence.preview);
+        return result.toString();
     }
 
     /** Preserve the closest selected occurrence as new output arrives. */

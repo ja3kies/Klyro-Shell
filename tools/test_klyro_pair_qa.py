@@ -42,9 +42,12 @@ class KlyroPairQaTest(unittest.TestCase):
     def test_import_export_share_bounded_safe_rules(self):
         main = (APP / "MainActivity.kt").read_text()
         self.assertGreaterEqual(main.count("KlyroFileSafety.verifyDestination("), 2)
-        self.assertGreaterEqual(main.count("KlyroFileSafety.copyLimited("), 3)
+        self.assertGreaterEqual(main.count("KlyroFileSafety.copyLimited("), 2)
         self.assertIn("KlyroFileSafety.exportFile(", main)
+        export = (APP / "KlyroFileExportModel.kt").read_text()
+        self.assertIn("KlyroFileSafety.exportTo(", export)
         safety = (APP / "KlyroFileSafety.kt").read_text()
+        self.assertIn("copyLimited(input, output, checkCancelled)", safety)
         self.assertIn("verifyExportSource(home, it)", safety)
         self.assertIn("MAX_COLLISIONS = 1000", safety)
         self.assertIn("Files.isSymbolicLink", safety)

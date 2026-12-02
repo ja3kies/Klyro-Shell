@@ -1,8 +1,25 @@
 # Architecture decisions
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:29b0d3cdd53dcd704dc260ef1822e672b9de35795775105bef33406c6d395bc3 -->
+
+## ADR-002 — App identity and PTY
+
+**Status:** Accepted. Supersedes ADR-001.
+
+- Android installs Klyro as `com.klyro.shell`. The `com.oryn.terminal` source namespace remains for Java/Kotlin names; it is not the installed app ID.
+- The active terminal uses Termux `terminal-view` and Klyro's vendored `terminal-emulator`. The emulator module builds the single PTY library with NDK Build and keeps the clipboard and process handling patches. The prototype Chimera bridge is no longer built or packaged.
+- Klyro starts Bash through PRoot with a Klyro-owned home and package prefix. The Termux paths visible inside the shell point to that private environment. The installed Termux app and its files are outside this contract.
+- The app process owns live sessions; the foreground service keeps their notification current. Android process death ends the sessions. Verify fresh setup, package behavior and lifecycle on a dedicated ARM64 device before making release claims.
+
+See [upstream notices](UPSTREAM_NOTICES.md) and the [device acceptance runbook](ANDROID_RUNTIME_ACCEPTANCE_CI.md).
+
 ## ADR-001 — Candidate base
 
-**Status:** Provisional  
+**Status:** Superseded by ADR-002.
+
+<!-- /coderabbit-ai-generated:v1 -->
 **Date:** 2026-10-30
 
 ### Context

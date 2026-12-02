@@ -38,7 +38,7 @@ class AsyncBashLaunchUX(unittest.TestCase):
         self.assertIn("withContext(Dispatchers.IO) {", launch)
         io = launch.split("withContext(Dispatchers.IO) {", 1)[1].split("\n            }", 1)[0]
         self.assertIn("TerminalSessionManager(applicationContext)", io)
-        self.assertIn('manager.startBash("Bash", newSessionClient)', io)
+        self.assertIn('manager.startBash("Bash", newSessionClient, targetDirectory)', io)
         self.assertNotIn("TerminalSessionManager(this)", launch)
         self.assertNotIn("newSession.updateSize(", io)
 

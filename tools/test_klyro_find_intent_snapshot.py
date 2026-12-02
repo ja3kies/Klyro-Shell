@@ -12,7 +12,9 @@ class FindIntentSnapshot(unittest.TestCase):
   self.assertIn('requestedQuery, requestedCase',fragment)
   self.assertIn('if (view.isAttachedToWindow && currentSessionId() == activeTabId && view.getCurrentSession() === session)',fragment)
   self.assertNotIn('view.requestFocus()',fragment)
-  self.assertIn('pendingSearchQuery = transcriptQuery\n                        pendingSearchCase = findMatchCase\n                        pendingSearchOffset = chosen.logicalOffset\n                        pendingSearchPage = searchPage\n                        pendingSearch = chosen.row',S)
+  self.assertRegex(S, r"pendingSearchQuery = transcriptQuery\s+pendingSearchCase = findMatchCase"
+                   r"\s+pendingSearchWholeWord = findWholeWord\s+pendingSearchOffset = chosen.logicalOffset"
+                   r"\s+pendingSearchPage = searchPage\s+pendingSearch = chosen.row")
   self.assertIn('TranscriptSearch.scanPage(',fragment)
   self.assertIn('TranscriptSearch.nearestIndex(result.newest, targetRow, targetOffset)',fragment)
 if __name__=="__main__":unittest.main()

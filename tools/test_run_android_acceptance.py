@@ -11,12 +11,15 @@ from unittest.mock import patch
 import run_android_acceptance as gate
 
 
-def success(count=1):
-    return ("INSTRUMENTATION_STATUS: class=com.example.Test\n"
-            "INSTRUMENTATION_STATUS: test=works\n"
-            "INSTRUMENTATION_STATUS_CODE: 1\n" +
-            "INSTRUMENTATION_STATUS_CODE: 0\n" * count +
-            f"INSTRUMENTATION_RESULT: stream=\nOK ({count} tests)\nINSTRUMENTATION_CODE: -1\n")
+def success(count=1, classes=("com.example.Test",)):
+    events = []
+    for index in range(count):
+        fields = (f"INSTRUMENTATION_STATUS: class={classes[index % len(classes)]}\n"
+                  f"INSTRUMENTATION_STATUS: test=works{index}\n")
+        events.extend((fields + "INSTRUMENTATION_STATUS_CODE: 1\n",
+                       fields + "INSTRUMENTATION_STATUS_CODE: 0\n"))
+    return "".join(events) + (f"INSTRUMENTATION_RESULT: stream=\nOK ({count} tests)\n"
+                              "INSTRUMENTATION_CODE: -1\n")
 
 
 class InstrumentationResultTest(unittest.TestCase):
@@ -36,6 +39,18 @@ class InstrumentationResultTest(unittest.TestCase):
         for output in ["", success(0), success().replace("OK (1 tests)", ""), success().replace("INSTRUMENTATION_CODE: -1", ""), success().replace("OK (1 tests)", "OK (2 tests)")]:
             self.assertEqual(gate.instrumentation_result(output, 0)["status"], "BLOCKED")
 
+    def test_class_coverage_and_unique_test_identities_are_required(self):
+        output = success(2, ("a.Test", "b.Test"))
+        self.assertEqual(gate.instrumentation_result(output, 0, ("a.Test", "b.Test"))["status"], "VALIDATED")
+        for invalid in (output.replace("b.Test", "a.Test"), output.replace("works1", ""),
+                        success(2).replace("works1", "works0")):
+            self.assertEqual(gate.instrumentation_result(invalid, 0, ("a.Test", "b.Test"))["status"], "BLOCKED")
+
+    def test_multiple_final_results_cannot_validate(self):
+        for extra in ("INSTRUMENTATION_CODE: 0\n", "INSTRUMENTATION_CODE: -1\n", "OK (1 test)\n"):
+            output = success().replace("INSTRUMENTATION_CODE: -1", extra + "INSTRUMENTATION_CODE: -1")
+            self.assertEqual(gate.instrumentation_result(output, 0)["status"], "BLOCKED")
+
     def test_unauthorized_offline_or_multiple_devices_are_rejected(self):
         for devices in ["List of devices attached\n", "a unauthorized", "a offline", "a device\nb device"]:
             with self.assertRaises(gate.Blocked):
@@ -44,10 +59,13 @@ class InstrumentationResultTest(unittest.TestCase):
     def test_explicit_authorized_serial_selects_one_device(self):
         self.assertEqual(gate.select_device("a device product:x\nb device", "b"), "b")
 
-    def test_complete_package_metadata_is_required(self):
-        self.assertEqual(gate.package_metadata("userId=10234 versionCode=19 minSdk=26\nversionName=0.4.12-dev"),
-                         {"uid":10234,"version_code":19,"version_name":"0.4.12-dev"})
-        with self.assertRaises(gate.Blocked): gate.package_metadata("versionCode=19")
+    def test_package_version_does_not_depend_on_dump_app_id_field(self):
+        for id_field in ("appId=10234", "userId=10234"):
+            with self.subTest(id_field=id_field):
+                self.assertEqual(gate.package_metadata(f"{id_field}\nversionCode=19 minSdk=26\nversionName=0.4.12-dev"),
+                                 {"version_code": 19, "version_name": "0.4.12-dev"})
+        with self.assertRaises(gate.Blocked):
+            gate.package_metadata("versionCode=19")
 
 
 class DevicePreflightTest(unittest.TestCase):
@@ -60,6 +78,8 @@ class DevicePreflightTest(unittest.TestCase):
         self.args = argparse.Namespace(output=str(root/"evidence"),source_commit="a"*40,
             app_apk=self.app,test_apk=self.tests,serial=None,adb="adb",dedicated_device=False)
         self.calls = []
+        self.user = "10"
+        self.packages = f"package:{gate.TEST} uid:1010235\npackage:{gate.APP} uid:1010234"
 
     def fake_command(self, args, timeout=30):
         self.calls.append(args)
@@ -70,9 +90,11 @@ class DevicePreflightTest(unittest.TestCase):
             ("shell","getprop","ro.product.cpu.abilist"):"arm64-v8a",
             ("shell","getprop","ro.product.model"):"Fixture",
             ("shell","getprop","ro.kernel.qemu"):"0",
-            ("shell","dumpsys","package",gate.APP):"userId=10234 versionCode=19\nversionName=0.4.12-dev",
-            ("shell","pm","path",gate.APP):"package:/data/app/app/base.apk",
-            ("shell","pm","path",gate.TEST):"package:/data/app/test/base.apk",
+            ("shell","am","get-current-user"):self.user,
+            ("shell","pm","list","packages","-U","--user",self.user,gate.APP):self.packages,
+            ("shell","dumpsys","package",gate.APP):"appId=10234\nversionCode=19\nversionName=0.4.12-dev",
+            ("shell","pm","path","--user",self.user,gate.APP):"package:/data/app/app/base.apk",
+            ("shell","pm","path","--user",self.user,gate.TEST):"package:/data/app/test/base.apk",
             ("shell","pm","list","instrumentation"):f"instrumentation:{gate.RUNNER} (target={gate.APP})",
         }
         if tail and tail[0]=="pull":
@@ -88,11 +110,34 @@ class DevicePreflightTest(unittest.TestCase):
         self.assertIn("--dedicated-device",result["reason"])
         self.assertEqual(result["apk"]["app"]["installed_sha256"],gate.sha256(self.app))
 
+    def test_test_package_is_not_a_match_for_the_target_package(self):
+        self.args.dedicated_device = True
+        self.packages = f"package:{gate.TEST} uid:1010235"
+        with patch.object(gate, "command", side_effect=self.fake_command), patch.object(gate, "capture_instrumentation") as run:
+            result = gate.execute(self.args)
+        run.assert_not_called()
+        self.assertIn("Cannot determine", result["reason"])
+
+    def test_rejects_a_uid_from_another_user(self):
+        self.args.dedicated_device = True
+        self.packages = f"package:{gate.APP} uid:10234"
+        with patch.object(gate, "command", side_effect=self.fake_command), patch.object(gate, "capture_instrumentation") as run:
+            result = gate.execute(self.args)
+        run.assert_not_called()
+        self.assertIn("application UID for Android user 10", result["reason"])
+
     def test_installed_apk_mismatch_prevents_execution(self):
         self.app.write_bytes(b"different")
         with patch.object(gate, "command", side_effect=self.fake_command), patch.object(gate,"capture_instrumentation") as run:
             result=gate.execute(self.args)
         run.assert_not_called();self.assertIn("differs",result["reason"])
+
+    def test_invalid_fixture_apks_are_blocked_before_pulling_device_paths(self):
+        self.tests.write_bytes(b"")
+        with patch.object(gate, "command", side_effect=self.fake_command):
+            result = gate.execute(self.args)
+        self.assertIn("nonempty supplied APK", result["reason"])
+        self.assertFalse(any("pull" in call for call in self.calls))
 
     def test_missing_device_produces_durable_blocked_evidence(self):
         with patch.object(gate,"command",return_value="List of devices attached\n"):
@@ -103,14 +148,17 @@ class DevicePreflightTest(unittest.TestCase):
     def test_successful_dedicated_run_uses_only_selected_classes_and_preserves_log(self):
         self.args.dedicated_device=True
         def instrument(args, log):
-            self.calls.append(args);log.write_text(success(4));return 0
+            self.calls.append(args);log.write_text(success(len(gate.CLASSES), gate.CLASSES));return 0
         with patch.object(gate,"command",side_effect=self.fake_command),patch.object(gate,"capture_instrumentation",side_effect=instrument):
             result=gate.execute(self.args)
         self.assertEqual(result["status"],"VALIDATED")
+        self.assertEqual(result["device"]["android_user"], 10)
+        self.assertEqual(result["app"]["uid"], 1010234)
         invocation=self.calls[-1]
+        self.assertEqual(invocation[invocation.index("--user")+1], self.user)
         self.assertIn(",".join(gate.CLASSES),invocation)
         self.assertIn("klyroRuntimeAcceptance",invocation)
-        self.assertEqual((Path(self.args.output)/"instrumentation.txt").read_text(),success(4))
+        self.assertEqual((Path(self.args.output)/"instrumentation.txt").read_text(),success(len(gate.CLASSES), gate.CLASSES))
         for forbidden in ["install","force-stop","clear","grant","revoke"]:
             self.assertFalse(any(forbidden in call for call in self.calls))
 

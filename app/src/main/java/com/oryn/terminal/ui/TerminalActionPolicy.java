@@ -33,11 +33,9 @@ public final class TerminalActionPolicy {
         return text.substring(start);
     }
 
-
-
     // Empty default prompt is not useful terminal output to copy.
     private static final Pattern EMPTY_KLYRO_PROMPT =
-            Pattern.compile("^(?:klyro[ \\t]+[^\\r\\n]*\\$[ \\t]*(?:\\r?\\n|\\r|$))+$",
+            Pattern.compile("klyro[ \\t]+[^\\r\\n]*\\$[ \\t]*",
                     Pattern.CASE_INSENSITIVE);
 
     /**
@@ -56,6 +54,20 @@ public final class TerminalActionPolicy {
     public static boolean hasCopyableOutput(String transcript) {
         if (transcript == null) return false;
         String text = transcript.trim();
-        return !text.isEmpty() && !EMPTY_KLYRO_PROMPT.matcher(text).matches();
+        if (text.isEmpty()) return false;
+        java.util.regex.Matcher prompt = EMPTY_KLYRO_PROMPT.matcher(text);
+        int start = 0;
+        for (int i = 0; i <= text.length(); i++) {
+            if (i < text.length() && text.charAt(i) != '\r' && text.charAt(i) != '\n') continue;
+            if (!prompt.region(start, i).matches()) return true;
+            if (i + 1 < text.length() && text.charAt(i) == '\r' && text.charAt(i + 1) == '\n') i++;
+            start = i + 1;
+        }
+        return false;
+    }
+
+    public static boolean canCopySelection(String selection) {
+        // Leave room for the UTF-16 Parcel and ClipData metadata in Android IPC.
+        return selection != null && selection.length() <= 128 * 1024;
     }
 }

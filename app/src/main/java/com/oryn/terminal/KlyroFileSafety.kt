@@ -7,12 +7,13 @@ import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
 
-/** Shared, bounded SAF file-import rules. Never follow a shell-created
- * symbolic link into an external app or clobber an existing file. */
+/** Shared path and transfer limits for SAF imports and exports. */
 internal object KlyroFileSafety {
     const val MAX_FILE_BYTES = 32L * 1024 * 1024
     const val MAX_COLLISIONS = 1000
     private val unsafeChars = Regex("""[\p{C}/\\:*?"<>|]""")
+
+    class InvalidExportSource(message: String) : IOException(message)
 
     fun safeName(raw: String?, fallback: String = "imported-file"): String =
         raw.orEmpty().substringAfterLast('/').substringAfterLast('\\')
@@ -20,37 +21,43 @@ internal object KlyroFileSafety {
             .trimEnd { Character.isHighSurrogate(it) }
             .let { if (it.isBlank() || it.all { char -> char == '.' }) fallback else it }
 
-    fun verifyDestination(directory: File) {
-        if (Files.isSymbolicLink(directory.toPath())) {
-            throw IOException("Refusing a symbolic link as import destination")
-        }
+    fun verifyDestination(directory: File, home: File = directory.absoluteFile.parentFile
+        ?: throw IOException("Import destination must have a parent")) {
+        if (!insideUnlinkedHome(home, directory)) throw IOException("Import destination must be inside private HOME without symbolic links")
         if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
             throw IOException("Cannot create private import destination")
         }
-        if (Files.isSymbolicLink(directory.toPath())) {
-            throw IOException("Refusing a symbolic link as import destination")
+        if (!insideUnlinkedHome(home, directory)) {
+            throw IOException("Import destination changed")
         }
+    }
+
+    private fun insideUnlinkedHome(home: File, file: File): Boolean {
+        val root = home.toPath().toAbsolutePath().normalize()
+        val raw = file.toPath().toAbsolutePath()
+        if (home.canonicalFile.toPath() != root || !raw.startsWith(root) ||
+            raw.normalize() == root || !raw.normalize().startsWith(root)) return false
+        var current = root
+        for (component in raw.subpath(root.nameCount, raw.nameCount)) {
+            current = current.resolve(component).normalize()
+            if (!current.startsWith(root) || Files.isSymbolicLink(current)) return false
+        }
+        return file.canonicalFile.toPath().startsWith(root)
     }
 
     fun exportFile(home: File, relativePath: String): File {
         if (relativePath.isBlank() || File(relativePath).isAbsolute || relativePath.contains('\u0000')) {
-            throw IOException("Choose a relative path inside HOME")
+            throw InvalidExportSource("Enter a path relative to your Klyro home folder.")
         }
         return File(home, relativePath).also { verifyExportSource(home, it) }
     }
 
     fun verifyExportSource(home: File, source: File) {
-        val root = home.canonicalFile.toPath()
-        val parent = source.parentFile ?: throw IOException("Export must be inside HOME")
-        val normalized = source.toPath().toAbsolutePath().normalize()
-        if (!normalized.startsWith(root)
-            || Files.isSymbolicLink(source.toPath())
-            || Files.isSymbolicLink(parent.toPath())
-            || !source.canonicalFile.toPath().startsWith(root)) {
-            throw IOException("Export must be a regular Klyro-private file")
+        if (!insideUnlinkedHome(home, source)) {
+            throw InvalidExportSource("Choose a regular Klyro-private file inside your home folder.")
         }
-        if (!source.isFile) throw IOException("Choose an existing regular file inside HOME")
-        if (source.length() > MAX_FILE_BYTES) throw IOException("Export limited to 32 MiB")
+        if (!source.isFile) throw InvalidExportSource("Choose an existing file inside your Klyro home folder.")
+        if (source.length() > MAX_FILE_BYTES) throw InvalidExportSource("Export limited to 32 MiB")
     }
 
     fun availableName(directory: File, name: String): File {
@@ -65,9 +72,23 @@ internal object KlyroFileSafety {
     fun openExport(home: File, relativePath: String): InputStream =
         Files.newInputStream(exportFile(home, relativePath).toPath(), LinkOption.NOFOLLOW_LINKS)
 
+    fun exportTo(
+        home: File,
+        relativePath: String,
+        openDestination: () -> OutputStream,
+        checkCancelled: () -> Unit = {}
+    ): Long {
+        checkCancelled()
+        return openExport(home, relativePath).use { input ->
+            checkCancelled()
+            openDestination().use { output -> copyLimited(input, output, checkCancelled) }
+        }
+    }
+
     @Synchronized
-    fun commitImport(temporary: File, directory: File, name: String): File {
-        verifyDestination(directory)
+    fun commitImport(temporary: File, directory: File, name: String,
+                     home: File = directory.absoluteFile.parentFile ?: throw IOException("Missing HOME")): File {
+        verifyDestination(directory, home)
         if (temporary.parentFile?.canonicalFile != directory.canonicalFile ||
             !Files.isRegularFile(temporary.toPath(), LinkOption.NOFOLLOW_LINKS)) {
             throw IOException("Import temporary file must belong to its destination")
