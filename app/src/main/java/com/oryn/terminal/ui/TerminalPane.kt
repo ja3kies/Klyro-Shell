@@ -253,12 +253,15 @@ fun TerminalPane(
     val sessionDrawerPreference = rememberTerminalSessionDrawer()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var focusMode by rememberSaveable { mutableStateOf(false) }
-    fun openDrawer() { keyboardPagerScope.launch { drawerState.open() } }
+    fun openDrawer() {
+        if (sessionDrawerPreference && drawerState.isClosed && drawerState.targetValue == DrawerValue.Closed)
+            keyboardPagerScope.launch { drawerState.open() }
+    }
     fun closeDrawer(after: () -> Unit = {}) {
         keyboardPagerScope.launch { drawerState.close(); after() }
     }
     LaunchedEffect(sessionDrawerPreference) {
-        if (!sessionDrawerPreference && drawerState.isOpen) drawerState.close()
+        if (!sessionDrawerPreference && (drawerState.isOpen || drawerState.targetValue == DrawerValue.Open)) drawerState.close()
     }
     var clipboardAvailable by remember(session) {
         mutableStateOf(ClipboardTextReader.hasPlainText(clipboardManager))
@@ -266,6 +269,14 @@ fun TerminalPane(
     val lifecycleOwner = context as? LifecycleOwner
     var tabJobActivity by remember { mutableStateOf<Map<Long, JobActivityUi>>(emptyMap()) }
     var activityElapsedMs by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
+    var rainlineForeground by remember(lifecycleOwner) { mutableStateOf(lifecycleOwner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != false) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { owner, _ ->
+            rainlineForeground = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
 
     LaunchedEffect(jobSessions, lifecycleOwner) {
         while (true) {
@@ -558,13 +569,13 @@ fun TerminalPane(
         activeTabId, activeTerminalView, sessionSheetId, renameDialogId,
         shellChooserSourceId, showWorkspaceSheet, showCommandPalette, showToolsMenu,
         showTerminalSettings, showTranscriptSearch, showEndSessionConfirmation,
-        selectedOutput, pendingMultilinePaste, drawerState.currentValue
+        selectedOutput, pendingMultilinePaste, drawerState.currentValue, drawerState.targetValue
     ) {
         if (sessionSheetId == null && renameDialogId == null &&
             shellChooserSourceId == null && !showWorkspaceSheet &&
             !showCommandPalette && !showToolsMenu && !showTerminalSettings &&
             !showTranscriptSearch && !showEndSessionConfirmation &&
-            selectedOutput == null && pendingMultilinePaste == null && drawerState.isClosed
+            selectedOutput == null && pendingMultilinePaste == null && drawerState.isClosed && drawerState.targetValue == DrawerValue.Closed
         ) {
             activeTerminalView?.takeIf { it.isAttachedToWindow && it.getCurrentSession() === session && currentSessionId() == activeTabId }?.let { view ->
                 view.isFocusableInTouchMode = true
@@ -581,7 +592,7 @@ fun TerminalPane(
             sessionSheetId == null && renameDialogId == null && shellChooserSourceId == null
     ) {
         when {
-            drawerState.isOpen -> closeDrawer()
+            drawerState.isOpen || drawerState.targetValue == DrawerValue.Open -> closeDrawer()
             focusMode -> focusMode = false
             else -> onReturnHome()
         }
@@ -591,11 +602,10 @@ fun TerminalPane(
     val compact = maxHeight < 300.dp
     val imeOpen = diagnosticImeBottom > 0
     val adaptiveHeader = compact || (adaptiveHeaderPreference && imeOpen)
-    val keyWidth = 48f * maxOf(1f, density.fontScale / 1.15f)
-    val adaptiveKeyCount = ((maxWidth.value - 112f + 3f) / (keyWidth + 3f)).toInt().coerceIn(1, 7)
+    val adaptiveKeyCount = KlyroTerminalLayoutPolicy.adaptiveKeyCount(maxWidth.value, density.fontScale)
     // At very large accessibility font scales keep the full layout rather than clipping keys.
-    val adaptiveToolbar = adaptiveToolbarPreference && imeOpen && adaptiveKeyCount >= 4
-    val adaptivePageCount = (18 + adaptiveKeyCount - 1) / adaptiveKeyCount + 1
+    val adaptiveToolbar = KlyroTerminalLayoutPolicy.adaptiveToolbar(adaptiveToolbarPreference, imeOpen, adaptiveKeyCount)
+    val adaptivePageCount = KlyroTerminalLayoutPolicy.pageCount(adaptiveKeyCount)
     val regularPager = rememberPagerState(pageCount = { 2 })
     val narrowPager = rememberPagerState(pageCount = { adaptivePageCount })
     val keyboardPager = if (adaptiveToolbar) narrowPager else regularPager
@@ -761,10 +771,16 @@ fun TerminalPane(
                     KlyroSessionDrawerHandle(::openDrawer)
                 }
                 Column(Modifier.align(Alignment.Center)
+                    .padding(horizontal = KlyroUiMetrics.minTouch)
                     .widthIn(max = 220.dp).heightIn(min = KlyroUiMetrics.minTouch)
                     .clickable(onClickLabel = "Choose workspace and sessions", role = Role.Button,
                         onClick = { showWorkspaceSheet = true })
-                    .semantics(mergeDescendants = true) { contentDescription = "Workspace: $currentProject" }
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "Workspace: $currentProject"
+                        if (adaptiveHeader || sessionDrawerPreference) stateDescription =
+                            (activeSession?.second ?: "No active session") + ", " +
+                                (activeTabId?.let(::activitySpeech) ?: "Unavailable")
+                    }
                     .padding(horizontal = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
@@ -781,8 +797,10 @@ fun TerminalPane(
                             Text("  /  ", color = TerminalMuted, fontSize = 11.sp)
                             Text(activeSession?.second ?: "Session", color = TerminalText, fontSize = 12.sp,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            KlyroRainlineActivity(activeTabId?.let(::compactActivity), keyboardMotionEnabled)
+                            KlyroRainlineActivity(activeTabId?.let(::compactActivity), keyboardMotionEnabled && rainlineForeground)
                         }
+                        Icon(painterResource(R.drawable.hugeicons_chevron_right), null,
+                            modifier = Modifier.size(14.dp).rotate(90f), tint = TerminalMuted)
                     }
                 }
                 Box(Modifier.align(Alignment.CenterEnd)) { toolsMenu() }
@@ -813,7 +831,7 @@ fun TerminalPane(
                     showUnreadOutput = id in tabsWithUnreadOutput,
                     modifier = if (active) Modifier.bringIntoViewRequester(selectedTabRequester)
                         else Modifier,
-                    motionEnabled = keyboardMotionEnabled,
+                    motionEnabled = keyboardMotionEnabled && rainlineForeground && drawerState.isClosed,
                     onSelect = { onSelectTab(id) },
                     onManage = { openSessionSheet(id) }
                 )
@@ -1176,7 +1194,7 @@ fun TerminalPane(
                 if (page == keyboardPager.pageCount - 1) {
                     pinBar()
                 } else {
-                    val pageKeys = adaptiveKeys.drop(page * adaptiveKeyCount).take(adaptiveKeyCount)
+                    val pageKeys = KlyroTerminalLayoutPolicy.keyRange(page, adaptiveKeyCount).map { adaptiveKeys[it] }
                     KlyroTerminalKeyRow(keyCount = adaptiveKeyCount) {
                         pageKeys.forEach { action -> action() }
                         repeat(adaptiveKeyCount - pageKeys.size) { Spacer(Modifier.weight(1f)) }
