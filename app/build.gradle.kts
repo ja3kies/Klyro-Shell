@@ -1,7 +1,11 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Preview APKs use the debug variant too. Instrument only opted-in local builds.
+if (providers.gradleProperty("klyroHotSwan").orNull == "true" && System.getenv("GITHUB_ACTIONS") != "true") {
+    apply(plugin = "com.github.skydoves.compose.hotswan.compiler")
 }
 
 // A semantic base changes only when the release scope changes. CI builds get
@@ -21,8 +25,12 @@ val ciBuild = if (System.getenv("GITHUB_ACTIONS") == "true") {
 
 val finalVersionCode = baseKlyroVersionCode +
     (ciBuild?.let { (run, attempt) -> run * 100 + attempt } ?: 0)
-val finalVersionName = baseKlyroVersionName +
-    (ciBuild?.let { (run, attempt) -> ".$run.$attempt" } ?: "")
+val releaseVersionName = System.getenv("KLYRO_RELEASE_VERSION_NAME")?.takeIf { it.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")) }
+val finalVersionName = releaseVersionName ?: (baseKlyroVersionName +
+    (ciBuild?.let { (run, attempt) -> ".$run.$attempt" } ?: ""))
+val updateBranch = (System.getenv("GITHUB_HEAD_REF")?.takeIf { it.isNotBlank() }
+    ?: System.getenv("GITHUB_REF_NAME")?.takeIf { it.isNotBlank() && System.getenv("GITHUB_REF_TYPE") != "tag" }
+    ?: "main").replace("\\", "").replace("\"", "")
 
 android {
     namespace = "com.oryn.terminal"
@@ -35,6 +43,7 @@ android {
         targetSdk = 36
         versionCode = finalVersionCode
         versionName = finalVersionName
+        buildConfigField("String", "UPDATE_BRANCH", "\"$updateBranch\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
@@ -60,9 +69,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 
     buildFeatures {
         compose = true
@@ -113,6 +119,7 @@ dependencies {
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
 }
 
 

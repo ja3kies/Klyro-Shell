@@ -132,6 +132,27 @@ class AutomationContracts(unittest.TestCase):
         self.assertIn("klyro-shell-signed.apk", REPORT)
         self.assertIn("versionName", REPORT)
 
+    def test_preview_requires_signed_artifact_and_never_substitutes_debug_signing(self):
+        self.assertIn("id: preview_signing", BUILD)
+        self.assertIn("preview_signed: ${{ steps.preview_signing.outputs.available }}", BUILD)
+        self.assertIn("needs.debug-apk.outputs.preview_signed == 'true'", BUILD)
+        self.assertIn("needs.debug-apk.result == 'success'", BUILD)
+        self.assertIn("KLYRO_KEYSTORE_BASE64", BUILD)
+        self.assertIn("KLYRO_KEYSTORE_PASSWORD", BUILD)
+        self.assertIn("KLYRO_KEY_ALIAS", BUILD)
+        self.assertIn("KLYRO_KEY_PASSWORD", BUILD)
+        self.assertIn("apksigner\" verify --verbose app/build/outputs/apk/debug/klyro-shell-signed.apk", BUILD)
+        self.assertNotIn("KLYRO_PREVIEW_KEYSTORE_BASE64", BUILD)
+
+    def test_preview_metadata_matches_signed_apk_branch_commit_and_monotonic_version(self):
+        self.assertIn('metadata["commitSha"] != os.environ["GITHUB_SHA"]', BUILD)
+        self.assertIn('metadata["branch"] != os.environ["GITHUB_REF_NAME"]', BUILD)
+        self.assertIn('metadata["apkSha256"] != hashlib.sha256', BUILD)
+        self.assertIn("(( new_code <= old_code ))", BUILD)
+        self.assertIn("A newer or identical Preview is already published; refusing downgrade.", BUILD)
+        self.assertIn("cancel-in-progress: false", BUILD)
+        self.assertIn("tools/preview_release_notes.py", BUILD)
+
     def test_robot_requires_real_device_and_uploads_evidence(self):
         self.assertIn("workflow_dispatch:", ROBOT)
         self.assertIn("self-hosted", ROBOT)

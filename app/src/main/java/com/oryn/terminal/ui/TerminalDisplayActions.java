@@ -13,6 +13,11 @@ public final class TerminalDisplayActions {
         return clearEmulator(session.getEmulator());
     }
 
+    static boolean hasClearableHistory(TerminalEmulator emulator) {
+        return emulator != null && !emulator.isAlternateBufferActive()
+                && emulator.getScreen().getActiveTranscriptRows() > 0;
+    }
+
     static ClearResult clearEmulator(TerminalEmulator emulator) {
         if (emulator == null || emulator.isAlternateBufferActive()) return ClearResult.UNAVAILABLE;
         // Never feed synthetic CSI into a parser that may be halfway through real PTY output.

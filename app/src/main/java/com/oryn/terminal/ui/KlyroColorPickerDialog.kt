@@ -1,10 +1,13 @@
 package com.oryn.terminal.ui
 
+import com.oryn.terminal.core.KlyroCounts
+import com.oryn.terminal.core.KlyroTextLimit
 import android.graphics.Color as AndroidColor
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +62,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.text.font.FontFamily
@@ -109,6 +115,7 @@ internal fun KlyroColorPickerDialog(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val smallWindow = LocalConfiguration.current.screenHeightDp < 700 ||
         density.fontScale > 1.15f || WindowInsets.ime.getBottom(density) > 0
+    var hexFocused by remember { mutableStateOf(false) }
     var hexInput by rememberSaveable(initialArgb) {
         mutableStateOf("#%06X".format(initialArgb and 0xFFFFFF))
     }
@@ -123,7 +130,9 @@ internal fun KlyroColorPickerDialog(
         hexInput = "#%06X".format(rgb() and 0xFFFFFF)
     }
 
-    val hasUnsavedColor = argb() != initialArgb
+    // Partial HEX input and a pending preset are drafts too, even when HSV is unchanged.
+    val hasUnsavedColor = argb() != initialArgb || pendingPreset != null ||
+        hexInput != "#%06X".format(initialArgb and 0xFFFFFF)
     KlyroModalTheme {
         if (!showAdvanced && pendingFavoriteDeletion == null) AlertDialog(
             onDismissRequest = { if (!hasUnsavedColor) onDismiss() },
@@ -150,7 +159,7 @@ internal fun KlyroColorPickerDialog(
                             modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
                             shape = RoundedCornerShape(12.dp),
                             color = colors.tile,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, colors.muted)
+                            border = if (hexFocused) androidx.compose.foundation.BorderStroke(1.dp, colors.accent) else null
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
@@ -188,6 +197,7 @@ internal fun KlyroColorPickerDialog(
                                         color = colors.foreground
                                     ),
                                     modifier = Modifier.weight(1f)
+                                        .onFocusChanged { hexFocused = it.isFocused }
                                         .semantics { contentDescription = "Hex color value" }
                                 )
                             }
@@ -198,10 +208,10 @@ internal fun KlyroColorPickerDialog(
                                 colors.sheet, Color(argb()).copy(alpha = 1f), alpha
                             ),
                             shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, colors.muted)
+                            border = androidx.compose.foundation.BorderStroke(.5.dp, colors.foreground.copy(alpha = .28f))
                         ) {}
                     }
-                    if (hexInput.length != 7) {
+                    if (!KlyroHexInput.isComplete(hexInput)) {
                         Text("Enter six hexadecimal digits (0–9, A–F).",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.danger,
@@ -323,6 +333,7 @@ internal fun KlyroColorPickerDialog(
                                 hexInput = "#%06X".format(rgb() and 0xFFFFFF)
                             },
                             valueRange = 0f..360f,
+                            valueLabel = "${hue.roundToInt()}°",
                             showTrack = false,
                             modifier = Modifier.semantics { contentDescription = "Hue in degrees" }
                         )
@@ -375,11 +386,13 @@ internal fun KlyroColorPickerDialog(
                 Button(
                     enabled = pendingPreset != null || KlyroHexInput.isComplete(hexInput),
                     onClick = { onApply(pendingPreset ?: KlyroColors.customId(argb())) },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                     shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                 ) { Text("Apply") }
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss,
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
         if (showAdvanced && pendingFavoriteDeletion == null) {
@@ -400,6 +413,7 @@ internal fun KlyroColorPickerDialog(
                             value = alpha,
                             onValueChange = { alpha = it; pendingPreset = null },
                             valueRange = 0f..1f,
+                            valueLabel = "${(alpha * 100f).roundToInt()}%",
                             modifier = Modifier.fillMaxWidth().semantics {
                                 contentDescription = "Opacity"
                             }
@@ -407,9 +421,10 @@ internal fun KlyroColorPickerDialog(
                         Text("My colors", style = MaterialTheme.typography.titleSmall)
                         OutlinedTextField(
                             value = favoriteName,
-                            onValueChange = { favoriteName = it.take(22) },
+                            onValueChange = { favoriteName = KlyroTextLimit.takeCodePoints(it, 22) },
                             label = { Text("Color name") },
-                            supportingText = { Text("${22 - favoriteName.length} characters remaining") },
+                            supportingText = { Text(KlyroCounts.remainingCharacters(
+                                22 - KlyroTextLimit.codePointCount(favoriteName))) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -433,41 +448,85 @@ internal fun KlyroColorPickerDialog(
                             modifier = Modifier.fillMaxWidth()
                                 .heightIn(min = KlyroUiMetrics.minTouch)
                         ) { Text("Save current color") }
+                        Text("Tap a saved color to use it. Edit and Remove are separate actions.",
+                            color = colors.muted, style = MaterialTheme.typography.labelSmall)
                         favorites.forEach { favorite ->
+                            val reusableId = KlyroFavoriteColors.selectableAccentId(favorite)
+                            val active = reusableId == colors.accentId
                             Row(
                                 modifier = Modifier.fillMaxWidth()
                                     .heightIn(min = KlyroUiMetrics.minTouch),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
                             ) {
-                                Surface(
-                                    modifier = Modifier.size(24.dp),
-                                    color = Color(AndroidColor.parseColor(favorite.hex)),
-                                    shape = CircleShape
-                                ) {}
-                                Text(
-                                    favorite.label,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                Row(
+                                    modifier = Modifier.weight(1f)
+                                        .heightIn(min = KlyroUiMetrics.minTouch)
+                                        .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
+                                        .clickable(
+                                            enabled = reusableId != null,
+                                            role = Role.Button,
+                                            onClickLabel = if (reusableId != null)
+                                                "Use saved color ${favorite.label}" else null
+                                        ) { reusableId?.let(onApply) }
+                                        .semantics {
+                                            contentDescription = if (reusableId != null)
+                                                "Use saved color ${favorite.label}"
+                                            else "Saved color ${favorite.label}, not available as an accent"
+                                            if (active) {
+                                                selected = true
+                                                stateDescription = "Current accent"
+                                            } else if (reusableId == null) {
+                                                stateDescription = "Only colors from the app palette can be set as the accent"
+                                            }
+                                        }
+                                        .testTag("saved-color-use-${favorite.hex}")
+                                        .padding(horizontal = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.size(24.dp),
+                                        color = androidx.compose.ui.graphics.lerp(colors.sheet,
+                                            Color(AndroidColor.parseColor(favorite.hex)).copy(alpha = 1f),
+                                            (AndroidColor.parseColor(favorite.hex) ushr 24) / 255f),
+                                        shape = CircleShape,
+                                        border = androidx.compose.foundation.BorderStroke(.5.dp, colors.foreground.copy(alpha = .28f))
+                                    ) {}
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(favorite.label, maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            when {
+                                                active -> "In use"
+                                                reusableId == null -> "Not an accent color"
+                                                else -> "Use"
+                                            },
+                                            color = if (active) colors.accent else colors.muted,
+                                            style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                                 TextButton(
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                        .semantics { contentDescription = "Edit saved color ${favorite.label}" },
                                     onClick = {
-                                    favoriteName = favorite.label
-                                    val favArgb = AndroidColor.parseColor(favorite.hex)
-                                    val hsv = FloatArray(3)
-                                    AndroidColor.colorToHSV(favArgb or -0x1000000, hsv)
-                                    hue = hsv[0]
-                                    saturation = hsv[1]
-                                    brightness = hsv[2]
-                                    alpha = (favArgb ushr 24) / 255f
-                                    hexInput = "#%06X".format(favArgb and 0xFFFFFF)
-                                    pendingPreset = null
-                                    showAdvanced = false
-                                }) { Text("Edit") }
+                                        favoriteName = favorite.label
+                                        val favArgb = AndroidColor.parseColor(favorite.hex)
+                                        val hsv = FloatArray(3)
+                                        AndroidColor.colorToHSV(favArgb or -0x1000000, hsv)
+                                        hue = hsv[0]
+                                        saturation = hsv[1]
+                                        brightness = hsv[2]
+                                        alpha = (favArgb ushr 24) / 255f
+                                        hexInput = "#%06X".format(favArgb and 0xFFFFFF)
+                                        pendingPreset = null
+                                        showAdvanced = false
+                                    }
+                                ) { Text("Edit") }
                                 TextButton(
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                        .semantics { contentDescription = "Remove saved color ${favorite.label}" },
                                     onClick = { pendingFavoriteDeletionHex = favorite.hex }
                                 ) { Text("Remove", color = colors.danger) }
                             }
@@ -494,10 +553,13 @@ internal fun KlyroColorPickerDialog(
                     TextButton(onClick = {
                         saveFavorites(favorites.filterNot { it.hex == favorite.hex })
                         pendingFavoriteDeletionHex = null
-                    }) { Text("Remove", color = colors.danger) }
+                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text("Remove", color = colors.danger)
+                    }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingFavoriteDeletionHex = null }) { Text("Cancel") }
+                    TextButton(onClick = { pendingFavoriteDeletionHex = null },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
                 }
             )
         }

@@ -22,14 +22,15 @@ class SessionNotificationLiveSync(unittest.TestCase):
         close = MODEL.split("fun closeTab(", 1)[1].split("fun closeSession(", 1)[0]
         self.assertIn("notifyRunningPtyInventoryChanged()", close)
         finish = MODEL.split("private fun finishTab(", 1)[1].split("// Legacy", 1)[0]
-        self.assertIn("if (exitStatus == 0)", finish)
-        self.assertIn("closeTab(id)", finish)
+        self.assertIn("entry.copy(exitStatus = exitStatus)", finish)
+        self.assertIn("notifyRunningPtyInventoryChanged()", finish)
+        self.assertNotIn("closeTab(id)", finish)
 
     def test_retained_failed_session_notifies_service_without_discarding_output(self):
         finish = MODEL.split("private fun finishTab(", 1)[1].split("// Legacy", 1)[0]
         self.assertIn("entry.copy(exitStatus = exitStatus)", finish)
         self.assertIn("notifyRunningPtyInventoryChanged()", finish)
-        self.assertIn("sessionFailureMessage = exitMessage(exitStatus)", finish)
+        self.assertIn("sessionFailureMessage = if (exitStatus == 0) null else exitMessage(exitStatus)", finish)
 
     def test_service_receives_inventory_events_even_in_background(self):
         create = SERVICE.split("override fun onCreate()", 1)[1].split("override fun onStartCommand(", 1)[0]

@@ -1,0 +1,238 @@
+package com.oryn.terminal.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalLayoutApi::class)
+class SettingsRefinementUiTest {
+    @get:Rule val ui = createComposeRule()
+
+    @Composable private fun Fixture(
+        initialSection: String,
+        fontSize: Float = 13.5f,
+        themeMode: String = "light",
+        onThemeModeChange: (String) -> Unit = {},
+        onFontChange: (Float) -> Unit = {},
+        onDismiss: () -> Unit = {}
+    ) {
+        KlyroSettingsSheet(
+            initialSection = initialSection, themeMode = themeMode, onThemeModeChange = onThemeModeChange,
+            accentId = "cyan", onAccentIdChange = {}, fontSizeSp = fontSize,
+            fontFamilyId = "system", onFontFamilyChange = {}, onFontChange = onFontChange,
+            onResetFont = {}, onResetModifiers = {}, activeModifiers = emptySet(),
+            onSetupStorage = {}, onImportStorageFolder = {}, onImportFile = {}, onExportFile = {},
+            diagnosticReport = "Fixture report", onRecheckEnvironment = {}, onCopyDiagnostic = {},
+            onShareDiagnostic = {}, onDismiss = onDismiss
+        )
+    }
+
+    @Test fun largeTextThemeChoicesStackAndRemainClickable() {
+        var chosen = ""
+        ui.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                MaterialTheme {
+                    Box(Modifier.width(280.dp)) {
+                        KlyroSettingsChoiceGrid(columns = 3) {
+                            listOf("system", "light", "dark").forEach { mode ->
+                                KlyroThemePreviewCard(mode, mode, false, "cyan",
+                                    modifier = Modifier.weight(1f), onClick = { chosen = mode })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val first = ui.onNodeWithTag("theme-preview-system").fetchSemanticsNode().boundsInRoot
+        val second = ui.onNodeWithTag("theme-preview-light").fetchSemanticsNode().boundsInRoot
+        assertTrue(second.top >= first.bottom)
+        ui.onNodeWithTag("theme-preview-dark").assertIsDisplayed().performClick()
+        ui.runOnIdle { assertEquals("dark", chosen) }
+        assertEquals(0, ui.onAllNodesWithText("› _").fetchSemanticsNodes().size)
+    }
+
+    @Test fun folderLoadingFailureEmptyAndConnectedAreDistinct() {
+        val count = mutableStateOf(-1)
+        ui.setContent { MaterialTheme { KlyroFolderAccessSummary(count.value) } }
+        ui.onNodeWithText("Checking connected folders…").assertIsDisplayed()
+        ui.onNodeWithText("No folder connected").assertDoesNotExist()
+        ui.runOnIdle { count.value = -2 }
+        ui.onNodeWithText("Folder status unavailable").assertIsDisplayed()
+        ui.onNodeWithText("No folder connected").assertDoesNotExist()
+        ui.runOnIdle { count.value = 0 }
+        ui.onNodeWithText("No folder connected").assertIsDisplayed()
+        ui.runOnIdle { count.value = 1 }
+        ui.onNodeWithText("1 folder connected").assertIsDisplayed()
+    }
+
+    @Test fun fontPresetUsesExistingChangeCallbackAndSelectedState() {
+        val size = mutableStateOf(13.5f)
+        ui.setContent {
+            MaterialTheme { Fixture("appearance", fontSize = size.value, onFontChange = { size.value = it }) }
+        }
+        ui.onNodeWithContentDescription("Font size 16 sp").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Font size 16 sp").assertIsSelected()
+        ui.runOnIdle { assertEquals(16f, size.value) }
+    }
+
+    @Test fun fontSizePresetsStackAtLargeTextScale() {
+        ui.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                MaterialTheme { Fixture("appearance", fontSize = 13.5f) }
+            }
+        }
+        val bounds = listOf("12 sp", "13.5 sp", "16 sp").map { label ->
+            ui.onNodeWithContentDescription("Font size $label")
+                .performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        assertTrue(bounds[1].top >= bounds[0].bottom)
+        assertTrue(bounds[2].top >= bounds[1].bottom)
+    }
+
+    @Test fun settingsCategoryButtonExposesTitleAndSubtitle() {
+        ui.setContent { MaterialTheme { Fixture("home") } }
+        val tile = ui.onNodeWithText("Appearance")
+        tile.assertIsDisplayed().assertHasClickAction()
+        val labels = tile.fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        assertTrue(labels.contains("Appearance"))
+        assertTrue(labels.contains("Themes & type"))
+    }
+
+    @Test fun appUpdatesRowIsAFullWidthAccessibleSettingsAction() {
+        ui.setContent { MaterialTheme { Fixture("home") } }
+        val row = ui.onNodeWithText("App updates").performScrollTo()
+            .assertIsDisplayed().assertHasClickAction()
+        assertTrue("Update destination must keep a 48 dp touch target",
+            row.fetchSemanticsNode().boundsInRoot.height >= with(ui.density) { 48.dp.toPx() })
+        ui.onNodeWithText("Check and install Klyro updates").assertIsDisplayed()
+    }
+
+    @Test fun foldedMonochromeChoicesKeepExistingThemesAndCurrentValue() {
+        val mode = mutableStateOf("light")
+        ui.setContent {
+            MaterialTheme {
+                Fixture("appearance", themeMode = mode.value, onThemeModeChange = { mode.value = it })
+            }
+        }
+        ui.onNodeWithTag("theme-preview-mono-black").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Monochrome themes").performScrollTo().performClick()
+        ui.onNodeWithTag("theme-preview-mono-black").performScrollTo().performClick()
+        ui.onNodeWithTag("theme-preview-mono-black").assertIsSelected()
+        ui.runOnIdle { assertEquals("mono-black", mode.value) }
+        ui.onNodeWithContentDescription("Monochrome themes").performScrollTo().performClick()
+        ui.onNodeWithTag("theme-preview-mono-black").assertDoesNotExist()
+        ui.onNodeWithText("Monochrome · OLED").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Choose custom accent").assertDoesNotExist()
+    }
+
+    @Test fun accentTargetsKeepTheirSizeInNarrowAppearance() {
+        ui.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density * 2f, 1f)) {
+                MaterialTheme { Fixture("appearance") }
+            }
+        }
+        ui.onNodeWithText("Custom").performScrollTo().assertIsDisplayed()
+        for (label in listOf("Lime accent", "Cyan accent", "Coral accent", "Orchid accent", "Choose custom accent")) {
+            ui.onNodeWithContentDescription(label).performScrollTo()
+                .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        }
+    }
+
+    @Test fun primaryThemesRemainInlineAtNormalPhoneWidth() {
+        ui.setContent {
+            val density = LocalDensity.current
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalDensity provides Density(density.density * maxWidth.value / 393f, 1f)) {
+                    MaterialTheme { Fixture("appearance") }
+                }
+            }
+        }
+        val system = ui.onNodeWithTag("theme-preview-system").fetchSemanticsNode().boundsInRoot
+        val light = ui.onNodeWithTag("theme-preview-light").fetchSemanticsNode().boundsInRoot
+        val dark = ui.onNodeWithTag("theme-preview-dark").fetchSemanticsNode().boundsInRoot
+        assertEquals(system.top, light.top, .5f)
+        assertEquals(system.top, dark.top, .5f)
+        assertTrue(system.right <= light.left)
+    }
+
+    @Test fun fontSizeLabelAndValueShareTheSameRow() {
+        ui.setContent { MaterialTheme { Fixture("appearance", fontSize = 14f) } }
+        ui.onNodeWithText("Font size").performScrollTo()
+        val label = ui.onNodeWithText("Font size").fetchSemanticsNode().boundsInRoot
+        val value = ui.onNodeWithText("14 sp").fetchSemanticsNode().boundsInRoot
+        assertTrue("Font size and value must align vertically",
+            kotlin.math.abs(label.center.y - value.center.y) < 2f)
+        assertTrue("The value must follow the label", value.left >= label.right)
+    }
+
+    @Test fun enlargedTextFontSizeHeaderStacksWithoutLosingControls() {
+        ui.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density * 2f, 2f)) {
+                MaterialTheme { Fixture("appearance", fontSize = 14f) }
+            }
+        }
+        ui.onNodeWithText("Font size").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("14 sp").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Reset").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        val label = ui.onNodeWithText("Font size").getUnclippedBoundsInRoot()
+        val value = ui.onNodeWithText("14 sp").getUnclippedBoundsInRoot()
+        assertTrue("The label must retain measurable width", label.right > label.left)
+        assertTrue("Large text must stack the value below its label", value.top >= label.bottom)
+    }
+
+    @Test fun appearanceTitleRemainsVisibleWhenScrollingToLauncher() {
+        ui.setContent { MaterialTheme { Fixture("appearance") } }
+        ui.onNodeWithContentDescription("Launcher icon B · Default").performScrollTo()
+        ui.onNodeWithText("Appearance").assertIsDisplayed()
+        ui.onNodeWithText("Settings").assertIsDisplayed()
+        ui.onNodeWithText("Close").assertIsDisplayed()
+    }
+
+    @Test fun labelledBackReturnsToRootAndCloseDismissesExactlyOnce() {
+        var closes = 0
+        val visible = mutableStateOf(true)
+        ui.setContent {
+            MaterialTheme { if (visible.value) Fixture("home", onDismiss = { closes++; visible.value = false }) }
+        }
+        ui.onNodeWithText("Appearance").performClick()
+        ui.onNodeWithText("App theme").assertIsDisplayed()
+        ui.onNodeWithText("Settings").performClick()
+        ui.onNodeWithText("Appearance").assertIsDisplayed()
+        ui.onNodeWithText("Close").performClick()
+        ui.runOnIdle { assertEquals(1, closes) }
+        ui.onNodeWithTag("klyro-modal-sheet").assertDoesNotExist()
+    }
+}

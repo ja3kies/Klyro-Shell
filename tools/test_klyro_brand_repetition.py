@@ -12,7 +12,7 @@ class BrandRepetitionContract(unittest.TestCase):
         for name in ("ic_klyro_brand_a", "ic_klyro_brand_b"):
             self.assertIn(name, HOME)
             self.assertNotIn(name, PANE)
-        self.assertIn('"TERMINAL"', PANE)
+        self.assertIn('"WORKSPACE"', PANE)
         self.assertIn("currentProject", PANE)
 
     def test_settings_has_only_icon_picker_previews_not_an_about_logo(self):

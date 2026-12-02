@@ -33,7 +33,7 @@ package() {
     local file
     for file in app/src/main/assets/proot/runtime-manifest.txt \
         app/src/main/jniLibs/arm64-v8a/{libproot,libproot-loader,libtalloc,libandroid-shmem}.so \
-        app/src/main/assets/fonts/JetBrainsMono-Regular.ttf; do
+        app/src/main/assets/fonts/{JetBrainsMono-Regular.ttf,OFL.txt,SourceCodePro-Regular.ttf,SourceCodePro-OFL.txt}; do
         if [[ ! -s "$file" ]]; then
             printf 'Missing %s. Run bash scripts/prepare-android-assets.sh first.\n' "$file" >&2
             return 1

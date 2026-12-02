@@ -24,7 +24,7 @@ Klyro installs as `com.klyro.shell` and runs PRoot with its own home, package pr
 
 ## Build from source
 
-Use Linux with JDK 17 and Python 3.10 or newer. The Gradle wrapper selects Gradle 8.11.1. Install Git, curl, GnuPG (`gpgv`), `dpkg-deb`, and binutils (`readelf`). Set `ANDROID_HOME` to your Android SDK and install the required packages with Android Studio's SDK Manager or:
+Use Linux with JDK 17 and Python 3.10 or newer. The Gradle wrapper selects Gradle 9.4.1. Install Git, curl, GnuPG (`gpgv`), `dpkg-deb`, and binutils (`readelf`). Set `ANDROID_HOME` to your Android SDK and install the required packages with Android Studio's SDK Manager or:
 
 ```sh
 sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'build-tools;36.0.0' 'ndk;27.0.12077973'
@@ -37,7 +37,7 @@ bash scripts/prepare-android-assets.sh
 ./gradlew :app:assembleDebug
 ```
 
-Asset preparation is shared with CI. It checks signed Termux metadata and checksums for the pinned ARM64 runtime, verifies the terminal font and license, then stages the generated files. The APK is `app/build/outputs/apk/debug/app-debug.apk`.
+Asset preparation is shared with CI. It checks signed Termux metadata and checksums for the pinned ARM64 runtime, verifies the bundled terminal fonts and licenses, then stages the generated files. The APK is `app/build/outputs/apk/debug/app-debug.apk`.
 
 <!-- coderabbit-ai-generated:v1 -->
 
@@ -90,7 +90,7 @@ CI calls the same script. Use its `tests`, `lint`, or `package` mode to repeat a
 
 <!-- /coderabbit-ai-generated:v1 -->
 
-GitHub runs the Android build for eligible pull requests and for pushes affecting the build on `main`, `ci/**`, `integration/**`, `p0/**`, and `p1/**`. To request an APK without a pull request on any other branch, use **Run workflow** in GitHub Actions. The signed artifacts are optional and only appear when signing credentials are configured.
+GitHub runs the Android build for eligible pull requests, branch pushes affecting the build, and version tags. To request a build manually, use **Run workflow** in GitHub Actions. The signed artifacts are optional and only appear when signing credentials are configured.
 
 - [Branch and release policy](docs/BRANCH_AND_RELEASE_POLICY.md)
 - [Runtime architecture and Termux compatibility evidence](docs/TERMUX_PARITY_ENGINEERING.md)
@@ -102,3 +102,15 @@ GitHub runs the Android build for eligible pull requests and for pushes affectin
 
 
 <!-- /coderabbit-ai-generated:v1 -->
+
+<p align="center">
+  <strong>KLYRO SHELL</strong><br>
+  <sub>Independent by design. Built for the command line.</sub>
+</p>
+
+### Live Compose editing with HotSwan
+
+Use Gradle 9.4.1 and JDK 17. Install Compose HotSwan 2.3.0 in Android Studio and set
+`klyroHotSwan=true` in your user Gradle properties. Sync, run the local debug
+app, select the device in the HotSwan window, then save a composable. Remove
+the property and rebuild to return to the ordinary debug app.

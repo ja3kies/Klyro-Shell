@@ -39,10 +39,24 @@ if [[ "$(git hash-object "$staging/$font_file")" != dff66cc50702c75abd025dcf49f6
     exit 1
 fi
 
+source_code_pro_commit="803b7e23ec97ae58b6232ea76519a76d428ba268"
+source_code_pro_url="https://raw.githubusercontent.com/adobe-fonts/source-code-pro/$source_code_pro_commit"
+for asset in TTF/SourceCodePro-Regular.ttf LICENSE.md; do
+    curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 3 \
+        "$source_code_pro_url/$asset" --output "$staging/${asset##*/}"
+done
+if [[ "$(git hash-object "$staging/SourceCodePro-Regular.ttf")" != 10c73d7d901cf0dfa8ba03e45e3271d466291520 ||
+      "$(wc -c < "$staging/SourceCodePro-Regular.ttf")" -ne 210312 ||
+      "$(git hash-object "$staging/LICENSE.md")" != 70288a864f8dfd1314aa0315748eece0cf80fdda ]]; then
+    echo "Source Code Pro font or license verification failed." >&2
+    exit 1
+fi
+
 # Run all checks before replacing any generated files in the checkout.
 mkdir -p app/src/main/jniLibs app/src/main/assets
 cp -R "$staging/runtime/jniLibs/." app/src/main/jniLibs/
 cp -R "$staging/runtime/assets/." app/src/main/assets/
-cp "$staging/$font_file" "$font_dir/"
+cp "$staging/$font_file" "$staging/SourceCodePro-Regular.ttf" "$font_dir/"
+cp "$staging/LICENSE.md" "$font_dir/SourceCodePro-OFL.txt"
 cat app/src/main/assets/proot/runtime-manifest.txt
-echo "Prepared verified ARM64 runtime and JetBrains Mono font."
+echo "Prepared verified ARM64 runtime and terminal fonts."

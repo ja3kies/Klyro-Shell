@@ -20,19 +20,19 @@ SOURCE_ANCHORS = {
     "Initial Home": (MAIN, 'Text("KLYRO"'),
     "Navigate: Plugins": (MAIN, 'onClickLabel = "Open Klyro plugins"'),
     "Navigate: Home": (PLUGINS, 'Text("Home")'),
-    "Navigate: Appearance": (SETTINGS, 'SettingsBentoTile("Appearance"'),
-    "Navigate: Keyboard": (SETTINGS, 'SettingsBentoTile("Keyboard"'),
-    "Navigate: Storage": (SETTINGS, 'SettingsBentoTile("Storage"'),
-    "Navigate: Privacy": (SETTINGS, 'SettingsBentoTile("Privacy"'),
+    "Navigate: Appearance": (SETTINGS, 'SettingsRowLink("Appearance"'),
+    "Navigate: Keyboard": (SETTINGS, 'SettingsRowLink("Keyboard"'),
+    "Navigate: Storage": (SETTINGS, 'SettingsRowLink("Storage"'),
+    "Navigate: Privacy": (SETTINGS, 'SettingsRowLink("Privacy"'),
     "Navigate: Diagnostics": (SETTINGS, 'SettingsRowLink("Diagnostics"'),
     "Navigate: About": (SETTINGS, 'SettingsRowLink("About"'),
     "Close settings": (SETTINGS, 'Text("Close")'),
-    "Plugin tab switch": (PLUGINS, 'listOf("installed" to "Installed'),
-    "Plugin tab restoration": (PLUGINS, 'listOf("installed" to "Installed'),
-    "Impl: SettingsBentoTile": (SETTINGS, "private fun SettingsBentoTile("),
-    "Impl: SettingsRowLink": (SETTINGS, "fun SettingsRowLink("),
+    "Plugin tab switch": (PLUGINS, 'onClickLabel = if (selected) "Scroll to top" else "Show $label"'),
+    "Plugin tab restoration": (PLUGINS, 'onClickLabel = if (selected) "Scroll to top" else "Show $label"'),
+    "Impl: SettingsRowLink": (SETTINGS, "private fun SettingsRowLink("),
     "Impl: KlyroSheet": (ROOT + "ui/KlyroUiComponents.kt", "internal fun KlyroSheet("),
     "Impl: KlyroActionRow": (ROOT + "ui/KlyroUiComponents.kt", "internal fun KlyroActionRow("),
+    "Impl: KlyroHomeUtilityBar": (MAIN, "private fun KlyroHomeUtilityBar("),
     "Diagnostics: Recheck environment": (SETTINGS, "onClick = onRecheckEnvironment"),
     "Custom accent (+)": (SETTINGS, 'onClickLabel = "Choose custom accent"'),
 }
@@ -82,9 +82,11 @@ def source_for(action, from_stage, source_root):
 def related_code_for(action, source_root):
     if action in ("Navigate: Appearance", "Navigate: Keyboard",
                   "Navigate: Storage", "Navigate: Privacy"):
-        names = ("Impl: SettingsBentoTile", "Impl: KlyroSheet")
+        names = ("Impl: SettingsRowLink", "Impl: KlyroSheet")
     elif action in ("Navigate: Diagnostics", "Navigate: About"):
         names = ("Impl: SettingsRowLink", "Impl: KlyroActionRow", "Impl: KlyroSheet")
+    elif action == "Navigate: Plugins":
+        names = ("Impl: KlyroHomeUtilityBar",)
     elif action in ("Navigate: Settings", "Close settings"):
         names = ("Impl: KlyroSheet",)
     else:

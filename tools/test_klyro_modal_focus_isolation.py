@@ -11,7 +11,7 @@ class ModalFocusIsolation(unittest.TestCase):
   for state in ('showWorkspaceSheet','showCommandPalette','showTerminalSettings',
                 'showTranscriptSearch','showEndSessionConfirmation',
                 'selectedOutput','pendingMultilinePaste','sessionSheetId',
-                'renameDialogId','shellChooserSourceId','showToolsMenu','exportUiVisible'):
+                'renameDialogId','showSessionDrawer','showToolsMenu','exportUiVisible'):
    self.assertIn(state,block)
   self.assertIn('view.requestFocus()',block)
 

@@ -1,5 +1,7 @@
 package com.oryn.terminal.ui
 
+import com.oryn.terminal.core.KlyroTextLimit
+
 /**
  * Bounded, user-owned custom accent favourites.
  *
@@ -16,7 +18,7 @@ internal object KlyroFavoriteColors {
         input.uppercase().takeIf { hexPattern.matches(it) }
 
     fun normalizeLabel(input: String): String =
-        input.trim().replace(invalidNameChars, " ").take(22)
+        KlyroTextLimit.takeCodePoints(input.trim().replace(invalidNameChars, " "), 22)
             .ifBlank { "Custom" }
 
     fun decode(raw: String?): List<Favorite> = raw.orEmpty().lineSequence()
@@ -35,6 +37,10 @@ internal object KlyroFavoriteColors {
             val hex = normalizeHex(favorite.hex) ?: return@mapNotNull null
             hex + "|" + normalizeLabel(favorite.label)
         }.joinToString("\n")
+
+    /** Restore the exact saved ARGB (including opacity) through the existing theme setter. */
+    fun selectableAccentId(favorite: Favorite): String? =
+        normalizeHex(favorite.hex)?.let { "custom:$it" }
 
     /** Do not silently delete a saved color when the six-slot collection is full. */
     fun canSaveWithoutEviction(favorites: List<Favorite>, hex: String): Boolean {

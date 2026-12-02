@@ -17,11 +17,13 @@ class RobotAccessibleRoutesTests(unittest.TestCase):
         fragment = MAIN[start:start + 220]
         self.assertIn('contentDescription = "Settings"', fragment)
 
-    def test_settings_section_tiles_have_semantic_names(self):
-        function = SETTINGS.split("private fun SettingsBentoTile(", 1)[1]
+    def test_settings_section_tiles_merge_both_visible_labels(self):
+        function = SETTINGS.split("private fun SettingsRowLink(", 1)[1]
         fragment = function.split("private fun ", 1)[0]
-        self.assertIn('contentDescription = title', fragment)
-        self.assertIn('onClickLabel = "Open " + title', fragment)
+        self.assertIn('label = title', fragment)
+        self.assertIn('subtitle = subtitle', fragment)
+        self.assertIn('KlyroActionRow(', fragment)
+        self.assertNotIn('contentDescription = title', fragment)
 
     def test_icon_only_custom_accent_has_accessible_semantic_description(self):
         anchor = 'onClickLabel = "Choose custom accent"'

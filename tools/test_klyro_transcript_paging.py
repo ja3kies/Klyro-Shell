@@ -8,8 +8,9 @@ class TranscriptPagingUX(unittest.TestCase):
  def test_bounded_pages_retain_all_match_access(self):
   self.assertIn("public static Snapshot scanPage(",ENGINE)
   self.assertIn("MAX_VISIBLE_MATCHES = 300",ENGINE)
-  self.assertIn("int start = Math.max(0, end - MAX_VISIBLE_MATCHES)",ENGINE)
-  self.assertIn("index >= start && index < end",ENGINE)
+  self.assertIn("int skip = page * MAX_VISIBLE_MATCHES",ENGINE)
+  self.assertIn("count >= skip && matches.size() < MAX_VISIBLE_MATCHES",ENGINE)
+  self.assertIn("count - skip - matches.size()",ENGINE)
   self.assertIn('Text("Older matches")',UI)
   self.assertIn('Text("Newer matches")',UI)
   self.assertIn('enabled = searchPage < snapshot.pageCount - 1',UI)

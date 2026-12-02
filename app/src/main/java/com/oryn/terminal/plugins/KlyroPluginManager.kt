@@ -105,12 +105,23 @@ class KlyroPluginManager(context: Context) {
         )
     }
 
-    fun installed(): List<KlyroPluginRecord> = runCatching {
-        val array = JSONArray(prefs.getString("manifest", "[]") ?: "[]")
-        (0 until minOf(array.length(), MAX_PLUGINS)).mapNotNull { index ->
-            parse(array.optJSONObject(index))
-        }.distinctBy { it.id }
-    }.getOrDefault(emptyList())
+    fun installed(): List<KlyroPluginRecord> {
+        // A failed read is not an empty registry: mutations must never overwrite
+        // unreadable or partially valid data with a newly constructed list.
+        return try {
+            val array = JSONArray(prefs.getString("manifest", "[]") ?: "[]")
+            check(array.length() <= MAX_PLUGINS)
+            val records = (0 until array.length()).map { index ->
+                checkNotNull(parse(array.optJSONObject(index)))
+            }
+            check(records.map { it.id }.distinct().size == records.size)
+            records
+        } catch (failure: Exception) {
+            throw IllegalStateException(
+                "Saved plugin registry is unreadable. Reload before making changes.", failure
+            )
+        }
+    }
 
     /** Listen to registry commits, including ones started by an Activity being rotated. */
     fun observeRegistry(onChange: () -> Unit): () -> Unit {
@@ -125,6 +136,10 @@ class KlyroPluginManager(context: Context) {
     fun activeCommands(): List<KlyroPluginCommand> = installed()
         .filter { it.enabled }.flatMap { it.commands }
         .distinctBy { it.label to it.insert }
+
+    /** Recheck the exact selected command against the current registry at tap time. */
+    fun isActiveCommand(command: KlyroPluginCommand): Boolean =
+        runCatching { activeCommands().any { it == command } }.getOrDefault(false)
 
     private fun parse(json: JSONObject?): KlyroPluginRecord? {
         if (json == null) return null
@@ -192,7 +207,9 @@ class KlyroPluginManager(context: Context) {
 
     fun installBundled(id: String) {
         val item = bundled.firstOrNull { it.id == id } ?: error("Unknown bundled plugin")
-        upsert(item)
+        synchronized(registryLock) {
+            if (installed().none { it.id == id }) upsert(item)
+        }
     }
 
     fun previewManifest(uri: Uri): KlyroPluginRecord {
@@ -226,8 +243,7 @@ class KlyroPluginManager(context: Context) {
     fun installPreview(record: KlyroPluginRecord) {
         synchronized(registryLock) {
             require(record.id !in bundled.map { it.id }) { "Reserved plugin identifier" }
-            require(record.commands.size in 1..MAX_COMMANDS &&
-                record.commands.all { safeInsertion(it.insert) }) { "Unsafe command template" }
+            require(parse(encode(record)) != null) { "Unsupported manifest or unsafe commands" }
             // Revalidate inside the write lock: a preview can be stale by confirmation time.
             require(installed().none { it.id == record.id }) { "Plugin already installed" }
             upsert(record.copy(enabled = true, source = "local"))
@@ -237,14 +253,17 @@ class KlyroPluginManager(context: Context) {
     fun setEnabled(id: String, enabled: Boolean) {
         synchronized(registryLock) {
             val current = installed()
-            require(current.any { it.id == id }) { "Plugin not installed" }
+            val target = current.firstOrNull { it.id == id } ?: error("Plugin not installed")
+            if (target.enabled == enabled) return
             save(current.map { if (it.id == id) it.copy(enabled = enabled) else it })
         }
     }
 
     fun uninstall(id: String) {
         synchronized(registryLock) {
-            save(installed().filterNot { it.id == id })
+            val current = installed()
+            if (current.none { it.id == id }) return
+            save(current.filterNot { it.id == id })
         }
     }
 }

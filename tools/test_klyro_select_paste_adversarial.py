@@ -17,10 +17,14 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
 
     def test_select_paste_matches_displayed_mode(self):
         self.assertIn("fun selectTerminalOutput(expectedSelection: Boolean)", self.pane)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, false)", self.pane)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, true)", self.pane)
-        self.assertIn('longClickDescription = "Paste clipboard"', self.pane)
-        self.assertIn('iconCaption = if (canSelect) "SELECT" else "PASTE"', self.pane)
+        paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        select = self.pane.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
+        self.assertIn("hugeicons_clipboard_paste", paste)
+        self.assertIn("pasteClipboard()", paste)
+        self.assertIn('TerminalExtraKey("SELECT"', select)
+        self.assertNotIn("glyph =", select)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", select)
+        self.assertNotIn("pasteClipboard()", select)
 
     def test_native_select_context_menu_never_pastes(self):
         self.assertIn('menu.add("Select all")', self.pane)
@@ -42,7 +46,7 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
         self.assertIn("Character.isLowSurrogate(text.charAt(start))", self.policy)
 
     def test_finished_session_can_still_be_copied(self):
-        self.assertIn("TerminalActionPolicy.canUseSmartKey(canSelect, canSendKeys)", self.pane)
+        self.assertIn("enabled = canSelect", self.pane)
         self.assertIn("return copyableOutput || livePty;", self.policy)
 
     def test_finished_session_cannot_receive_direct_paste(self):
@@ -91,10 +95,9 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
         self.assertIn("Character.isHighSurrogate(c)", self.clip)
 
     def test_shortcut_colors_are_differentiated_without_removing_context(self):
-        self.assertIn(
-            "tone = if (canSelect) KlyroShortcutTone.SELECT else KlyroShortcutTone.PASTE",
-            self.pane
-        )
+        paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        self.assertNotIn("tone =", paste)
+        self.assertNotIn("active =", paste)
         self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, keyState)", self.pane)
         self.assertNotIn("pasteTone", self.pane)
         self.assertNotIn("colors.warningContainer else colors.key", self.pane)

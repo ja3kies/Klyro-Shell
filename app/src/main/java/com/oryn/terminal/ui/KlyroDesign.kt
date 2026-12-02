@@ -224,31 +224,34 @@ object KlyroUiMetrics {
 
 val LocalKlyroColors = compositionLocalOf { KlyroColors.create(true, "lime") }
 
+fun klyroColorScheme(colors: KlyroColors, dark: Boolean): androidx.compose.material3.ColorScheme {
+    val base = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()
+    return base.copy(
+        primary = colors.accent, onPrimary = colors.onAccent,
+        secondary = colors.accent, onSecondary = colors.onAccent,
+        tertiary = colors.accent, onTertiary = colors.onAccent,
+        background = colors.sheet, onBackground = colors.foreground,
+        surface = colors.sheet, onSurface = colors.foreground,
+        surfaceVariant = colors.tile, onSurfaceVariant = colors.muted,
+        surfaceContainer = colors.tile, surfaceContainerLow = colors.sheet, surfaceContainerHigh = colors.tile,
+        surfaceContainerLowest = colors.sheet, surfaceContainerHighest = colors.tile,
+        surfaceDim = colors.sheet, surfaceBright = colors.tile, surfaceTint = colors.accent,
+        error = colors.danger, onError = colors.sheet,
+        errorContainer = colors.dangerContainer, onErrorContainer = colors.danger,
+        outline = colors.muted, outlineVariant = colors.muted.copy(alpha = .35f),
+        scrim = androidx.compose.ui.graphics.Color.Black.copy(alpha = .45f),
+        inverseSurface = colors.foreground, inverseOnSurface = colors.sheet, inversePrimary = colors.accent
+    )
+}
+
 @Composable
 fun KlyroModalTheme(content: @Composable () -> Unit) {
     val colors = LocalKlyroColors.current
-    val scheme = if (colors.dark) darkColorScheme(
-        primary = colors.accent,
-        onPrimary = colors.onAccent,
-        background = colors.sheet,
-        onBackground = colors.foreground,
-        surface = colors.sheet,
-        onSurface = colors.foreground,
-        surfaceVariant = colors.tile,
-        onSurfaceVariant = colors.muted,
-        error = colors.danger,
-        outline = colors.muted
-    ) else lightColorScheme(
-        primary = colors.accent,
-        onPrimary = colors.onAccent,
-        background = colors.sheet,
-        onBackground = colors.foreground,
-        surface = colors.sheet,
-        onSurface = colors.foreground,
-        surfaceVariant = colors.tile,
-        onSurfaceVariant = colors.muted,
-        error = colors.danger,
-        outline = colors.muted
+    val scheme = klyroColorScheme(colors, colors.dark)
+    MaterialTheme(
+        colorScheme = scheme,
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes,
+        content = content
     )
-    MaterialTheme(colorScheme = scheme, content = content)
 }

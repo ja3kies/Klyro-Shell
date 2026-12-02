@@ -95,9 +95,9 @@ class KlyroLauncherIdentityTest(unittest.TestCase):
         # Files/diagnostics now belong to Settings only; keep menu concise.
         self.assertNotIn('text = { Text("Files & storage"', terminal)
         self.assertNotIn('text = { Text("Diagnostics") }', terminal)
-        # The shared menu item still preserves the same four-action order.
+        # The shared menu item still preserves the destination order.
         ordered = [terminal.index('KlyroMenuItem("' + label + '"')
-                   for label in ("Command Palette", "Workspaces", "Settings", "Home")]
+                   for label in ("Command Palette", "New session", "Settings", "Home")]
         self.assertEqual(ordered, sorted(ordered))
 
 

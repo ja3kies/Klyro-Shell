@@ -14,8 +14,8 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         home = READ(APP / "MainActivity.kt")
         plugins = READ(UI / "KlyroPluginsPage.kt")
         self.assertIn('ic_klyro_brand_b', home)
-        self.assertIn('Text("ARM64"', home)
-        self.assertIn('ic_klyro_plugins', home)
+        self.assertIn('Text("SHELL · $homeWorkspaceName"', home)
+        self.assertIn('hugeicons_puzzle', home)
         self.assertIn('rememberSaveable { mutableStateOf(false) }', home)
         self.assertIn("KlyroPluginsPage(onBack =", home)
         self.assertIn("BackHandler {", plugins)
@@ -42,7 +42,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertNotIn('value.startsWith("$it ")', manager)
         self.assertIn("KlyroPluginManager.safeInsertion(command.insert)", palette)
         self.assertIn("!emulator.isAlternateBufferActive", READ(UI / "TerminalPane.kt"))
-        self.assertIn("if (session.isRunning() && emulator != null", READ(UI / "TerminalPane.kt"))
+        self.assertIn("val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds", READ(UI / "TerminalPane.kt"))
 
     def test_plugins_and_settings_screen_reader_navigation(self):
         plugins = READ(UI / "KlyroPluginsPage.kt")
@@ -51,20 +51,22 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         workspaces = READ(UI / "KlyroWorkspaceSheet.kt")
         self.assertIn("this.selected = selected", plugins)
         self.assertIn('if (plugin.enabled) "Disable " else "Enable "', plugins)
+        self.assertIn('role = Role.Switch', plugins)
+        self.assertIn('modifier = Modifier.clearAndSetSemantics { })', plugins)
         self.assertIn("maxLines = 2, overflow = TextOverflow.Ellipsis", components)
         self.assertIn("modifier = Modifier.weight(1f)", palette)
         self.assertIn('KlyroSheetTitle("Workspaces", modifier = Modifier.weight(1f))', workspaces)
         self.assertIn('R.drawable.hugeicons_folder_01', plugins)
         self.assertIn('R.drawable.hugeicons_pulse_rectangle_01', plugins)
-        self.assertIn('R.drawable.ic_klyro_plugins', plugins)
+        self.assertIn('R.drawable.hugeicons_puzzle', plugins)
 
     def test_terminal_selection_is_read_only_and_never_pastes(self):
         pane = READ(UI / "TerminalPane.kt")
-        selection = pane.split("fun selectTerminalOutput(expectedSelection: Boolean)", 1)[1].split("val keyWidth =", 1)[0]
+        selection = pane.split("fun selectTerminalOutput(expectedSelection: Boolean)", 1)[1].split("val singleKeyRow =", 1)[0]
         self.assertIn("selectedOutput = TerminalActionPolicy.selectionTail(output)", selection)
         self.assertNotIn(".paste(", selection)
-        self.assertIn('"ALL",\n                description = if (canSelect) "Select terminal output; hold to paste clipboard"', pane)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, true)", pane)
+        self.assertIn('TerminalExtraKey("SELECT", description = "Select terminal output"', pane)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", pane)
         self.assertNotIn('"PASTE", description = "Paste clipboard text"', pane)
         self.assertIn("keyListener = null", pane)
         self.assertIn("ui.terminalInk.toArgb()", pane)
@@ -88,7 +90,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
     def test_terminal_toolbar_and_shortcuts_share_identity_and_states(self):
         pane = READ(UI / "TerminalPane.kt")
         self.assertNotIn("R.drawable.ic_klyro_brand_b", pane)
-        self.assertIn('Text(\n                    "TERMINAL",', pane)
+        self.assertIn('Text("WORKSPACE",', pane)
         self.assertIn("ShortcutState { ACTIVE, HOLD, INACTIVE, DEFAULT }", pane)
         self.assertIn("collectIsPressedAsState()", pane)
         self.assertIn("stateDescription = spokenState", pane)
@@ -161,7 +163,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
     def test_diagnostics_privacy_and_about_show_truthful_actions(self):
         settings = READ(UI / "KlyroSettingsSheet.kt")
         pane = READ(UI / "TerminalPane.kt")
-        self.assertIn("Use the ALL shortcut", settings)
+        self.assertIn("Swipe the key bar left and use Select output", settings)
         self.assertNotIn("Select output in the terminal menu", settings)
         self.assertIn('R.drawable.ic_klyro_brand_b', settings)
         self.assertIn('Text("Copy")', settings)
@@ -188,19 +190,64 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
             self.assertIn(("root", "."), excluded)
             self.assertIn(("device_root", "."), excluded)
 
-    def test_sessions_shell_picker_and_launcher_remain_safe(self):
+    def test_session_creation_and_launcher_remain_safe(self):
         sessions = READ(UI / "KlyroSessionSheets.kt")
         manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
-        self.assertIn('Text("Keep session")', sessions)
+        dialog = READ(UI / "KlyroCloseSessionDialog.kt")
+        self.assertIn('Text("Keep session")', dialog)
+        self.assertIn("KlyroCloseSessionDialog(", sessions)
         self.assertIn('TerminalActionPolicy.runIfCurrent(expected, sessionId, true, onCloseSession)', sessions)
-        self.assertIn('KlyroSheetTitle("Choose shell")', sessions)
-        self.assertIn('Text(if (canStartBash) "/bin/bash"', sessions)
-        self.assertIn('.clickable(enabled = canStartBash', sessions)
+        self.assertIn('KlyroActionRow("New terminal"', sessions)
+        self.assertIn("onNewTerminal", sessions)
+        self.assertNotIn("KlyroChooseShellSheet", sessions)
         app_tag = manifest.find("application")
         a = "{http://schemas.android.com/apk/res/android}"
         self.assertEqual(app_tag.attrib[a + "icon"], "@mipmap/ic_launcher")
-        plugin = ET.parse(ROOT / "app/src/main/res/drawable/ic_klyro_plugins.xml").getroot()
+        plugin = ET.parse(ROOT / "app/src/main/res/drawable/hugeicons_puzzle.xml").getroot()
         self.assertEqual(plugin.tag, "vector")
+
+
+    def test_all_dialogs_use_klyro_surface_and_touch_targets(self):
+        """Every AlertDialog stays on the Klyro sheet surface with themed corners."""
+        for path in sorted(UI.glob("*.kt")) + [APP / "MainActivity.kt"]:
+            source = READ(path)
+            index = 0
+            while True:
+                start = source.find("AlertDialog(", index)
+                if start < 0:
+                    break
+                depth = 0
+                end = start + len("AlertDialog")
+                while end < len(source):
+                    if source[end] == "(":
+                        depth += 1
+                    elif source[end] == ")":
+                        depth -= 1
+                        if depth == 0:
+                            end += 1
+                            break
+                    end += 1
+                call = source[start:end]
+                self.assertIn("containerColor", call,
+                              f"{path.name} has an unthemed AlertDialog")
+                self.assertIn("shape", call,
+                              f"{path.name} has an uncornered AlertDialog")
+                index = end
+
+    def test_generic_reset_actions_carry_context_for_screen_readers(self):
+        settings = READ(UI / "KlyroSettingsSheet.kt")
+        self.assertIn('contentDescription = "Reset font size"', settings)
+        self.assertIn('contentDescription = "Reset home animation speed"', settings)
+
+    def test_destructive_repair_dialog_is_styled_and_guarded(self):
+        home = READ(APP / "MainActivity.kt")
+        repair = home.split("if (showRepairConfirmation)", 1)[1].split(
+            "private fun", 1)[0]
+        self.assertIn("KlyroModalTheme", repair)
+        self.assertIn("containerColor = ui.sheet", repair)
+        self.assertIn("RoundedCornerShape(KlyroUiMetrics.modalCorner)", repair)
+        self.assertIn("ButtonDefaults.textButtonColors(contentColor = ui.danger)", repair)
+        self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", repair)
 
 
 if __name__ == "__main__":

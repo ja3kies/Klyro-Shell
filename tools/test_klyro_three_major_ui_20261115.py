@@ -25,7 +25,7 @@ class ThreeMajorUiRegressions(unittest.TestCase):
 
     def test_launcher_change_is_async_and_disables_reentry(self):
         appearance = SETTINGS.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
-        self.assertIn("enabled = brandReady && !brandUpdating", appearance)
+        self.assertIn("enabled = !brandUpdating && !brandChecking", appearance)
         self.assertIn("brandUpdating = true", appearance)
         self.assertIn("brandUpdating = false", appearance)
         self.assertIn("scope.launch {", appearance)
@@ -35,8 +35,10 @@ class ThreeMajorUiRegressions(unittest.TestCase):
 
     def test_palette_search_has_ime_action_and_keyboard_safe_list(self):
         self.assertIn("FocusRequester()", PALETTE)
-        self.assertIn("LaunchedEffect(showingGuide, showingRoutines)", PALETTE)
-        self.assertIn("if (!showingGuide && !showingRoutines) searchFocus.requestFocus()", PALETTE)
+        sheet = PALETTE.split("KlyroSheet(onDismissRequest", 1)[1]
+        field = sheet.split("OutlinedTextField(", 1)[1]
+        self.assertLess(field.index("focusRequester(searchFocus)"), field.index("LaunchedEffect(searchFocus)"))
+        self.assertNotIn("searchFocus.requestFocus()", PALETTE.split("KlyroSheet(onDismissRequest", 1)[0])
         self.assertIn("focusRequester(searchFocus)", PALETTE)
         self.assertIn("ImeAction.Search", PALETTE)
         self.assertIn("keyboardActions = KeyboardActions(", PALETTE)

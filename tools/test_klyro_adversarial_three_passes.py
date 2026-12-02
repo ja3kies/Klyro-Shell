@@ -37,21 +37,27 @@ class KlyroThreePassAdversarialAudit(unittest.TestCase):
 
     def test_pass_two_shortcuts_preserve_selection_without_accidental_paste(self):
         terminal = READ(UI / "TerminalPane.kt")
-        actions = terminal.split("val firstRow:", 1)[1].split("if (compact)", 1)[0]
-        self.assertIn('"ALL",\n                description = if (canSelect) "Select terminal output; hold to paste clipboard"', actions)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, false)", actions)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, true)", actions)
-        self.assertNotIn('"PASTE", description = "Paste clipboard text"', actions)
+        actions = terminal.split("val escapeKey:", 1)[1].split("val firstRow:", 1)[0]
+        paste = actions.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        select = actions.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
+        self.assertIn('glyph = R.drawable.hugeicons_clipboard_paste', paste)
+        self.assertIn("pasteClipboard()", paste)
+        self.assertIn('TerminalExtraKey("SELECT"', select)
+        self.assertNotIn("glyph =", select)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", select)
+        self.assertNotIn("pasteClipboard()", select)
         self.assertIn("pasteClipboard()", terminal)
         self.assertNotIn('KlyroMenuItem("Select output"', terminal)
         selection = terminal.split("fun selectTerminalOutput(expectedSelection: Boolean)", 1)[1].split(
-            "val keyWidth =", 1
+            "val singleKeyRow =", 1
         )[0]
         self.assertIn("selectedOutput = TerminalActionPolicy.selectionTail(output)", selection)
         self.assertNotIn("paste(", selection)
         self.assertIn("ShortcutState { ACTIVE, HOLD, INACTIVE, DEFAULT }", terminal)
         self.assertIn("collectIsPressedAsState()", terminal)
-        self.assertIn("disabledContainerColor = stateBackground", terminal)
+        self.assertIn("color = stateBackground", terminal)
+        self.assertIn("enabled = enabled", terminal.split("internal fun TerminalExtraKey(", 1)[1])
+        self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, keyState)", terminal)
         self.assertIn("stateDescription = spokenState", terminal)
         self.assertIn('ShortcutState.INACTIVE -> "Unavailable"', terminal)
         self.assertIn("TerminalDisplayActions.clearSafely(session)", terminal)
@@ -87,7 +93,7 @@ class KlyroThreePassAdversarialAudit(unittest.TestCase):
         self.assertNotIn('Text("24 sp"', settings)
         self.assertIn("KlyroPluginsPage(onBack =", home)
         self.assertIn("ic_klyro_brand_b", home)
-        self.assertIn('Text("ARM64"', home)
+        self.assertIn('Text("SHELL · $homeWorkspaceName"', home)
         fg = ROOT / "app/src/main/res/drawable/ic_klyro_launcher_foreground.xml"
         root = ET.parse(fg).getroot()
         android = "{http://schemas.android.com/apk/res/android}"

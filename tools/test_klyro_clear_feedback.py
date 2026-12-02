@@ -21,7 +21,10 @@ class ClearFeedbackTest(unittest.TestCase):
         self.assertNotIn("TerminalDisplayActions.ClearResult.CLEARED ->", S)
         self.assertIn("TerminalDisplayActions.ClearResult.SCROLLBACK_ONLY ->", S)
         self.assertIn("Scrollback cleared; current program and input preserved", S)
-        self.assertIn("enabled = session.emulator != null", S)
+        clear = S.split("val clearKey:", 1)[1].split("val homeKey:", 1)[0]
+        self.assertIn("enabled = canSendKeys", clear)
+        self.assertIn("hasClearableHistory(session.emulator)", S)
+        self.assertIn("canSendKeys && hasClearableHistory", clear)
         self.assertIn("terminalActionRevision++", S)
 
 if __name__ == "__main__":

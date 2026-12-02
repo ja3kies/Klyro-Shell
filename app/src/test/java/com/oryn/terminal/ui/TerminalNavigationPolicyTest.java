@@ -36,4 +36,11 @@ public class TerminalNavigationPolicyTest {
             fail("Expected rejection");
         } catch (IllegalArgumentException expected) {}
     }
+
+    @Test public void pageNavigationUsesStandardSequences() {
+        assertEquals("\u001B[5~", TerminalNavigationPolicy.page(false, false, false, false));
+        assertEquals("\u001B[6~", TerminalNavigationPolicy.page(true, false, false, false));
+        assertEquals("\u001B[5;5~", TerminalNavigationPolicy.page(false, true, false, false));
+        assertEquals("\u001B[6;8~", TerminalNavigationPolicy.page(true, true, true, true));
+    }
 }

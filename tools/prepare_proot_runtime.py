@@ -17,7 +17,7 @@ REPOSITORY = "https://packages.termux.dev/apt/termux-main/"
 KEY_COMMIT = "cf263f833188fc7421eded4149fee617c0aad55b"
 KEY_NAMES = ("agnostic-apollo", "grimler", "kcubeterm", "landfillbaby", "mradityaalok",
              "2096779623", "thunder-coding", "termux-autobuilds")
-PACKAGES = {"proot": "5.1.107.102", "libtalloc": "2.5.0", "libandroid-shmem": "0.7"}
+PACKAGES = {"proot": "5.1.107.104", "libtalloc": "2.5.0", "libandroid-shmem": "0.7"}
 MAX_DOWNLOAD = 32 * 1024 * 1024
 
 
