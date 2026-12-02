@@ -22,7 +22,7 @@ class PluginCompactCatalogTest(unittest.TestCase):
         self.assertIn('CatalogRow(entry, status, !busy)', entry)
         self.assertNotIn('"LOCAL EXTENSIONS"', CODE)
         self.assertIn(
-            'Offline packs · commands run only when you choose.',
+            'Command packs insert commands into your terminal.',
             CODE,
         )
 

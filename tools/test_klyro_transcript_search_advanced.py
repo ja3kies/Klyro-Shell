@@ -26,7 +26,7 @@ class AdvancedFindUX(unittest.TestCase):
   self.assertIn('background = ui.accent',S)
   self.assertIn('color = ui.onAccent',S)
  def test_navigation_has_previous_next_latest_with_scroll_safety(self):
-  for x in ('Text("Previous")','Text("Next")','Text("Latest")'):
+  for x in ('Text(stringResource(R.string.search_previous))','Text(stringResource(R.string.search_next))','Text(stringResource(R.string.search_latest))'):
    self.assertIn(x,S)
   self.assertIn('match.row, currentEmulator.mRows',S)
   self.assertIn('isAttachedToWindow',S)
@@ -35,7 +35,7 @@ class AdvancedFindUX(unittest.TestCase):
   self.assertIn('ClipData.newPlainText("Klyro search excerpt", selectedMatch.preview)',block)
   self.assertNotIn('session.write(',block)
  def test_invalid_search_is_clearable(self):
-  self.assertIn('Text("Clear search")',S)
+  self.assertIn('Text(stringResource(R.string.search_clear))',S)
   self.assertIn('Search text limit reached (128 characters)',S)
   self.assertIn('enabled = selectedMatch != null && !searchingTranscript',S)
  def test_original_unbounded_method_kept_for_backwards_compatibility(self):

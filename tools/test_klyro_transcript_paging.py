@@ -10,8 +10,8 @@ class TranscriptPagingUX(unittest.TestCase):
   self.assertIn("MAX_VISIBLE_MATCHES = 300",ENGINE)
   self.assertIn("int start = Math.max(0, end - MAX_VISIBLE_MATCHES)",ENGINE)
   self.assertIn("index >= start && index < end",ENGINE)
-  self.assertIn('Text("Older matches")',UI)
-  self.assertIn('Text("Newer matches")',UI)
+  self.assertIn('Text(stringResource(R.string.search_older))',UI)
+  self.assertIn('Text(stringResource(R.string.search_newer))',UI)
   self.assertIn('enabled = searchPage < snapshot.pageCount - 1',UI)
   self.assertIn('enabled = searchPage > 0',UI)
  def test_deferred_jump_keeps_original_match_page(self):

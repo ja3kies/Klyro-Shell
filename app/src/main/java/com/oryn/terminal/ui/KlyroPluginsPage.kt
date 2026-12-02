@@ -278,7 +278,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
         if (pendingImportUri != selectedUri) return@LaunchedEffect
         result.onSuccess { pendingImport = it; error = null }
             .onFailure { failure ->
-                error = failure.message?.let { KlyroTextLimit.takeCodePoints(it, 160) } ?: "Invalid plugin manifest"
+                error = failure.message?.let { KlyroTextLimit.takeCodePoints(it, 160) } ?: "Invalid command pack file"
                 pendingImportUri = null
             }
     }
@@ -349,7 +349,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                     }) { Icon(painterResource(R.drawable.hugeicons_cancel_circle), "Clear query") }
                 })
             LaunchedEffect(Unit) { searchFocus.requestFocus() }
-        } else Text("Offline packs · commands run only when you choose.",
+        } else Text("Command packs insert commands into your terminal.",
             color = colors.muted, fontSize = 13.sp, lineHeight = 18.sp)
 
         Row(
@@ -569,7 +569,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                     ) {
                         item {
-                            Text("${KlyroCounts.of(record.commands.size, "command suggestion")} · bundled offline pack",
+                            Text("${KlyroCounts.of(record.commands.size, "command")} · bundled offline pack",
                                 color = colors.muted)
                         }
                         item {

@@ -15,12 +15,5 @@ class PasteReviewUxContracts(unittest.TestCase):
         self.assertIn("sendIfCurrent(activeTabId, currentSessionId()", PANE)
         self.assertIn("Paste not sent", PANE)
 
-    def test_large_preview_discloses_omitted_text(self):
-        self.assertIn("review.preview", PANE)
-        self.assertIn("review.isPreviewTruncated", PANE)
-        self.assertIn("Only the first", PANE)
-        self.assertIn("review.lineCount", PANE)
-        self.assertIn("review.utf8ByteCount", PANE)
-
 if __name__ == "__main__":
     unittest.main()

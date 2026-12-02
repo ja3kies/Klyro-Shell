@@ -16,9 +16,9 @@ class TerminalUXClosure(unittest.TestCase):
   self.assertIn('Modifier.heightIn(max = findContentMax)',block)
   self.assertIn('.verticalScroll(rememberScrollState())',block)
   self.assertIn('KlyroUiMetrics.findDialogCompactMax',block)
-  self.assertIn('Text("Older matches")',block)
-  self.assertIn('Text("Newer matches")',block)
-  self.assertIn('Text("Go to line")',block)
+  self.assertIn('Text(stringResource(R.string.search_older))',block)
+  self.assertIn('Text(stringResource(R.string.search_newer))',block)
+  self.assertIn('Text(stringResource(R.string.search_jump))',block)
   self.assertIn('findDialogContentMax = 440.dp',D)
   self.assertIn('findDialogCompactMax = 310.dp',D)
  def test_find_remains_read_only(self):
