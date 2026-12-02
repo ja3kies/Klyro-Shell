@@ -131,12 +131,6 @@ internal fun KlyroCommandPalette(
     }
     var query by rememberSaveable { mutableStateOf("") }
     var showingGuide by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(showingGuide) {
-        if (!showingGuide) {
-            androidx.compose.runtime.withFrameNanos { }
-            searchFocus.requestFocus()
-        }
-    }
     // Feedback about a rejected insertion or a full quick-access list is part
     // of the task state, so rotation must not silently dismiss it.
     var info by rememberSaveable { mutableStateOf<String?>(null) }
@@ -207,7 +201,7 @@ internal fun KlyroCommandPalette(
     }
     fun clearSearch() {
         query = ""; info = null; unsafeFeedback = false
-        searchFocus.requestFocus()
+        runCatching { searchFocus.requestFocus() }
         keyboard?.show()
     }
     val resultCount = matches.size + pluginMatches.size + filteredDevTools.size
@@ -275,6 +269,10 @@ internal fun KlyroCommandPalette(
                         },
                         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                     )
+                    LaunchedEffect(showingGuide) {
+                        // Focusing is a convenience; never crash while the sheet/search attaches.
+                        runCatching { searchFocus.requestFocus() }
+                    }
                     Text(
                         "Built-ins insert without Enter; press Enter to run. Developer Tools can run after explicit confirmation. Recent items are not Bash history.",
                         color = colors.muted,
