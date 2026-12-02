@@ -12,7 +12,8 @@ class AdvancedFindUX(unittest.TestCase):
   self.assertIn('searchSnapshot = null',S)
  def test_results_are_memory_bounded_with_exact_total(self):
   self.assertIn('MAX_VISIBLE_MATCHES = 300',ENGINE)
-  self.assertIn('tail.size() == MAX_VISIBLE_MATCHES',ENGINE)
+  self.assertIn('matches.size() < MAX_VISIBLE_MATCHES',ENGINE)
+  self.assertIn('if (count < Integer.MAX_VALUE) count++',ENGINE)
   self.assertIn('totalCount',ENGINE)
   self.assertIn('snapshot.totalCount',S)
   self.assertIn('Showing ${snapshot.firstOrdinal + 1}',S)

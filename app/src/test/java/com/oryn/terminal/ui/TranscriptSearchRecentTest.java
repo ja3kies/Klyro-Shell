@@ -111,6 +111,40 @@ public class TranscriptSearchRecentTest {
                 screen, COLUMNS, ROWS, "missing", false, 3).pageCount);
     }
 
+    @Test public void everyPageKeepsOverlappingWrappedMatchesInScreenOrder() {
+        TerminalBuffer screen = new TerminalBuffer(COLUMNS, 600, ROWS);
+        for (int i = 0; i < 450; i++) {
+            write(screen, ROWS - 1, "zzzzzzzzzzzzzzzzzzAa");
+            screen.setLineWrap(ROWS - 1);
+            screen.scrollDownOneLine(0, ROWS, screen.getStyleAt(0, 0));
+            write(screen, ROWS - 1, "A trailing");
+            screen.scrollDownOneLine(0, ROWS, screen.getStyleAt(0, 0));
+        }
+        List<Integer> expected = TranscriptSearch.findRows(screen, COLUMNS, ROWS, "aa", false);
+        assertTrue(expected.size() > 300);
+        var actual = new java.util.ArrayList<Integer>();
+        int pages = TranscriptSearch.scanRecent(screen, COLUMNS, ROWS, "aa", false).pageCount;
+        for (int page = pages - 1; page >= 0; page--) {
+            var result = TranscriptSearch.scanPage(screen, COLUMNS, ROWS, "aa", false, page);
+            assertEquals(expected.size(), result.totalCount);
+            assertEquals(actual.size(), result.firstOrdinal);
+            for (var match : result.newest) {
+                actual.add(match.row);
+                assertTrue(match.preview.substring(match.highlightStart, match.highlightEnd).equalsIgnoreCase("aa"));
+            }
+        }
+        assertEquals(expected, actual);
+    }
+
+    @Test public void mixedAsciiAndUnicodeInitialsUseTheSameCaseMatchingRules() {
+        TerminalBuffer screen = new TerminalBuffer(COLUMNS, 100, ROWS);
+        write(screen, 0, "k K K");
+        write(screen, 1, "i I İ ı");
+        assertEquals(3, TranscriptSearch.scanRecent(screen, COLUMNS, ROWS, "k", false).totalCount);
+        assertEquals(4, TranscriptSearch.scanRecent(screen, COLUMNS, ROWS, "i", false).totalCount);
+        assertEquals(1, TranscriptSearch.scanRecent(screen, COLUMNS, ROWS, "k", true).totalCount);
+    }
+
     @Test public void scanLeavesTheBufferUnmodified() {
         TerminalBuffer screen = new TerminalBuffer(COLUMNS, 100, ROWS);
         write(screen, 2, "private output hit");
