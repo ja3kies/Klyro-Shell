@@ -52,8 +52,10 @@ object KlyroDevToolsBridge {
     }
 
     /** Write only after the user selects a destination. No silent overwrite of unrelated data. */
-    fun exportManifest(context: Context, uri: Uri, entries: List<KlyroDevToolEntry>): String {
-        val json = exportManifest(entries)
+    fun exportManifest(context: Context, uri: Uri, entries: List<KlyroDevToolEntry>): String =
+        writeManifest(context, uri, exportManifest(entries))
+
+    internal fun writeManifest(context: Context, uri: Uri, json: String): String {
         val bytes = json.toByteArray(StandardCharsets.UTF_8)
         require(bytes.size <= MAX_MANIFEST_BYTES * 4) { "Export is too large" }
         context.applicationContext.contentResolver.openOutputStream(uri, "wt")?.use { output ->

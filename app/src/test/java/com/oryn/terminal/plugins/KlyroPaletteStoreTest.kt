@@ -5,6 +5,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KlyroPaletteStoreTest {
+    @Test fun corruptedRegistryCannotBeExportedAsAnEmptyBackup() {
+        val prefs = MemoryPreferences()
+        prefs.edit().putString("commands", "{broken").commit()
+        val store = KlyroDevToolsStore(prefs)
+        assertTrue(store.readFailed)
+        assertThrows(IllegalStateException::class.java) { store.exportCustom() }
+        assertEquals("{broken", prefs.getString("commands", null))
+    }
+
+    @Test fun failedCommitDoesNotReviveRejectedPaletteEditsOnReopen() {
+        val prefs = MemoryPreferences()
+        val store = KlyroDevToolFavoritesStore(prefs)
+        assertTrue(store.toggle("existing", KlyroDevToolFavoriteScope.GLOBAL, null))
+        val previous = prefs.getString("favorites_v1", null)
+        prefs.failCommit = true  // Like Android, memory changes even when disk persistence fails.
+        assertFalse(store.toggle("rejected", KlyroDevToolFavoriteScope.GLOBAL, null))
+        assertEquals(previous, prefs.getString("favorites_v1", null))
+        assertEquals(listOf("existing"), KlyroDevToolFavoritesStore(prefs).favorites.global)
+        prefs.failCommit = false
+        assertTrue(store.toggle("retry", KlyroDevToolFavoriteScope.GLOBAL, null))
+        assertEquals(listOf("existing", "retry"), KlyroDevToolFavoritesStore(prefs).favorites.global)
+    }
+
     @Test fun paletteLoadsOnFirstUse() {
         val store = KlyroDevToolsStore(MemoryPreferences())
         assertFalse(store.readFailed)

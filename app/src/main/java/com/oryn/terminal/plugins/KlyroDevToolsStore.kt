@@ -16,7 +16,12 @@ private class PalettePreference(val prefs: SharedPreferences, val key: String) {
             onConflict()
             return false
         }
-        if (!prefs.edit().putString(key, value).commit()) return false
+        if (!prefs.edit().putString(key, value).commit()) {
+            // SharedPreferences publishes its in-memory map before the disk write.
+            // A new palette must not resurrect an edit we just reported as failed.
+            if (prefs.all[key] == value) prefs.edit().putString(key, loaded).commit()
+            return false
+        }
         loaded = value
         true
     }
@@ -71,12 +76,13 @@ class KlyroDevToolsStore internal constructor(private val preferences: SharedPre
         return save(custom.filterNot { it.id == id })
     }
 
-    fun exportCustom(): String = KlyroDevToolsBridge.exportManifest(custom.filter { it.origin == KlyroDevToolOrigin.IMPORTED })
+    fun exportCustom(): String {
+        check(!readFailed) { "Saved commands could not be read. Retry before exporting." }
+        return KlyroDevToolsBridge.exportManifest(custom.filter { it.origin == KlyroDevToolOrigin.IMPORTED })
+    }
 
     fun exportCustom(context: Context, uri: android.net.Uri): String {
-        val json = exportCustom()
-        KlyroDevToolsBridge.exportManifest(context, uri, custom.filter { it.origin == KlyroDevToolOrigin.IMPORTED })
-        return json
+        return KlyroDevToolsBridge.writeManifest(context, uri, exportCustom())
     }
 
     private fun save(next: List<KlyroDevToolEntry>): Boolean {
