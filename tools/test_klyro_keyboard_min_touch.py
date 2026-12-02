@@ -26,7 +26,7 @@ class KeyLayoutTest(unittest.TestCase):
         self.assertNotIn('terminal-dock-more', dock)
         self.assertIn('testTag("terminal-dock-page-track")', dock)
         self.assertIn("keyboardPager.currentPageOffsetFraction", pane)
-        self.assertIn("pageProgress().coerceIn(0f, 1f)", dock)
+        self.assertIn("(pageProgress() / (pageCount - 1).coerceAtLeast(1)).coerceIn(0f, 1f)", dock)
         self.assertIn("escapeKey(); tabKey(); ctrlKey(); altKey(); homeKey(); lineEndKey(); pasteKey()", pane)
         self.assertIn("shiftKey(); fnKey(); leftKey(); upKey(); downKey(); rightKey(); clearKey()", pane)
         self.assertIn("pageUpKey(); pageDownKey()", pane)

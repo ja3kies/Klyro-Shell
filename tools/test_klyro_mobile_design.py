@@ -319,11 +319,12 @@ class KlyroMobileDesignAudit(unittest.TestCase):
             "\n    Column(", 1
         )[0]
         self.assertIn('"Show pinned commands" else "Show terminal keys"', menu)
-        self.assertIn("keyboardPager.animateScrollToPage(page)", menu)
-        self.assertIn("keyboardPager.scrollToPage(page)", menu)
+        self.assertIn("selectDockPage(if (showPinned) pinsPage else 0)", menu)
+        self.assertIn("keyboardPager.animateScrollToPage(target)", pane)
+        self.assertIn("keyboardPager.scrollToPage(target)", pane)
         indicator = src(UI / "KlyroTerminalKeyDock.kt")
         self.assertIn('testTag("terminal-dock-page-track")', indicator)
-        self.assertIn('stateDescription = "Page " + (selectedPage + 1) + " of 2"', indicator)
+        self.assertIn('stateDescription = "Page " + (selectedPage + 1) + " of " + pageCount', indicator)
         self.assertIn('KlyroMenuItem("Manage active session"', menu)
         self.assertIn("activeSession != null", menu)
         self.assertIn('KlyroMenuItem("Paste clipboard", R.drawable.hugeicons_clipboard_paste,', menu)

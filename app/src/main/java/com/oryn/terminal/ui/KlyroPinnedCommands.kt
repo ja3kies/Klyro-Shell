@@ -98,6 +98,7 @@ internal fun KlyroPinnedCommandBar(
     compact: Boolean,
     canExecute: Boolean,
     splitDock: Boolean = false,
+    singleRow: Boolean = false,
     onExecute: (KlyroPinnedCommand) -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -121,7 +122,9 @@ internal fun KlyroPinnedCommandBar(
         editorOpen = true
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val columns = if (splitDock && (maxWidth < 104.dp || LocalDensity.current.fontScale >= 1.5f)) 1
+    val columns = if (shown.isEmpty()) 1
+    else if (singleRow) (shown.size + if (shown.size < 4) 1 else 0).coerceIn(1, 4)
+    else if (splitDock && (maxWidth < 104.dp || LocalDensity.current.fontScale >= 1.5f)) 1
     else if (compact && maxWidth >= 360.dp && LocalDensity.current.fontScale < 1.3f) 4 else 2
     Column(Modifier.fillMaxWidth().padding(horizontal = if (splitDock) 0.dp else 6.dp,
         vertical = if (splitDock) 0.dp else 4.dp),
