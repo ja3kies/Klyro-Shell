@@ -16,7 +16,9 @@ class SettingsRefinement(unittest.TestCase):
         self.assertLess(appearance.index('KlyroAppearanceGroup("Terminal text"'), appearance.index('KlyroAppearanceGroup("Launcher icon"'))
 
     def test_same_responsive_layout_serves_all_choice_groups(self):
-        self.assertGreaterEqual(S.count('KlyroSettingsChoiceGrid('), 5)
+        self.assertGreaterEqual(S.count('KlyroSettingsChoiceGrid('), 4)
+        home = S.split('when (section) {', 1)[1].split('"appearance" ->', 1)[0]
+        self.assertNotIn('KlyroSettingsChoiceGrid(', home)
         grid = UI / 'KlyroSettingsChoiceGrid.kt'
         self.assertTrue(grid.exists())
         source = grid.read_text()
@@ -40,11 +42,15 @@ class SettingsRefinement(unittest.TestCase):
         self.assertNotIn('val fontPresets', appearance)
 
     def test_settings_category_destination_keeps_title_and_context_in_button_semantics(self):
-        tile = S.split('private fun SettingsBentoTile', 1)[1]
-        self.assertIn('.clickable(role = Role.Button', tile)
-        self.assertIn('Text(title', tile)
-        self.assertIn('Text(subtitle', tile)
-        self.assertNotIn('contentDescription = title', tile)
+        row = S.split('private fun SettingsRowLink', 1)[1].split('private fun SettingsListDivider', 1)[0]
+        self.assertIn('label = title', row)
+        self.assertIn('subtitle = subtitle', row)
+        self.assertIn('KlyroActionRow(', row)
+        shared = (UI / 'KlyroUiComponents.kt').read_text().split('internal fun KlyroActionRow(', 1)[1].split('internal fun KlyroMenuItem(', 1)[0]
+        self.assertIn('role = Role.Button', shared)
+        self.assertIn('Text(label', shared)
+        self.assertIn('Text(subtitle', shared)
+        self.assertIn('$label. $subtitle', shared)
 
     def test_unknown_launcher_state_is_not_selected_as_default(self):
         self.assertIn('fun confirmedSelection(context: Context): String?', B)

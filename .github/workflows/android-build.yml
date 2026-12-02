@@ -78,6 +78,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -324,6 +326,8 @@ jobs:
           rm app/build/outputs/apk/debug/app-debug.apk
       - name: Write signed update metadata
         if: ${{ env.KLYRO_SIGNING_AVAILABLE == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -339,12 +343,23 @@ jobs:
           data = {"packageName": "com.klyro.shell", "versionCode": int(code),
                   "versionName": name, "apkSha256": digest, "branch": branch,
                   "commitSha": os.environ["GITHUB_SHA"]}
-          notes_path = pathlib.Path("docs/PREVIEW_NOTES.md")
-          data["releaseNotes"] = (notes_path.read_text(encoding="utf-8").strip()[:8000]
-                                  if notes_path.is_file() else "Maintenance and reliability update.")
+          data["runId"] = os.environ["GITHUB_RUN_ID"]
           pathlib.Path("app/build/outputs/apk/debug/klyro-update.json").write_text(
               json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8")
           PY
+          prior="$(mktemp -d)"
+          trap 'rm -rf "$prior"' EXIT
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            branch_hash="$(printf '%s' "$UPDATE_BRANCH" | sha256sum | cut -d ' ' -f 1)"
+            if ! gh release download "preview-$branch_hash" --repo "$GITHUB_REPOSITORY" \
+                --pattern klyro-update.json --dir "$prior"; then
+              echo "::notice::Previous branch Preview unavailable; notes will show recent source history."
+              rm -f "$prior/klyro-update.json"
+            fi
+          fi
+          python3 tools/preview_release_notes.py \
+            --metadata app/build/outputs/apk/debug/klyro-update.json \
+            --previous "$prior/klyro-update.json"
       - name: Upload signed debug APK
         if: ${{ env.KLYRO_SIGNING_AVAILABLE == 'true' }}
         uses: actions/upload-artifact@v4

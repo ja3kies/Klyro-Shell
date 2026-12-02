@@ -268,12 +268,12 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn("Export a private file", settings)
 
         # The Select all action must never be a paste alias.
-        self.assertIn('"ALL",\n                description = if (canSelect) "Select terminal output; hold to paste clipboard"', terminal)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, false)", terminal)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, true)", terminal)
+        self.assertIn('TerminalExtraKey("SELECT", description = "Select terminal output"', terminal)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", terminal)
+        self.assertIn("pasteClipboard()", terminal)
         # User can always paste irrespective of terminal transcript state.
-        self.assertNotIn('TerminalExtraKey(\n                "PASTE"', terminal)
-        self.assertIn("TerminalActionPolicy.canUseSmartKey(canSelect, canSendKeys)", terminal)
+        self.assertEqual(terminal.count('TerminalExtraKey("PASTE"'), 1)
+        self.assertIn("enabled = canSelect", terminal)
         self.assertNotIn('KlyroMenuItem("Select output"', terminal)
         self.assertIn('pasteClipboard()', terminal)
         self.assertNotIn("sessionClient.setOutputObserver(observer)", terminal)
@@ -297,7 +297,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn('Text(if (section == "freeze") "Diagnostics" else "Settings")', settings)
         self.assertNotIn("prominent = true", settings)
         self.assertIn('R.drawable.hugeicons_palette', settings)
-        self.assertIn('R.drawable.ic_klyro_keyboard_keys', settings)
+        self.assertIn('R.drawable.hugeicons_keyboard', settings)
         self.assertIn('R.drawable.hugeicons_pulse_rectangle_01', settings)
         self.assertIn("KlyroThemePreviewCard(", settings)
         self.assertNotIn('Text("9 sp"', settings)
@@ -305,8 +305,8 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         for glyph in ('"◩"', '"●"', '"○"'):
             self.assertNotIn(glyph, settings)
         self.assertNotIn('Text("Selected: " + chosen', settings)
-        self.assertTrue((drawable / "ic_klyro_keyboard_keys.xml").is_file())
-        keyboard = ET.parse(drawable / "ic_klyro_keyboard_keys.xml").getroot()
+        self.assertTrue((drawable / "hugeicons_keyboard.xml").is_file())
+        keyboard = ET.parse(drawable / "hugeicons_keyboard.xml").getroot()
         self.assertEqual(keyboard.tag, "vector")
         self.assertGreaterEqual(len(keyboard.findall("path")), 3)
 
@@ -330,7 +330,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn('KlyroShortcutTone.SELECT -> "Selection available"', terminal)
         self.assertIn('TerminalExtraKey("CLEAR"', terminal)
         self.assertNotIn('KlyroMenuItem("Select output"', terminal)
-        self.assertNotIn('TerminalExtraKey(\n                "PASTE"', terminal)
+        self.assertEqual(terminal.count('TerminalExtraKey("PASTE"'), 1)
         self.assertIn('pasteClipboard()', terminal)
         self.assertNotIn('sessionClient.setOutputObserver(observer)', terminal)
         self.assertNotIn(' · Selected', workspace)
@@ -361,9 +361,9 @@ class KlyroMobileDesignAudit(unittest.TestCase):
                 self.assertTrue(all(p.get(ns + "pathData") for p in paths))
 
         settings = src(UI / "KlyroSettingsSheet.kt")
-        self.assertIn("private fun SettingsBentoTile(", settings)
+        self.assertIn("private fun SettingsRowLink(", settings)
         self.assertIn("icon: Int,", settings)
-        self.assertIn("Icon(painterResource(icon)", settings)
+        self.assertIn("Icon(painterResource(icon)", src(UI / "KlyroUiComponents.kt"))
         for token in ('"⌨"', '"▣"', '"◇"', 'glyph = "↓"', 'glyph = "↑"'):
             self.assertNotIn(token, settings)
         self.assertNotIn('Text("‹  Settings")', settings)

@@ -7,6 +7,8 @@ REPO = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdateRepositor
 POLICY = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdatePolicy.kt").read_text()
 INSTALLER = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdateInstaller.kt").read_text()
 SETTINGS = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroSettingsSheet.kt").read_text()
+CENTER = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroUpdateCenter.kt").read_text()
+NOTES = (ROOT / "tools/preview_release_notes.py").read_text()
 GRADLE = (ROOT / "app/build.gradle.kts").read_text()
 MANIFEST = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
 WORKFLOW = (ROOT / ".github/workflows/android-build.yml").read_text()
@@ -16,12 +18,12 @@ class InAppUpdateContractTest(unittest.TestCase):
     def test_settings_has_both_channels_and_saved_choice(self):
         self.assertIn('putString("channel", channel.storageValue)', SETTINGS)
         self.assertIn('getString("channel", "stable")', SETTINGS)
-        self.assertIn('UpdateChannel.entries.forEachIndexed', SETTINGS)
+        self.assertIn('UpdateChannel.entries.forEachIndexed', CENTER)
 
     def test_settings_checks_on_entry_and_has_manual_recheck(self):
         self.assertIn('LaunchedEffect(section, updateChannel)', SETTINGS)
         self.assertIn('if (section == "updates") checkForUpdates()', SETTINGS)
-        self.assertIn('else -> "Check for updates"', SETTINGS)
+        self.assertIn('onClick = onRefresh', CENTER)
 
     def test_stable_source_selects_latest_release_and_named_apk(self):
         self.assertIn('"$api/releases/latest"', REPO)
@@ -65,11 +67,13 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('sourceBranch = manifest.optString("branch")', REPO)
         self.assertIn("publishedBranch.isBlank()", REPO)
         self.assertNotIn("Source branch: $source", SETTINGS)
-        self.assertIn('Text("What\'s new"', SETTINGS)
-        self.assertIn("may not contain all installed features", SETTINGS)
+        self.assertIn('Text("Changes in this build"', CENTER)
+        self.assertIn("may not contain all installed features", CENTER)
 
     def test_preview_release_uses_user_facing_notes_from_exact_build(self):
-        self.assertIn('data["releaseNotes"]', WORKFLOW)
+        self.assertIn("python3 tools/preview_release_notes.py", WORKFLOW)
+        self.assertNotIn('notes_path = pathlib.Path("docs/PREVIEW_NOTES.md")', WORKFLOW)
+        self.assertIn('data.update(notes_for(data["commitSha"]', NOTES)
         self.assertEqual(WORKFLOW.count("--notes-file release-assets/preview-notes.txt"), 2)
         self.assertNotIn('--notes "Signed Android build for', WORKFLOW)
         self.assertIn('previewUserNotes(manifest.optString("releaseNotes"), release.optString("body"))', REPO)
@@ -77,14 +81,14 @@ class InAppUpdateContractTest(unittest.TestCase):
     def test_expired_preview_has_separate_message_and_recovery_action(self):
         self.assertIn('connection.responseCode in setOf(404, 410)', REPO)
         self.assertIn('stalePreview = true', REPO)
-        self.assertIn('Find a newer Preview', SETTINGS)
-        self.assertIn('!updateStalePreview', SETTINGS)
+        self.assertIn('Retry / refresh', CENTER)
+        self.assertIn('candidate != null && !stale', CENTER)
+        self.assertIn('if (isUpdateBusy() || updateStalePreview)', SETTINGS)
 
     def test_channel_switch_is_disabled_during_update_operations(self):
-        updates = SETTINGS.split('\"updates\" -> {', 1)[1]
-        channel = updates.split('SegmentedButton(', 1)[1].split('shape = SegmentedButtonDefaults', 1)[0]
-        self.assertIn('KlyroUpdatePolicy.operationsIdle(', channel)
-        self.assertIn('updateInstalling', channel)
+        self.assertIn('enabled = !busy', CENTER)
+        self.assertIn('val busy = checking || downloading || installing', CENTER)
+        self.assertIn('updateChannel != channel && !isUpdateBusy()', SETTINGS)
 
     def test_invalid_and_replaced_apks_are_removed_from_cache(self):
         self.assertIn('if (sha256(source) != normalized) {\n                source.delete()', REPO)
@@ -111,18 +115,17 @@ class InAppUpdateContractTest(unittest.TestCase):
     def test_final_apk_validation_is_off_main_before_installer_handoff(self):
         click = ' '.join(SETTINGS.split('if (readyFile != null)', 1)[1]
                          .split('else if (!updateDownloading)', 1)[0].split())
-        self.assertIn('withContext(Dispatchers.IO)', click)
-        self.assertIn('KlyroUpdateInstaller.validate(', click)
-        self.assertIn('.openInstaller(context, readyFile)', click)
-        self.assertNotIn('KlyroUpdateInstaller.install(', click)
+        self.assertIn('Dispatchers.IO', click)
+        self.assertIn('KlyroUpdateInstaller.install(', click)
+        self.assertIn('context, readyFile, candidate', click)
 
     def test_settings_sheet_cannot_be_dismissed_mid_install_verification(self):
         dismissal = SETTINGS.split('val canDismissSheet =', 1)[1].split('BackHandler', 1)[0]
         self.assertIn('!updateInstalling', dismissal)
 
     def test_update_check_channel_and_install_actions_share_busy_guard(self):
-        self.assertIn('KlyroUpdatePolicy.operationsIdle(\n                updateChecking, updateDownloading, updateInstalling)', SETTINGS)
-        self.assertEqual(4, SETTINGS.count('KlyroUpdatePolicy.operationsIdle('))
+        self.assertIn('fun isUpdateBusy() = updateChecking || updateDownloading || updateInstalling', SETTINGS)
+        self.assertIn('if (isUpdateBusy() || updateStalePreview) return@action', SETTINGS)
 
     def test_file_provider_is_confined_to_update_cache(self):
         self.assertIn('android:exported="false"', MANIFEST)

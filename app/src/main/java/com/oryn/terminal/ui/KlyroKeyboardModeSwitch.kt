@@ -71,8 +71,8 @@ internal fun KlyroKeyboardModeSwitch(
         ) {
             Icon(
                 painter = painterResource(
-                    if (pinnedVisible) R.drawable.ic_klyro_pin
-                    else R.drawable.ic_klyro_keyboard_keys
+                    if (pinnedVisible) R.drawable.hugeicons_grid2x2
+                    else R.drawable.hugeicons_keyboard
                 ),
                 contentDescription = null,
                 modifier = Modifier.size(KlyroUiMetrics.glyphSmall)

@@ -4,12 +4,12 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.oryn.terminal.core.KlyroTextLimit
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,6 +100,7 @@ internal fun KlyroPinnedCommandBar(
     compact: Boolean,
     canExecute: Boolean,
     targetSessionId: Long?,
+    splitDock: Boolean = false,
     onExecute: (KlyroPinnedCommand) -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -130,9 +131,11 @@ internal fun KlyroPinnedCommandBar(
         editorOpen = true
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val columns = if (compact && maxWidth >= 360.dp && LocalDensity.current.fontScale < 1.3f) 4 else 2
-    Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val columns = if (splitDock && (maxWidth < 104.dp || LocalDensity.current.fontScale >= 1.5f)) 1
+    else if (compact && maxWidth >= 360.dp && LocalDensity.current.fontScale < 1.3f) 4 else 2
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (splitDock) 0.dp else 6.dp,
+        vertical = if (splitDock) 0.dp else 4.dp),
+        verticalArrangement = Arrangement.spacedBy(if (splitDock) 0.dp else 4.dp)) {
         val visibleSlots = (shown.size + if (shown.size < 4) 1 else 0).coerceAtLeast(1)
         repeat((visibleSlots + columns - 1) / columns) { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -160,10 +163,11 @@ internal fun KlyroPinnedCommandBar(
                                                 (if (command.workspaceId == null) ", global" else ", workspace")
                                         }.testTag("pinned-command-" + command.id),
                                     // Executable shortcuts are tonal, not primary CTAs.
-                                    color = androidx.compose.ui.graphics.lerp(colors.key, colors.accent, .11f),
+                                    color = if (splitDock) colors.key.copy(alpha = .46f)
+                                        else androidx.compose.ui.graphics.lerp(colors.key, colors.accent, .11f),
                                     shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                                 ) {
-                                    Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    Column(Modifier.padding(horizontal = if (splitDock) 4.dp else 8.dp, vertical = if (splitDock) 4.dp else 6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center) {
                                         Text(command.label, color = if (canExecute) colors.foreground else colors.muted,
@@ -186,17 +190,18 @@ internal fun KlyroPinnedCommandBar(
                                     }
                                 }
                             }
-                            index == shown.size -> OutlinedButton(
+                            index == shown.size -> KlyroSecondaryButton(
                                 onClick = { edit(null) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                                     .testTag("add-pinned-command")
                                     .semantics { contentDescription = "Add pinned command" },
-                                border = BorderStroke(1.dp, colors.muted.copy(alpha = .55f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
-                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                                accentAction = true,
                                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
                             ) {
-                                Text("+ Add", style = MaterialTheme.typography.labelMedium,
+                                Icon(painterResource(R.drawable.hugeicons_plus_sign), contentDescription = null,
+                                    modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Add", style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             else -> Unit

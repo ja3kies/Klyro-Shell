@@ -15,7 +15,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         plugins = READ(UI / "KlyroPluginsPage.kt")
         self.assertIn('ic_klyro_brand_b', home)
         self.assertIn('Text("SHELL · $homeWorkspaceName"', home)
-        self.assertIn('ic_klyro_plugins', home)
+        self.assertIn('hugeicons_puzzle', home)
         self.assertIn('rememberSaveable { mutableStateOf(false) }', home)
         self.assertIn("KlyroPluginsPage(onBack =", home)
         self.assertIn("BackHandler {", plugins)
@@ -58,15 +58,15 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn('KlyroSheetTitle("Workspaces", modifier = Modifier.weight(1f))', workspaces)
         self.assertIn('R.drawable.hugeicons_folder_01', plugins)
         self.assertIn('R.drawable.hugeicons_pulse_rectangle_01', plugins)
-        self.assertIn('R.drawable.ic_klyro_plugins', plugins)
+        self.assertIn('R.drawable.hugeicons_puzzle', plugins)
 
     def test_terminal_selection_is_read_only_and_never_pastes(self):
         pane = READ(UI / "TerminalPane.kt")
         selection = pane.split("fun selectTerminalOutput(expectedSelection: Boolean)", 1)[1].split("val singleKeyRow =", 1)[0]
         self.assertIn("selectedOutput = TerminalActionPolicy.selectionTail(output)", selection)
         self.assertNotIn(".paste(", selection)
-        self.assertIn('"ALL",\n                description = if (canSelect) "Select terminal output; hold to paste clipboard"', pane)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, true)", pane)
+        self.assertIn('TerminalExtraKey("SELECT", description = "Select terminal output"', pane)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", pane)
         self.assertNotIn('"PASTE", description = "Paste clipboard text"', pane)
         self.assertIn("keyListener = null", pane)
         self.assertIn("ui.terminalInk.toArgb()", pane)
@@ -163,7 +163,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
     def test_diagnostics_privacy_and_about_show_truthful_actions(self):
         settings = READ(UI / "KlyroSettingsSheet.kt")
         pane = READ(UI / "TerminalPane.kt")
-        self.assertIn("Use the ALL shortcut", settings)
+        self.assertIn("Swipe the key bar left and use Select output", settings)
         self.assertNotIn("Select output in the terminal menu", settings)
         self.assertIn('R.drawable.ic_klyro_brand_b', settings)
         self.assertIn('Text("Copy")', settings)
@@ -203,7 +203,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         app_tag = manifest.find("application")
         a = "{http://schemas.android.com/apk/res/android}"
         self.assertEqual(app_tag.attrib[a + "icon"], "@mipmap/ic_launcher")
-        plugin = ET.parse(ROOT / "app/src/main/res/drawable/ic_klyro_plugins.xml").getroot()
+        plugin = ET.parse(ROOT / "app/src/main/res/drawable/hugeicons_puzzle.xml").getroot()
         self.assertEqual(plugin.tag, "vector")
 
 

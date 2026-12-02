@@ -335,7 +335,7 @@ internal fun KlyroDevToolsSection(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FavoriteToggle(isGlobalFavorite,
                                 if (isGlobalFavorite) "Remove global favorite ${entry.label}" else "Favorite ${entry.label} globally",
-                                if (isGlobalFavorite) R.drawable.ic_klyro_pin_filled else R.drawable.ic_klyro_pin,
+                                if (isGlobalFavorite) R.drawable.hugeicons_tick_01 else R.drawable.hugeicons_tick_01,
                                 colors.accent, colors.muted) { onToggleFavorite(entry.id, KlyroDevToolFavoriteScope.GLOBAL) }
                             FavoriteToggle(isWorkspaceFavorite,
                                 if (isWorkspaceFavorite) "Remove workspace favorite ${entry.label}"

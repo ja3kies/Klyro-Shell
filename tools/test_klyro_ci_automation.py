@@ -78,7 +78,7 @@ class AutomationContracts(unittest.TestCase):
         self.assertIn("(( new_code <= old_code ))", BUILD)
         self.assertIn("A newer or identical Preview is already published; refusing downgrade.", BUILD)
         self.assertIn("cancel-in-progress: false", BUILD)
-        self.assertIn("docs/PREVIEW_NOTES.md", BUILD)
+        self.assertIn("tools/preview_release_notes.py", BUILD)
 
     def test_robot_requires_real_device_and_uploads_evidence(self):
         self.assertIn("workflow_dispatch:", ROBOT)

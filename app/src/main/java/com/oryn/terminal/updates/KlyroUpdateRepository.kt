@@ -20,12 +20,20 @@ internal data class KlyroUpdateCandidate(
     val expectedDigest: String?,
     val isArchive: Boolean,
     val artifactSize: Long = 0,
-    val sourceBranch: String? = null
+    val sourceBranch: String? = null,
+    val commitSha: String? = null,
+    val builtAt: String? = null,
+    val notesScope: String? = null,
+    val notesBaseSha: String? = null,
+    val changeCount: Int? = null,
+    val runId: String? = null,
+    val partialCheck: Boolean = false
 )
 
 internal sealed interface UpdateLookup {
     data class Available(val candidate: KlyroUpdateCandidate) : UpdateLookup
-    data object Current : UpdateLookup
+    data class Current(val latest: KlyroUpdateCandidate) : UpdateLookup
+    data class AheadOfChannel(val latest: KlyroUpdateCandidate) : UpdateLookup
     data object NonePublished : UpdateLookup
 }
 
@@ -43,14 +51,16 @@ internal fun keepDownloadedUpdate(
 internal fun newestPreview(global: UpdateLookup, branch: UpdateLookup): UpdateLookup =
     listOf(global, branch).filterIsInstance<UpdateLookup.Available>()
         .maxByOrNull { it.candidate.version.code }
-        ?: if (global == UpdateLookup.Current || branch == UpdateLookup.Current)
-            UpdateLookup.Current else UpdateLookup.NonePublished
+        ?: listOf(global, branch).filterIsInstance<UpdateLookup.Current>()
+            .maxByOrNull { it.latest.version.code }
+        ?: listOf(global, branch).filterIsInstance<UpdateLookup.AheadOfChannel>()
+            .maxByOrNull { it.latest.version.code } ?: UpdateLookup.NonePublished
 
 /** Read user-facing notes without exposing the legacy technical release body. */
 internal fun previewUserNotes(notes: String?, legacyBody: String): String {
     val text = notes?.trim()?.takeIf { it.isNotEmpty() } ?: legacyBody.trim()
     if (text.isBlank() || text.startsWith("Signed Android build for ")) {
-        return "Maintenance and reliability update. Detailed release notes are not available for this build."
+        return "Detailed release notes are not available for this build."
     }
     return text.lineSequence().joinToString("\n") { line ->
         if (line.startsWith("- ")) "• " + line.drop(2) else line
@@ -78,11 +88,24 @@ internal class KlyroUpdateRepository(private val context: Context) {
         // Always follow the cumulative branch, never a newer-numbered experimental branch.
         // The branch-scoped publication also protects against old workflow revisions
         // that can still overwrite the legacy global tag.
-        val local = checkRelease("$api/releases/tags/preview-$branchHash", UpdateChannel.PREVIEW,
-            installed, safeBranch)
-        val latest = checkRelease("$api/releases/tags/preview-latest", UpdateChannel.PREVIEW,
-            installed, safeBranch, ignoreOtherBranch = true)
-        return newestPreview(latest, local)
+        // A temporary publication race or failed endpoint must not hide a valid peer.
+        val local = runCatching { checkRelease("$api/releases/tags/preview-$branchHash",
+            UpdateChannel.PREVIEW, installed, safeBranch) }
+        val latest = runCatching { checkRelease("$api/releases/tags/preview-latest",
+            UpdateChannel.PREVIEW, installed, safeBranch, ignoreOtherBranch = true) }
+        val best = newestPreview(latest.getOrDefault(UpdateLookup.NonePublished),
+            local.getOrDefault(UpdateLookup.NonePublished))
+        if (best == UpdateLookup.NonePublished) {
+            local.exceptionOrNull()?.let { throw it }
+            latest.exceptionOrNull()?.let { throw it }
+        }
+        // Do not announce that the device is current if one source failed.
+        if (best is UpdateLookup.Current || best is UpdateLookup.AheadOfChannel) {
+            local.exceptionOrNull()?.let { throw it }
+            latest.exceptionOrNull()?.let { throw it }
+        }
+        return if (best is UpdateLookup.Available && (local.isFailure || latest.isFailure))
+            best.copy(candidate = best.candidate.copy(partialCheck = true)) else best
     }
 
     private fun checkRelease(
@@ -128,17 +151,34 @@ internal class KlyroUpdateRepository(private val context: Context) {
             archive = false,
             size = apk.optLong("size", 0)
         ) ?: throw UpdateException("Release update metadata failed validation")
-        return if (KlyroUpdatePolicy.isNewer(installed, candidate.version)) {
-            UpdateLookup.Available(candidate.copy(
-                sourceBranch = manifest.optString("branch").takeIf(String::isNotBlank)
-            ))
-        } else UpdateLookup.Current
+        val published = candidate.copy(
+            sourceBranch = manifest.optString("branch").takeIf(String::isNotBlank),
+            commitSha = manifest.optString("commitSha").takeIf { it.matches(Regex("[0-9a-f]{40}")) },
+            builtAt = manifest.optString("builtAt").take(40).takeIf(String::isNotBlank),
+            notesScope = manifest.optString("notesScope").takeIf { channel == UpdateChannel.PREVIEW && it in setOf("sincePrevious", "recentHistory") },
+            notesBaseSha = manifest.optString("notesBaseSha").takeIf { it.matches(Regex("[0-9a-f]{40}")) },
+            changeCount = manifest.optInt("changeCount", -1).takeIf { channel == UpdateChannel.PREVIEW && it >= 0 },
+            runId = manifest.optString("runId").takeIf { it.matches(Regex("[0-9]{1,20}")) }
+        )
+        return when {
+            KlyroUpdatePolicy.isNewer(installed, published.version) -> UpdateLookup.Available(published)
+            published.version.code < installed.code -> UpdateLookup.AheadOfChannel(published)
+            else -> UpdateLookup.Current(published)
+        }
     }
 
     fun download(candidate: KlyroUpdateCandidate, onProgress: (Long, Long) -> Unit): File {
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-        updatesDir.listFiles()?.forEach { it.delete() }
-        val source = File(updatesDir, if (candidate.isArchive) "preview.zip" else "download.apk")
+        if (!updatesDir.isDirectory) throw UpdateException("Update cache is unavailable")
+        // Keep recently handed-off APKs available to Android; remove abandoned old transfers.
+        val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+        updatesDir.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { it.delete() }
+        val requiredSpace = candidate.artifactSize.takeIf { it > 0 } ?: KlyroUpdatePolicy.MAX_APK_BYTES
+        if (updatesDir.usableSpace < requiredSpace + 8L * 1024 * 1024)
+            throw UpdateException("Not enough free storage for this update. Free some space and retry.")
+        // Each transfer owns its file; an interrupted transfer cannot delete a newer one.
+        val source = File.createTempFile("update-${candidate.version.code}-",
+            if (candidate.isArchive) ".zip" else ".apk", updatesDir)
         try {
             transfer(candidate.downloadUrl, source,
                 candidate.artifactSize.takeIf { it > 0 } ?: KlyroUpdatePolicy.MAX_PREVIEW_ZIP_BYTES,
@@ -147,17 +187,27 @@ internal class KlyroUpdateRepository(private val context: Context) {
             source.delete()
             throw failure
         }
+        try {
+            if (candidate.artifactSize > 0 && source.length() != candidate.artifactSize) {
+                throw UpdateException("APK size differs from the published build. Refresh and retry.",
+                    stalePreview = candidate.channel == UpdateChannel.PREVIEW)
+            }
         candidate.expectedDigest?.let { expected ->
             val normalized = KlyroUpdatePolicy.normalizeDigest(expected)
                 ?: throw UpdateException("GitHub returned an invalid SHA-256 digest")
             if (sha256(source) != normalized) {
                 source.delete()
-                throw UpdateException("Downloaded file failed SHA-256 verification")
+                throw UpdateException("Downloaded file failed SHA-256 verification. Check again for the current build.",
+                    stalePreview = candidate.channel == UpdateChannel.PREVIEW)
             }
         }
+        } catch (failure: Throwable) {
+            source.delete()
+            throw failure
+        }
         if (!candidate.isArchive) return source
-        val apk = File(updatesDir, "klyro-shell.apk")
-        val manifestFile = File(updatesDir, "klyro-update.json")
+        val apk = File.createTempFile("verified-", ".apk", updatesDir)
+        val manifestFile = File.createTempFile("manifest-", ".json", updatesDir)
         var found = 0
         var manifestFound = 0
         try {
@@ -230,6 +280,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
         try {
             connection.connectTimeout = 12_000
             connection.readTimeout = 20_000
+            connection.useCaches = false
+            connection.setRequestProperty("Cache-Control", "no-cache")
             connection.setRequestProperty("Accept", "application/vnd.github+json")
             connection.setRequestProperty("User-Agent", "Klyro-Shell-Updater")
             connection.connect()
@@ -262,6 +314,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
         try {
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000
+            connection.useCaches = false
+            connection.setRequestProperty("Cache-Control", "no-cache")
             connection.setRequestProperty("User-Agent", "Klyro-Shell-Updater")
             connection.connect()
             if (connection.responseCode !in 200..299) {
@@ -286,8 +340,9 @@ internal class KlyroUpdateRepository(private val context: Context) {
                     total += count
                     if (total > maxBytes) throw UpdateException("Download exceeds the size limit")
                     output.write(buffer, 0, count)
-                    onProgress(total, declared)
+                    onProgress(total, declared.takeIf { it > 0 } ?: maxBytes)
                 }
+                if (declared > 0 && total != declared) throw UpdateException("Download was incomplete. Retry the update.")
             } }
         } catch (failure: Throwable) {
             destination.delete()

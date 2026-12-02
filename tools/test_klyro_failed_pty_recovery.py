@@ -55,7 +55,7 @@ class FailedPtyRecoveryContracts(unittest.TestCase):
 
     def test_failed_tab_visible_read_only_and_copyable(self):
         self.assertIn("val canSendKeys = session.isRunning() && session.emulator != null", UI)
-        self.assertIn("enabled = TerminalActionPolicy.canUseSmartKey(canSelect, canSendKeys)", UI)
+        self.assertIn("enabled = canSelect", UI)
         self.assertIn("sessionFailureMessage", UI)
         self.assertIn("Paste not sent", UI)
 

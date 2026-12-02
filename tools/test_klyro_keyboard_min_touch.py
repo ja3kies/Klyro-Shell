@@ -1,4 +1,4 @@
-"""The terminal keys share the available width without horizontal scrolling."""
+"""Keys fit without scrolling when possible; narrow widths preserve touch targets."""
 from pathlib import Path
 import unittest
 
@@ -10,8 +10,8 @@ class KeyLayoutTest(unittest.TestCase):
         keyboard = pane.split("// Portrait: two fixed rows", 1)[1].split(
             "HorizontalPager(state = keyboardPager", 1)[0]
         self.assertNotIn("horizontalScroll", keyboard)
-        self.assertIn("userScrollEnabled = false", pane)
-        self.assertEqual(pane.count("modifier = shortcutKeyModifier(), darkChrome = darkChrome"), 14)
+        self.assertIn("userScrollEnabled = true", pane)
+        self.assertEqual(pane.count("modifier = Modifier.weight(1f), darkChrome"), 15)
         self.assertIn("terminalLayout.compactToolbar &&", pane)
         self.assertIn("maxWidth >= 736.dp || adaptiveToolbarActive", pane)
         self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", pane)

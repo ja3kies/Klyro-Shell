@@ -572,8 +572,8 @@ internal fun KlyroCommandPalette(
                                         ) {
                                             Icon(
                                                 painterResource(
-                                                    if (pinned) R.drawable.ic_klyro_pin_filled
-                                                    else R.drawable.ic_klyro_pin
+                                                    if (pinned) R.drawable.hugeicons_tick_01
+                                                    else R.drawable.hugeicons_tick_01
                                                 ),
                                                 contentDescription = null,
                                                 tint = if (pinned) colors.accent else colors.muted,

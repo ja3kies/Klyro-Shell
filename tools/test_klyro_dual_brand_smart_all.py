@@ -37,14 +37,19 @@ class DualBrandSmartAllTest(unittest.TestCase):
         self.assertIn("getComponentEnabledSetting(b)", source)
         self.assertIn("verifiedChoice(context) == choice", source)
 
-    def test_all_selects_transcript_or_pastes_and_paste_key_is_gone(self):
+    def test_selection_and_paste_have_dedicated_actions(self):
         source = (SRC / "ui/TerminalPane.kt").read_text()
         method = source.split("fun selectTerminalOutput(expectedSelection: Boolean)", 1)[1].split("// Fit seven", 1)[0]
         self.assertIn("selectedOutput = TerminalActionPolicy.selectionTail(output)", method)
         self.assertIn("pasteClipboard()", method)
         self.assertNotIn("No terminal output to select", method)
-        self.assertNotIn('TerminalExtraKey(\n                "PASTE"', source)
-        self.assertIn("active = selectedOutput != null", source)
+        paste = source.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        select = source.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
+        self.assertIn('TerminalExtraKey("PASTE"', paste)
+        self.assertIn("pasteClipboard()", paste)
+        self.assertIn('TerminalExtraKey("SELECT"', select)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", select)
+        self.assertNotIn("pasteClipboard()", select)
         self.assertIn("clipboardAvailable", source)
         self.assertIn("ShortcutState { ACTIVE, HOLD, INACTIVE, DEFAULT }", source)
 

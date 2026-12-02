@@ -48,6 +48,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -474,9 +478,7 @@ internal fun KlyroThinSlider(
                         scaleY = 1f - (thumbScale - 1f) * .35f
                     }
                     .shadow(if (dragging || pressed) 4.dp else 2.dp, CircleShape)
-                    .background(colors.foreground, CircleShape)
-                    .border(KlyroUiMetrics.iosSliderBorder,
-                        colors.muted.copy(alpha = .35f), CircleShape),
+                    .background(colors.foreground, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (valueLabel != null && (dragging || pressed || focused)) {
@@ -523,5 +525,45 @@ internal fun KlyroThinSlider(
                 Spacer(Modifier.fillMaxWidth().height(KlyroUiMetrics.iosSliderTrack))
             }
         }
+    )
+}
+
+
+/** Secondary actions use a tonal surface rather than a decorative gray outline.
+ *  Native button semantics and a distinct press/focus/disabled state stay intact.
+ */
+@Composable
+internal fun KlyroSecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    accentAction: Boolean = false,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit
+) {
+    val colors = LocalKlyroColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val base = if (accentAction) lerp(colors.key, colors.accent, .10f) else colors.key
+    val container = when {
+        pressed && enabled -> lerp(base, colors.foreground, .17f)
+        focused && enabled -> lerp(base, colors.accent, .18f)
+        else -> base
+    }
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = KlyroUiMetrics.minTouch).klyroPressScale(pressed, enabled),
+        enabled = enabled,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+        contentPadding = contentPadding,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = container,
+            contentColor = if (accentAction) colors.accent else colors.foreground,
+            disabledContainerColor = colors.key.copy(alpha = .44f),
+            disabledContentColor = colors.muted.copy(alpha = .58f)
+        ),
+        content = content
     )
 }

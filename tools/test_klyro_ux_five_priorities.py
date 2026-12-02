@@ -137,9 +137,9 @@ class UXFivePriorities(unittest.TestCase):
         self.assertIn('KlyroInlineNotice(', self.plugins)
         self.assertIn('liveRegion = LiveRegionMode.Polite', self.shared)
 
-    def test_contextual_all_behavior_unchanged(self):
-        self.assertIn('description = if (canSelect) "Select terminal output; hold to paste clipboard"', self.terminal)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, true)", self.terminal)
+    def test_dedicated_paste_and_selection_actions(self):
+        self.assertIn('TerminalExtraKey("SELECT", description = "Select terminal output"', self.terminal)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", self.terminal)
 
 
 if __name__ == "__main__":

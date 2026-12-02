@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -114,6 +115,7 @@ internal fun KlyroColorPickerDialog(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val smallWindow = LocalConfiguration.current.screenHeightDp < 700 ||
         density.fontScale > 1.15f || WindowInsets.ime.getBottom(density) > 0
+    var hexFocused by remember { mutableStateOf(false) }
     var hexInput by rememberSaveable(initialArgb) {
         mutableStateOf("#%06X".format(initialArgb and 0xFFFFFF))
     }
@@ -157,7 +159,7 @@ internal fun KlyroColorPickerDialog(
                             modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
                             shape = RoundedCornerShape(12.dp),
                             color = colors.tile,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, colors.muted)
+                            border = if (hexFocused) androidx.compose.foundation.BorderStroke(1.dp, colors.accent) else null
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
@@ -195,6 +197,7 @@ internal fun KlyroColorPickerDialog(
                                         color = colors.foreground
                                     ),
                                     modifier = Modifier.weight(1f)
+                                        .onFocusChanged { hexFocused = it.isFocused }
                                         .semantics { contentDescription = "Hex color value" }
                                 )
                             }
@@ -205,7 +208,7 @@ internal fun KlyroColorPickerDialog(
                                 colors.sheet, Color(argb()).copy(alpha = 1f), alpha
                             ),
                             shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, colors.muted)
+                            border = androidx.compose.foundation.BorderStroke(.5.dp, colors.foreground.copy(alpha = .28f))
                         ) {}
                     }
                     if (!KlyroHexInput.isComplete(hexInput)) {
@@ -488,7 +491,7 @@ internal fun KlyroColorPickerDialog(
                                             Color(AndroidColor.parseColor(favorite.hex)).copy(alpha = 1f),
                                             (AndroidColor.parseColor(favorite.hex) ushr 24) / 255f),
                                         shape = CircleShape,
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.muted)
+                                        border = androidx.compose.foundation.BorderStroke(.5.dp, colors.foreground.copy(alpha = .28f))
                                     ) {}
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(favorite.label, maxLines = 1,

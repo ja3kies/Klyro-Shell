@@ -105,7 +105,7 @@ internal fun KlyroAccentSwatch(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                painterResource(R.drawable.klyro_accent_shaked),
+                painterResource(R.drawable.hugeicons_tick_01),
                 contentDescription = null,
                 tint = accentGlyphTint(accent),
                 modifier = Modifier.size(18.dp).graphicsLayer {

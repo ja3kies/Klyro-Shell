@@ -13,13 +13,18 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         self.assertIn('modifier = Modifier.weight(1f)', MAIN)
     def test_recheck_is_in_compact_status_row_and_accessible(self):
         action = MAIN.split('val recheckAction:', 1)[1].split('Row(', 1)[0]
-        self.assertIn('OutlinedButton(', action)
+        self.assertIn('KlyroSecondaryButton(', action)
         self.assertIn('if (verifyingRuntime) "Checking…" else "Recheck"', action)
         self.assertIn('contentDescription = "Recheck environment"', action)
         self.assertIn('heightIn(min = 48.dp)', action)
         self.assertIn('enabled = !verifyingRuntime && !installing', action)
-        self.assertIn('ButtonDefaults.outlinedButtonColors(', action)
-        self.assertIn('RoundedCornerShape(KlyroUiMetrics.controlCorner)', action)
+        shared = (Path(__file__).resolve().parents[1] /
+            "app/src/main/java/com/oryn/terminal/ui/KlyroUiComponents.kt").read_text().split(
+                "internal fun KlyroSecondaryButton(", 1)[1]
+        self.assertIn('ButtonDefaults.filledTonalButtonColors(', shared)
+        self.assertIn('RoundedCornerShape(KlyroUiMetrics.controlCorner)', shared)
+        self.assertIn('disabledContentColor', shared)
+        self.assertIn('accentAction = true', action)
 
     def test_utility_bar_is_persistent_and_compact(self):
         # Plugins/Settings are app chrome, not the last row of Home's scroll.

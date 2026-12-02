@@ -39,7 +39,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
@@ -49,9 +48,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Switch
 import androidx.compose.foundation.selection.toggleable
 import com.oryn.terminal.HomeIllustration
 import com.oryn.terminal.HomeIllustrationSettings
@@ -157,11 +156,15 @@ internal fun KlyroSettingsSheet(
             updatePreferences.getString("channel", "stable")))
     }
     var updateChecking by remember { mutableStateOf(false) }
-    var updateInstalling by remember { mutableStateOf(false) }
     var updateError by remember { mutableStateOf<String?>(null) }
     var updateStalePreview by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<com.oryn.terminal.updates.UpdateLookup?>(null) }
     var updateDownloading by remember { mutableStateOf(false) }
+    var updateVerifying by remember { mutableStateOf(false) }
+    var updateInstalling by remember { mutableStateOf(false) }
+    var updateLastChecked by remember { mutableStateOf<Long?>(null) }
+    var updateInstallMessage by remember { mutableStateOf<String?>(null) }
+    fun isUpdateBusy() = updateChecking || updateDownloading || updateInstalling
     var updateProgress by remember { mutableFloatStateOf(0f) }
     var updateDownloadJob by remember { mutableStateOf<Job?>(null) }
     var downloadedUpdate by remember { mutableStateOf<java.io.File?>(null) }
@@ -224,8 +227,7 @@ internal fun KlyroSettingsSheet(
     // routes different stranded users who expected Back to return to the
     // section list.
     val canDismissSheet = !showColorPicker && !showFontLicense &&
-        !showHugeiconsLicense && !showIllustrationLicense && !brandUpdating &&
-        !updateInstalling
+        !showHugeiconsLicense && !showIllustrationLicense && !brandUpdating && !updateInstalling
     BackHandler(enabled = canDismissSheet) { navigateBack() }
     val version = com.oryn.terminal.BuildConfig.VERSION_NAME
     val installedUpdateVersion = remember {
@@ -233,20 +235,22 @@ internal fun KlyroSettingsSheet(
             com.oryn.terminal.BuildConfig.VERSION_CODE.toLong(), version)
     }
     fun checkForUpdates() {
-        if (!com.oryn.terminal.updates.KlyroUpdatePolicy.operationsIdle(
-                updateChecking, updateDownloading, updateInstalling)) return
-        val downloadedCandidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)
-            ?.candidate
+        if (isUpdateBusy()) return
+        val requestedChannel = updateChannel
+        val downloadedCandidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate
         updateChecking = true
         updateError = null
+        updateStalePreview = false
+        updateInstallMessage = null
         scope.launch {
             try {
                 val latest = withContext(Dispatchers.IO) {
                     com.oryn.terminal.updates.KlyroUpdateRepository(context).check(
-                        updateChannel,
+                        requestedChannel,
                         installedUpdateVersion
                     )
                 }
+                if (requestedChannel != updateChannel) return@launch
                 if (downloadedUpdate != null && !com.oryn.terminal.updates.keepDownloadedUpdate(
                         downloadedCandidate, latest)) {
                     downloadedUpdate?.delete()
@@ -254,7 +258,11 @@ internal fun KlyroSettingsSheet(
                 }
                 updateStalePreview = false
                 updateResult = latest
+                updateLastChecked = System.currentTimeMillis()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (failure: Exception) {
+                updateStalePreview = true
                 updateError = failure.message ?: "Could not check for updates. Try again."
             } finally { updateChecking = false }
         }
@@ -317,35 +325,26 @@ internal fun KlyroSettingsSheet(
                 ) {
                 when (section) {
                     "home" -> {
-                        KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
-                            Box(Modifier.weight(1f)) {
-                                SettingsBentoTile("Appearance", "Themes & type", R.drawable.hugeicons_palette) { section = "appearance" }
-                            }
-                            Box(Modifier.weight(1f)) {
-                                SettingsBentoTile("Keyboard", "Keys & modifiers", R.drawable.ic_klyro_keyboard_keys) {
-                                    section = "keyboard"
-                                }
-                            }
-                            Box(Modifier.weight(1f)) {
-                                SettingsBentoTile("Storage", "Files & folders", R.drawable.hugeicons_folder_01) {
-                                    section = "files"
-                                }
-                            }
-                            Box(Modifier.weight(1f)) {
-                                SettingsBentoTile("Privacy", "Local controls", R.drawable.hugeicons_shield_01) {
-                                    section = "privacy"
-                                }
-                            }
+                        Column {
+                            KlyroSectionHeading("Preferences")
+                            SettingsRowLink("Appearance", "Themes & type", R.drawable.hugeicons_palette) { section = "appearance" }
+                            SettingsListDivider()
+                            SettingsRowLink("Keyboard", "Keys & modifiers", R.drawable.hugeicons_keyboard) { section = "keyboard" }
+                            SettingsListDivider()
+                            SettingsRowLink("Storage", "Files & folders", R.drawable.hugeicons_folder_01) { section = "files" }
+                            SettingsListDivider()
+                            SettingsRowLink("Privacy", "Local controls", R.drawable.hugeicons_shield_01) { section = "privacy" }
                         }
-                        SettingsRowLink("Diagnostics", "Environment checks and reports",
-                            R.drawable.hugeicons_pulse_rectangle_01) {
-                            section = "diagnostics"
-                        }
-                        SettingsRowLink("App updates", "Check and install Klyro updates",
-                            R.drawable.hugeicons_download_01) { section = "updates" }
-                        SettingsRowLink("About", "Build information and licences",
-                            R.drawable.hugeicons_information_square) {
-                            section = "about"
+                        Column {
+                            KlyroSectionHeading("Support")
+                            SettingsRowLink("Diagnostics", "Environment checks and reports",
+                                R.drawable.hugeicons_pulse_rectangle_01) { section = "diagnostics" }
+                            SettingsListDivider()
+                            SettingsRowLink("App updates", "Check and install Klyro updates",
+                                R.drawable.hugeicons_download_01) { section = "updates" }
+                            SettingsListDivider()
+                            SettingsRowLink("About", "Build information and licences",
+                                R.drawable.hugeicons_information_square) { section = "about" }
                         }
                     }
                     "appearance" -> {
@@ -457,11 +456,8 @@ internal fun KlyroSettingsSheet(
                                                     .semantics {
                                                         contentDescription = "Choose custom accent"
                                                     },
-                                                color = Color.Transparent,
-                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                                border = BorderStroke(
-                                                    1.dp, colors.muted.copy(alpha = .35f)
-                                                )
+                                                color = colors.key,
+                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                                             ) {
                                                 Row(
                                                     modifier = Modifier.padding(
@@ -482,6 +478,16 @@ internal fun KlyroSettingsSheet(
                                         }
                                     }
                                 }
+                            }
+                            KlyroAppearanceGroup("Terminal controls") {
+                                val glassEnabled = rememberTerminalDockGlass()
+                                val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
+                                KlyroAnimatedSwitchRow("Compact key bar", "Flat shortcuts in a narrower toolbar.",
+                                    checked = rememberTerminalDockCompact(), motionEnabled = motionEnabled,
+                                    onCheckedChange = dockPreferences::setCompactEnabled)
+                                KlyroAnimatedSwitchRow("Glass key bar", "Use translucent terminal controls.",
+                                    checked = glassEnabled, motionEnabled = motionEnabled,
+                                    onCheckedChange = dockPreferences::setGlassEnabled)
                             }
                             KlyroAppearanceGroup("Terminal text") {
                                 val displayedFontSize = KlyroTerminalFonts.normalizeSize(fontSizeSp)
@@ -660,8 +666,8 @@ internal fun KlyroSettingsSheet(
                                                     illustrationPrefs.edit().putString("kind", option.name).apply()
                                                 }.semantics { selected = active },
                                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                            color = if (active) colors.sheet else Color.Transparent,
-                                            border = BorderStroke(1.dp, if (active) colors.accent else colors.muted.copy(alpha = .24f))
+                                            color = if (active) androidx.compose.ui.graphics.lerp(colors.key, colors.accent, .12f) else colors.key,
+                                            border = if (active) BorderStroke(1.dp, colors.accent) else null
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(KlyroUiMetrics.spaceSm),
@@ -680,24 +686,11 @@ internal fun KlyroSettingsSheet(
                                         }
                                     }
                                 }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .heightIn(min = KlyroUiMetrics.minTouch)
-                                        .toggleable(illustration.advanced, role = Role.Switch) { enabled ->
-                                            illustrationPrefs.edit().putBoolean("advanced", enabled).apply()
-                                        },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Advanced settings", color = colors.foreground,
-                                            style = MaterialTheme.typography.bodyMedium)
-                                        Text("Customize animation behavior", color = colors.muted,
-                                            style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    Switch(checked = illustration.advanced, onCheckedChange = null,
-                                        modifier = Modifier.clearAndSetSemantics { })
-                                }
+                                KlyroAnimatedSwitchRow("Advanced settings", "Customize animation behavior",
+                                    checked = illustration.advanced, motionEnabled = motionEnabled,
+                                    onCheckedChange = { enabled ->
+                                        illustrationPrefs.edit().putBoolean("advanced", enabled).apply()
+                                    })
                                 if (illustration.advanced) {
                                     val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -759,18 +752,13 @@ internal fun KlyroSettingsSheet(
                                 }
                             }
                         }
-                        OutlinedButton(
+                        KlyroSecondaryButton(
                             onClick = onResetModifiers,
                             enabled = activeModifiers.isNotEmpty(),
                             modifier = Modifier.fillMaxWidth().heightIn(
                                 min = KlyroUiMetrics.minTouch
                             ),
-                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = colors.foreground,
-                                disabledContentColor = colors.muted
-                            ),
-                            border = BorderStroke(1.dp, colors.muted.copy(alpha = .35f))
+                            accentAction = false
                         ) {
                             Text(if (activeModifiers.isEmpty()) "All modifiers released"
                                 else "Release active modifiers")
@@ -848,7 +836,7 @@ internal fun KlyroSettingsSheet(
                     }
                     "privacy" -> {
                         KlyroSectionHeading("Privacy")
-                        Text("Terminal output may contain secrets. Use the ALL shortcut to select and copy it. Multiline pastes require confirmation; diagnostics exclude transcripts.",
+                        Text("Terminal output may contain secrets. Swipe the key bar left and use Select output to copy it. Multiline pastes require confirmation; diagnostics exclude transcripts.",
                             style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
                         Surface(color = colors.tile,
                             shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner)) {
@@ -926,12 +914,10 @@ internal fun KlyroSettingsSheet(
                             Text(if (verifyingRuntime) "Checking environment…" else "Recheck environment")
                         }
                         KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
-                            OutlinedButton(
+                            KlyroSecondaryButton(
                                 onClick = onCopyDiagnostic,
                                 modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.foreground),
-                                border = BorderStroke(1.dp, colors.muted.copy(alpha = .35f))
+                                accentAction = false
                             ) {
                                 Icon(painterResource(R.drawable.hugeicons_clipboard_list),
                                     contentDescription = null,
@@ -939,12 +925,10 @@ internal fun KlyroSettingsSheet(
                                 Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
                                 Text("Copy")
                             }
-                            OutlinedButton(
+                            KlyroSecondaryButton(
                                 onClick = onShareDiagnostic,
                                 modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.foreground),
-                                border = BorderStroke(1.dp, colors.muted.copy(alpha = .35f))
+                                accentAction = false
                             ) {
                                 Icon(painterResource(R.drawable.hugeicons_upload_01),
                                     contentDescription = null,
@@ -1001,198 +985,116 @@ internal fun KlyroSettingsSheet(
                         ) { showIllustrationLicense = true }
                     }
                     "updates" -> {
-                        KlyroSectionHeading("App updates", "Updates are checked inside Klyro.")
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics {
-                            contentDescription = "Update channel"
-                        }) {
-                            com.oryn.terminal.updates.UpdateChannel.entries.forEachIndexed { index, channel ->
-                                SegmentedButton(
-                                    colors = klyroSegmentColors(),
-                                    selected = updateChannel == channel,
-                                    enabled = com.oryn.terminal.updates.KlyroUpdatePolicy.operationsIdle(
-                                        updateChecking, updateDownloading, updateInstalling),
-                                    onClick = {
-                                        if (updateChannel != channel) {
-                                            updateChannel = channel
-                                            updatePreferences.edit().putString("channel", channel.storageValue).apply()
-                                            updateResult = null
-                                            downloadedUpdate?.delete()
-                                            downloadedUpdate = null
-                                        }
-                                    },
-                                    shape = SegmentedButtonDefaults.itemShape(index,
-                                        com.oryn.terminal.updates.UpdateChannel.entries.size),
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                ) { Text(channel.label) }
-                            }
-                        }
-                        Surface(color = colors.tile,
-                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
-                            Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                                Text("Installed version", color = colors.muted,
-                                    style = MaterialTheme.typography.labelMedium)
-                                Text("$version · ARM64", color = colors.foreground,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold)
-                                Text(if (updateChannel == com.oryn.terminal.updates.UpdateChannel.STABLE)
-                                    "Stable releases · signed APK" else "Preview · cumulative signed updates",
-                                    color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        when (val result = updateResult) {
-                            is com.oryn.terminal.updates.UpdateLookup.Available -> Surface(
-                                color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
-                            ) {
-                                Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                                    Text("Update available", color = colors.readyInk,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold)
-                                    Text(result.candidate.version.name, color = colors.foreground,
-                                        style = MaterialTheme.typography.bodyLarge)
-                                    result.candidate.sourceBranch?.takeIf {
-                                        result.candidate.channel == com.oryn.terminal.updates.UpdateChannel.PREVIEW
-                                    }?.let { source ->
-                                        if (source != com.oryn.terminal.updates.KlyroUpdatePolicy.branchOrMain(
-                                                com.oryn.terminal.BuildConfig.UPDATE_BRANCH)) {
-                                            KlyroInlineNotice("This Preview switches to the cumulative update channel and may not contain all installed features.")
-                                        }
+                        KlyroUpdateCenter(
+                            installedVersion = version,
+                            channel = updateChannel,
+                            result = updateResult,
+                            checking = updateChecking,
+                            downloading = updateDownloading,
+                            verifying = updateVerifying,
+                            installing = updateInstalling,
+                            progress = updateProgress,
+                            lastChecked = updateLastChecked,
+                            downloaded = downloadedUpdate != null,
+                            error = updateError,
+                            installMessage = updateInstallMessage,
+                            stale = updateStalePreview,
+                            onChannel = { channel ->
+                                if (updateChannel != channel && !isUpdateBusy()) {
+                                    updateChannel = channel
+                                    updatePreferences.edit().putString("channel", channel.storageValue).apply()
+                                    updateResult = null
+                                    updateLastChecked = null
+                                    updateError = null
+                                    updateStalePreview = false
+                                    updateInstallMessage = null
+                                    downloadedUpdate?.delete()
+                                    downloadedUpdate = null
+                                }
+                            },
+                            onRefresh = ::checkForUpdates,
+                            onCancel = { updateDownloadJob?.cancel() },
+                            onAction = action@{
+                                val candidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate
+                                    ?: return@action
+                                if (isUpdateBusy() || updateStalePreview) return@action
+                                updateError = null
+                                updateInstallMessage = null
+                                val readyFile = downloadedUpdate
+                                if (readyFile != null) {
+                                    updateInstalling = true
+                                    scope.launch {
+                                        try {
+                                            val action = com.oryn.terminal.updates.KlyroUpdateInstaller.install(
+                                                context, readyFile, candidate)
+                                            updateInstallMessage = when (action) {
+                                                com.oryn.terminal.updates.InstallAction.PermissionRequired ->
+                                                    "Allow installs from Klyro in Android settings, then return and tap Install."
+                                                com.oryn.terminal.updates.InstallAction.Started ->
+                                                    "Confirm the update in Android. Klyro is not updated until installation succeeds."
+                                            }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (failure: Exception) {
+                                            if (failure is com.oryn.terminal.updates.UpdateException) {
+                                                readyFile.delete()
+                                                downloadedUpdate = null
+                                            }
+                                            updateError = failure.message ?: "Installation could not start."
+                                        } finally { updateInstalling = false }
                                     }
-                                    if (result.candidate.notes.isNotBlank()) {
-                                        Text("What's new", color = colors.foreground,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold)
-                                        Text(result.candidate.notes.take(2_000), color = colors.muted,
-                                            style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    if (updateDownloading) {
-                                        LinearProgressIndicator(progress = { updateProgress },
-                                            modifier = Modifier.fillMaxWidth(), color = colors.accent)
-                                        Text(if (updateProgress > 0f)
-                                            "Downloading ${(updateProgress * 100).toInt()}%" else "Preparing secure download…",
-                                            color = colors.muted,
-                                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                                        TextButton(onClick = { updateDownloadJob?.cancel() },
-                                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                            Text("Cancel download", color = colors.muted)
-                                        }
-                                    }
-                                    Button(
-                                        onClick = {
-                                            val readyFile = downloadedUpdate
-                                            if (readyFile != null) {
-                                                if (!updateInstalling) scope.launch {
-                                                    updateInstalling = true
-                                                    try {
-                                                        val canInstall = withContext(Dispatchers.IO) {
-                                                            com.oryn.terminal.updates.KlyroUpdateInstaller.validate(
-                                                                context, readyFile, result.candidate)
-                                                            com.oryn.terminal.updates.KlyroUpdateInstaller
-                                                                .canInstallPackages(context)
-                                                        }
-                                                        if (canInstall) {
-                                                            com.oryn.terminal.updates.KlyroUpdateInstaller
-                                                                .openInstaller(context, readyFile)
-                                                        } else {
-                                                            com.oryn.terminal.updates.KlyroUpdateInstaller
-                                                                .requestPackageInstallPermission(context)
-                                                            updateError = "Allow Klyro to install updates in Android settings, then tap Install again."
-                                                        }
-                                                    } catch (failure: CancellationException) {
-                                                        throw failure
-                                                    } catch (failure: Exception) {
-                                                        if (failure is com.oryn.terminal.updates.UpdateException) {
-                                                            downloadedUpdate?.delete()
-                                                            downloadedUpdate = null
-                                                        }
-                                                        updateStalePreview = (failure as? com.oryn.terminal.updates.UpdateException)
-                                                            ?.stalePreview == true
-                                                        updateError = failure.message ?: "The APK could not be verified."
-                                                    } finally {
-                                                        updateInstalling = false
-                                                    }
-                                                }
-                                            } else if (!updateDownloading) {
-                                                updateDownloading = true
-                                                updateProgress = 0f
-                                                updateError = null
-                                                updateStalePreview = false
-                                                updateDownloadJob = scope.launch {
-                                                    var unverifiedDownload: java.io.File? = null
-                                                    try {
-                                                        val file = withContext(Dispatchers.IO) {
-                                                            com.oryn.terminal.updates.KlyroUpdateRepository(context)
-                                                                .download(result.candidate) { received, total ->
-                                                                    if (updateDownloadJob?.isActive == false)
-                                                                        throw CancellationException("Download cancelled")
-                                                                    if (total > 0) updateProgress = (received.toFloat() / total).coerceIn(0f, 1f)
-                                                                }
-                                                        }
-                                                        unverifiedDownload = file
-                                                        withContext(Dispatchers.IO) {
-                                                            com.oryn.terminal.updates.KlyroUpdateInstaller.validate(
-                                                                context, file, result.candidate)
-                                                        }
-                                                        downloadedUpdate = file
-                                                        unverifiedDownload = null
-                                                    } catch (failure: CancellationException) {
-                                                        unverifiedDownload?.delete()
-                                                        updateError = "Download cancelled. You can try again."
-                                                    } catch (failure: Exception) {
-                                                        unverifiedDownload?.delete()
-                                                        updateStalePreview = (failure as? com.oryn.terminal.updates.UpdateException)
-                                                            ?.stalePreview == true
-                                                        updateError = failure.message ?: "Download or verification failed."
-                                                    } finally {
-                                                        updateDownloading = false
-                                                        updateDownloadJob = null
-                                                    }
+                                } else {
+                                    updateDownloading = true
+                                    updateProgress = 0f
+                                    updateDownloadJob = scope.launch {
+                                        var unverifiedDownload: java.io.File? = null
+                                        try {
+                                            val counters = java.util.concurrent.atomic.AtomicLong(0)
+                                            val expected = java.util.concurrent.atomic.AtomicLong(candidate.artifactSize)
+                                            val reporter = launch {
+                                                while (true) {
+                                                    val total = expected.get()
+                                                    if (total > 0) updateProgress =
+                                                        (counters.get().toFloat() / total).coerceIn(0f, 1f)
+                                                    kotlinx.coroutines.delay(120)
                                                 }
                                             }
-                                        },
-                                        enabled = com.oryn.terminal.updates.KlyroUpdatePolicy.operationsIdle(
-                                            updateChecking, updateDownloading, updateInstalling) &&
-                                            !updateStalePreview,
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
-                                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent,
-                                            contentColor = colors.onAccent)
-                                    ) {
-                                        Text(when {
-                                            updateDownloading -> "Downloading…"
-                                            updateInstalling -> "Verifying update…"
-                                            downloadedUpdate != null -> "Install update"
-                                            else -> "Download update"
-                                        })
+                                            try {
+                                                withContext(Dispatchers.IO) {
+                                                    val downloadContext = kotlin.coroutines.coroutineContext
+                                                    unverifiedDownload = com.oryn.terminal.updates.KlyroUpdateRepository(context)
+                                                        .download(candidate) { received, total ->
+                                                            if (downloadContext[Job]?.isActive == false)
+                                                                throw CancellationException("Download cancelled")
+                                                            counters.set(received)
+                                                            if (total > 0) expected.set(total)
+                                                        }
+                                                }
+                                            } finally { reporter.cancel() }
+                                            updateVerifying = true
+                                            updateProgress = 1f
+                                            val file = checkNotNull(unverifiedDownload)
+                                            withContext(Dispatchers.IO) {
+                                                com.oryn.terminal.updates.KlyroUpdateInstaller.validate(context, file, candidate)
+                                            }
+                                            downloadedUpdate = file
+                                            unverifiedDownload = null
+                                        } catch (cancelled: CancellationException) {
+                                            updateError = "Download cancelled. You can try again."
+                                            throw cancelled
+                                        } catch (failure: Exception) {
+                                            updateStalePreview = (failure as? com.oryn.terminal.updates.UpdateException)?.stalePreview == true
+                                            updateError = failure.message ?: "Download or verification failed."
+                                        } finally {
+                                            unverifiedDownload?.delete()
+                                            updateDownloading = false
+                                            updateVerifying = false
+                                            updateDownloadJob = null
+                                        }
                                     }
                                 }
                             }
-                            com.oryn.terminal.updates.UpdateLookup.Current -> KlyroInlineNotice(
-                                "Klyro is up to date on the ${updateChannel.label} channel.")
-                            com.oryn.terminal.updates.UpdateLookup.NonePublished -> KlyroInlineNotice(
-                                if (updateChannel == com.oryn.terminal.updates.UpdateChannel.STABLE)
-                                    "No Stable release is published yet. Preview builds may be available on the Preview channel."
-                                else "No signed Preview build has been published yet.")
-                            null -> if (updateChecking) KlyroInlineNotice("Checking ${updateChannel.label} updates…")
-                        }
-                        updateError?.let { error ->
-                            KlyroInlineNotice(error, isError = true)
-
-                        }
-                        OutlinedButton(
-                            onClick = ::checkForUpdates,
-                            enabled = com.oryn.terminal.updates.KlyroUpdatePolicy.operationsIdle(
-                                updateChecking, updateDownloading, updateInstalling),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
-                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.foreground),
-                            border = BorderStroke(1.dp, colors.muted.copy(alpha = .35f))
-                        ) { Text(when {
-                            updateChecking -> "Checking…"
-                            updateStalePreview -> "Find a newer Preview"
-                            else -> "Check for updates"
-                        }) }
+                        )
                     }
                 }
                 }
@@ -1264,51 +1166,16 @@ internal fun KlyroFolderAccessSummary(count: Int) {
 
 @Composable
 private fun SettingsRowLink(title: String, subtitle: String, icon: Int, onClick: () -> Unit) {
-    val colors = LocalKlyroColors.current
-    Surface(
-        color = colors.tile,
-        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-    ) {
-        KlyroActionRow(
-            label = title, subtitle = subtitle, icon = icon, onClick = onClick,
-            trailing = true, iconWell = true
-        )
-    }
+    KlyroActionRow(label = title, subtitle = subtitle, icon = icon, onClick = onClick,
+        trailing = true, iconWell = false)
 }
 
 @Composable
-private fun SettingsBentoTile(
-    title: String,
-    subtitle: String,
-    icon: Int,
-    onClick: () -> Unit
-) {
-    val colors = LocalKlyroColors.current
-    Surface(
-        modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.bentoMinHeight)
-            .clickable(role = Role.Button, onClickLabel = "Open " + title, onClick = onClick),
-        shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner),
-        color = colors.tile
-    ) {
-        Column(Modifier.padding(KlyroUiMetrics.bentoInnerPadding),
-            verticalArrangement = Arrangement.SpaceBetween) {
-            Box(
-                modifier = Modifier.size(KlyroUiMetrics.iconWell)
-                    .background(colors.sheet, RoundedCornerShape(KlyroUiMetrics.controlCorner)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(painterResource(icon), contentDescription = null,
-                    tint = colors.muted, modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
-            }
-            Column {
-                Text(title, color = colors.foreground,
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.titleSmall)
-                Text(subtitle, color = colors.muted,
-                    style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
+private fun SettingsListDivider() {
+    androidx.compose.material3.HorizontalDivider(
+        modifier = Modifier.padding(start = 48.dp),
+        color = LocalKlyroColors.current.muted.copy(alpha = .16f)
+    )
 }
 
 @Composable
