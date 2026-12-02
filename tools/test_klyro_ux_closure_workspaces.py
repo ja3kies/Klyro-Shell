@@ -13,7 +13,8 @@ class WorkspaceUXClosure(unittest.TestCase):
   self.assertIn('entries.none { it.id == menuId }',W)
  def test_editor_cannot_erase_draft_by_tapping_new(self):
   self.assertIn('enabled = editorId == null && entries.size',W)
-  self.assertIn('editorError = false',W)
+  self.assertNotIn('editorError = false',W)
+  self.assertIn('editorError = null',W)
  def test_move_confirms_actual_workspace_assignment(self):
   self.assertIn('lastAssignedWorkspaceId = selected.id',W)
   self.assertIn('tabWorkspaces[activeTabId] == selected.id',W)

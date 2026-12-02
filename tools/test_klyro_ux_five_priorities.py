@@ -64,7 +64,7 @@ class UXFivePriorities(unittest.TestCase):
         self.assertIn("Workspaces unavailable", self.workspaces)
 
     def test_workspace_name_length_visible(self):
-        self.assertIn("characters remaining", self.workspaces)
+        self.assertIn("KlyroCounts.remainingCharacters(", self.workspaces)
 
     def test_workspace_invalid_save_is_disabled(self):
         self.assertIn("val canSave = editorText.trim().isNotEmpty()", self.workspaces)

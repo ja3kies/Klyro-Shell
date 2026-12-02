@@ -29,7 +29,11 @@ class CommandQuickAccessContract(unittest.TestCase):
   self.assertIn('KlyroCommandQuickAccess.rank(',S)
  def test_clear_recent_does_not_modify_bash_or_pins(self):
   self.assertIn('if (confirmClearRecent)',S)
-  self.assertIn('prefs.edit().remove("recent_inserts").apply()',S)
+  # Clearing must be confirmed by the platform, and a failed commit must not
+  # pretend the list was cleared.
+  self.assertIn('prefs.edit().remove("recent_inserts").commit()',S)
+  self.assertIn('recentIds = emptyList()',S)
+  self.assertIn('Recent insertions could not be cleared',S)
   self.assertNotIn('prefs.edit().clear()',S)
   self.assertIn('Bash history and terminal pinned commands stay unchanged.',S)
 if __name__=="__main__":unittest.main()

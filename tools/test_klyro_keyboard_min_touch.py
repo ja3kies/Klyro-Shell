@@ -11,8 +11,9 @@ class KeyLayoutTest(unittest.TestCase):
             "HorizontalPager(state = keyboardPager", 1)[0]
         self.assertNotIn("horizontalScroll", keyboard)
         self.assertIn("userScrollEnabled = false", pane)
-        self.assertEqual(pane.count("modifier = Modifier.weight(1f), darkChrome"), 14)
-        self.assertIn("compact && maxWidth >= 736.dp", pane)
+        self.assertEqual(pane.count("modifier = shortcutKeyModifier(), darkChrome = darkChrome"), 14)
+        self.assertIn("terminalLayout.compactToolbar &&", pane)
+        self.assertIn("maxWidth >= 736.dp || adaptiveToolbarActive", pane)
         self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", pane)
         # The hidden dot row is gone: the tab strip now owns a labelled,
         # always-visible switch between terminal keys and pinned commands.

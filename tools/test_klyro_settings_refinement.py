@@ -55,7 +55,7 @@ class SettingsRefinement(unittest.TestCase):
     def test_storage_loading_and_failure_are_not_reported_as_zero(self):
         self.assertIn('.getOrDefault(-2)', S)
         self.assertIn('"Checking connected folders…"', S)
-        self.assertIn('"Folder status unavailable"', S)
+        self.assertIn('"Folders unavailable; reconnect and retry"', S)
         self.assertIn('Text("Retry folder check")', S)
 
     def test_diagnostics_title_precedes_report_navigation(self):

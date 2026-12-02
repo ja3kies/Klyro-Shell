@@ -25,7 +25,7 @@ class PluginCompactCatalogTest(unittest.TestCase):
             'private fun PluginHeading(', 1
         )[0]
         self.assertIn('PluginHeading(', card)
-        self.assertIn('"${plugin.commands.size} commands"', card)
+        self.assertIn('KlyroCounts.of(plugin.commands.size, "command")', card)
         self.assertIn('Modifier.weight(1f)', card)
         self.assertNotIn('commands · Offline', card)
         self.assertIn('OutlinedButton(', card)

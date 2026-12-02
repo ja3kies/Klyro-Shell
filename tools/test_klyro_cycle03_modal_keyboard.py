@@ -67,7 +67,7 @@ class CycleThreeUX(unittest.TestCase):
         self.assertIn("LiveRegionMode.Polite", self.picker)
 
     def test_favorite_name_limit_is_discoverable(self):
-        self.assertIn("characters remaining", self.picker)
+        self.assertIn("KlyroCounts.remainingCharacters(", self.picker)
 
     def test_favorite_management_buttons_are_large(self):
         self.assertIn("modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)", self.picker)
