@@ -571,8 +571,20 @@ fun TerminalPane(
         onReturnHome()
     }
 
+    var showSessionDrawer by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-    val compact = maxHeight < 300.dp
+    val terminalLayout = KlyroTerminalLayoutPolicy.resolve(
+        imeBottomPx = ime.getBottom(density),
+        maxHeightDp = maxHeight.value,
+        fontScale = density.fontScale,
+        adaptiveHeader = fontPreferences.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_HEADER, false),
+        adaptiveToolbar = fontPreferences.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, false),
+        shortcutLayout = KlyroTerminalShortcutLayout.fromStored(
+            fontPreferences.getString(KlyroTerminalUiPreferences.SHORTCUT_LAYOUT, null)
+        ),
+        sessionDrawerEnabled = fontPreferences.getBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, false)
+    )
+    val compact = terminalLayout.compactHeader
     fun selectTerminalOutput(expectedSelection: Boolean) {
         // Honor the action shown at touch-down, not a different action caused
         // by terminal output changing between composition and the tap.
@@ -761,6 +773,14 @@ fun TerminalPane(
                     onManage = { openSessionSheet(id) }
                 )
             }
+            }
+            if (terminalLayout.sessionDrawerEnabled) {
+                Box(
+                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                        .clickable(role = Role.Button, onClickLabel = "Open session drawer") { showSessionDrawer = true }
+                        .semantics { contentDescription = "Open session drawer" },
+                    contentAlignment = Alignment.Center
+                ) { Icon(painterResource(R.drawable.hugeicons_terminal), null, modifier = Modifier.size(20.dp)) }
             }
             Box(
                 modifier = Modifier
@@ -1094,6 +1114,17 @@ fun TerminalPane(
         }
         }
     }
+
+    KlyroSessionDrawer(
+        open = showSessionDrawer && terminalLayout.sessionDrawerEnabled,
+        tabs = tabs,
+        activeTabId = activeTabId,
+        finishedTabIds = finishedTabIds,
+        unreadTabIds = tabsWithUnreadOutput,
+        onSelectTab = onSelectTab,
+        onNewTerminal = onNewTab,
+        onDismiss = { showSessionDrawer = false }
+    )
 
     }
 
@@ -1826,6 +1857,7 @@ isPluginCommandActive = pluginManager::isActiveCommand,
             }
         )
     }
+
 }
 
 internal enum class ShortcutState { ACTIVE, HOLD, INACTIVE, DEFAULT }

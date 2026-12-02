@@ -36,6 +36,13 @@ class KlyroUpdatePolicyTest {
         assertFalse(KlyroUpdatePolicy.isNewer(installed, KlyroVersion(99, "9.9.9")))
     }
 
+    @Test fun updateCheckCannotOverlapOtherUpdateOperations() {
+        assertTrue(KlyroUpdatePolicy.operationsIdle(false, false, false))
+        assertFalse(KlyroUpdatePolicy.operationsIdle(true, false, false))
+        assertFalse(KlyroUpdatePolicy.operationsIdle(false, true, false))
+        assertFalse(KlyroUpdatePolicy.operationsIdle(false, false, true))
+    }
+
     @Test fun acceptsOnlyUnexpiredSignedPreviewFromExpectedSuccessfulWorkflowAndBranch() {
         assertTrue(KlyroUpdatePolicy.isEligiblePreview(valid, "feat/in-app-updates-20261118"))
         assertFalse(KlyroUpdatePolicy.isEligiblePreview(valid.copy(name = "klyro-shell-debug-key"), valid.branch))

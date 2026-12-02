@@ -233,7 +233,8 @@ internal fun KlyroSettingsSheet(
             com.oryn.terminal.BuildConfig.VERSION_CODE.toLong(), version)
     }
     fun checkForUpdates() {
-        if (updateChecking || updateDownloading) return
+        if (!com.oryn.terminal.updates.KlyroUpdatePolicy.operationsIdle(
+                updateChecking, updateDownloading, updateInstalling)) return
         val downloadedCandidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)
             ?.candidate
         updateChecking = true
@@ -1028,7 +1029,8 @@ internal fun KlyroSettingsSheet(
                                 SegmentedButton(
                                     colors = klyroSegmentColors(),
                                     selected = updateChannel == channel,
-                                    enabled = !updateDownloading && !updateChecking,
+                                    enabled = com.oryn.terminal.updates.KlyroUpdatePolicy.operationsIdle(
+                                        updateChecking, updateDownloading, updateInstalling),
                                     onClick = {
                                         if (updateChannel != channel) {
                                             updateChannel = channel
@@ -1169,7 +1171,8 @@ internal fun KlyroSettingsSheet(
                                                 }
                                             }
                                         },
-                                        enabled = !updateChecking && !updateDownloading && !updateInstalling &&
+                                        enabled = com.oryn.terminal.updates.KlyroUpdatePolicy.operationsIdle(
+                                            updateChecking, updateDownloading, updateInstalling) &&
                                             !updateStalePreview,
                                         modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
                                         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
@@ -1199,7 +1202,8 @@ internal fun KlyroSettingsSheet(
                         }
                         OutlinedButton(
                             onClick = ::checkForUpdates,
-                            enabled = !updateChecking && !updateDownloading,
+                            enabled = com.oryn.terminal.updates.KlyroUpdatePolicy.operationsIdle(
+                                updateChecking, updateDownloading, updateInstalling),
                             modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.foreground),

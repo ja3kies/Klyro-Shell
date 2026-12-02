@@ -43,6 +43,9 @@ internal object KlyroUpdatePolicy {
     fun isNewer(installed: KlyroVersion, candidate: KlyroVersion): Boolean =
         candidate.code > installed.code
 
+    fun operationsIdle(checking: Boolean, downloading: Boolean, installing: Boolean): Boolean =
+        !checking && !downloading && !installing
+
     fun isEligiblePreview(artifact: PreviewArtifact, branch: String): Boolean =
         artifact.name == SIGNED_PREVIEW_ARTIFACT && !artifact.expired &&
             artifact.sizeBytes in 1..MAX_PREVIEW_ZIP_BYTES &&
