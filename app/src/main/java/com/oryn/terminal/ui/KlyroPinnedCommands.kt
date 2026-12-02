@@ -114,14 +114,19 @@ internal fun KlyroPinnedCommandBar(
     val shown = KlyroPinnedCommandPolicy.visible(store.commands, workspaceId)
     var menuId by remember(workspaceId) { mutableStateOf<String?>(null) }
     var editorOpen by rememberSaveable(workspaceId) { mutableStateOf(false) }
-    var editing by remember(workspaceId) { mutableStateOf<KlyroPinnedCommand?>(null) }
+    // Save the identity, not the record: rotation must reopen "Edit" on the
+    // same command even though the store is re-read and object identity changes.
+    var editingId by rememberSaveable(workspaceId) { mutableStateOf<String?>(null) }
+    val editing = editingId?.let { id -> store.commands.firstOrNull { it.id == id } }
     var reorder by remember(workspaceId) { mutableStateOf(false) }
     var remove by remember(workspaceId) { mutableStateOf<KlyroPinnedCommand?>(null) }
-    var pendingRun by remember(workspaceId, targetSessionId) { mutableStateOf<KlyroPinnedCommand?>(null) }
+    // A run review is a safety gate; rotation must not silently drop it.
+    var pendingRunId by rememberSaveable(workspaceId, targetSessionId) { mutableStateOf<String?>(null) }
+    val pendingRun = pendingRunId?.let { id -> shown.firstOrNull { it.id == id } }
 
     fun edit(command: KlyroPinnedCommand?) {
         menuId = null
-        editing = command
+        editingId = command?.id
         editorOpen = true
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -145,7 +150,7 @@ internal fun KlyroPinnedCommandBar(
                                             onLongClickLabel = "Options for " + command.label,
                                             onClick = {
                                                 if (!canExecute) menuId = command.id
-                                                else if (command.runImmediately) pendingRun = command
+                                                else if (command.runImmediately) pendingRunId = command.id
                                                 else onExecute(command)
                                             },
                                             onLongClick = { menuId = command.id }
@@ -208,8 +213,8 @@ internal fun KlyroPinnedCommandBar(
         var command by rememberSaveable(editing?.id) { mutableStateOf(editing?.command.orEmpty()) }
         var global by rememberSaveable(editing?.id) { mutableStateOf(editing != null && editing?.workspaceId == null) }
         var runImmediately by rememberSaveable(editing?.id) { mutableStateOf(editing?.runImmediately ?: false) }
-        var error by remember { mutableStateOf<String?>(null) }
-        var inputRejected by remember { mutableStateOf(false) }
+        var error by rememberSaveable(editing?.id) { mutableStateOf<String?>(null) }
+        var inputRejected by rememberSaveable(editing?.id) { mutableStateOf(false) }
         val dirty = label != editing?.label.orEmpty() || command != editing?.command.orEmpty() ||
             global != (editing != null && editing?.workspaceId == null) || runImmediately != (editing?.runImmediately ?: false)
         AlertDialog(onDismissRequest = { if (!dirty) editorOpen = false }, containerColor = colors.sheet,
@@ -281,10 +286,10 @@ internal fun KlyroPinnedCommandBar(
             title = { Text("Delete pinned command?") }, text = {
                 Column {
                     Text(item.label)
-                    if (deleteFailed) KlyroInlineNotice("Command changed or could not be deleted. Cancel and reopen its options.", isError = true)
+                    if (deleteFailed) KlyroInlineNotice("Delete did not save; the command is still here. Try again, or Cancel and check the command list.", isError = true)
                 }
             },
-            confirmButton = { TextButton(enabled = !deleteFailed, onClick = {
+            confirmButton = { TextButton(onClick = {
                 if (item in store.commands && store.save(store.commands.filterNot { it.id == item.id })) remove = null
                 else deleteFailed = true
             }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
@@ -319,7 +324,7 @@ internal fun KlyroPinnedCommandBar(
     }
     pendingRun?.let { command ->
         AlertDialog(
-            onDismissRequest = { pendingRun = null },
+            onDismissRequest = { pendingRunId = null },
             containerColor = colors.sheet,
             shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = { Text("Run ${command.label}?") },
@@ -349,8 +354,8 @@ internal fun KlyroPinnedCommandBar(
                 TextButton(
                     enabled = canExecute,
                     onClick = {
-                        if (canExecute && pendingRun == command) {
-                            pendingRun = null
+                        if (canExecute && pendingRun.id == command.id) {
+                            pendingRunId = null
                             onExecute(command)
                         }
                     },
@@ -358,7 +363,7 @@ internal fun KlyroPinnedCommandBar(
                 ) { Text("Run command") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRun = null },
+                TextButton(onClick = { pendingRunId = null },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text("Cancel")
                 }

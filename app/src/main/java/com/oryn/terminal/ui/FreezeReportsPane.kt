@@ -49,6 +49,7 @@ internal fun FreezeReportsPane(
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null && !busy) scope.launch {
             busy = true
+            status = "Exporting ZIP…"
             try {
                 withContext(Dispatchers.IO) {
                     val output = context.contentResolver.openOutputStream(uri, "w")
@@ -96,21 +97,41 @@ internal fun FreezeReportsPane(
     }
     deleteTarget?.let { target ->
         val ui = LocalKlyroColors.current
-        AlertDialog(onDismissRequest = { deleteTarget = null },
+        var deleteError by remember(target) { mutableStateOf<String?>(null) }
+        var deleting by remember(target) { mutableStateOf(false) }
+        AlertDialog(onDismissRequest = { if (!deleting) deleteTarget = null },
             shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
             containerColor = ui.sheet,
             title = { Text("Delete this diagnostic?") },
-            text = { Text("Only this report will be removed. Terminal files and sessions are preserved.") },
-            confirmButton = { TextButton(onClick = {
-                deleteTarget = null
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Only this report will be removed. Terminal files and sessions are preserved.")
+                    if (deleting) Text("Deleting report…",
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    deleteError?.let { KlyroInlineNotice(it, isError = true) }
+                }
+            },
+            confirmButton = { TextButton(enabled = !busy && !deleting, onClick = {
+                if (deleting) return@TextButton
+                deleting = true
+                deleteError = null
                 scope.launch {
                     busy = true
-                    try { withContext(Dispatchers.IO) { storeProvider().delete(target) }; revision++ }
-                    catch (e: Exception) { status = "Delete failed (${e.javaClass.simpleName})." }
-                    finally { busy = false }
+                    try {
+                        withContext(Dispatchers.IO) { storeProvider().delete(target) }
+                        deleteTarget = null
+                        revision++
+                    } catch (e: Exception) {
+                        deleteError = "Delete failed (${e.javaClass.simpleName}). The report is still here; try again."
+                    } finally {
+                        busy = false
+                        deleting = false
+                    }
                 }
-            }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Delete report", color = ui.danger) } },
-            dismissButton = { TextButton(onClick = { deleteTarget = null },
+            }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                Text(if (deleting) "Deleting…" else "Delete report", color = ui.danger)
+            } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }, enabled = !deleting,
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Keep report") } })
     }
 }

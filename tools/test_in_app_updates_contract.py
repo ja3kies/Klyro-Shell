@@ -80,8 +80,11 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('Find a newer Preview', SETTINGS)
         self.assertIn('!updateStalePreview', SETTINGS)
 
-    def test_channel_switch_is_disabled_while_checking_or_downloading(self):
-        self.assertIn('enabled = !updateDownloading && !updateChecking', SETTINGS)
+    def test_channel_switch_is_disabled_during_update_operations(self):
+        updates = SETTINGS.split('\"updates\" -> {', 1)[1]
+        channel = updates.split('SegmentedButton(', 1)[1].split('shape = SegmentedButtonDefaults', 1)[0]
+        self.assertIn('KlyroUpdatePolicy.operationsIdle(', channel)
+        self.assertIn('updateInstalling', channel)
 
     def test_invalid_and_replaced_apks_are_removed_from_cache(self):
         self.assertIn('if (sha256(source) != normalized) {\n                source.delete()', REPO)
@@ -116,6 +119,10 @@ class InAppUpdateContractTest(unittest.TestCase):
     def test_settings_sheet_cannot_be_dismissed_mid_install_verification(self):
         dismissal = SETTINGS.split('val canDismissSheet =', 1)[1].split('BackHandler', 1)[0]
         self.assertIn('!updateInstalling', dismissal)
+
+    def test_update_check_channel_and_install_actions_share_busy_guard(self):
+        self.assertIn('KlyroUpdatePolicy.operationsIdle(\n                updateChecking, updateDownloading, updateInstalling)', SETTINGS)
+        self.assertEqual(4, SETTINGS.count('KlyroUpdatePolicy.operationsIdle('))
 
     def test_file_provider_is_confined_to_update_cache(self):
         self.assertIn('android:exported="false"', MANIFEST)

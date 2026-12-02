@@ -6,5 +6,4 @@ internal object KlyroTerminalUiPreferences {
     const val ADAPTIVE_HEADER = "adaptive_header"
     const val ADAPTIVE_TOOLBAR = "adaptive_toolbar"
     const val SESSION_DRAWER = "session_drawer"
-    const val SHORTCUT_LAYOUT = "shortcut_layout"
 }

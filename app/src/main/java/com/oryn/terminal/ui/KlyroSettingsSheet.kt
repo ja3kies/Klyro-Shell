@@ -784,10 +784,6 @@ internal fun KlyroSettingsSheet(
                         var adaptiveHeader by remember { mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_HEADER, false)) }
                         var adaptiveToolbar by remember { mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, false)) }
                         var sessionDrawer by remember { mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, false)) }
-                        var shortcutLayout by remember {
-                            mutableStateOf(KlyroTerminalShortcutLayout.fromStored(
-                                terminalPrefs.getString(KlyroTerminalUiPreferences.SHORTCUT_LAYOUT, null)).storageValue)
-                        }
                         fun setBoolean(key: String, enabled: Boolean, assign: (Boolean) -> Unit) {
                             assign(enabled); terminalPrefs.edit().putBoolean(key, enabled).apply()
                         }
@@ -800,7 +796,7 @@ internal fun KlyroSettingsSheet(
                         Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).toggleable(
                             adaptiveToolbar, role = Role.Switch) { setBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, it) { value -> adaptiveToolbar = value } },
                             verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { Text("Adaptive toolbar"); Text("Compact chrome while keyboard open", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+                            Column(Modifier.weight(1f)) { Text("Adaptive toolbar"); Text("One shortcut row while keyboard is open or text is large", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                             Switch(checked = adaptiveToolbar, onCheckedChange = null)
                         }
                         Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).toggleable(
@@ -808,22 +804,6 @@ internal fun KlyroSettingsSheet(
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) { Text("Session drawer"); Text("Optional session switcher", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                             Switch(checked = sessionDrawer, onCheckedChange = null)
-                        }
-                        KlyroSettingsChoiceGrid(columns = 3, selectionGroup = true) {
-                            KlyroTerminalShortcutLayout.entries.forEach { layout ->
-                                val selected = shortcutLayout == layout.storageValue
-                                Surface(modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).clickable(
-                                    role = androidx.compose.ui.semantics.Role.RadioButton,
-                                    onClickLabel = "Use ${layout.name.lowercase()} shortcuts",
-                                    onClick = {
-                                        shortcutLayout = layout.storageValue
-                                        terminalPrefs.edit().putString(KlyroTerminalUiPreferences.SHORTCUT_LAYOUT, layout.storageValue).apply()
-                                    }).semantics { this.selected = selected },
-                                    color = if (selected) colors.accent.copy(alpha = .17f) else colors.key,
-                                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) { Text(layout.name.lowercase().replaceFirstChar { it.titlecase() }) }
-                                }
-                            }
                         }
                     }
                     "files" -> {
@@ -1258,7 +1238,7 @@ internal fun KlyroFolderAccessSummary(count: Int) {
     val failed = count < -1
     val label = when {
         count == -1 -> "Checking connected folders…"
-        failed -> "Folder status unavailable"
+        failed -> "Folders unavailable; reconnect and retry"
         count == 0 -> "No folder connected"
         count == 1 -> "1 folder connected"
         else -> "$count folders connected"

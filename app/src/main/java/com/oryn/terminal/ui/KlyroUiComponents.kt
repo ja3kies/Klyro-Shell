@@ -393,7 +393,9 @@ internal fun KlyroEmptyState(
     title: String,
     detail: String,
     actionLabel: String,
-    onAction: () -> Unit
+    onAction: () -> Unit,
+    /** Forward chevrons imply navigation; retry/clear actions are not destinations. */
+    trailing: Boolean = true
 ) {
     val colors = LocalKlyroColors.current
     Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
@@ -413,11 +415,13 @@ internal fun KlyroEmptyState(
                 shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
             ) {
                 Text(actionLabel, fontWeight = FontWeight.SemiBold)
-                Icon(
-                    painterResource(R.drawable.hugeicons_chevron_right),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
+                if (trailing) {
+                    Icon(
+                        painterResource(R.drawable.hugeicons_chevron_right),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }

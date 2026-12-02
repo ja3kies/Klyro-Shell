@@ -573,15 +573,13 @@ fun TerminalPane(
 
     var showSessionDrawer by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val adaptiveToolbar = fontPreferences.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, false)
     val terminalLayout = KlyroTerminalLayoutPolicy.resolve(
         imeBottomPx = ime.getBottom(density),
         maxHeightDp = maxHeight.value,
         fontScale = density.fontScale,
         adaptiveHeader = fontPreferences.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_HEADER, false),
-        adaptiveToolbar = fontPreferences.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, false),
-        shortcutLayout = KlyroTerminalShortcutLayout.fromStored(
-            fontPreferences.getString(KlyroTerminalUiPreferences.SHORTCUT_LAYOUT, null)
-        ),
+        adaptiveToolbar = adaptiveToolbar,
         sessionDrawerEnabled = fontPreferences.getBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, false)
     )
     val compact = terminalLayout.compactHeader
@@ -604,7 +602,14 @@ fun TerminalPane(
         }
     }
     // Never reduce key targets below Android's 48dp minimum: scroll narrow rows.
-    val singleKeyRow = compact && maxWidth >= 736.dp
+    val adaptiveToolbarActive = adaptiveToolbar &&
+        (terminalLayout.keyboardOpen || density.fontScale >= 1.3f)
+    val singleKeyRow = terminalLayout.compactToolbar &&
+        (maxWidth >= 736.dp || adaptiveToolbarActive)
+    val scrollableShortcutRow = singleKeyRow && maxWidth < 736.dp
+    val shortcutRowScroll = rememberScrollState()
+    fun RowScope.shortcutKeyModifier(): Modifier =
+        if (scrollableShortcutRow) Modifier.width(52.dp) else Modifier.weight(1f)
     val canSendKeys = session.isRunning() && session.emulator != null && activeTabId !in finishedTabIds
     LaunchedEffect(canSendKeys, viewClient, outputRevision) {
         // Clear sticky modifiers when a PTY exits while a key is held.
@@ -950,26 +955,26 @@ fun TerminalPane(
 
         // Portrait: two fixed rows; compact height: one scrollable row to preserve PTY height.
         val firstRow: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("ESC", modifier = Modifier.weight(1f), darkChrome = darkChrome,
+            TerminalExtraKey("ESC", modifier = shortcutKeyModifier(), darkChrome = darkChrome,
                 enabled = canSendKeys) { sendCodePointIfRunning(session, 27) }
-            TerminalExtraKey("TAB", modifier = Modifier.weight(1f), darkChrome = darkChrome,
+            TerminalExtraKey("TAB", modifier = shortcutKeyModifier(), darkChrome = darkChrome,
                 enabled = canSendKeys) { sendCodePointIfRunning(session, 9) }
-            TerminalExtraKey("CTRL", active = controlActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
+            TerminalExtraKey("CTRL", active = controlActive, modifier = shortcutKeyModifier(), darkChrome = darkChrome,
                 enabled = canSendKeys) {
                 controlActive = !controlActive
                 viewClient.setControlDown(controlActive)
             }
-            TerminalExtraKey("ALT", active = altActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
+            TerminalExtraKey("ALT", active = altActive, modifier = shortcutKeyModifier(), darkChrome = darkChrome,
                 enabled = canSendKeys) {
                 altActive = !altActive
                 viewClient.setAltDown(altActive)
             }
-            TerminalExtraKey("SHIFT", active = shiftActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
+            TerminalExtraKey("SHIFT", active = shiftActive, modifier = shortcutKeyModifier(), darkChrome = darkChrome,
                 enabled = canSendKeys) {
                 shiftActive = !shiftActive
                 viewClient.setShiftDown(shiftActive)
             }
-            TerminalExtraKey("FN", active = fnActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
+            TerminalExtraKey("FN", active = fnActive, modifier = shortcutKeyModifier(), darkChrome = darkChrome,
                 enabled = canSendKeys) {
                 fnActive = !fnActive
                 viewClient.setFnDown(fnActive)
@@ -996,7 +1001,7 @@ fun TerminalPane(
                     else "Paste clipboard",
                 glyph = if (canSelect) R.drawable.hugeicons_clipboard_list
                     else R.drawable.hugeicons_clipboard_paste,
-                modifier = Modifier.weight(1f), darkChrome = darkChrome,
+                modifier = shortcutKeyModifier(), darkChrome = darkChrome,
                 iconCaption = if (canSelect) "SELECT" else "PASTE",
                 tone = if (canSelect) KlyroShortcutTone.SELECT else KlyroShortcutTone.PASTE,
                 active = selectedOutput != null,
@@ -1013,31 +1018,31 @@ fun TerminalPane(
             }
         }
         val secondRow: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("←", description = "Left arrow", arrow = "left", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
+            TerminalExtraKey("←", description = "Left arrow", arrow = "left", modifier = shortcutKeyModifier(), darkChrome = darkChrome, enabled = canSendKeys,
                 longClickDescription = "Go to start of line",
                 onLongClick = { write(session, TerminalNavigationPolicy.horizontalLongPress(false,
                     session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive)) }
             ) { write(session, TerminalNavigationPolicy.arrow('D', controlActive, altActive, shiftActive)) }
-            TerminalExtraKey("↑", description = "Up arrow", arrow = "up", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('A', controlActive, altActive, shiftActive)) }
-            TerminalExtraKey("↓", description = "Down arrow", arrow = "down", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('B', controlActive, altActive, shiftActive)) }
-            TerminalExtraKey("→", description = "Right arrow", arrow = "right", modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
+            TerminalExtraKey("↑", description = "Up arrow", arrow = "up", modifier = shortcutKeyModifier(), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('A', controlActive, altActive, shiftActive)) }
+            TerminalExtraKey("↓", description = "Down arrow", arrow = "down", modifier = shortcutKeyModifier(), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('B', controlActive, altActive, shiftActive)) }
+            TerminalExtraKey("→", description = "Right arrow", arrow = "right", modifier = shortcutKeyModifier(), darkChrome = darkChrome, enabled = canSendKeys,
                 longClickDescription = "Go to end of line",
                 onLongClick = { write(session, TerminalNavigationPolicy.horizontalLongPress(true,
                     session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive)) }
             ) { write(session, TerminalNavigationPolicy.arrow('C', controlActive, altActive, shiftActive)) }
             TerminalExtraKey("END", description = "Go to end of line",
-                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) {
+                modifier = shortcutKeyModifier(), darkChrome = darkChrome, enabled = canSendKeys) {
                 write(session, TerminalNavigationPolicy.horizontalLongPress(true,
                     session.emulator?.isAlternateBufferActive == true,
                     controlActive, altActive, shiftActive))
             }
-            TerminalExtraKey("FIND", description = "Find in terminal output", modifier = Modifier.weight(1f), darkChrome = darkChrome) {
+            TerminalExtraKey("FIND", description = "Find in terminal output", modifier = shortcutKeyModifier(), darkChrome = darkChrome) {
                 // Keep the previous query for successive searches in this session.
                 searchIndex = 0
                 showTranscriptSearch = true
             }
             TerminalExtraKey("CLEAR", description = "Clear scrollback; preserve current screen and input", glyph = R.drawable.hugeicons_eraser,
-                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = session.emulator != null) {
+                modifier = shortcutKeyModifier(), darkChrome = darkChrome, enabled = session.emulator != null) {
                 when (TerminalDisplayActions.clearSafely(session)) {
                     TerminalDisplayActions.ClearResult.SCROLLBACK_ONLY -> {
                         terminalActionRevision++
@@ -1094,6 +1099,7 @@ fun TerminalPane(
             } else if (singleKeyRow) {
             Row(
                 modifier = Modifier.fillMaxWidth().background(TerminalSurface)
+                    .then(if (scrollableShortcutRow) Modifier.horizontalScroll(shortcutRowScroll) else Modifier)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {

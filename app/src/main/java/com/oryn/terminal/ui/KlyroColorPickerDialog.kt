@@ -1,5 +1,6 @@
 package com.oryn.terminal.ui
 
+import com.oryn.terminal.core.KlyroCounts
 import com.oryn.terminal.core.KlyroTextLimit
 import android.graphics.Color as AndroidColor
 import android.content.Context
@@ -419,7 +420,8 @@ internal fun KlyroColorPickerDialog(
                             value = favoriteName,
                             onValueChange = { favoriteName = KlyroTextLimit.takeCodePoints(it, 22) },
                             label = { Text("Color name") },
-                            supportingText = { Text("${22 - KlyroTextLimit.codePointCount(favoriteName)} characters remaining") },
+                            supportingText = { Text(KlyroCounts.remainingCharacters(
+                                22 - KlyroTextLimit.codePointCount(favoriteName))) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -461,13 +463,18 @@ internal fun KlyroColorPickerDialog(
                                         .clickable(
                                             enabled = reusableId != null,
                                             role = Role.Button,
-                                            onClickLabel = "Use saved color ${favorite.label}"
+                                            onClickLabel = if (reusableId != null)
+                                                "Use saved color ${favorite.label}" else null
                                         ) { reusableId?.let(onApply) }
                                         .semantics {
-                                            contentDescription = "Use saved color ${favorite.label}"
+                                            contentDescription = if (reusableId != null)
+                                                "Use saved color ${favorite.label}"
+                                            else "Saved color ${favorite.label}, not available as an accent"
                                             if (active) {
                                                 selected = true
                                                 stateDescription = "Current accent"
+                                            } else if (reusableId == null) {
+                                                stateDescription = "Only colors from the app palette can be set as the accent"
                                             }
                                         }
                                         .testTag("saved-color-use-${favorite.hex}")
@@ -487,7 +494,12 @@ internal fun KlyroColorPickerDialog(
                                         Text(favorite.label, maxLines = 1,
                                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.bodySmall)
-                                        Text(if (active) "In use" else "Use",
+                                        Text(
+                                            when {
+                                                active -> "In use"
+                                                reusableId == null -> "Not an accent color"
+                                                else -> "Use"
+                                            },
                                             color = if (active) colors.accent else colors.muted,
                                             style = MaterialTheme.typography.labelSmall)
                                     }

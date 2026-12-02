@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +51,14 @@ internal fun KlyroSessionDrawer(
     val colors = LocalKlyroColors.current
     BackHandler(enabled = true) { onDismiss() }
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .32f))) {
+        Box(
+            Modifier.fillMaxSize()
+                .clickable(role = Role.Button, onClickLabel = "Dismiss session drawer", onClick = onDismiss)
+                .semantics { contentDescription = "Dismiss session drawer" }
+        )
         Surface(
-            modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight().width(300.dp),
+            modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight()
+                .fillMaxWidth(.88f).widthIn(max = 360.dp),
             color = colors.sheet,
             contentColor = colors.foreground
         ) {
@@ -59,11 +66,20 @@ internal fun KlyroSessionDrawer(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(KlyroUiMetrics.spaceMd),
                 verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
             ) {
-                KlyroSheetTitle("Sessions")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    KlyroSheetTitle("Sessions", Modifier.weight(1f))
+                    TextButton(onClick = onDismiss,
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text("Close")
+                    }
+                }
                 Text("Switch session", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 Surface(
                     modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-                        .clickable(role = Role.Button, onClickLabel = "New terminal", onClick = onNewTerminal),
+                        .clickable(role = Role.Button, onClickLabel = "New terminal", onClick = {
+                            onNewTerminal()
+                            onDismiss()
+                        }),
                     color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                 ) {
                     Row(Modifier.padding(KlyroUiMetrics.spaceMd), verticalAlignment = Alignment.CenterVertically) {

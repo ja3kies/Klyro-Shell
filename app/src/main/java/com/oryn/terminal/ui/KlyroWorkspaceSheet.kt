@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.oryn.terminal.R
+import com.oryn.terminal.core.KlyroCounts
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 
 /** A workspace groups live PTYs but does not claim to restore dead processes. */
@@ -97,7 +98,7 @@ internal fun KlyroWorkspaceSheet(
     var sessionMenuId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorText by rememberSaveable { mutableStateOf("") }
-    var editorError by rememberSaveable { mutableStateOf(false) }
+    var editorError by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
     var menuId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastAssignedWorkspaceId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -152,7 +153,7 @@ internal fun KlyroWorkspaceSheet(
     fun editProject(id: String, title: String) {
         editorId = id
         editorText = title
-        editorError = false
+        editorError = null
         menuId = null
     }
 
@@ -323,8 +324,14 @@ internal fun KlyroWorkspaceSheet(
                         if (saved) {
                             keyboard?.hide()
                             editorId = null
-                            editorError = false
-                        } else editorError = true
+                            editorError = null
+                        } else {
+                            val requested = KlyroWorkspaceCatalog.cleanName(editorText)
+                            editorError = if (entries.any {
+                                    it.id != editTarget?.id && KlyroWorkspaceCatalog.cleanName(it.name) == requested
+                                }) "A workspace with this name already exists."
+                            else "Workspace could not be saved. Try again."
+                        }
                     }
                     Surface(color = c.tile,
                         shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner)) {
@@ -339,13 +346,16 @@ internal fun KlyroWorkspaceSheet(
                                 value = editorText,
                                 onValueChange = {
                                     editorText = KlyroWorkspaceCatalog.limitDraftName(it)
-                                    editorError = false
+                                    editorError = null
                                 },
                                 label = { Text("Workspace name") },
                                 singleLine = true,
-                                isError = editorError,
+                                isError = editorError != null,
                                 supportingText = {
-                                    Text("${KlyroWorkspaceCatalog.MAX_NAME_CHARS - editorText.codePointCount(0, editorText.length)} characters remaining")
+                                    Text(KlyroCounts.remainingCharacters(
+                                        KlyroWorkspaceCatalog.MAX_NAME_CHARS -
+                                            editorText.codePointCount(0, editorText.length)
+                                    ))
                                 },
                                 modifier = Modifier.fillMaxWidth().bringIntoViewRequester(editorBringIntoView).focusRequester(editorFocus),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -357,8 +367,9 @@ internal fun KlyroWorkspaceSheet(
                                     color = c.danger,
                                     style = MaterialTheme.typography.bodySmall)
                             }
-                            if (editorError) Text("Choose a unique, non-empty name.",
-                                color = c.danger, style = MaterialTheme.typography.bodySmall)
+                            if (editorError != null) Text(editorError!!,
+                                color = c.danger, style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End
@@ -366,7 +377,7 @@ internal fun KlyroWorkspaceSheet(
                                 TextButton(onClick = {
                                     keyboard?.hide()
                                     editorId = null
-                                    editorError = false
+                                    editorError = null
                                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
                                 Button(
                                     enabled = canSave,
@@ -460,9 +471,13 @@ internal fun KlyroWorkspaceSheet(
                         }
                     }
                 }
-                if (lastAssignedWorkspaceId == selected.id && activeTabId != null &&
-                    tabWorkspaces[activeTabId] == selected.id) {
-                    KlyroInlineNotice("Current terminal moved to ${selected.name}.")
+                if (lastAssignedWorkspaceId == selected.id) {
+                    if (activeTabId != null && tabWorkspaces[activeTabId] == selected.id) {
+                        KlyroInlineNotice("Current terminal moved to ${selected.name}.")
+                    } else {
+                        KlyroInlineNotice("The current terminal did not move. Try again.",
+                            isError = true)
+                    }
                 }
                 if (activeTabId != null &&
                     (tabWorkspaces[activeTabId] ?: KlyroWorkspaceCatalog.GENERAL) != selected.id

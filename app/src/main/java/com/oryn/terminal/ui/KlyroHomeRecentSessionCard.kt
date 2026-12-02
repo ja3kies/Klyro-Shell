@@ -49,7 +49,10 @@ internal fun KlyroHomeRecentSessionCard(
                     Text(recent.title, color = colors.foreground,
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(directory ?: recent.workspace, color = colors.muted,
+                    Text(recent.workspace, color = colors.muted,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (directory != null) Text(directory, color = colors.muted,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (recent.finished) Text("Output retained", color = colors.muted,

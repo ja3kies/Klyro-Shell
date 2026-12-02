@@ -137,13 +137,16 @@ internal fun KlyroCommandPalette(
             searchFocus.requestFocus()
         }
     }
-    var info by remember { mutableStateOf<String?>(null) }
-    var unsafeFeedback by remember { mutableStateOf(false) }
+    // Feedback about a rejected insertion or a full quick-access list is part
+    // of the task state, so rotation must not silently dismiss it.
+    var info by rememberSaveable { mutableStateOf<String?>(null) }
+    var unsafeFeedback by rememberSaveable { mutableStateOf(false) }
     var pendingCautionCommand by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCautionId by rememberSaveable { mutableStateOf<String?>(null) }
     var pinnedOnly by rememberSaveable { mutableStateOf(false) }
     var availableOnly by rememberSaveable { mutableStateOf(false) }
     var confirmClearRecent by rememberSaveable { mutableStateOf(false) }
+    var clearRecentFailed by rememberSaveable { mutableStateOf(false) }
     fun insertCurated(id: String, snippet: String) {
         if (onInsert(snippet)) {
             recordInsertion(id)
@@ -160,9 +163,16 @@ internal fun KlyroCommandPalette(
             info = "Quick access holds up to 8 commands. Remove one to make room."
             return
         }
+        val previousIds = pinnedIds
         pinnedIds = next
-        prefs.edit().putString("pinned",
-            KlyroCommandQuickAccess.encode(next, KlyroCommandQuickAccess.MAX_PINNED)).apply()
+        val saved = prefs.edit().putString("pinned",
+            KlyroCommandQuickAccess.encode(next, KlyroCommandQuickAccess.MAX_PINNED)).commit()
+        if (!saved) {
+            pinnedIds = previousIds
+            unsafeFeedback = true
+            info = "Quick access could not be saved on this device. Try again."
+            return
+        }
         info = null
         unsafeFeedback = false
     }
@@ -352,7 +362,7 @@ internal fun KlyroCommandPalette(
                             verticalAlignment = Alignment.CenterVertically) {
                             Text("Recently inserted · ${recentIds.size}",
                                 color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                            TextButton(onClick = { confirmClearRecent = true },
+                            TextButton(onClick = { clearRecentFailed = false; confirmClearRecent = true },
                                 colors = ButtonDefaults.textButtonColors(
                                     contentColor = colors.foreground
                                 ), modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
@@ -663,14 +673,23 @@ internal fun KlyroCommandPalette(
                 containerColor = colors.sheet,
                 title = { Text("Clear recent insertions?") },
                 text = {
-                    Text("Only the recently inserted list is cleared. Running sessions, " +
-                        "Bash history and terminal pinned commands stay unchanged.")
+                    Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                        Text("Only the recently inserted list is cleared. Running sessions, " +
+                            "Bash history and terminal pinned commands stay unchanged.")
+                        if (clearRecentFailed) KlyroInlineNotice(
+                            "Recent insertions could not be cleared on this device. Try again.",
+                            isError = true
+                        )
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        recentIds = emptyList()
-                        prefs.edit().remove("recent_inserts").apply()
-                        confirmClearRecent = false
+                        if (prefs.edit().remove("recent_inserts").commit()) {
+                            recentIds = emptyList()
+                            confirmClearRecent = false
+                        } else {
+                            clearRecentFailed = true
+                        }
                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Clear recent") }
                 },
                 dismissButton = {

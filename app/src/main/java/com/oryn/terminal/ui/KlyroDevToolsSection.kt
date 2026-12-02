@@ -117,8 +117,15 @@ internal fun KlyroDevToolsSection(
     var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var argumentInput by rememberSaveable { mutableStateOf("") }
     var selectedArgEntry by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingConfirmation by remember { mutableStateOf<PendingDevToolConfirmation?>(null) }
-    var executionFeedback by remember { mutableStateOf<String?>(null) }
+    // Confirmation is a safety gate; rotation must restore it rather than
+    // silently dropping the queued command review.
+    var pendingConfirmationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingConfirmationArgument by rememberSaveable { mutableStateOf<String?>(null) }
+    val pendingConfirmation = pendingConfirmationId?.let { id ->
+        devToolEntries.firstOrNull { it.id == id }
+            ?.let { PendingDevToolConfirmation(it, pendingConfirmationArgument) }
+    }
+    var executionFeedback by rememberSaveable { mutableStateOf<String?>(null) }
 
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -133,7 +140,10 @@ internal fun KlyroDevToolsSection(
         }
     }
 
-    BackHandler(enabled = pendingConfirmation != null) { pendingConfirmation = null }
+    BackHandler(enabled = pendingConfirmation != null) {
+        pendingConfirmationId = null
+        pendingConfirmationArgument = null
+    }
 
     val categories = remember(devToolEntries) { devToolEntries.map { it.category }.distinct().sorted() }
     val filtered = remember(devToolEntries, categoryFilter, effectiveFavorites, pinnedOnly, availableOnly, availableIds) {
@@ -166,8 +176,10 @@ internal fun KlyroDevToolsSection(
     }
 
     fun requestConfirmationOrDispatch(entry: KlyroDevToolEntry, argument: String?) {
-        if (entry.needsConfirmation) pendingConfirmation = PendingDevToolConfirmation(entry, argument)
-        else dispatch(entry, argument)
+        if (entry.needsConfirmation) {
+            pendingConfirmationId = entry.id
+            pendingConfirmationArgument = argument
+        } else dispatch(entry, argument)
     }
 
     fun canConfirmArgument(entry: KlyroDevToolEntry): Boolean {
@@ -192,6 +204,9 @@ internal fun KlyroDevToolsSection(
     }
 
     fun onEntryClicked(entry: KlyroDevToolEntry) {
+        // A new action supersedes the previous result notice; otherwise stale
+        // "Unavailable" or "Error" copy sits beside an unrelated command.
+        executionFeedback = null
         if (entry.id !in availableIds) {
             onUnavailableFeedback(entry)
             executionFeedback = "Unavailable: ${entry.label} is not verified in Klyro's private runtime. Nothing was queued."
@@ -351,7 +366,10 @@ internal fun KlyroDevToolsSection(
 
     pendingConfirmation?.let { pending ->
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { pendingConfirmation = null },
+            onDismissRequest = {
+                pendingConfirmationId = null
+                pendingConfirmationArgument = null
+            },
             shape = RoundedCornerShape(KlyroUiMetrics.modalCorner), containerColor = colors.sheet,
             title = { Text("Confirm ${pending.entry.label}") },
             text = {
@@ -368,13 +386,21 @@ internal fun KlyroDevToolsSection(
                 }
             },
             confirmButton = {
-                Button(onClick = { val p = pending; pendingConfirmation = null; dispatch(p.entry, p.argument) },
+                Button(onClick = {
+                    val p = pending
+                    pendingConfirmationId = null
+                    pendingConfirmationArgument = null
+                    dispatch(p.entry, p.argument)
+                },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) {
                     Text(if (pending.entry.execution == KlyroDevToolExecution.INSERT_ONLY && !pending.entry.stateChanging) "Insert" else "Run command")
                 }
             },
-            dismissButton = { TextButton(onClick = { pendingConfirmation = null },
+            dismissButton = { TextButton(onClick = {
+                    pendingConfirmationId = null
+                    pendingConfirmationArgument = null
+                },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     .testTag("devtool-confirm-cancel")) { Text("Cancel") } }
         )

@@ -115,8 +115,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.session.TerminalSessionManager
+import com.oryn.terminal.core.KlyroCounts
 import com.oryn.terminal.core.KlyroDiagnostics
 import com.oryn.terminal.core.KlyroHealthReport
+import com.oryn.terminal.core.KlyroTextLimit
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import com.oryn.terminal.workspace.KlyroWorkspaceStore
 import com.oryn.terminal.termux.ProotRuntimeInstaller
@@ -162,6 +164,7 @@ class MainActivity : ComponentActivity() {
     private var deferredStorageFolderPicker = false
     private var exportRelativePath by mutableStateOf("imports/klyro-export.txt")
     private var showExportPathDialog by mutableStateOf(false)
+    private var exportPathError by mutableStateOf<String?>(null)
     private var pendingExportPath: String? = null
     private val resumeFrame = Runnable {
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
@@ -334,8 +337,8 @@ class MainActivity : ComponentActivity() {
             }
             val message = result.fold(
                 onSuccess = { (count, skipped) ->
-                    "Imported $count files to ~/storage-imports" +
-                        if (skipped > 0) " ($skipped folders unavailable; reconnect and retry)" else ""
+                    "Imported ${KlyroCounts.of(count, "file")} to ~/storage-imports" +
+                        if (skipped > 0) " (${KlyroCounts.of(skipped, "folder")} unavailable; reconnect and retry)" else ""
                 },
                 onFailure = { "Storage import failed: " + KlyroDiagnostics.storageFailure(it) }
             )
@@ -427,6 +430,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Finish the current export first", Toast.LENGTH_SHORT).show()
             return
         }
+        exportPathError = null
         showExportPathDialog = true
     }
 
@@ -445,7 +449,9 @@ class MainActivity : ComponentActivity() {
             ?.getBoolean("klyro_deferred_storage_picker", false) ?: false
         exportRelativePath = savedInstanceState?.getString("klyro_export_path") ?: "imports/klyro-export.txt"
         showExportPathDialog = savedInstanceState?.getBoolean("klyro_export_dialog") ?: false
+        exportPathError = savedInstanceState?.getString("klyro_export_error")
         pendingExportPath = savedInstanceState?.getString("klyro_pending_export_path")
+        showTechnicalDetails = savedInstanceState?.getBoolean("klyro_show_technical_details") ?: false
         if (terminalState.hasLiveSessions()) KlyroSessionService.ensureRunning(this)
         // Navigation is Activity UI state, independent of live PTY ownership.
         showWelcomeScreen = savedInstanceState?.getBoolean("klyro_show_welcome", false) ?: false
@@ -670,16 +676,32 @@ class MainActivity : ComponentActivity() {
                 if (showExportPathDialog) {
                     KlyroModalTheme {
                         AlertDialog(
-                            onDismissRequest = { showExportPathDialog = false },
+                            onDismissRequest = {
+                                showExportPathDialog = false
+                                exportPathError = null
+                            },
                             shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                             containerColor = visualPalette.sheet,
                             title = { Text("Export a private file") },
                             text = {
                                 OutlinedTextField(
                                     value = exportRelativePath,
-                                    onValueChange = { exportRelativePath = it },
+                                    onValueChange = {
+                                        exportRelativePath = KlyroTextLimit.takeCodePoints(it, 512)
+                                        exportPathError = null
+                                    },
                                     label = { Text("Path relative to HOME") },
                                     singleLine = true,
+                                    isError = exportPathError != null,
+                                    supportingText = {
+                                        Text(
+                                            exportPathError
+                                                ?: "Choose an existing file inside HOME, for example imports/notes.txt.",
+                                            modifier = if (exportPathError != null)
+                                                Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                                            else Modifier
+                                        )
+                                    },
                                     shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                                 )
                             },
@@ -688,12 +710,13 @@ class MainActivity : ComponentActivity() {
                                     try {
                                         val home = OrynPaths(filesDir, File(applicationInfo.nativeLibraryDir)).home
                                         val source = KlyroFileSafety.exportFile(home, exportRelativePath)
+                                        exportPathError = null
                                         showExportPathDialog = false
                                         pendingExportPath = exportRelativePath
                                         exportFileLauncher.launch(source.name)
                                     } catch (error: Exception) {
                                         pendingExportPath = null
-                                        Toast.makeText(this@MainActivity, error.message ?: "Cannot export file", Toast.LENGTH_LONG).show()
+                                        exportPathError = error.message ?: "Cannot export this file"
                                     }
                                 }, enabled = exportRelativePath.isNotBlank(),
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
@@ -701,8 +724,10 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             dismissButton = {
-                                TextButton(onClick = { showExportPathDialog = false },
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                                TextButton(onClick = {
+                                    showExportPathDialog = false
+                                    exportPathError = null
+                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                                     Text("Cancel")
                                 }
                             }
@@ -806,7 +831,9 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean("klyro_deferred_storage_picker", deferredStorageFolderPicker)
         outState.putString("klyro_export_path", exportRelativePath)
         outState.putBoolean("klyro_export_dialog", showExportPathDialog)
+        outState.putString("klyro_export_error", exportPathError)
         outState.putString("klyro_pending_export_path", pendingExportPath)
+        outState.putBoolean("klyro_show_technical_details", showTechnicalDetails)
         super.onSaveInstanceState(outState)
     }
 
