@@ -73,6 +73,7 @@ class FinishedSessionUiTest {
             }
         }
 
+        ui.onNodeWithText("Sessions").assertIsHeading()
         ui.onNodeWithContentDescription("Session actions for Build").performClick()
         ui.onNodeWithText("Close session").performClick()
         ui.onNodeWithText(

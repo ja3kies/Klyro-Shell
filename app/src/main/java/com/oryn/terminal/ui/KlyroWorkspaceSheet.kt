@@ -60,6 +60,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -393,8 +394,9 @@ internal fun KlyroWorkspaceSheet(
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Sessions", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold,
-                        color = c.foreground, style = MaterialTheme.typography.titleSmall)
+                    Text("Sessions", fontWeight = FontWeight.SemiBold,
+                        color = c.foreground, style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f).semantics { heading() })
                 }
                 if (projectTabs.isEmpty()) {
                     Text("No sessions yet.",

@@ -26,7 +26,7 @@ sheet now exposes and assigns the active session; the read-failure/empty state
 no longer presents duplicate Retry actions; session-close consequences now
 come from one shared dialog across Terminal, Session, and Workspace; and leaving
 Settings is blocked during final APK verification to avoid silent cancellation.
-A failed update check now retains the verified APK when the candidate is unchanged; changed or withdrawn candidates invalidate it. The Install action is disabled during recheck. A recheck could also race with installation verification and delete its APK. One shared busy guard now prevents channel changes, checks, and install taps from overlapping. The Plugins screen also had misleading chevrons on Retry/Clear filters, ambiguous counts such as “1 commands,” and a removal confirmation that called an item unavailable while its catalog was still loading and blocked Cancel. These now use action affordances, singular-aware counts, and a cancellable loading state. Current demonstrated count: **28/150**.
+A failed update check now retains the verified APK when the candidate is unchanged; changed or withdrawn candidates invalidate it. The Install action is disabled during recheck. A recheck could also race with installation verification and delete its APK. One shared busy guard now prevents channel changes, checks, and install taps from overlapping. The Plugins screen also had misleading chevrons on Retry/Clear filters, ambiguous counts such as “1 commands,” and a removal confirmation that called an item unavailable while its catalog was still loading and blocked Cancel. These now use action affordances, singular-aware counts, and a cancellable loading state. Runtime warning text now discloses that only the first warning is shown. Developer-tool recovery actions no longer imply navigation. The Workspaces “Sessions” subsection now exposes heading semantics for screen-reader heading navigation. Current code-level count: **31/150**.
 Test-contract maintenance and CI repair are not counted as UX fixes.
 
 ## Evidence available
@@ -66,9 +66,9 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 ## Verification for the continued fixes
 
 - Python regression suite: **680 tests passed**.
-- JVM unit tests: **496 tests, 0 failures, 0 errors, 1 skipped**.
-- `:app:compileDebugKotlin` and `:app:compileDebugAndroidTestKotlin`: **passed**
-  after the App Updates change.
+- CI [run 46787950042](https://github.com/ja3kies/Klyro-Shell/actions/runs/46787950042): **success**; 559 JVM tests passed (504 app + 55 emulator), 0 failures/errors, Android lint completed with 56 warnings, ARM64 APK build, metadata, 16 KiB alignment and signatures passed. App APK [artifact](https://github.com/ja3kies/Klyro-Shell/actions/runs/46787950042/artifacts/15559419647) is `0.4.24-dev.1854.1`, versionCode `185432`; instrumented-test APK [artifact](https://github.com/ja3kies/Klyro-Shell/actions/runs/46787950042/artifacts/15560269675) was compiled, not run.
+- Full local Python regression suite: **680 tests passed**.
+- Downloaded APK SHA-256 matches `klyro-update.json`; local `apksigner verify` reports valid v2/v3 signature, certificate `CN=Klyro Shell, O=Klyro`.
 - Compose interaction tests were compiled, not executed; no Android device is
   attached. Physical visual, TalkBack, and touch validation remains pending.
 
@@ -174,5 +174,12 @@ No aesthetic redesign is claimed; Klyro’s validated visual identity and design
 
 - **Findings:** Retry and Clear filters looked like navigation; singular plugin counts were grammatically wrong; a stale removal confirmation hid the catalog-loading state and prevented cancellation.
 - **Change:** remove the navigation chevron from both recovery actions, format item counts with `KlyroCounts`, and keep Cancel available while the plugin catalog loads.
-- **Evidence:** full Python suite passes (680 tests); Android build and UI test compilation are pending on CI run [46787345325](https://github.com/ja3kies/Klyro-Shell/actions/runs/46787345325). The build previously failed before compilation because the signed Termux index exposed multiple PRoot versions; the parser fix is in commit `c9c617d3`.
+- **Evidence:** full Python suite passes (680 tests); Android build, lint and instrumented-source compilation pass on [CI run 46787950042](https://github.com/ja3kies/Klyro-Shell/actions/runs/46787950042). The build previously failed before compilation because the signed Termux index exposed multiple PRoot versions; the parser fix is in commit `c9c617d3`.
 - **Limit:** no physical device interaction was run. Compose test execution remains unverified.
+
+## Runtime and accessibility feedback
+
+- **Findings:** runtime status listed multiple distinct warnings while rendering only the first; Developer Tools Retry/Clear buttons inherited navigation chevrons; the Workspaces “Sessions” subsection was not a semantic heading.
+- **Change:** disclose that technical details contain all warnings, remove misleading chevrons from action buttons, and expose the session subsection as a heading.
+- **Evidence:** Compose test covers workspace session heading semantics. The developer-tool retry Compose test is present. CI run `46787950042` passed lint and Android compilation before the heading change; the new assertion will be compiled by the next CI run.
+- **Limit:** no TalkBack or physical-device session was available. Visual rendering was not inspected.
