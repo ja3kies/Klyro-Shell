@@ -130,7 +130,8 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
 
     def test_end_remains_available_in_compact_row(self):
         self.assertIn("val secondRow: @Composable RowScope.() -> Unit", self.pane)
-        self.assertIn("if (compact)", self.pane)
+        self.assertIn("else if (singleKeyRow)", self.pane)
+        self.assertIn("homeKey, lineEndKey, pasteKey", self.pane)
 
     def test_native_paste_does_not_auto_run_unvalidated_multiline(self):
         self.assertIn("ClipboardPastePolicy.requiresConfirmation(incoming)", self.pane)
@@ -176,10 +177,10 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertIn("Character.isHighSurrogate(text.charAt(start - 1))", (APP / "ui/TerminalActionPolicy.java").read_text())
 
     def test_terminal_header_prioritizes_centered_workspace_without_duplicate_logo(self):
-        self.assertIn("modifier = Modifier.align(Alignment.Center)", self.pane)
-        self.assertIn(".widthIn(max = 160.dp)", self.pane)
-        self.assertIn('onClickLabel = "Choose workspace"', self.pane)
-        self.assertIn('"TERMINAL"', self.pane)
+        self.assertIn("Column(Modifier.align(Alignment.Center)", self.pane)
+        self.assertIn(".widthIn(max = 220.dp)", self.pane)
+        self.assertIn('onClickLabel = "Choose workspace and sessions"', self.pane)
+        self.assertIn('"WORKSPACE"', self.pane)
         self.assertNotIn("KlyroBrandChoice.selected(context)", self.pane)
         self.assertNotIn("R.drawable.ic_klyro_brand_b", self.pane)
 
