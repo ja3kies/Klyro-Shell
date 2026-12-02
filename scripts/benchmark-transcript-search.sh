@@ -11,7 +11,10 @@ if [[ -n "${1:-}" ]]; then
     search="$classes/TranscriptSearch.java"
 fi
 "${JAVA_HOME:+$JAVA_HOME/bin/}javac" -d "$classes" "$buffer"/{TerminalBuffer,TerminalRow,TextStyle,WcWidth}.java "$search" tests/performance/SearchBench.java
-for spec in 'dense 0' 'dense 2' 'sparse 0' 'sparse 1'; do
+fixtures=('dense 0' 'dense 2' 'sparse 0' 'sparse 1' 'prefix 0' 'interior 0')
+# An optional second argument selects one fixture for a focused comparison.
+if [[ -n "${2:-}" ]]; then fixtures=("$2"); fi
+for spec in "${fixtures[@]}"; do
     read -r fixture page <<< "$spec"
     "${JAVA_HOME:+$JAVA_HOME/bin/}java" -Xms128m -Xmx128m -cp "$classes" SearchBench "$fixture" "$page"
 done

@@ -137,6 +137,70 @@ public final class TranscriptSearch {
                 : scanBackward(screen, columns, rows, query, caseSensitive, result.pageCount - 1, wholeWord);
     }
 
+    // Long periodic patterns can cost a full prefix comparison at almost every offset.
+    // Scan a reversed ASCII pattern using KMP so pages still visit newest matches first.
+    private static final class BackwardAsciiMatcher {
+        final char[] pattern;
+        final int[] prefix;
+        final boolean sensitive;
+        int cursor, matched;
+
+        static BackwardAsciiMatcher forQuery(String query, boolean sensitive) {
+            return query.length() >= 16 && ascii(query) ? new BackwardAsciiMatcher(query, sensitive) : null;
+        }
+
+        private static boolean ascii(String value) {
+            for (int i = 0; i < value.length(); i++) if (value.charAt(i) >= 128) return false;
+            return true;
+        }
+
+        private char fold(char c) {
+            return !sensitive && c >= 'A' && c <= 'Z' ? (char) (c + ('a' - 'A')) : c;
+        }
+
+        private BackwardAsciiMatcher(String query, boolean sensitive) {
+            this.sensitive = sensitive;
+            int length = query.length();
+            pattern = new char[length];
+            prefix = new int[length];
+            for (int i = 0; i < length; i++) pattern[i] = fold(query.charAt(length - 1 - i));
+            for (int i = 1, n = 0; i < length; i++) {
+                while (n > 0 && pattern[i] != pattern[n]) n = prefix[n - 1];
+                if (pattern[i] == pattern[n]) n++;
+                prefix[i] = n;
+            }
+        }
+
+        boolean begin(String text) {
+            cursor = text.length();
+            matched = 0;
+            return text.length() >= pattern.length && ascii(text);
+        }
+
+        int previous(String text) {
+            while (cursor > 0) {
+                char c = fold(text.charAt(--cursor));
+                while (matched > 0 && c != pattern[matched]) matched = prefix[matched - 1];
+                if (c == pattern[matched] && ++matched == pattern.length) {
+                    matched = prefix[matched - 1]; // Allow overlapping occurrences.
+                    return cursor;
+                }
+            }
+            return -1;
+        }
+    }
+
+    private static boolean isWholeWord(String text, int offset, int length) {
+        return wordBoundary(text, offset) && wordBoundary(text, offset + length);
+    }
+
+    private static int recordMatch(List<Occurrence> matches, int start, int physicalRow,
+            List<Integer> starts, String text, int offset, int length) {
+        while (physicalRow > 0 && offset < starts.get(physicalRow)) physicalRow--;
+        matches.add(occurrence(start + physicalRow, offset, text, length));
+        return physicalRow;
+    }
+
     private static Snapshot scanBackward(TerminalBuffer screen, int columns, int rows,
             String query, boolean caseSensitive, int page, boolean wholeWord) {
         List<Occurrence> matches = new ArrayList<>();
@@ -146,6 +210,7 @@ public final class TranscriptSearch {
         StringBuilder line = new StringBuilder();
         List<Integer> starts = new ArrayList<>();
         char first = query.charAt(0);
+        BackwardAsciiMatcher matcher = BackwardAsciiMatcher.forQuery(query, caseSensitive);
         for (int last = rows - 1; last >= firstRow;) {
             int start = last;
             while (start > firstRow && screen.getLineWrap(start - 1)) start--;
@@ -162,19 +227,27 @@ public final class TranscriptSearch {
                 text = line.toString();
             }
             int physicalRow = last - start;
-            for (int offset = text.length() - query.length(); offset >= 0; offset--) {
-                char at = text.charAt(offset);
-                // Skip nonmatching ASCII initials without asking regionMatches to fold them.
-                if (caseSensitive ? at != first
-                        : (at < 128 && first < 128 && (at | 32) != (first | 32))) continue;
-                if (!text.regionMatches(!caseSensitive, offset, query, 0, query.length())) continue;
-                if (wholeWord && (!wordBoundary(text, offset) ||
-                        !wordBoundary(text, offset + query.length()))) continue;
-                if (count >= skip && matches.size() < MAX_VISIBLE_MATCHES) {
-                    while (physicalRow > 0 && offset < starts.get(physicalRow)) physicalRow--;
-                    matches.add(occurrence(start + physicalRow, offset, text, query.length()));
+            if (matcher != null && matcher.begin(text)) {
+                for (int offset; (offset = matcher.previous(text)) >= 0;) {
+                    if (wholeWord && !isWholeWord(text, offset, query.length())) continue;
+                    if (count >= skip && matches.size() < MAX_VISIBLE_MATCHES) {
+                        physicalRow = recordMatch(matches, start, physicalRow, starts, text, offset, query.length());
+                    }
+                    if (count < Integer.MAX_VALUE) count++;
                 }
-                if (count < Integer.MAX_VALUE) count++;
+            } else {
+                for (int offset = text.length() - query.length(); offset >= 0; offset--) {
+                    char at = text.charAt(offset);
+                    // Skip nonmatching ASCII initials without asking regionMatches to fold them.
+                    if (caseSensitive ? at != first
+                            : (at < 128 && first < 128 && (at | 32) != (first | 32))) continue;
+                    if (!text.regionMatches(!caseSensitive, offset, query, 0, query.length())) continue;
+                    if (wholeWord && !isWholeWord(text, offset, query.length())) continue;
+                    if (count >= skip && matches.size() < MAX_VISIBLE_MATCHES) {
+                        physicalRow = recordMatch(matches, start, physicalRow, starts, text, offset, query.length());
+                    }
+                    if (count < Integer.MAX_VALUE) count++;
+                }
             }
             last = start - 1;
         }

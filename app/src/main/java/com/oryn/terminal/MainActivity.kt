@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
     private var runtimeHasWarnings by mutableStateOf(false)
     private var bashStarted by mutableStateOf(false)
     private var bashLaunchInProgress by mutableStateOf(false)
+    private var sessionLossNoticePending by mutableStateOf(false)
     private var showWelcomeScreen by mutableStateOf(false)
     private var isVerifyingRuntime by mutableStateOf(false)
     private var observingPreviousInstall = false
@@ -529,13 +530,12 @@ class MainActivity : ComponentActivity() {
 
         // An Android process restart cannot preserve a PTY. Never pretend the
         // previous process's sessions survived when the ViewModel is empty.
-        if (KlyroSessionRecovery.shouldNotify(
-                savedInstanceState?.getBoolean("klyro_had_sessions", false) == true,
-                terminalState.sessions.size
-            )) {
-            showWelcomeScreen = true
-            statusMessage = KlyroSessionRecovery.PROCESS_DEATH_MESSAGE
-        }
+        sessionLossNoticePending = KlyroSessionRecovery.restoreNotice(
+            previouslyPending = savedInstanceState?.getBoolean("klyro_session_loss_pending") == true,
+            previouslyHadSessions = savedInstanceState?.getBoolean("klyro_had_sessions") == true,
+            retainedCount = terminalState.sessions.size
+        )
+        if (sessionLossNoticePending) showWelcomeScreen = true
 
         com.oryn.terminal.diagnostics.FreezeRecorder.start(applicationContext)
         if (intent?.getBooleanExtra("freeze_reports", false) == true)
@@ -727,7 +727,23 @@ class MainActivity : ComponentActivity() {
                     onClose = ::closeBash,
                     onRecheck = ::verifyRuntime
                 )
-                if (showExportPathDialog) {
+                if (sessionLossNoticePending) {
+                    KlyroModalTheme {
+                        AlertDialog(
+                            onDismissRequest = { sessionLossNoticePending = false },
+                            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+                            containerColor = visualPalette.sheet,
+                            title = { Text("Previous sessions ended") },
+                            text = { Text(KlyroSessionRecovery.PROCESS_DEATH_MESSAGE) },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = { sessionLossNoticePending = false },
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                ) { Text("Got it") }
+                            }
+                        )
+                    }
+                } else if (showExportPathDialog) {
                     KlyroModalTheme {
                         AlertDialog(
                             onDismissRequest = {
@@ -870,6 +886,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("klyro_show_welcome", showWelcomeScreen)
+        outState.putBoolean("klyro_session_loss_pending", sessionLossNoticePending)
         outState.putBoolean("klyro_had_sessions", terminalState.hasOpenSessions())
         outState.putString("klyro_pending_storage_request", pendingStorageRequestToken)
         outState.putBoolean("klyro_deferred_storage_picker", deferredStorageFolderPicker)

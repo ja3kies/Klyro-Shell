@@ -54,8 +54,18 @@ def verify():
         ("com.oryn.terminal.ui.TerminalClearLiveUiTest", "clearRearmsOnOutputAndPreservesThePendingLine"),
         ("com.oryn.terminal.ui.KlyroDevToolsArgumentUiTest", "onlyAConfirmedAvailableCommandRuns"),
         ("com.oryn.terminal.ui.KlyroDevToolsArgumentUiTest", "emptyFilterResetAndArgumentCancelDoNotRunCommands"),
+        ("com.oryn.terminal.SessionLossNoticeUiTest", "lossNoticeSurvivesRecreationAndStaysDismissedAfterAcknowledgement"),
+        ("com.oryn.terminal.SessionLossNoticeUiTest", "ordinaryRecreationPreservesTheSameTabWithoutALossNotice"),
         ("com.oryn.terminal.workspace.KlyroWorkspaceStoreFailureTest", "failedMutationsDoNotChangeVisibleWorkspaceSnapshot"),
     )
+    exercise_cases(evidence, cases)
+    if "measurementError" in prior_launch or "measurementError" in new_launch:
+        print("::warning::Cold-launch comparison was inconclusive; see cold-launch.json")
+    (evidence / "candidate.json").write_bytes(manifest.read_bytes())
+
+
+def exercise_cases(evidence, cases):
+    failed = []
     for cls, method in cases:
         # One invocation per method: another passing method cannot replace the selected case.
         log = evidence / (method + ".txt")
@@ -71,16 +81,16 @@ def verify():
                 with (evidence / (method + "-logcat.txt")).open("w") as target:
                     subprocess.run(["adb", "logcat", "-b", "crash", "-b", "main", "-b", "system", "-d", "-t", "3000", "TerminalSession:V",
                         "libc:V", "AndroidRuntime:E", "DEBUG:V", "*:S"], stdout=target, timeout=30, check=True)
-                raise ValueError("Instrumentation failed: " + method)
+                failed.append(method)
+                continue
         if method == "centeredRainlineOpensPaletteAndRestoresSearch":
             with (evidence / "rainline-terminal.png").open("wb") as image:
                 subprocess.run(["adb", "exec-out", "run-as", "com.klyro.shell", "cat", "cache/rainline-terminal.png"],
                                stdout=image, check=True, timeout=30)
             if not (evidence / "rainline-terminal.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
                 raise ValueError("Missing Rainline capture")
-    if "measurementError" in prior_launch or "measurementError" in new_launch:
-        print("::warning::Cold-launch comparison was inconclusive; see cold-launch.json")
-    (evidence / "candidate.json").write_bytes(manifest.read_bytes())
+    if failed:
+        raise ValueError("Instrumentation failed: " + ", ".join(failed))
 
 
 if __name__ == "__main__":

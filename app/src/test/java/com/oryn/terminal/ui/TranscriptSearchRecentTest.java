@@ -145,6 +145,56 @@ public class TranscriptSearchRecentTest {
         assertEquals(1, TranscriptSearch.scanRecent(screen, COLUMNS, ROWS, "k", true).totalCount);
     }
 
+    @Test public void longPrefixPagesAgreeWithForwardRegionMatches() {
+        // A long wrapped run yields overlapping matches on two pages. Short isolated
+        // words exercise final-character case folding, including the Kelvin sign.
+        String run = "a".repeat(400);
+        String stem = "a".repeat(17);
+        String ascii = run + " " + stem + "k " + stem + "K " + stem + "[ " + stem + "{"
+                + " abAB".repeat(4) + " " + "abAB".repeat(100);
+        assertLongPages(ascii, stem);
+        assertLongPages(ascii + " " + stem + "K", stem);
+    }
+
+    private static void assertLongPages(String logical, String stem) {
+        int width = 32;
+        int rows = (logical.length() + width - 1) / width;
+        TerminalBuffer screen = new TerminalBuffer(width, rows + 1, rows);
+        for (int row = 0; row < rows; row++) {
+            write(screen, row, logical.substring(row * width, Math.min((row + 1) * width, logical.length())));
+            if (row + 1 < rows) screen.setLineWrap(row);
+        }
+        for (String query : new String[]{stem, stem + "b", stem + "k", stem + "K", stem + "[", "ab".repeat(9),
+                "a".repeat(15) + "ba", "ab".repeat(8) + "ac"}) {
+            for (boolean sensitive : new boolean[]{false, true}) {
+                for (boolean words : new boolean[]{false, true}) {
+                    var expected = new java.util.ArrayList<Integer>();
+                    for (int n = 0; n <= logical.length() - query.length(); n++) {
+                        int end = n + query.length();
+                        if (!logical.regionMatches(!sensitive, n, query, 0, query.length())) continue;
+                        if (words && n > 0 && Character.isLetter(logical.charAt(n - 1))) continue;
+                        if (words && end < logical.length() && Character.isLetter(logical.charAt(end - 1))
+                                && Character.isLetter(logical.charAt(end))) continue;
+                        expected.add(n);
+                    }
+                    var actual = new java.util.ArrayList<Integer>();
+                    int cap = TranscriptSearch.MAX_VISIBLE_MATCHES;
+                    int pages = Math.max(1, (expected.size() + cap - 1) / cap);
+                    for (int page = pages - 1; page >= 0; page--) {
+                        var result = TranscriptSearch.scanPage(screen, width, rows, query, sensitive, page, words);
+                        assertEquals(expected.size(), result.totalCount);
+                        assertEquals(actual.size(), result.firstOrdinal);
+                        for (var match : result.newest) {
+                            assertEquals(match.logicalOffset / width, match.row);
+                            actual.add(match.logicalOffset);
+                        }
+                    }
+                    assertEquals(expected, actual);
+                }
+            }
+        }
+    }
+
     @Test public void scanLeavesTheBufferUnmodified() {
         TerminalBuffer screen = new TerminalBuffer(COLUMNS, 100, ROWS);
         write(screen, 2, "private output hit");

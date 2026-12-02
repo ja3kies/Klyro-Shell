@@ -1,6 +1,6 @@
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:b59565996cf9b5573caa37a32c5a4e4bd729dfcad30ee89a6c04c44833e6144d -->
+<!-- coderabbit-ai-generated-section:v1:5ab67a9e77dbcc355061485a12d30ed19f28ca4d80afb628572d094802054679 -->
 
 # Reliability closure — cumulative Preview
 
@@ -32,10 +32,6 @@ Baseline: public `preview-latest` manifest commit `69ebbbe0e2cf0c83612e320c18d0d
 | R20 High — unreadable palette could yield a false empty backup | Export serialized the display fallback after failing to read the registry. | Reject export before opening the destination when the registry could not be read. Serialize the snapshot once. | **Host verified:** corruptedRegistryCannotBeExportedAsAnEmptyBackup failed before the correction and now rejects export while preserving the stored bytes. |
 | R21 Medium — scrollback Find did unnecessary work on the UI thread | Dense logs created a preview for every match and older pages normally scanned the whole buffer twice. | Visit newest lines first and construct details only for the requested page. Retain the full count, wrap offsets and original case rules. | **Host verified:** complete page/Unicode tests and [paired benchmark](validation/reliability/transcript-search-performance.md). App-wide and physical device timing remain open. |
 
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:c86ecd81d2aa8682d4d61c0e0bf817db23d184b05b2a26101c5b4c12b7308a20 -->
-
 ### Integration and optimization cycle (target: 270)
 
 The previous 13 closures were recorded on their identified revisions. Merge `2576b117` preserves both the local work and the published branch. Tests on the earlier tree are not installation evidence for this merge.
@@ -51,23 +47,17 @@ The previous 13 closures were recorded on their identified revisions. Merge `257
 | R28 Medium — Unicode release subject truncated | Splitting Git output on every Unicode line separator silently dropped part of a subject. | Parse only Git's record delimiter. `test_notes_preserve_unicode_line_separators_in_a_git_subject` failed before and passes with the complete bilingual subject. |
 | R29 Medium — repeated work on each palette keystroke | Filtering normalized the same query for every catalog entry; the sort comparator rescored entries repeatedly. | Prepare normalized search content once, split each query once and score each matching entry once. Reproduce with `bash scripts/benchmark-palette.sh 2576b117` and `bash scripts/benchmark-palette.sh`. Same order digest for a nine-query trace; 1,346,736 versus 78,424 allocated bytes per trace on JDK 17. These are model operations, not frame timing. |
 
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:8e0c43b8ed7c444f10beaef5e46d403cb3c89192e6bf45123c750cbbb1040321 -->
-
 | ID / priority | Root cause and impact | Repair and regression evidence |
 |---|---|---|
 | R30 High — Select Output discarded text below the clipboard bound | The backward estimate counted blank terminal cell padding later removed by selection, truncating a 60,035-unit sparse transcript to 43,240 under a 2,097,152-unit budget. | Count the units the actual selection renders (including hard newlines and wrapped spaces). Red/green production TerminalBuffer tests cover 30,000 rows, the exact cap ±1, surrogates and wrapped whitespace. Eight bounds tests and 35 consumer tests passed. |
 | R31 High — rejected input warning lost across pause/resume | A deferred flag was set when input was dropped in the background, but resume never consumed it. | Run deferral, cooldown and resume scheduling in the same synchronized InputRejectionNotice. Two JVM cases failed on the old behavior; 13 scheduler tests pass, including 100 rejection/resume races and disposal. Android notification display is still unverified; excluded from count. |
-| R32 Medium — lost-session message overwritten before Home displays | Process restoration writes the notice into transient installer status; the normal installed-runtime verification immediately replaces that message. | Discovered by following MainActivity.onCreate → VERIFY_PROOT → installProotRuntime. Open: preserve recovery state independently and test process recreation, setup updates and rotation. |
-| R33 Medium — long shared prefixes stall Find | The offset loop can call regionMatches at almost every character and compare almost the entire query. | Open. Real 12,000-row wrapped fixture and a 128-character near miss consumed 108.74 ms thread CPU versus 23.15 ms for an immediate miss on host JDK 17. Physical frame cost remains unmeasured. |
+| R32 Medium — lost-session message overwritten before Home displays | Process restoration wrote the notice into transient installer status; normal runtime verification replaced the message. | Persist notice state separately; acknowledge it once without starting a shell. Four JVM tests exercise restoration. SessionLossNoticeUiTest covers two saved-bundle Activity scenarios. Neither is a real process kill; device validation pending. |
+| R33 Medium — long shared prefixes stall Find | Offset-by-offset comparisons can read almost the entire query at each position. A 12,000-row near miss blocked the UI thread for over 100 ms of host CPU. | Reverse KMP bounds comparisons on long ASCII queries and ASCII logical lines, including interior mismatches, preserving overlap, paging and whole-word results. Non-ASCII falls back to Java’s original case semantics. Unicode worst-case cost, short-query timing and Android frame timing remain open; excluded from count. |
 
 **Verified closure: 21/270** (13 previous, eight further closures verified at their affected model, parser or host PTY boundary). Provider truncation and notification display remain open at the Android boundary. The 50% goal requires Android workflow measurements. [Signed run 46906961652](https://github.com/ja3kies/Klyro-Shell/actions/runs/46906961652) tested commit `700ed517`: upgrade and palette passed, the Rainline image matched the previous signed capture byte for byte, and Clear was blocked before interaction by child SIGSEGV with zero bytes read. The release jobs were skipped. The public manifest last checked was `69ebbbe0`, versionCode 188232.
 
-<!-- /coderabbit-ai-generated:v1 -->
+Historical baseline (14c04323). Local reproduction: `python3 tools/ci_targeted_tests.py`, `bash scripts/test-native-pty.sh`, Gradle 9.4.1 with `:app:testDebugUnitTest :terminal-emulator:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`, Android SDK 36 and the CI-verified PRoot 5.1.107.104. Baseline Python run: 707 passing. App JVM: 526 passing, including six constructor and persistence cases. Lint: 0 errors, 64 warnings. Local ADB has no authorized device; x86 emulator needs KVM and the installed Linux emulator rejects an ARM64 guest. The earlier run's device results were not reused.
 
-<!-- /coderabbit-ai-generated:v1 -->
-
-Local reproduction: `python3 tools/ci_targeted_tests.py`, `bash scripts/test-native-pty.sh`, Gradle 9.4.1 with `:app:testDebugUnitTest :terminal-emulator:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`, Android SDK 36 and the CI-verified PRoot 5.1.107.104. Current Python run: 707 passing. App JVM: 526 passing, including six constructor and persistence cases. Lint: 0 errors, 64 warnings. Local ADB has no authorized device; x86 emulator needs KVM and the installed Linux emulator rejects an ARM64 guest. The earlier run's device results were not reused.
+The [paired palette benchmark](validation/reliability/command-palette-performance.md) records the exact command, ordering, allocations and result digest. Signed candidate cf0e38ac was built in [run 46909259882](https://github.com/ja3kies/Klyro-Shell/actions/runs/46909259882). Timing and device checks are separate from release receipts.
 
 <!-- /coderabbit-ai-generated:v1 -->

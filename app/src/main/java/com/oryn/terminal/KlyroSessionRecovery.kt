@@ -12,6 +12,9 @@ internal object KlyroSessionRecovery {
     fun shouldNotify(previouslyHadSessions: Boolean, liveCount: Int): Boolean =
         previouslyHadSessions && liveCount == 0
 
+    fun restoreNotice(previouslyPending: Boolean, previouslyHadSessions: Boolean, retainedCount: Int): Boolean =
+        previouslyPending || shouldNotify(previouslyHadSessions, retainedCount)
+
     /** Never claim a PTY can be resurrected after process death. */
     fun canResumeWithoutNewProcess(liveCount: Int): Boolean = liveCount > 0
 
