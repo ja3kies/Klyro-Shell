@@ -79,14 +79,15 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertIn("fun selectTerminalOutput(expectedSelection: Boolean)", self.pane)
         self.assertIn("pasteClipboard()", self.pane)
 
-    def test_paste_icon_matches_paste_action(self):
-        self.assertIn("glyph = R.drawable.hugeicons_clipboard_paste", self.pane)
+    def test_paste_label_matches_paste_action(self):
+        paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        self.assertNotIn("glyph =", paste)
         self.assertIn('description = "Paste clipboard"', self.pane)
 
-    def test_select_label_matches_select_action(self):
+    def test_select_icon_matches_select_action(self):
         select = self.pane.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
         self.assertIn('TerminalExtraKey("SELECT"', select)
-        self.assertNotIn("glyph =", select)
+        self.assertIn("glyph = R.drawable.klyro_select_output", select)
         self.assertIn('"Select terminal output"', self.pane)
 
     def test_select_and_paste_have_independent_availability(self):

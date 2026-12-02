@@ -9,7 +9,10 @@ class ToolbeltStatePolishTest(unittest.TestCase):
         pane = (UI / "TerminalPane.kt").read_text()
         for name, end in (("findKey", "clearKey"), ("selectKey", "leftKey")):
             key = pane.split("val " + name + ":", 1)[1].split("val " + end + ":", 1)[0]
-            self.assertNotIn("glyph =", key)
+            if name == "selectKey":
+                self.assertIn("glyph = R.drawable.klyro_select_output", key)
+            else:
+                self.assertNotIn("glyph =", key)
             self.assertIn("enabled = canSelect", key)
         self.assertIn("active = showTranscriptSearch", pane)
         self.assertIn("active = selectedOutput != null", pane)

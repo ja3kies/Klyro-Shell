@@ -32,11 +32,12 @@ class CycleThreeUX(unittest.TestCase):
         self.assertIn("color = colors.sheet", self.pane)
         self.assertIn("contentColor = colors.foreground", self.pane)
 
-    def test_paste_icon_and_select_label_are_explicit(self):
-        self.assertIn('glyph = R.drawable.hugeicons_clipboard_paste', self.pane)
+    def test_paste_label_and_select_icon_are_explicit(self):
+        paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        self.assertNotIn("glyph =", paste)
         select = self.pane.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
         self.assertIn('TerminalExtraKey("SELECT"', select)
-        self.assertNotIn("glyph =", select)
+        self.assertIn("glyph = R.drawable.klyro_select_output", select)
 
     def test_action_colors_remain_neutral(self):
         paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]

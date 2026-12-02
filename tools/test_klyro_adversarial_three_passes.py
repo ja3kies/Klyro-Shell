@@ -40,10 +40,10 @@ class KlyroThreePassAdversarialAudit(unittest.TestCase):
         actions = terminal.split("val escapeKey:", 1)[1].split("val firstRow:", 1)[0]
         paste = actions.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
         select = actions.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
-        self.assertIn('glyph = R.drawable.hugeicons_clipboard_paste', paste)
+        self.assertNotIn("glyph =", paste)
         self.assertIn("pasteClipboard()", paste)
         self.assertIn('TerminalExtraKey("SELECT"', select)
-        self.assertNotIn("glyph =", select)
+        self.assertIn("glyph = R.drawable.klyro_select_output", select)
         self.assertIn("selectTerminalOutput(expectedSelection = true)", select)
         self.assertNotIn("pasteClipboard()", select)
         self.assertIn("pasteClipboard()", terminal)

@@ -19,10 +19,10 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
         self.assertIn("fun selectTerminalOutput(expectedSelection: Boolean)", self.pane)
         paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
         select = self.pane.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
-        self.assertIn("hugeicons_clipboard_paste", paste)
+        self.assertNotIn("glyph =", paste)
         self.assertIn("pasteClipboard()", paste)
         self.assertIn('TerminalExtraKey("SELECT"', select)
-        self.assertNotIn("glyph =", select)
+        self.assertIn("glyph = R.drawable.klyro_select_output", select)
         self.assertIn("selectTerminalOutput(expectedSelection = true)", select)
         self.assertNotIn("pasteClipboard()", select)
 
