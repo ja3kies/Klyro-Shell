@@ -131,10 +131,14 @@ internal fun KlyroTerminalSessionTab(
                         "JOB" -> "Running"
                         "DONE" -> "Ended"
                         "OUT" -> "Output"
-                        else -> "Idle"
+                        else -> when (activityAnnouncement) {
+                            "Shell foreground" -> "Shell"
+                            "Checking" -> "Checking"
+                            else -> "Unknown"
+                        }
                     }, fontSize = 10.sp, color = colors.muted, maxLines = 1)
                 }
-                KlyroRainlineActivity(activityTag, motionEnabled && active)
+                KlyroRainlineActivity(activityTag, motionEnabled)
             }
         }
     }
@@ -146,13 +150,12 @@ internal fun KlyroRainlineActivity(activityTag: String?, motionEnabled: Boolean,
     val colors = LocalKlyroColors.current
     val phase = if (activityTag == "JOB" && motionEnabled) {
         val transition = rememberInfiniteTransition(label = "rainline")
-        val animated by transition.animateFloat(0f, 1f,
+        transition.animateFloat(0f, 1f,
             infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "rainlinePhase")
-        animated
-    } else 0f
+    } else null
     Canvas(modifier.size(width = 18.dp, height = 22.dp)) {
         repeat(3) { index ->
-            val t = (phase + index / 3f) % 1f
+            val t = ((phase?.value ?: 0f) + index / 3f) % 1f
             val wave = if (activityTag == "JOB" && motionEnabled) 1f - kotlin.math.abs(2f * t - 1f) else 0f
             val length = (if (activityTag == "JOB") 8f + 6f * wave else if (activityTag == "DONE") 5f else 4f).dp.toPx()
             val x = size.width * (index + 1) / 4f
