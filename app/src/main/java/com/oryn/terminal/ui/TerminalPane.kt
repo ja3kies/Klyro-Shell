@@ -592,7 +592,7 @@ fun TerminalPane(
     val imeOpen = diagnosticImeBottom > 0
     val adaptiveHeader = compact || (adaptiveHeaderPreference && imeOpen)
     val keyWidth = 48f * maxOf(1f, density.fontScale / 1.15f)
-    val adaptiveKeyCount = ((maxWidth.value - 56f + 3f) / (keyWidth + 3f)).toInt().coerceIn(1, 7)
+    val adaptiveKeyCount = ((maxWidth.value - 112f + 3f) / (keyWidth + 3f)).toInt().coerceIn(1, 7)
     // At very large accessibility font scales keep the full layout rather than clipping keys.
     val adaptiveToolbar = adaptiveToolbarPreference && imeOpen && adaptiveKeyCount >= 4
     val adaptivePageCount = (18 + adaptiveKeyCount - 1) / adaptiveKeyCount + 1
@@ -678,6 +678,13 @@ fun TerminalPane(
                         showToolsMenu = false
                         selectDockPage(if (showPinned) pinsPage else 0)
                     }
+                    if (adaptiveHeader || sessionDrawerPreference) {
+                        KlyroMenuItem("New session", R.drawable.hugeicons_plus_sign,
+                            enabled = tabs.size < 8 && !launchingBash) {
+                            showToolsMenu = false
+                            onNewTab()
+                        }
+                    }
                     if (sessionDrawerPreference) {
                         KlyroMenuItem("Sessions", R.drawable.hugeicons_terminal) {
                             showToolsMenu = false
@@ -686,6 +693,9 @@ fun TerminalPane(
                     }
                     KlyroMenuItem("Focus mode", R.drawable.hugeicons_terminal) {
                         showToolsMenu = false
+                        controlActive = false; altActive = false; shiftActive = false; fnActive = false
+                        viewClient.setControlDown(false); viewClient.setAltDown(false)
+                        viewClient.setShiftDown(false); viewClient.setFnDown(false)
                         focusMode = true
                     }
                     KlyroMenuItem("Workspaces", R.drawable.hugeicons_grid2x2) {
@@ -1111,47 +1121,15 @@ fun TerminalPane(
         val secondRow: @Composable RowScope.() -> Unit = {
             shiftKey(); fnKey(); leftKey(); upKey(); downKey(); rightKey(); clearKey()
         }
-        if (!focusMode) KlyroTerminalKeyDock(
-            expanded = keyboardDockExpanded,
-            selectedPage = keyboardPager.currentPage,
-            motionEnabled = keyboardMotionEnabled,
-            onToggle = { keyboardDockExpanded = !keyboardDockExpanded },
-            onSelectPage = ::selectDockPage,
-            glassEnabled = keyboardDockGlass,
-            compact = compactDock,
-            wideRow = singleKeyRow,
-            pageProgress = { keyboardPager.currentPage + keyboardPager.currentPageOffsetFraction }
-        ) {
-        HorizontalPager(state = keyboardPager, userScrollEnabled = true, modifier = Modifier.fillMaxWidth(),
-            beyondViewportPageCount = 1, verticalAlignment = Alignment.CenterVertically) { page ->
-            if (page == 1) {
-                Column(Modifier.fillMaxWidth().heightIn(min = 96.dp)
-                    .drawBehind {
-                        val x = size.width / 2f
-                        drawLine(ui.muted.copy(alpha = .22f),
-                            androidx.compose.ui.geometry.Offset(x, 6.dp.toPx()),
-                            androidx.compose.ui.geometry.Offset(x, size.height - 6.dp.toPx()),
-                            strokeWidth = 1.dp.toPx())
-                    }.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 4.dp)) {
-                    // Measure both headings on one row so the actions align even when text wraps.
-                    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top) {
-                        Text("Extra keys", color = ui.muted, style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
-                        Text("Pinned commands", color = ui.muted, style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        KlyroTerminalKeyRow(keyCount = 2) { pageUpKey(); pageDownKey() }
-                        KlyroTerminalKeyRow(keyCount = 2) { findKey(); selectKey() }
-                    }
-                    Column(Modifier.weight(1f)) {
-                KlyroPinnedCommandBar(
+        val adaptiveKeys: List<@Composable RowScope.() -> Unit> = listOf(
+            escapeKey, tabKey, ctrlKey, altKey, homeKey, lineEndKey, pasteKey,
+            shiftKey, fnKey, leftKey, upKey, downKey, rightKey, clearKey,
+            pageUpKey, pageDownKey, findKey, selectKey
+        )
+        val pinBar: @Composable () -> Unit = {
+            KlyroPinnedCommandBar(
                     store = pinnedStore, workspaceId = pinnedWorkspaceId,
-                    workspaceName = pinnedWorkspaceName, compact = false, splitDock = true,
+                    workspaceName = pinnedWorkspaceName, compact = false, splitDock = true, singleRow = adaptiveToolbar,
                     canExecute = canSendKeys && session.emulator?.isAlternateBufferActive != true &&
                         pendingMultilinePaste == null && nativePasteRequest == null &&
                         tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true,
@@ -1178,6 +1156,58 @@ fun TerminalPane(
                         }
                     }
                 )
+        }
+        if (!focusMode) KlyroTerminalKeyDock(
+            expanded = keyboardDockExpanded,
+            selectedPage = keyboardPager.currentPage,
+            motionEnabled = keyboardMotionEnabled,
+            onToggle = { keyboardDockExpanded = !keyboardDockExpanded },
+            onSelectPage = ::selectDockPage,
+            glassEnabled = keyboardDockGlass,
+            compact = compactDock,
+            wideRow = singleKeyRow,
+            singleRowKeyCount = if (adaptiveToolbar) adaptiveKeyCount else null,
+            pageCount = keyboardPager.pageCount,
+            pageProgress = { keyboardPager.currentPage + keyboardPager.currentPageOffsetFraction }
+        ) {
+        HorizontalPager(state = keyboardPager, userScrollEnabled = true, modifier = Modifier.fillMaxWidth(),
+            beyondViewportPageCount = 1, verticalAlignment = Alignment.CenterVertically) { page ->
+            if (adaptiveToolbar) {
+                if (page == keyboardPager.pageCount - 1) {
+                    pinBar()
+                } else {
+                    val pageKeys = adaptiveKeys.drop(page * adaptiveKeyCount).take(adaptiveKeyCount)
+                    KlyroTerminalKeyRow(keyCount = adaptiveKeyCount) {
+                        pageKeys.forEach { action -> action() }
+                        repeat(adaptiveKeyCount - pageKeys.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            } else if (page == 1) {
+                Column(Modifier.fillMaxWidth().heightIn(min = 96.dp)
+                    .drawBehind {
+                        val x = size.width / 2f
+                        drawLine(ui.muted.copy(alpha = .22f),
+                            androidx.compose.ui.geometry.Offset(x, 6.dp.toPx()),
+                            androidx.compose.ui.geometry.Offset(x, size.height - 6.dp.toPx()),
+                            strokeWidth = 1.dp.toPx())
+                    }.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 4.dp)) {
+                    // Measure both headings on one row so the actions align even when text wraps.
+                    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top) {
+                        Text("Extra keys", color = ui.muted, style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
+                        Text("Pinned commands", color = ui.muted, style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        KlyroTerminalKeyRow(keyCount = 2) { pageUpKey(); pageDownKey() }
+                        KlyroTerminalKeyRow(keyCount = 2) { findKey(); selectKey() }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        pinBar()
                     }
                     }
                 }
