@@ -124,6 +124,29 @@ class KlyroDevToolsProductionTest {
         }
     }
 
+    @Test fun scanBudgetIncludesDirectoriesEvenWhenTheyContainNoCommands() {
+        val home = Files.createTempDirectory("palette-many-directories").toFile()
+        try {
+            val dir = File(home, ".config/dev").apply { mkdirs() }
+            repeat(4097) { File(dir, it.toString()).mkdir() }
+            val result = KlyroDevToolsDiscovery.discoverKlyroPrivateHome(home, null)
+            assertTrue(result.warnings.any { it.contains("truncated") })
+            assertTrue(result.commands.isEmpty())
+        } finally { home.deleteRecursively() }
+    }
+
+    @Test fun privateBinAliasIsDiscoverableByItsInvocableName() {
+        val home = Files.createTempDirectory("palette-alias").toFile()
+        try {
+            val bin = File(home, "bin").apply { mkdirs() }
+            val applet = File(bin, "multi").apply { writeText("fixture"); setExecutable(true) }
+            Files.createSymbolicLink(File(bin, "listfiles").toPath(), applet.toPath())
+            val result = KlyroDevToolsDiscovery.discoverKlyroPrivateHome(home, null)
+            assertTrue("listfiles" in result.availableCommandNames)
+            assertTrue("multi" in result.availableCommandNames)
+        } finally { home.deleteRecursively() }
+    }
+
     @Test fun profileParserIsLiteralAndDoesNotExecute() {
         val text = """
             alias safe='echo ok'

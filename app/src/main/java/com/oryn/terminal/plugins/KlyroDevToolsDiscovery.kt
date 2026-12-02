@@ -44,25 +44,21 @@ object KlyroDevToolsDiscovery {
         val configDev = File(homeCanonical, ".config/dev")
         roots.add(configDev)
         val profileFiles = mutableListOf(File(homeCanonical, ".zshrc"), File(homeCanonical, ".bashrc"))
-        if (configDev.isDirectory) {
-            configDev.walkTopDown()
-                .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) }
-                .take(MAX_SCAN_ENTRIES)
-                .forEach { profileFiles.add(it) }
-        }
         val prefixes = mutableListOf<File>(homeCanonical)
         prefix?.let { prefixes.add(it) }
-        return discover(scanRoots = roots, profileFiles = profileFiles, prefixes = prefixes)
+        return discover(scanRoots = roots, profileFiles = profileFiles, prefixes = prefixes, configRoot = configDev)
     }
 
     fun discover(
         scanRoots: List<File>,
         profileFiles: List<File>,
-        prefixes: List<File>
+        prefixes: List<File>,
+        configRoot: File? = null
     ): Result {
         val warnings = mutableListOf<String>()
         val available = mutableSetOf<String>()
         val discovered = linkedMapOf<String, KlyroDevToolEntry>()
+        val profiles = LinkedHashSet(profileFiles)
         val builtInIds = KlyroDevToolsCatalog.all().map { it.id }.toSet()
         val prefixCanonical = prefixes.mapNotNull { canonical(it) }
 
@@ -74,7 +70,7 @@ object KlyroDevToolsDiscovery {
                 return
             }
             if (!Files.isRegularFile(canonicalFile.toPath(), LinkOption.NOFOLLOW_LINKS)) return
-            val name = canonicalFile.name
+            val name = file.name
             if (!COMMAND.matches(name)) return
             if (!canonicalFile.canExecute()) {
                 warnings.add("$name is not executable; availability not claimed")
@@ -88,38 +84,40 @@ object KlyroDevToolsDiscovery {
             }
         }
 
-        for (root in scanRoots) {
-            val canonicalRoot = canonical(root)
-            if (canonicalRoot == null || !canonicalRoot.isDirectory) {
-                if (root.exists()) warnings.add("Unreadable scan root: ${root.name}")
-                continue
-            }
-            val children = try {
-                val walked = canonicalRoot.walkTopDown()
-                    .onFail { _, e -> warnings.add("Unable to read ${root.name}: ${e.message ?: "error"}") }
-                    .filter { it.isFile }
-                    .filter { !Files.isSymbolicLink(it.toPath()) }
-                    .take(MAX_SCAN_ENTRIES + 1).toList()
-                if (walked.size > MAX_SCAN_ENTRIES) {
-                    warnings.add("Scan root ${root.name} truncated at $MAX_SCAN_ENTRIES entries")
-                    walked.take(MAX_SCAN_ENTRIES)
-                } else walked
+        val binRoots = prefixCanonical.map { File(it, "bin") }.toSet()
+        fun scan(root: File, depth: Int, inspectProfiles: Boolean) {
+            val canonicalRoot = canonical(root) ?: return
+            // Roots are constructed from canonical HOME/PREFIX. Reject redirected
+            // path components; Files.walk does not follow nested links by default.
+            if (canonicalRoot != root.absoluteFile || !Files.isDirectory(root.toPath(), LinkOption.NOFOLLOW_LINKS)) return
+            try {
+                Files.walk(root.toPath(), depth).use { paths ->
+                    val entries = paths.skip(1).iterator()
+                    var visited = 0
+                    while (entries.hasNext()) {
+                        if (visited++ == MAX_SCAN_ENTRIES) {
+                            warnings.add("Scan root ${root.name} truncated at $MAX_SCAN_ENTRIES entries")
+                            break
+                        }
+                        val path = entries.next()
+                        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+                            if (root in binRoots && path.parent == root.toPath() && Files.isSymbolicLink(path)) acceptExecutable(path.toFile(), canonicalRoot)
+                            continue
+                        }
+                        val file = path.toFile()
+                        acceptExecutable(file, canonicalRoot)
+                        if (inspectProfiles) profiles.add(file)
+                    }
+                }
             } catch (e: Exception) {
                 warnings.add("Unable to scan ${root.name}: ${e.message ?: "error"}")
-                emptyList()
             }
-            for (child in children) acceptExecutable(child, canonicalRoot)
         }
+        scanRoots.distinct().forEach { scan(it, Int.MAX_VALUE, it == configRoot) }
+        binRoots.filterNot { it in scanRoots }
+            .forEach { scan(it, 1, false) }
 
-        for (prefix in prefixCanonical) {
-            val bin = File(prefix, "bin")
-            val root = canonical(bin) ?: continue
-            if (!root.isDirectory) continue
-            val children = try { root.listFiles()?.toList().orEmpty() } catch (_: Exception) { emptyList() }
-            for (child in children) acceptExecutable(child, root)
-        }
-
-        for (profile in profileFiles) {
+        for (profile in profiles) {
             val canonicalProfile = canonical(profile) ?: continue
             if (!Files.isRegularFile(canonicalProfile.toPath(), LinkOption.NOFOLLOW_LINKS)) continue
             val allowed = prefixCanonical.any { canonicalProfile.toPath().startsWith(it.toPath()) }
