@@ -56,18 +56,24 @@ internal fun FreezeReportsPane(
             }
         } catch (e: Exception) { status = "Couldn't load reports. Tap Refresh to retry." }
     }
+    var exportSnapshot by remember { mutableStateOf<List<Pair<String,String>>>(emptyList()) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null && !busy) scope.launch {
+        val snapshot = exportSnapshot
+        exportSnapshot = emptyList()
+        if (uri != null && snapshot.isEmpty()) status = "Export interrupted. Review the reports and retry."
+        if (uri != null && snapshot.isNotEmpty() && !busy) scope.launch {
             busy = true
             status = "Exporting ZIP…"
             try {
                 withContext(Dispatchers.IO) {
                     val output = context.contentResolver.openOutputStream(uri, "w")
                         ?: throw java.io.IOException("Destination unavailable")
-                    output.use {
-                        val store = storeProvider()
-                        FreezeRecorder.snapshotStabilityTimeline(store)
-                        store.exportZip(it)
+                    java.util.zip.ZipOutputStream(output).use { zip ->
+                        for ((id, preview) in snapshot) {
+                            zip.putNextEntry(java.util.zip.ZipEntry("$id.txt"))
+                            zip.write(preview.toByteArray(Charsets.UTF_8))
+                            zip.closeEntry()
+                        }
                     }
                 }
                 status = "Diagnostic ZIP exported."
@@ -83,7 +89,8 @@ internal fun FreezeReportsPane(
         KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
             KlyroSecondaryButton(onClick = { revision++ }, enabled = !busy, accentAction = false,
                 modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)) { Text("Refresh") }
-            KlyroPrimaryButton(onClick = { export.launch("klyro-freeze-diagnostics.zip") },
+            KlyroPrimaryButton(
+                onClick = { exportSnapshot = reports.toList(); export.launch("klyro-freeze-diagnostics.zip") },
                 enabled = !busy && reports.isNotEmpty(),
                 modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)) { Text("Export ZIP") }
         }
