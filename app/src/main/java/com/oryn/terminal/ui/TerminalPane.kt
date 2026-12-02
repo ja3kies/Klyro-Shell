@@ -65,6 +65,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -1299,58 +1300,19 @@ fun TerminalPane(
     }
 
     pendingMultilinePaste?.let { review ->
-        var expanded by remember(review) { mutableStateOf(false) }
-        KlyroModalTheme {
-        AlertDialog(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
-            containerColor = ui.sheet,
-            onDismissRequest = { pendingMultilinePaste = null },
-            title = { Text("Review terminal paste") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Pasting multiple lines may execute commands in the terminal.")
-                    Text("${review.lineCount} lines • ${review.utf8ByteCount} UTF-8 bytes",
-                        style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        if (expanded) review.text else review.preview,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
-                            .verticalScroll(rememberScrollState()),
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    if (review.isPreviewTruncated && !expanded) {
-                        Text(
-                            "Only the first ${review.preview.length} of ${review.text.length} characters are shown. The entire script will be pasted.",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        TextButton(onClick = { expanded = true }) { Text("Show complete text") }
-                    } else {
-                        Text("Complete clipboard text shown above.",
-                            style = MaterialTheme.typography.labelSmall)
-                    }
+        TerminalPasteDialog(review, onDismiss = {
+            if (pendingMultilinePaste === review) pendingMultilinePaste = null
+        }) {
+            if (pendingMultilinePaste === review) {
+                pendingMultilinePaste = null
+                val emulator = session.emulator
+                if (emulator == null || !review.sendIfCurrent(activeTabId, currentSessionId(), session.isRunning()) {
+                        emulator.pasteWithResult(it)
+                    }) {
+                    Toast.makeText(context, "Paste not sent — session changed or input busy",
+                        Toast.LENGTH_SHORT).show()
                 }
-            },
-            confirmButton = {
-                TextButton(enabled = !review.isPreviewTruncated || expanded, onClick = {
-                    val requested = pendingMultilinePaste
-                    pendingMultilinePaste = null
-                    val emulator = session.emulator
-                    if (!session.isRunning() || emulator == null) {
-                        Toast.makeText(context, "Terminal unavailable; paste cancelled",
-                            Toast.LENGTH_SHORT).show()
-                    } else if (requested == null || !requested.sendIfCurrent(activeTabId, currentSessionId(), session.isRunning()) {
-                            emulator.pasteWithResult(it)
-                        }) {
-                        Toast.makeText(context, "Paste not sent — session changed or input busy",
-                            Toast.LENGTH_SHORT).show()
-                    }
-                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Paste all ${review.lineCount} lines") }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingMultilinePaste = null },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
-        )
         }
     }
 
@@ -1417,6 +1379,7 @@ fun TerminalPane(
             else snapshot?.newest.orEmpty()
         val position = if (matches.isEmpty()) 0 else searchIndex.coerceIn(0, matches.lastIndex)
         val selectedMatch = matches.getOrNull(position)
+        var moreSearchActions by remember(session) { mutableStateOf(false) }
         fun goToMatch(index: Int) {
             if (currentSessionId() != activeTabId) return
             val match = matches.getOrNull(index) ?: return
@@ -1433,7 +1396,7 @@ fun TerminalPane(
             shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
             containerColor = ui.sheet,
             onDismissRequest = { showTranscriptSearch = false },
-            title = { Text("Find in terminal", style = MaterialTheme.typography.titleLarge) },
+            title = { Text(stringResource(R.string.search_title), style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = findContentMax)
@@ -1448,7 +1411,7 @@ fun TerminalPane(
                             searchPage = 0
                             searchSnapshot = null
                         },
-                        label = { Text("Find text") },
+                        label = { Text(stringResource(R.string.search_query)) },
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
@@ -1461,7 +1424,7 @@ fun TerminalPane(
                                     searchPage = 0
                                     searchSnapshot = null
                                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                    Text("Clear")
+                                    Text(stringResource(R.string.search_clear))
                                 }
                             }
                         }
@@ -1478,7 +1441,7 @@ fun TerminalPane(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(checked = findMatchCase, onCheckedChange = null)
-                        Text("Match case", fontSize = 13.sp, color = ui.foreground)
+                        Text(stringResource(R.string.search_case), fontSize = 13.sp, color = ui.foreground)
                     }
                     Text(
                         when {
@@ -1561,14 +1524,21 @@ fun TerminalPane(
                                     searchIndex = TranscriptSearch.nextIndex(position, -1, matches.size)
                                     goToMatch(searchIndex)
                                 }
-                            ) { Text("Previous") }
+                            ) { Text(stringResource(R.string.search_previous)) }
                             TextButton(
                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                                 onClick = {
                                     searchIndex = TranscriptSearch.nextIndex(position, 1, matches.size)
                                     goToMatch(searchIndex)
                                 }
-                            ) { Text("Next") }
+                            ) { Text(stringResource(R.string.search_next)) }
+                            TextButton(onClick = { moreSearchActions = !moreSearchActions }) {
+                                Text(stringResource(if (moreSearchActions) R.string.search_less else R.string.search_more))
+                            }
+                        }
+                    }
+                    if (matches.isNotEmpty() && moreSearchActions) {
+                        Row {
                             TextButton(
                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                                 onClick = {
@@ -1581,10 +1551,10 @@ fun TerminalPane(
                                         goToMatch(searchIndex)
                                     }
                                 }
-                            ) { Text("Latest") }
+                            ) { Text(stringResource(R.string.search_latest)) }
                         }
                     }
-                    if (snapshot != null && snapshot.pageCount > 1 &&
+                    if (moreSearchActions && snapshot != null && snapshot.pageCount > 1 &&
                         !searchingTranscript) {
                         Row(modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1596,7 +1566,7 @@ fun TerminalPane(
                                     searchIndex = 0
                                     searchSnapshot = null
                                 }
-                            ) { Text("Older matches") }
+                            ) { Text(stringResource(R.string.search_older)) }
                             TextButton(
                                 enabled = searchPage > 0,
                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
@@ -1605,15 +1575,8 @@ fun TerminalPane(
                                     searchIndex = 0
                                     searchSnapshot = null
                                 }
-                            ) { Text("Newer matches") }
+                            ) { Text(stringResource(R.string.search_newer)) }
                         }
-                    }
-                    if (transcriptQuery.isNotBlank() && !searchingTranscript &&
-                        snapshot?.totalCount == 0) {
-                        TextButton(onClick = {
-                            transcriptQuery = ""; searchIndex = 0
-                            searchPage = 0; searchSnapshot = null
-                        }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Clear search") }
                     }
                     if (com.oryn.terminal.core.KlyroTextLimit.codePointCount(transcriptQuery) >= 128) {
                         Text("Search text limit reached (128 characters)",
@@ -1637,7 +1600,7 @@ fun TerminalPane(
                     enabled = selectedMatch != null && !searchingTranscript,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                ) { Text("Go to line") }
+                ) { Text(stringResource(R.string.search_jump)) }
             },
             dismissButton = {
                 TextButton(onClick = { showTranscriptSearch = false },

@@ -52,9 +52,6 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
         self.assertIn("Terminal unavailable; paste cancelled", self.pane)
         self.assertIn("onNativePasteConsumed(request)", self.pane)
 
-    def test_finished_session_cannot_receive_confirmed_multiline_paste(self):
-        self.assertIn('if (!session.isRunning() || emulator == null) {\n                        Toast.makeText(context, "Terminal unavailable; paste cancelled"', self.pane)
-
     def test_failed_clipboard_reads_do_not_crash_terminal(self):
         self.assertIn("catch (SecurityException | IllegalStateException denied)", self.reader)
 

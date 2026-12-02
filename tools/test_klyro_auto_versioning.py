@@ -27,7 +27,7 @@ class KlyroAutomaticVersioning(unittest.TestCase):
         self.assertIn('tasks.register("printKlyroVersion")', GRADLE)
 
     def test_ci_checks_actual_packaged_apk_version(self):
-        self.assertIn('gradle -q :app:printKlyroVersion', CI)
+        self.assertIn('./gradlew -q :app:printKlyroVersion', CI)
         self.assertIn('versionCode=\'$EXPECTED_CODE\'', CI)
         self.assertIn('versionName=\'$EXPECTED_NAME\'', CI)
         self.assertIn('aapt" dump badging "$APK"', CI)

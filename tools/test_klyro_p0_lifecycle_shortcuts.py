@@ -161,9 +161,9 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
     def test_multiline_paste_preview_is_bounded_and_disclosed(self):
         review = (APP / "ui/TerminalPasteReview.java").read_text()
         self.assertIn("private static final int PREVIEW_LIMIT = 3072", review)
-        self.assertIn("review.preview,", self.pane)
-        self.assertIn("if (review.isPreviewTruncated && !expanded)", self.pane)
-        self.assertIn("The entire script will be pasted.", self.pane)
+        self.assertIn("review.preview,", (APP / "ui/TerminalPasteDialog.kt").read_text())
+        self.assertIn("if (review.isPreviewTruncated && !expanded)", (APP / "ui/TerminalPasteDialog.kt").read_text())
+        self.assertIn("The entire script will be pasted.", (APP / "ui/TerminalPasteDialog.kt").read_text())
         self.assertIn("Character.isHighSurrogate(text.charAt(end - 1))", review)
         self.assertNotIn("pendingMultilinePaste.orEmpty().take(500)", self.pane)
 
