@@ -1,6 +1,11 @@
 """Source contracts for Klyro CI orchestration."""
+import importlib.util
+import os
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = (ROOT / ".github/workflows/android-build.yml").read_text()
@@ -8,8 +13,6 @@ ROBOT = (ROOT / ".github/workflows/android-device-robot.yml").read_text()
 TARGET = (ROOT / "tools/ci_targeted_tests.py").read_text()
 REPORT = (ROOT / "tools/ci_build_report.py").read_text()
 
-
-import importlib.util
 
 spec = importlib.util.spec_from_file_location("ci_targeted_tests", ROOT / "tools/ci_targeted_tests.py")
 selector = importlib.util.module_from_spec(spec)
@@ -33,6 +36,75 @@ class TargetedSelectorTests(unittest.TestCase):
 
     def test_empty_diff_forces_full_suite(self):
         self.assertIn("discover", selector.command_for([]))
+
+    def test_targeted_test_can_import_a_sibling_tool(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "fixture_helper.py").write_text("EXPECTED = 42\n")
+            (tools / "test_fixture.py").write_text(
+                "import unittest\n"
+                "from fixture_helper import EXPECTED\n"
+                "class Regression(unittest.TestCase):\n"
+                "    def test_helper_import(self):\n"
+                "        self.assertEqual(EXPECTED, 42)\n"
+            )
+            with mock.patch.object(selector, "ROOT", root):
+                self.assertEqual(selector.run_checks(["tools/test_fixture.py"]), 0)
+
+    def test_deleting_a_helper_alongside_a_test_edit_runs_full_suite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def git(*args):
+                command = ["git", "-c", "user.name=CI Test", "-c", "user.email=ci@example.invalid", *args]
+                return subprocess.check_output(command, cwd=root, text=True, stderr=subprocess.STDOUT).strip()
+
+            git("init", "--quiet")
+            tools = root / "tools"
+            tools.mkdir()
+            test = tools / "test_fixture.py"
+            helper = tools / "fixture_helper.py"
+            test.write_text("old test\n")
+            helper.write_text("helper\n")
+            git("add", ".")
+            git("commit", "-qm", "Create fixture")
+            base = git("rev-parse", "HEAD")
+            helper.unlink()
+            test.write_text("updated test\n")
+            git("add", "-A")
+            git("commit", "-qm", "Remove helper and update a test")
+            with mock.patch.object(selector, "ROOT", root), mock.patch.dict(os.environ, {"CI_BASE_SHA": base}):
+                self.assertIn("discover", selector.command_for(selector.changed_files()))
+
+    def test_local_helpers_cannot_be_hidden_by_a_test_only_commit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=CI Test", "-c", "user.email=ci@example.invalid", *args],
+                    cwd=root, text=True, stderr=subprocess.STDOUT).strip()
+
+            git("init", "-q")
+            tools = root / "tools"
+            tools.mkdir()
+            test = tools / "test_fixture.py"
+            helper = tools / "tracked.py"
+            test.write_text("old test")
+            helper.write_text("old helper")
+            git("add", ".")
+            git("commit", "-qm", "Baseline")
+            base = git("rev-parse", "HEAD")
+            test.write_text("new test")
+            git("commit", "-qam", "Test edit")
+            with mock.patch.object(selector, "ROOT", root), mock.patch.dict(os.environ, {"CI_BASE_SHA": base}):
+                self.assertIn("tools.test_fixture", selector.command_for(selector.changed_files()))
+                helper.write_text("dirty helper")
+                self.assertIn("discover", selector.command_for(selector.changed_files()))
+                helper.write_text("old helper")
+                (tools / "untracked.py").write_text("new helper")
+                self.assertIn("discover", selector.command_for(selector.changed_files()))
 
 
 class AutomationContracts(unittest.TestCase):

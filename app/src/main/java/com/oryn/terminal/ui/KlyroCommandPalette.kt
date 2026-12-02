@@ -107,8 +107,6 @@ internal fun KlyroCommandPalette(
     devToolErrorMessage: String? = null
 ) {
     val colors = LocalKlyroColors.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    val searchFocus = remember { FocusRequester() }
     val context = LocalContext.current
     val prefs = remember(context) {
         context.getSharedPreferences("klyro_command_quick_access", Context.MODE_PRIVATE)
@@ -131,12 +129,6 @@ internal fun KlyroCommandPalette(
     }
     var query by rememberSaveable { mutableStateOf("") }
     var showingGuide by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(showingGuide) {
-        if (!showingGuide) {
-            androidx.compose.runtime.withFrameNanos { }
-            searchFocus.requestFocus()
-        }
-    }
     // Feedback about a rejected insertion or a full quick-access list is part
     // of the task state, so rotation must not silently dismiss it.
     var info by rememberSaveable { mutableStateOf<String?>(null) }
@@ -205,16 +197,12 @@ internal fun KlyroCommandPalette(
     LaunchedEffect(query, pinnedOnly, availableOnly, filteredDevTools.size) {
         if (resultsScroll.layoutInfo.totalItemsCount > 0) resultsScroll.scrollToItem(0)
     }
-    fun clearSearch() {
-        query = ""; info = null; unsafeFeedback = false
-        searchFocus.requestFocus()
-        keyboard?.show()
-    }
     val resultCount = matches.size + pluginMatches.size + filteredDevTools.size
 
     KlyroModalTheme {
         KlyroSheet(onDismissRequest = onDismiss,
             dismissEnabled = pendingCautionCommand == null && !confirmClearRecent) {
+            val keyboard = LocalSoftwareKeyboardController.current
             Column(
                 modifier = Modifier.widthIn(max = KlyroUiMetrics.sheetContentWidth)
                     .fillMaxWidth()
@@ -252,6 +240,12 @@ internal fun KlyroCommandPalette(
                             color = colors.foreground)
                     }
                 } else {
+                    val searchFocus = remember { FocusRequester() }
+                    fun clearSearch() {
+                        query = ""; info = null; unsafeFeedback = false
+                        searchFocus.requestFocus()
+                        keyboard?.show()
+                    }
                     OutlinedTextField(
                         value = query,
                         onValueChange = {
@@ -275,6 +269,8 @@ internal fun KlyroCommandPalette(
                         },
                         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                     )
+                    // The sheet owns a separate window; request focus only once its field is attached.
+                    LaunchedEffect(searchFocus) { searchFocus.requestFocus() }
                     Text(
                         "Built-ins insert without Enter; press Enter to run. Developer Tools can run after explicit confirmation. Recent items are not Bash history.",
                         color = colors.muted,
@@ -584,7 +580,7 @@ internal fun KlyroCommandPalette(
                                 }
                             }
                         }
-            if (filteredDevTools.isNotEmpty() || devToolReadFailed || devToolErrorMessage != null) {
+            if (devToolEntries.isNotEmpty() || devToolReadFailed || devToolErrorMessage != null) {
                 item {
                     KlyroDevToolsSection(
                         devToolEntries = filteredDevTools,
@@ -597,7 +593,7 @@ internal fun KlyroCommandPalette(
                         onInsertCommand = onInsertDevTool,
                         onRunCommand = onRunDevTool,
                         onUnavailableFeedback = onDevToolUnavailableFeedback,
-                        onClearFilters = { pinnedOnly = false; availableOnly = false },
+                        onClearFilters = { clearSearch(); pinnedOnly = false; availableOnly = false },
                         onRetry = onRetryDevTools,
                         onImportManifest = onImportDevTools,
                         onExportManifest = onExportDevTools,

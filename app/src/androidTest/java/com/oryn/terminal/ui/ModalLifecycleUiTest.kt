@@ -293,7 +293,14 @@ class ModalLifecycleUiTest {
     }
     @Test fun guideInternalCommandsButtonDoesNotClosePalette() {
         host { close -> KlyroCommandPalette(installedPrefix=null,pluginCommands=emptyList(),onInsert={true},onDismiss=close) }
-        ui.onNodeWithText("Welcome guide").performClick(); ui.onNodeWithText("Commands").performClick()
+        val search = ui.onNode(hasSetTextAction())
+        search.assertIsFocused().performTextInput("pwd")
+        repeat(3) {
+            ui.onNodeWithText("Welcome guide").performClick()
+            ui.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+            ui.onNodeWithText("Commands").performClick()
+            search.assertIsFocused().assertTextContains("pwd")
+        }
         ui.runOnIdle { assertEquals(0,closes) }
         swipeAway(); assertRemovedAndTapUnderlying()
     }

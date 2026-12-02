@@ -211,6 +211,11 @@ internal fun KlyroRenameSessionDialog(
                     keyboardActions = KeyboardActions(onDone = { saveRename() }),
                     label = { Text("Session name") },
                 )
+                val dialogKeyboard = LocalSoftwareKeyboardController.current
+                LaunchedEffect(requester) {
+                    requester.requestFocus()
+                    dialogKeyboard?.show()
+                }
             },
             confirmButton = {
                 Button(
@@ -225,9 +230,5 @@ internal fun KlyroRenameSessionDialog(
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
-    }
-    LaunchedEffect(requester) {
-        requester.requestFocus()
-        keyboard?.show()
     }
 }

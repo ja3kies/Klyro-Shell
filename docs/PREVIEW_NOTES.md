@@ -1,4 +1,12 @@
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:635a0f13b2f3f104f59eeda60981f6da8b9c268f9b296e68dbf9645be718e02b -->
+
+- The terminal header centers the workspace selector. Clear targets the visible session.
+- Command Palette requests search focus when its field opens or returns from the welcome guide.
 - Saved custom accent colors are reusable directly from My colors, preserving opacity; Edit and Remove remain separate actions.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - Resume the last open terminal session directly from Home, even before executing a command.
 - Open Workspaces from Home at any time; the row shows the current workspace.
 - Swipe between terminal keys and four pinned command slots, with a compact animated page indicator instead of text tabs. Use custom labels, global or workspace-specific scope, immediate execution, editing, deletion and reordering.

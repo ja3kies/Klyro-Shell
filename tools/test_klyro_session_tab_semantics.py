@@ -48,8 +48,8 @@ class SessionTabActionContract(unittest.TestCase):
     def test_existing_visual_and_attention_indicators_remain_bound_to_the_tab(self):
         tab = TAB_PATH.read_text()
         for contract in (
-            "colors.accent", "colors.key", "KlyroUiMetrics.minTouch",
-            "heightIn(min = 48.dp)", "widthIn(max = 140.dp)", "activityTag",
+            "colors.accent", "colors.chrome", "RoundedCornerShape(14.dp)", "heightIn(min = 44.dp)", "KlyroUiMetrics.minTouch",
+            "heightIn(min = 48.dp)", "widthIn(min = 98.dp, max = 156.dp)", "activityTag",
             "showUnreadOutput", "horizontalArrangement = Arrangement.spacedBy(6.dp)",
             "TextOverflow.Ellipsis",
         ):
@@ -78,15 +78,15 @@ class SessionTabActionContract(unittest.TestCase):
         strip = PANE.split("// The new-session action remains", 1)[1].split(
             "Box(\n                modifier = Modifier\n                    .size(48.dp)", 1
         )[0]
-        self.assertLess(strip.index("if (compact) toolsMenu()"),
-                        strip.index(".horizontalScroll(tabStripScroll)"))
+        self.assertLess(PANE.index("Box(Modifier.align(Alignment.CenterEnd)) { toolsMenu() }"),
+                        PANE.index(".horizontalScroll(tabStripScroll)"))
         tab_items = strip.split(".horizontalScroll(tabStripScroll)", 1)[1]
         self.assertIn(".selectableGroup()", tab_items)
         self.assertNotIn("toolsMenu()", tab_items)
         route_test = (ROOT / "app/src/androidTest/java/com/oryn/terminal/ui/"
                       "TerminalSessionManagementRouteUiTest.kt").read_text()
         self.assertIn("(1L..8L).map", route_test)
-        self.assertIn('onNodeWithContentDescription("More actions")\n                .assertIsDisplayed()', route_test)
+        self.assertRegex(route_test, r'onNodeWithContentDescription\("More actions"\)\s*\.assertIsDisplayed\(\)\.performClick\(\)')
 
 
 if __name__ == "__main__":

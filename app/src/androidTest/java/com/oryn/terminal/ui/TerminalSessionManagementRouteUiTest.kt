@@ -2,11 +2,12 @@ package com.oryn.terminal.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import java.io.File
+import org.junit.Assert.assertTrue
+import kotlin.math.abs
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
@@ -19,7 +20,33 @@ import org.junit.Test
 class TerminalSessionManagementRouteUiTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun pinnedMoreMenuRemainsReachableAfterEightTabsScrollToTheActiveSession() {
+    @Test fun pinnedMoreMenuRemainsReachableAfterEightTabsScrollToTheActiveSession() = withTerminal {
+        ui.onNodeWithContentDescription("More actions").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Manage active session").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Rename").assertIsDisplayed()
+        ui.onNodeWithText("Close terminal").assertIsDisplayed()
+    }
+
+    @Test fun centeredRainlineOpensPaletteAndRestoresSearch() = withTerminal {
+        val header = ui.onNodeWithContentDescription("Workspace: General").assertIsDisplayed()
+        val root = ui.onRoot()
+        val screen = root.fetchSemanticsNode().boundsInRoot
+        assertTrue("Workspace selector should be centered", abs(header.fetchSemanticsNode().boundsInRoot.center.x - screen.center.x) <= 1f)
+        val image = root.captureToImage().asAndroidBitmap()
+        val destination = File(ui.activity.cacheDir, "rainline-terminal.png")
+        destination.outputStream().use {
+            assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+        ui.onNodeWithContentDescription("More actions").performClick()
+        ui.onNodeWithText("Command Palette").performClick()
+        val field = ui.onNode(hasSetTextAction())
+        field.assertIsFocused().performTextInput("pwd")
+        ui.onNodeWithText("Welcome guide").performClick()
+        ui.onNodeWithText("Commands").performClick()
+        field.assertIsFocused().assertTextContains("pwd")
+    }
+
+    private fun withTerminal(verify: () -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val client = OrynTerminalSessionClient(context, null)
         val viewClient = OrynTerminalViewClient(context)
@@ -53,13 +80,9 @@ class TerminalSessionManagementRouteUiTest {
                 }
             }
 
-            ui.onNodeWithContentDescription("More actions")
-                .assertIsDisplayed().performClick()
-            ui.onNodeWithText("Manage active session").assertIsDisplayed().performClick()
-            ui.onNodeWithText("Rename").assertIsDisplayed()
-            ui.onNodeWithText("Close terminal").assertIsDisplayed()
+            verify()
         } finally {
-            client.dispose()
+            ui.runOnUiThread { session.finishIfRunning(); client.dispose() }
         }
     }
 }

@@ -41,7 +41,7 @@ on:
 
 concurrency:
   group: android-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -443,6 +443,43 @@ jobs:
             release-assets/klyro-shell.apk release-assets/klyro-update.json \
             --title "$GITHUB_REF_NAME" --generate-notes
 
+  verify-preview-device:
+    needs: debug-apk
+    if: github.ref_type == 'branch' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.debug-apk.outputs.preview_signed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: klyro-shell-debug
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: klyro-shell-tests
+          path: ${{ runner.temp }}/tests
+      - name: Fetch the public upgrade baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download preview-latest --repo "$GITHUB_REPOSITORY" -p klyro-shell.apk -p klyro-update.json -D "$RUNNER_TEMP/previous"
+      - name: Enable KVM on the hosted Linux runner
+        run: sudo chmod a+rw /dev/kvm
+      - name: Exercise the signed upgrade, palette, header and Clear
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 tools/verify_preview_device.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signed-preview-device-proof
+          path: ${{ runner.temp }}/preview-proof/
+          if-no-files-found: warn
+
   publish-preview:
     if: >-
       github.ref_type == 'branch' &&
@@ -456,7 +493,7 @@ jobs:
     concurrency:
       group: preview-publish-${{ matrix.scope == 'global' && 'global' || github.ref }}
       cancel-in-progress: false
-    needs: debug-apk
+    needs: [debug-apk, verify-preview-device]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -477,13 +514,25 @@ jobs:
             echo "Isolated branch: publish its own Preview only."
             exit 0
           fi
-          if [[ "$GITHUB_REF_NAME" == "$CONSOLIDATED_BRANCH" ]]; then
-            head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)"
+          encoded_branch="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["GITHUB_REF_NAME"], safe="/"))')"
+          require_current_branch_head() {
+            local head_sha
+            head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$encoded_branch" --jq .object.sha)" || return 2
             if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
-              echo "A newer cumulative source revision exists; skip superseded publication."
-              exit 0
+              printf '### Preview unchanged\n\nThis run was superseded on `%s`.\n' "$GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
+              return 1
             fi
-          fi
+          }
+          check_head_or_skip() {
+            local rc=0
+            require_current_branch_head || rc=$?
+            case "$rc" in
+              0) return ;;
+              1) exit 0 ;;
+              *) echo "::error::Unable to verify the current branch head"; exit "$rc" ;;
+            esac
+          }
+          check_head_or_skip
           branch_hash="$(printf '%s' "$GITHUB_REF_NAME" | sha256sum | cut -d ' ' -f 1)"
           tag="preview-$branch_hash"
           title="Klyro Preview · $GITHUB_REF_NAME"
@@ -529,13 +578,21 @@ jobs:
               echo "A newer or identical Preview is already published; refusing downgrade."
               exit 0
             fi
+            check_head_or_skip
             gh release upload "$tag" release-assets/klyro-shell.apk release-assets/klyro-update.json --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file release-assets/preview-notes.txt --latest=false
           else
+            check_head_or_skip
             gh release create "$tag" release-assets/klyro-shell.apk release-assets/klyro-update.json \
               --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
               --title "$title" --notes-file release-assets/preview-notes.txt
           fi
+          verified="$(mktemp -d)"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern klyro-update.json --dir "$verified"
+          cmp release-assets/klyro-update.json "$verified/klyro-update.json"
+          remote_digest="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[] | select(.name == "klyro-shell.apk") | .digest')"
+          test "$remote_digest" = "sha256:$(sha256sum release-assets/klyro-shell.apk | cut -d ' ' -f1)"
+          printf 'Preview published: %s at %s\n' "$tag" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
   promote-cumulative-preview:
     needs: publish-preview
@@ -552,6 +609,12 @@ jobs:
         run: |
           set -euo pipefail
           api="repos/$GITHUB_REPOSITORY"
+          branch_hash=$(printf '%s' "$GITHUB_REF_NAME" | sha256sum | cut -d ' ' -f1)
+          gh release download "preview-$branch_hash" -R "$GITHUB_REPOSITORY" -p klyro-update.json -D "$RUNNER_TEMP/receipt"
+          if ! jq -e --arg sha "$GITHUB_SHA" --arg branch "$GITHUB_REF_NAME" '.commitSha == $sha and .branch == $branch' "$RUNNER_TEMP/receipt/klyro-update.json" >/dev/null; then
+            echo "This run did not publish the current branch Preview; skipping promotion."
+            exit 0
+          fi
           current=$(gh api "$api/git/ref/heads/$CHANNEL" --jq .object.sha)
           relation=$(gh api "$api/compare/$current...$GITHUB_SHA" --jq .status)
           case "$relation" in

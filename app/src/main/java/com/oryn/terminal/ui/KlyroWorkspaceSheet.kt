@@ -45,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -141,16 +140,7 @@ internal fun KlyroWorkspaceSheet(
     val sessionCounts = remember(tabs, tabWorkspaces) {
         tabs.groupingBy { tabWorkspaces[it.first] ?: KlyroWorkspaceCatalog.GENERAL }.eachCount()
     }
-    val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(selectedId) { workspaceScroll.scrollTo(0) }
-    LaunchedEffect(editorId) {
-        if (editorId != null) {
-            withFrameNanos { }
-            editorFocus.requestFocus()
-            keyboard?.show()
-            editorBringIntoView.bringIntoView()
-        }
-    }
     fun editProject(id: String, title: String) {
         editorId = id
         editorText = title
@@ -312,6 +302,7 @@ internal fun KlyroWorkspaceSheet(
                 }
 
                 if (editorId != null) {
+                    val keyboard = LocalSoftwareKeyboardController.current
                     val editing = !editorId.isNullOrEmpty()
                     val editTarget = entries.firstOrNull { it.id == editorId }
                     val canSave = editorText.trim().isNotEmpty() && KlyroWorkspaceCatalog.cleanName(editorText).isNotEmpty() &&
@@ -363,6 +354,11 @@ internal fun KlyroWorkspaceSheet(
                                 keyboardActions = KeyboardActions(onDone = { if (canSave) saveWorkspaceEdit() }),
                                 shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                             )
+                            LaunchedEffect(editorId) {
+                                editorFocus.requestFocus()
+                                keyboard?.show()
+                                editorBringIntoView.bringIntoView()
+                            }
                             if (editing && editTarget == null) {
                                 Text("Workspace no longer exists. Cancel this edit.",
                                     color = c.danger,

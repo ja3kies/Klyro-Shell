@@ -43,7 +43,7 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn("github.ref_type == 'branch'", preview)
         self.assertIn("github.event_name == 'push'", preview)
         self.assertIn("github.event_name == 'workflow_dispatch'", preview)
-        self.assertIn("needs: debug-apk", preview)
+        self.assertIn("needs: [debug-apk, verify-preview-device]", preview)
         self.assertIn("scope: [branch, global]", preview)
         self.assertIn('tag="preview-latest"', preview)
         self.assertIn('CONSOLIDATED_BRANCH="integration/senior-release-20261121"', preview)

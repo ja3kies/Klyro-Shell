@@ -35,7 +35,10 @@ class ThreeMajorUiRegressions(unittest.TestCase):
 
     def test_palette_search_has_ime_action_and_keyboard_safe_list(self):
         self.assertIn("FocusRequester()", PALETTE)
-        self.assertIn("LaunchedEffect(showingGuide)", PALETTE)
+        sheet = PALETTE.split("KlyroSheet(onDismissRequest", 1)[1]
+        field = sheet.split("OutlinedTextField(", 1)[1]
+        self.assertLess(field.index("focusRequester(searchFocus)"), field.index("LaunchedEffect(searchFocus)"))
+        self.assertNotIn("searchFocus.requestFocus()", PALETTE.split("KlyroSheet(onDismissRequest", 1)[0])
         self.assertIn("focusRequester(searchFocus)", PALETTE)
         self.assertIn("ImeAction.Search", PALETTE)
         self.assertIn("keyboardActions = KeyboardActions(", PALETTE)

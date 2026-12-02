@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -47,6 +48,21 @@ class KlyroSessionDrawerUiTest {
         ui.onNodeWithText("Sessions").assertDoesNotExist()
         ui.onNodeWithText("Terminal content").performClick()
         ui.runOnIdle { assertEquals(1, terminalTaps) }
+    }
+
+    @Test fun fullDrawerDoesNotOfferAnotherSession() {
+        ui.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "cyan")) {
+                    KlyroSessionDrawer(
+                        open = true, tabs = (1L..8L).map { it to "Shell $it" }, activeTabId = 1L,
+                        finishedTabIds = emptySet(), unreadTabIds = emptySet(),
+                        onSelectTab = {}, onNewTerminal = { error("Session limit bypassed") }, onDismiss = {}
+                    )
+                }
+            }
+        }
+        ui.onNodeWithText("New terminal").assertIsNotEnabled()
     }
 
     @Test fun newTerminalActionClosesDrawerOnce() {

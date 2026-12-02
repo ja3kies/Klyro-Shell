@@ -310,12 +310,12 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertEqual(keyboard.tag, "vector")
         self.assertGreaterEqual(len(keyboard.findall("path")), 3)
 
-        # Distinct destination icons: search, workspace grid, home and gear.
+        # Distinct destination icons: search, new session, home and gear.
         menu = terminal.split("val toolsMenu: @Composable () -> Unit =", 1)[1].split(
             "\n    Column(", 1
         )[0]
         for label, icon in (("Command Palette", "search_01"),
-                            ("Workspaces", "grid2x2"),
+                            ("New session", "plus_sign"),
                             ("Settings", "settings_01"),
                             ("Home", "home_03")):
             self.assertIn('KlyroMenuItem("' + label +
@@ -390,7 +390,10 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         )[0]
         # Page switching is a visible labelled control in the tab strip, not a
         # hidden overflow item plus a non-interactive dot row.
-        self.assertNotIn('"Show pinned commands" else "Show terminal keys"', menu)
+        compact_menu = menu.split("if (compact || terminalLayout.sessionDrawerEnabled)", 1)[1]
+        self.assertIn('"Show pinned commands" else "Show terminal keys"', compact_menu)
+        self.assertNotIn('"Show pinned commands"', menu.split(
+            "if (compact || terminalLayout.sessionDrawerEnabled)", 1)[0])
         self.assertIn("KlyroKeyboardModeSwitch(", pane)
         switch = src(UI / "KlyroKeyboardModeSwitch.kt")
         self.assertIn("role = Role.Tab", switch)

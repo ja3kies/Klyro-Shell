@@ -1,5 +1,12 @@
 package com.oryn.terminal.ui
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,7 +52,8 @@ internal fun KlyroSessionDrawer(
     unreadTabIds: Set<Long>,
     onSelectTab: (Long) -> Unit,
     onNewTerminal: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    canCreateSession: Boolean = tabs.size < 8
 ) {
     if (!open) return
     val colors = LocalKlyroColors.current
@@ -58,7 +66,7 @@ internal fun KlyroSessionDrawer(
         )
         Surface(
             modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight()
-                .fillMaxWidth(.88f).widthIn(max = 360.dp),
+                .widthIn(max = 360.dp).fillMaxWidth(.88f),
             color = colors.sheet,
             contentColor = colors.foreground
         ) {
@@ -76,7 +84,7 @@ internal fun KlyroSessionDrawer(
                 Text("Switch session", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 Surface(
                     modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-                        .clickable(role = Role.Button, onClickLabel = "New terminal", onClick = {
+                        .clickable(enabled = canCreateSession, role = Role.Button, onClickLabel = "New terminal", onClick = {
                             onNewTerminal()
                             onDismiss()
                         }),
@@ -84,7 +92,8 @@ internal fun KlyroSessionDrawer(
                 ) {
                     Row(Modifier.padding(KlyroUiMetrics.spaceMd), verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.hugeicons_plus_sign), null, modifier = Modifier.size(20.dp))
-                        Text("New terminal", Modifier.padding(start = KlyroUiMetrics.spaceSm))
+                        Text("New terminal", Modifier.padding(start = KlyroUiMetrics.spaceSm),
+                            color = if (canCreateSession) colors.foreground else colors.muted)
                     }
                 }
                 tabs.forEach { (id, name) ->
@@ -121,5 +130,32 @@ internal fun KlyroSessionDrawer(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun KlyroSessionDrawerHandle(onOpen: () -> Unit) {
+    val colors = LocalKlyroColors.current
+    val currentOpen by rememberUpdatedState(onOpen)
+    val direction = LocalLayoutDirection.current
+    val sign = if (direction == LayoutDirection.Ltr) 1f else -1f
+    Box(
+        Modifier.size(KlyroUiMetrics.minTouch)
+            .testTag("terminal-session-drawer-handle")
+            // Only this in-app handle listens for opening swipes. Never reserve
+            // Android's system Back edge or intercept gestures over TerminalView.
+            .pointerInput(direction) {
+                var distance = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { distance = 0f },
+                    onDragEnd = { if (distance * sign > 24.dp.toPx()) currentOpen() },
+                    onHorizontalDrag = { change, amount -> change.consume(); distance += amount })
+            }
+            .clickable(role = Role.Button, onClickLabel = "Open sessions", onClick = onOpen)
+            .semantics { contentDescription = "Open session drawer" },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(painterResource(R.drawable.hugeicons_grid2x2), null,
+            tint = colors.foreground, modifier = Modifier.size(20.dp))
     }
 }

@@ -146,15 +146,24 @@ internal fun KlyroDevToolsSection(
     }
 
     val categories = remember(devToolEntries) { devToolEntries.map { it.category }.distinct().sorted() }
-    val filtered = remember(devToolEntries, categoryFilter, effectiveFavorites, pinnedOnly, availableOnly, availableIds) {
-        val base = if (categoryFilter == null) devToolEntries else devToolEntries.filter { it.category == categoryFilter }
+    val visibleCategory = categoryFilter?.takeIf { it in categories && categories.size > 1 }
+    val filtered = remember(devToolEntries, visibleCategory, effectiveFavorites, pinnedOnly, availableOnly, availableIds) {
+        val base = if (visibleCategory == null) devToolEntries else devToolEntries.filter { it.category == visibleCategory }
         val favorite = if (pinnedOnly) base.filter { it.id in effectiveFavorites } else base
         val available = if (availableOnly) favorite.filter { it.id in availableIds } else favorite
         val (favorites, rest) = available.partition { it.id in effectiveFavorites }
         favorites + rest
     }
 
+    fun requireAvailable(entry: KlyroDevToolEntry): Boolean {
+        if (entry.id in availableIds) return true
+        onUnavailableFeedback(entry)
+        executionFeedback = "Unavailable: ${entry.label} is not verified in Klyro's private runtime. Nothing was queued."
+        return false
+    }
+
     fun dispatch(entry: KlyroDevToolEntry, argument: String?) {
+        if (!requireAvailable(entry)) return
         val command = entry.buildCommand(argument)
         if (command == null || !KlyroDevToolsCatalog.isSafeTemplate(entry.template)) {
             executionFeedback = "Error: command rejected; nothing was queued."
@@ -176,6 +185,7 @@ internal fun KlyroDevToolsSection(
     }
 
     fun requestConfirmationOrDispatch(entry: KlyroDevToolEntry, argument: String?) {
+        if (!requireAvailable(entry)) return
         if (entry.needsConfirmation) {
             pendingConfirmationId = entry.id
             pendingConfirmationArgument = argument
@@ -207,11 +217,7 @@ internal fun KlyroDevToolsSection(
         // A new action supersedes the previous result notice; otherwise stale
         // "Unavailable" or "Error" copy sits beside an unrelated command.
         executionFeedback = null
-        if (entry.id !in availableIds) {
-            onUnavailableFeedback(entry)
-            executionFeedback = "Unavailable: ${entry.label} is not verified in Klyro's private runtime. Nothing was queued."
-            return
-        }
+        if (!requireAvailable(entry)) return
         if (entry.hasArgumentPicker) {
             if (selectedArgEntry != entry.id) {
                 selectedArgEntry = entry.id
@@ -261,9 +267,9 @@ internal fun KlyroDevToolsSection(
                 val compact = maxWidth < 360.dp || density.fontScale >= 1.3f
                 FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (compact) 1 else 3,
                     horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Chip("All", categoryFilter == null, Modifier.weight(1f)) { categoryFilter = null }
+                    Chip("All", visibleCategory == null, Modifier.weight(1f)) { categoryFilter = null }
                     categories.forEach { cat ->
-                        Chip(cat, categoryFilter == cat, Modifier.weight(1f)) {
+                        Chip(cat, visibleCategory == cat, Modifier.weight(1f)) {
                             categoryFilter = if (categoryFilter == cat) null else cat
                         }
                     }
@@ -388,7 +394,7 @@ internal fun KlyroDevToolsSection(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                Button(enabled = pending.entry.id in availableIds, onClick = {
                     val p = pending
                     pendingConfirmationId = null
                     pendingConfirmationArgument = null
