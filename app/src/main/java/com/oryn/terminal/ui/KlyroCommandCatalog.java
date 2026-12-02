@@ -17,6 +17,7 @@ public final class KlyroCommandCatalog {
         public final String note;
         public final boolean insertable;
         public final boolean caution;
+        private final String searchContent;
 
         private Entry(String command, String insertion, String purpose, String category,
                       String note, boolean insertable, boolean caution) {
@@ -27,6 +28,7 @@ public final class KlyroCommandCatalog {
             this.note = note;
             this.insertable = insertable;
             this.caution = caution;
+            searchContent = (command + " " + purpose + " " + category + " " + note).toLowerCase(Locale.ROOT);
         }
     }
 
@@ -89,11 +91,12 @@ public final class KlyroCommandCatalog {
     public static List<Entry> search(String query) {
         if (query == null) return ENTRIES;
         if (query.codePointCount(0, query.length()) > KlyroCommandSearch.MAX_QUERY_LENGTH) return Collections.emptyList();
-        if (query.trim().isEmpty()) return ENTRIES;
+        String normalized = KlyroCommandSearch.normalize(query).toLowerCase(Locale.ROOT);
+        if (normalized.isEmpty()) return ENTRIES;
+        String[] tokens = normalized.split(" ");
         List<Entry> matching = new ArrayList<>();
         for (Entry entry : ENTRIES) {
-            if (KlyroCommandSearch.matches(query, entry.command,
-                    entry.purpose + " " + entry.category + " " + entry.note)) {
+            if (KlyroCommandSearch.containsTokens(entry.searchContent, tokens)) {
                 matching.add(entry);
             }
         }

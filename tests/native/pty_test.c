@@ -30,6 +30,27 @@ static int fd_count(void) {
 
 int main(void) {
     int descriptors_before = fd_count();
+    // Leave exactly one descriptor for the master. The child must still
+    // exclude all inherited app descriptors when it replaces itself.
+    struct rlimit original, bounded;
+    assert(getrlimit(RLIMIT_NOFILE, &original) == 0);
+    bounded = original;
+    if (bounded.rlim_cur > 32) bounded.rlim_cur = 32;
+    assert(setrlimit(RLIMIT_NOFILE, &bounded) == 0);
+    int held[32], used = 0, next;
+    while ((next = open("/dev/null", O_RDONLY)) >= 0) held[used++] = next;
+    assert(errno == EMFILE && used >= 2);
+    close(held[--used]);
+    char check[128];
+    snprintf(check, sizeof(check), "test ! -e /proc/self/fd/%d", held[0]);
+    int bounded_pid;
+    int master = spawn(check, &bounded_pid);
+    assert(master >= 0);
+    assert(Java_com_termux_terminal_JNI_waitFor(NULL, NULL, bounded_pid) == 0);
+    close(master);
+    while (used) close(held[--used]);
+    assert(setrlimit(RLIMIT_NOFILE, &original) == 0);
+
     for (int i = 0; i < 20; i++) {
         int pid;
         int fd = spawn("test -t 0 && test -t 1 && test -t 2 && printf 'PTY-OK'", &pid);

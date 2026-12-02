@@ -118,23 +118,30 @@ static int create_subprocess(JNIEnv* env,
         int pts = open(devname, O_RDWR);
         if (pts < 0) _exit(126);
 
-        dup2(pts, 0);
-        dup2(pts, 1);
-        dup2(pts, 2);
-
-        DIR* self_dir = opendir("/proc/self/fd");
-        if (self_dir != NULL) {
-            int self_dir_fd = dirfd(self_dir);
-            struct dirent* entry;
-            while ((entry = readdir(self_dir)) != NULL) {
-                int fd = atoi(entry->d_name);
-                if (fd > 2 && fd != self_dir_fd) close(fd);
-            }
-            closedir(self_dir);
+        for (int fd = 0; fd < 3; ++fd) {
+            if (dup2(pts, fd) < 0) _exit(126);
         }
+        if (pts > 2) close(pts);
 
-        clearenv();
-        if (envp) for (; *envp; ++envp) putenv(*envp);
+        // Keep runtime-owned descriptors usable until exec, but never pass
+        // them to the command. Closing the slave above reserves a slot for
+        // enumeration even when the process is at its descriptor limit.
+        DIR* self_dir = opendir("/proc/self/fd");
+        if (!self_dir) _exit(126);
+        int self_dir_fd = dirfd(self_dir);
+        struct dirent* entry;
+        for (;;) {
+            errno = 0;
+            entry = readdir(self_dir);
+            if (!entry) {
+                if (errno) _exit(126);
+                break;
+            }
+            int fd = atoi(entry->d_name);
+            if (fd > 2 && fd != self_dir_fd && fcntl(fd, F_SETFD, FD_CLOEXEC) < 0)
+                _exit(126);
+        }
+        closedir(self_dir);
 
         if (chdir(cwd) != 0) {
             char* error_message;
@@ -143,6 +150,8 @@ static int create_subprocess(JNIEnv* env,
             perror(error_message);
             _exit(126);
         }
+        clearenv();
+        if (envp) for (; *envp; ++envp) putenv(*envp);
         execvp(cmd, argv);
         // Show terminal output about failing exec() call:
         char* error_message;

@@ -69,12 +69,12 @@ class FinishedTerminalBackUiTest {
             ui.runOnIdle { assertEquals(0,removals) }
         } finally { client.dispose() }
     }
-    @Test fun compactToolsStayVisibleWhenSelectedTabScrollsIntoView() = withTerminalFixture { fixture ->
+    @Test fun narrowHeaderKeepsMenuWhenSelectedTabScrollsIntoView() = withTerminalFixture { fixture ->
         ui.setContent {
             MaterialTheme {
                 fixture.Pane(
                     tabs = (0L..7).map { it to "Terminal tab number ${it + 1}" },
-                    modifier = Modifier.size(width = 250.dp, height = 270.dp)
+                    modifier = Modifier.size(width = 250.dp, height = 480.dp)
                 )
             }
         }

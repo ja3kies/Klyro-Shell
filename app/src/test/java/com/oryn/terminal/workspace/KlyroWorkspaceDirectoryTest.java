@@ -17,6 +17,24 @@ import static org.junit.Assert.*;
 public class KlyroWorkspaceDirectoryTest {
     @Rule public TemporaryFolder temp = new TemporaryFolder();
 
+    @Test public void reopenEditorAndSavePreservesLiteralRelativeFolder() {
+        for (String stored : new String[]{"", "normal", "~user", "~", "~/project", "~/~/project"}) {
+            String draft = KlyroWorkspaceDirectory.editorText(stored);
+            assertEquals(stored, KlyroWorkspaceDirectory.relativePath(draft));
+        }
+        assertEquals("normal", KlyroWorkspaceDirectory.editorText("normal"));
+    }
+
+    @Test public void savedLiteralTildeComponentIsNotExpandedAgainAtLaunch() throws Exception {
+        File home = temp.newFolder("home");
+        String saved = KlyroWorkspaceDirectory.relativePath("~/~/project");
+        assertEquals("~/project", saved);
+        Files.createDirectories(home.toPath().resolve(saved));
+        Files.createDirectory(home.toPath().resolve("project"));
+        assertEquals(OrynPaths.TERMUX_VIRTUAL_HOME + "/~/project",
+                KlyroWorkspaceDirectory.guestPath(home, saved));
+    }
+
     @Test public void acceptsHomeAndLiteralPrivatePathsNotAbsoluteOrTraversingPaths() {
         assertEquals("", KlyroWorkspaceDirectory.relativePath("~/"));
         assertEquals("", KlyroWorkspaceDirectory.relativePath(""));

@@ -75,13 +75,14 @@ internal object KlyroFileSafety {
     fun exportTo(
         home: File,
         relativePath: String,
-        openDestination: () -> OutputStream,
+        openDestination: (mode: String) -> OutputStream,
         checkCancelled: () -> Unit = {}
     ): Long {
         checkCancelled()
         return openExport(home, relativePath).use { input ->
             checkCancelled()
-            openDestination().use { output -> copyLimited(input, output, checkCancelled) }
+            // SAF providers are not required to truncate an existing document in "w" mode.
+            openDestination("wt").use { output -> copyLimited(input, output, checkCancelled) }
         }
     }
 

@@ -8,6 +8,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KlyroWorkspaceStoreTransactionTest {
+    @Test fun traversalInPersistedFolderCannotReachTheWorkspaceSheetOrBeOverwritten() {
+        val prefs = MemoryPreferences()
+        val original = KlyroWorkspaceStore(prefs)
+        val project = requireNotNull(original.create("Firmware"))
+        prefs.edit().putString("directory:$project", "../another-workspace").commit()
+        val before = prefs.all
+
+        val reopened = KlyroWorkspaceStore(prefs)
+        assertTrue(reopened.readFailed)
+        assertTrue(reopened.entries.none { it.startDirectory == "../another-workspace" })
+        assertFalse(reopened.setStartDirectory(project, ""))
+        assertNull(reopened.create("Logs"))
+        assertEquals(before, prefs.all)
+    }
+
     @Test fun unrecognizedOrOversizedCatalogCannotBeOverwritten() {
         listOf("v2\nreserved-format", "v1\n" + "x".repeat(16 * 1024)).forEach { records ->
             val prefs = MemoryPreferences()

@@ -50,8 +50,8 @@ def verify():
                     if line.startswith("INSTRUMENTATION_STATUS: test=")} != {method}):
             # Only bounded system diagnostics from this disposable synthetic fixture.
             with (evidence / (method + "-logcat.txt")).open("w") as target:
-                subprocess.run(["adb", "logcat", "-d", "-t", "1500", "TerminalSession:V",
-                    "libc:F", "AndroidRuntime:E", "DEBUG:E", "*:S"], stdout=target, timeout=30, check=True)
+                subprocess.run(["adb", "logcat", "-b", "crash", "-b", "main", "-b", "system", "-d", "-t", "3000", "TerminalSession:V",
+                    "libc:V", "AndroidRuntime:E", "DEBUG:V", "*:S"], stdout=target, timeout=30, check=True)
             raise ValueError("Instrumentation failed: " + method)
         if method == "centeredRainlineOpensPaletteAndRestoresSearch":
             with (evidence / "rainline-terminal.png").open("wb") as image:

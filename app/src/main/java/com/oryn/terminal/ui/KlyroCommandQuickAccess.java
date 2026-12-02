@@ -127,8 +127,11 @@ public final class KlyroCommandQuickAccess {
         }
         List<String> pinnedIds = sanitize(pinned, MAX_PINNED);
         List<String> recentIds = sanitize(recent, MAX_RECENT);
+        if (ordered.size() < 2) return Collections.unmodifiableList(ordered);
+        java.util.Map<KlyroCommandCatalog.Entry, Integer> scores = new java.util.IdentityHashMap<>();
+        for (KlyroCommandCatalog.Entry entry : ordered) scores.put(entry, entryRelevance(entry, query));
         ordered.sort((left, right) -> {
-            int relevance = Integer.compare(entryRelevance(right, query), entryRelevance(left, query));
+            int relevance = Integer.compare(scores.get(right), scores.get(left));
             if (relevance != 0) return relevance;
             int pinnedOrder = Integer.compare(priority(left, pinnedIds, recentIds), priority(right, pinnedIds, recentIds));
             if (pinnedOrder != 0) return pinnedOrder;

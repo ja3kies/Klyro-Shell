@@ -1,5 +1,7 @@
 """Behavioral tests for build-specific Preview notes, using temporary Git repositories."""
+import json
 import os
+import sys
 import subprocess
 import tempfile
 import unittest
@@ -36,6 +38,13 @@ class PreviewReleaseNotesTest(unittest.TestCase):
         self.assertEqual(new["changes"][0]["sha"], second)
         self.assertEqual(new["changeCount"], 1)
 
+    def test_notes_preserve_unicode_line_separators_in_a_git_subject(self):
+        title = "Find improvements\u2028Recherche améliorée"
+        head = self.commit(title)
+        new = notes.notes_for(head, self.base)
+        self.assertEqual(new["changes"], [{"sha": head, "title": title}])
+        self.assertEqual(new["releaseNotes"], "- " + title)
+
     def test_rebuild_reports_no_new_source_commits(self):
         data = notes.notes_for(self.base, self.base)
         self.assertEqual(data["changeCount"], 0)
@@ -48,6 +57,17 @@ class PreviewReleaseNotesTest(unittest.TestCase):
         self.assertEqual(data["notesScope"], "recentHistory")
         self.assertIsNone(data["notesBaseSha"])
         self.assertIn("next", data["releaseNotes"])
+
+    def test_non_object_previous_manifest_uses_recent_history(self):
+        previous = Path("previous.json")
+        previous.write_text("[]")
+        current = Path("current.json")
+        current.write_text(json.dumps({"branch": "main", "commitSha": self.base}))
+        with patch.object(sys, "argv", ["notes", "--metadata", str(current), "--previous", str(previous)]):
+            notes.main()
+        updated = json.loads(current.read_text())
+        self.assertEqual(updated["notesScope"], "recentHistory")
+        self.assertEqual(updated["changes"][0]["sha"], self.base)
 
     def test_bounded_history_is_disclosed(self):
         for i in range(notes.LIMIT + 2):

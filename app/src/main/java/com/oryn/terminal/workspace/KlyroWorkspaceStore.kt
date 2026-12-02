@@ -36,7 +36,10 @@ class KlyroWorkspaceStore internal constructor(private val prefs: android.conten
         val values = prefs.all
         Snapshot(values["records"] as String?, values["active"] as String?,
             values.filterKeys { it.startsWith("directory:") }.mapValues { it.value as String })
-            .takeIf { KlyroWorkspaceCatalog.readableEnvelope(it.records) }
+            .takeIf { snapshot ->
+                KlyroWorkspaceCatalog.readableEnvelope(snapshot.records) &&
+                    snapshot.directories.values.all(KlyroWorkspaceDirectory::validStoredPath)
+            }
     } catch (_: Exception) {
         null
     }

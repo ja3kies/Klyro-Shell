@@ -25,7 +25,7 @@ def notes_for(head, previous=None):
     count = int(git("rev-list", "--count", revision))
     rows = git("log", f"--max-count={LIMIT}", "--format=%H%x09%s", revision)
     changes = []
-    for row in rows.splitlines():
+    for row in rows.split("\n"):
         sha, _, subject = row.partition("\t")
         if SHA.fullmatch(sha) and subject.strip():
             changes.append({"sha": sha, "title": subject.strip()[:240]})
@@ -51,7 +51,7 @@ def main():
     if args.previous and args.previous.is_file():
         try:
             old = json.loads(args.previous.read_text(encoding="utf-8"))
-            if old.get("branch") == data.get("branch"):
+            if isinstance(old, dict) and old.get("branch") == data.get("branch"):
                 previous = old.get("commitSha")
         except (ValueError, OSError):
             pass

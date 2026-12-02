@@ -178,7 +178,7 @@ class ModalLifecycleUiTest {
                 entries = listOf(KlyroWorkspaceCatalog.Entry("project", "Android app", folder)),
                 selectedId = "project", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,
                 onSelectProject = {}, onCreateProject = { false }, onRenameProject = { _, _ -> false },
-                onDeleteProject = {}, onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = close,
+                onDeleteProject = { error("Unexpected workspace deletion") }, onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = close,
                 onSetStartDirectory = { id, value ->
                     assertEquals("project", id)
                     folder = value

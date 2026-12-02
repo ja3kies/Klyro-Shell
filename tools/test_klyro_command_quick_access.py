@@ -28,7 +28,7 @@ class CommandQuickAccessContract(unittest.TestCase):
   self.assertIn('KlyroCommandQuickAccess.available(KlyroCommandCatalog.all(), installedPrefix)',S)
   self.assertIn('selected.filter { it.command in availableCommands.orEmpty() }',S)
   self.assertIn('withContext(Dispatchers.IO)',S)
-  self.assertNotIn('KlyroCommandCatalog.isInstalled(entry, installedPrefix)',S.split('pendingCautionCommand?.let { command ->',1)[0])
+  self.assertNotIn('KlyroCommandCatalog.isInstalled(entry, installedPrefix)',S.split('items(matches, key =',1)[1].split('onClick = {',1)[0])
   self.assertIn('KlyroCommandQuickAccess.rank(',S)
  def test_clear_recent_does_not_modify_bash_or_pins(self):
   self.assertIn('if (confirmClearRecent)',S)

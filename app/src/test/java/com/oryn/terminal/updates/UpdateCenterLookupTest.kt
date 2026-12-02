@@ -2,6 +2,7 @@ package com.oryn.terminal.updates
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.json.JSONObject
 
 class UpdateCenterLookupTest {
     private fun build(code: Long) = KlyroUpdateCandidate(
@@ -29,6 +30,19 @@ class UpdateCenterLookupTest {
         val newer = UpdateLookup.AheadOfChannel(build(18))
         assertEquals(newer, newestPreview(older, newer))
         assertEquals(newer, newestPreview(UpdateLookup.NonePublished, newer))
+    }
+
+    @Test fun publishedAssetDigestMustValidateWhenSupplied() {
+        val hex = "a".repeat(64)
+        val manifest = JSONObject().put("packageName", KlyroUpdatePolicy.PACKAGE_NAME)
+            .put("versionCode", 21).put("versionName", "build-21").put("apkSha256", hex)
+        fun candidate(digest: String?) = manifest.toCandidate(UpdateChannel.STABLE, "", "https://github.com/test",
+            digest, archive = false, size = 123)
+        assertNotNull(candidate(null))
+        assertNotNull(candidate("sha256:$hex"))
+        assertNull(candidate("sha256:" + "b".repeat(64)))
+        assertNull(candidate("sha256:incomplete"))
+        assertNull(candidate(""))
     }
 
     @Test fun missingNotesDoNotInventMaintenance() {

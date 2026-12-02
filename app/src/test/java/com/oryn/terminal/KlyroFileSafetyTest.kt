@@ -6,6 +6,8 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.file.Files
+import java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
+import java.nio.file.StandardOpenOption.WRITE
 import java.util.concurrent.CancellationException
 import org.junit.Assert.*
 import org.junit.Test
@@ -124,6 +126,29 @@ class KlyroFileSafetyTest {
                 }
             }
         } finally {
+            home.deleteRecursively()
+        }
+    }
+
+    @Test fun replacingAnExistingDocumentLeavesOnlyTheExportedBytes() {
+        val home = Files.createTempDirectory("klyro-export-").toFile()
+        val destination = Files.createTempFile("klyro-document-", ".bin")
+        try {
+            for (payload in listOf(byteArrayOf(42, 0), byteArrayOf())) {
+                File(home, "source").writeBytes(payload)
+                Files.write(destination, byteArrayOf(1, 2, 3, 4, 5))
+                KlyroFileSafety.exportTo(home, "source", { mode ->
+                    // A seekable provider may start at offset zero without truncating for "w".
+                    when (mode) {
+                        "wt" -> Files.newOutputStream(destination, WRITE, TRUNCATE_EXISTING)
+                        "w" -> Files.newOutputStream(destination, WRITE)
+                        else -> error("Unsupported mode: $mode")
+                    }
+                })
+                assertArrayEquals(payload, Files.readAllBytes(destination))
+            }
+        } finally {
+            Files.deleteIfExists(destination)
             home.deleteRecursively()
         }
     }

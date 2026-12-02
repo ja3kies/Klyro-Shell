@@ -67,6 +67,22 @@ internal fun previewUserNotes(notes: String?, legacyBody: String): String {
     }.take(8_000)
 }
 
+internal fun JSONObject.toCandidate(
+    channel: UpdateChannel, notes: String, downloadUrl: String,
+    digest: String?, archive: Boolean, size: Long
+): KlyroUpdateCandidate? {
+    if (optString("packageName") != KlyroUpdatePolicy.PACKAGE_NAME) return null
+    val code = optLong("versionCode", 0)
+    val name = optString("versionName").take(80)
+    val apkDigest = KlyroUpdatePolicy.normalizeDigest(optString("apkSha256"))
+    val publishedDigest = KlyroUpdatePolicy.normalizeDigest(digest)
+    if (code <= 0 || name.isBlank() || downloadUrl.isBlank() || apkDigest == null ||
+        (!archive && size !in 1..KlyroUpdatePolicy.MAX_APK_BYTES) ||
+        (!archive && digest != null && publishedDigest != apkDigest)) return null
+    return KlyroUpdateCandidate(channel, KlyroVersion(code, name), notes,
+        downloadUrl, if (archive) digest else "sha256:$apkDigest", archive, size)
+}
+
 /** Public GitHub API client. All methods are blocking and must run on Dispatchers.IO. */
 internal class KlyroUpdateRepository(private val context: Context) {
     private val api = "https://api.github.com/repos/ja3kies/Klyro-Shell"
@@ -147,7 +163,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
                 previewUserNotes(manifest.optString("releaseNotes"), release.optString("body"))
             else release.optString("body").take(8_000),
             downloadUrl = apk.optString("browser_download_url"),
-            digest = apk.optString("digest").takeIf(String::isNotBlank),
+            digest = if (apk.isNull("digest")) null else apk.optString("digest"),
             archive = false,
             size = apk.optLong("size", 0)
         ) ?: throw UpdateException("Release update metadata failed validation")
@@ -251,22 +267,6 @@ internal class KlyroUpdateRepository(private val context: Context) {
             throw failure
         }
         return apk
-    }
-
-    private fun JSONObject.toCandidate(
-        channel: UpdateChannel, notes: String, downloadUrl: String,
-        digest: String?, archive: Boolean, size: Long
-    ): KlyroUpdateCandidate? {
-        if (optString("packageName") != KlyroUpdatePolicy.PACKAGE_NAME) return null
-        val code = optLong("versionCode", 0)
-        val name = optString("versionName").take(80)
-        val apkDigest = KlyroUpdatePolicy.normalizeDigest(optString("apkSha256"))
-        val publishedDigest = KlyroUpdatePolicy.normalizeDigest(digest)
-        if (code <= 0 || name.isBlank() || downloadUrl.isBlank() || apkDigest == null ||
-            (!archive && size !in 1..KlyroUpdatePolicy.MAX_APK_BYTES) ||
-            (!archive && publishedDigest != null && publishedDigest != apkDigest)) return null
-        return KlyroUpdateCandidate(channel, KlyroVersion(code, name), notes,
-            downloadUrl, if (archive) digest else "sha256:$apkDigest", archive, size)
     }
 
     private fun JSONArray.findByName(name: String): JSONObject? =

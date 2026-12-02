@@ -5,6 +5,7 @@ import java.util.Locale;
 /** Bounded, locale-stable, token-order-independent filtering of trusted app actions. */
 public final class KlyroCommandSearch {
     public static final int MAX_QUERY_LENGTH = 96;
+    private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("[\\p{javaWhitespace}\\p{Z}]+");
     private KlyroCommandSearch() {}
 
     public static boolean matches(String query, String title, String details) {
@@ -14,7 +15,11 @@ public final class KlyroCommandSearch {
         if (normalized.isEmpty()) return true;
         String content = ((title == null ? "" : title) + " " +
                 (details == null ? "" : details)).toLowerCase(Locale.ROOT);
-        for (String token : normalized.toLowerCase(Locale.ROOT).split(" ")) {
+        return containsTokens(content, normalized.toLowerCase(Locale.ROOT).split(" "));
+    }
+
+    static boolean containsTokens(String content, String[] tokens) {
+        for (String token : tokens) {
             if (!content.contains(token)) return false;
         }
         return true;
@@ -30,7 +35,6 @@ public final class KlyroCommandSearch {
         String normalized = normalize(query).toLowerCase(Locale.ROOT);
         if (normalized.isEmpty()) return 0;
         String name = normalize(title == null ? "" : title).toLowerCase(Locale.ROOT);
-        String extra = normalize(details == null ? "" : details).toLowerCase(Locale.ROOT);
         if (name.equals(normalized)) return 1000;
         if (name.startsWith(normalized)) return 850;
         if (name.indexOf(normalized) >= 0) return 700;
@@ -39,6 +43,7 @@ public final class KlyroCommandSearch {
         int nameMatches = tokenMatches(queryTokens, nameTokens);
         if (nameMatches == queryTokens.length) return 600;
         if (nameMatches > 0) return 300 + nameMatches * 25;
+        String extra = normalize(details == null ? "" : details).toLowerCase(Locale.ROOT);
         int detailMatches = tokenMatches(queryTokens, extra.split(" "));
         if (detailMatches == queryTokens.length) return 150;
         return 100 + detailMatches * 10;
@@ -58,6 +63,6 @@ public final class KlyroCommandSearch {
     }
 
     public static String normalize(String value) {
-        return value.replaceAll("[\\p{javaWhitespace}\\p{Z}]+", " ").trim();
+        return SPACES.matcher(value).replaceAll(" ").trim();
     }
 }

@@ -36,8 +36,8 @@ internal class KlyroFileExportModel(application: Application) : AndroidViewModel
                 val transferContext = currentCoroutineContext()
                 try {
                     val home = OrynPaths(context.filesDir, File(context.applicationInfo.nativeLibraryDir)).home
-                    KlyroFileSafety.exportTo(home, relativePath, {
-                        context.contentResolver.openOutputStream(destination, "w")
+                    KlyroFileSafety.exportTo(home, relativePath, { mode ->
+                        context.contentResolver.openOutputStream(destination, mode)
                             ?: throw IOException("Unable to open destination")
                     }) { transferContext.ensureActive() }
                     "File exported"

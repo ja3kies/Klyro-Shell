@@ -314,7 +314,7 @@ internal fun KlyroWorkspaceSheet(
                                         }
                                         if (onSetStartDirectory != null) {
                                             KlyroMenuItem("Start folder", R.drawable.hugeicons_folder_01) {
-                                                editProject(entry.id, entry.startDirectory)
+                                                editProject(entry.id, KlyroWorkspaceDirectory.editorText(entry.startDirectory))
                                                 editingDirectory = true
                                             }
                                         }
