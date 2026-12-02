@@ -12,7 +12,7 @@ class PluginCompactCatalogTest(unittest.TestCase):
         self.assertIn('Text("Plugins", fontSize = 24.sp', CODE)
         self.assertNotIn('"LOCAL EXTENSIONS"', CODE)
         self.assertIn(
-            'Offline packs · commands run only when you choose.',
+            'Command packs insert commands into your terminal.',
             CODE,
         )
 

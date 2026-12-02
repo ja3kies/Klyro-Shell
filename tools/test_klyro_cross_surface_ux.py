@@ -102,7 +102,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         pane = READ(UI / "TerminalPane.kt")
         self.assertIn(".toggleable(value = findMatchCase, role = Role.Checkbox)", pane)
         self.assertIn("Checkbox(checked = findMatchCase, onCheckedChange = null)", pane)
-        self.assertIn('Text("Match case"', pane)
+        self.assertIn('Text(stringResource(R.string.search_case)', pane)
         self.assertIn("TranscriptSearch.scanPage(", pane)
 
     def test_settings_are_compact_without_losing_scroll_escape(self):
