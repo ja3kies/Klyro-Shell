@@ -79,6 +79,8 @@ internal fun KlyroTerminalKeyDock(
     glassEnabled: Boolean = false,
     compact: Boolean = true,
     wideRow: Boolean = false,
+    singleRowKeyCount: Int? = null,
+    pageCount: Int = 2,
     pageProgress: () -> Float = { selectedPage.toFloat() },
     content: @Composable () -> Unit
 ) {
@@ -103,9 +105,9 @@ internal fun KlyroTerminalKeyDock(
     }
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val keyWidth = KlyroUiMetrics.minTouch.value * maxOf(1f, LocalDensity.current.fontScale / 1.15f)
-        val requiredKeys = ((if (wideRow) 14 else 7) * keyWidth +
-            (if (compact) 0 else if (wideRow) 39 else 18)).dp
-        val requiredWithRail = requiredKeys + KlyroUiMetrics.minTouch + 4.dp
+        val keyCount = singleRowKeyCount ?: if (wideRow) 14 else 7
+        val requiredKeys = (keyCount * keyWidth + (if (compact) 0 else 3 * (keyCount - 1))).dp
+        val requiredWithRail = requiredKeys + KlyroUiMetrics.minTouch * (if (singleRowKeyCount != null) 2 else 1) + 4.dp
         // Use the available width before spending a whole row on chrome.
         val preferred = (maxWidth - 8.dp).coerceAtLeast(0.dp)
         val dockWidth = maxOf(preferred, requiredWithRail).coerceAtMost(maxWidth)
@@ -133,8 +135,8 @@ internal fun KlyroTerminalKeyDock(
                 }
             }
             val pageControl: @Composable () -> Unit = {
-                KlyroDockPageTrack(selectedPage, pageProgress) {
-                    onSelectPage(if (selectedPage == 0) 1 else 0)
+                KlyroDockPageTrack(selectedPage, pageCount, pageProgress) {
+                    onSelectPage((selectedPage + 1) % pageCount.coerceAtLeast(1))
                 }
             }
             val pages: @Composable () -> Unit = {
@@ -156,7 +158,14 @@ internal fun KlyroTerminalKeyDock(
                 }
                 }
             }
-            if (pagesMounted && sideRail) {
+            if (pagesMounted && sideRail && singleRowKeyCount != null) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)
+                    .testTag("terminal-dock-adaptive-row"), verticalAlignment = Alignment.CenterVertically) {
+                    collapseControl()
+                    Box(Modifier.weight(1f)) { pages() }
+                    pageControl()
+                }
+            } else if (pagesMounted && sideRail) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)
                     .testTag("terminal-dock-side-rail"),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -185,20 +194,21 @@ internal fun KlyroTerminalKeyDock(
 
 /** A continuous position track, drawn from the actual pager offset, never a timer. */
 @Composable
-private fun KlyroDockPageTrack(selectedPage: Int, pageProgress: () -> Float, onClick: () -> Unit) {
+private fun KlyroDockPageTrack(selectedPage: Int, pageCount: Int, pageProgress: () -> Float, onClick: () -> Unit) {
     val colors = LocalKlyroColors.current
     IconButton(onClick = onClick,
         modifier = Modifier.size(KlyroUiMetrics.minTouch)
             .testTag("terminal-dock-page-track")
             .semantics {
-                contentDescription = if (selectedPage == 0) "Show extra keys and pinned commands"
-                    else "Show main terminal keys"
-                stateDescription = "Page " + (selectedPage + 1) + " of 2"
+                contentDescription = if (pageCount == 2) {
+                    if (selectedPage == 0) "Show extra keys and pinned commands" else "Show main terminal keys"
+                } else "Next shortcut page"
+                stateDescription = "Page " + (selectedPage + 1) + " of " + pageCount
             }) {
         Box(Modifier.size(width = 32.dp, height = 4.dp).drawBehind {
-            val thumb = size.width / 2f
+            val thumb = (size.width / pageCount.coerceAtLeast(1)).coerceAtLeast(4.dp.toPx())
             val radius = CornerRadius(size.height / 2f)
-            val position = pageProgress().coerceIn(0f, 1f)
+            val position = (pageProgress() / (pageCount - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
             val fraction = if (layoutDirection == LayoutDirection.Rtl) 1f - position else position
             drawRoundRect(colors.muted.copy(alpha = .32f), cornerRadius = radius)
             drawRoundRect(colors.foreground, topLeft = Offset((size.width - thumb) * fraction, 0f),
