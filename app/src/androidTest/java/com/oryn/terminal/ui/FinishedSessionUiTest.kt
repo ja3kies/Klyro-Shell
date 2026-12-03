@@ -148,9 +148,9 @@ class FinishedSessionUiTest {
         }
 
         ui.onNodeWithText("Edit").performScrollTo().performClick()
-        ui.onNodeWithContentDescription("Reorder Logs").performScrollTo().performSemanticsAction(
-            SemanticsActions.CustomActions
-        ) { actions -> actions.single { it.label == "Move up" }.action() }
+        val actions = ui.onNodeWithContentDescription("Reorder Logs")
+            .performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        ui.runOnIdle { check(actions.single { it.label == "Move up" }.action()) }
         ui.runOnIdle { assertEquals(emptyList<Pair<String, List<Long>>>(), reorder) }
         ui.onNodeWithText("Cancel").performScrollTo().performClick()
         ui.onNodeWithText("Edit").performScrollTo().performClick()
