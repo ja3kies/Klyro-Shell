@@ -10,6 +10,7 @@ import java.nio.file.LinkOption
  *
  * Supported compatible runtime layout (the `~` is the *Klyro* private home,
  * never another app's private directory):
+ *   ~/.local/bin
  *   ~/bin
  *   ~/.zshrc
  *   ~/.bashrc
@@ -39,10 +40,11 @@ object KlyroDevToolsDiscovery {
         val homeCanonical = canonical(home)
             ?: return Result(emptyList(), emptySet(), listOf("Klyro private home is unreadable"))
         if (!homeCanonical.isDirectory) return Result(emptyList(), emptySet(), listOf("Klyro private home is not a directory"))
-        val roots = mutableListOf<File>()
-        roots.add(File(homeCanonical, "bin"))
+        val localPrefix = File(homeCanonical, ".local")
+        val localRoot = canonical(localPrefix)
+        val localBin = File(localPrefix, "bin")
         val configDev = File(homeCanonical, ".config/dev")
-        roots.add(configDev)
+
         val profileFiles = mutableListOf(File(homeCanonical, ".zshrc"), File(homeCanonical, ".bashrc"))
         if (configDev.isDirectory && canonical(configDev)?.toPath()?.startsWith(homeCanonical.toPath()) == true) {
             configDev.walkTopDown()
@@ -53,7 +55,10 @@ object KlyroDevToolsDiscovery {
         }
         val prefixes = mutableListOf<File>(homeCanonical)
         prefix?.let { prefixes.add(it) }
-        return discover(scanRoots = roots, profileFiles = profileFiles, prefixes = prefixes)
+        if (localBin.isDirectory && localRoot?.toPath()?.startsWith(homeCanonical.toPath()) == true) {
+            prefixes.add(localRoot)
+        }
+        return discover(scanRoots = emptyList(), profileFiles = profileFiles, prefixes = prefixes)
     }
 
     fun discover(
@@ -200,6 +205,8 @@ object KlyroDevToolsDiscovery {
         template = name,
         description = description,
         category = KlyroDevToolsCatalog.CATEGORY_CUSTOM,
+        argumentKind = KlyroDevToolArgumentKind.TEXT,
+        argumentHint = "Optional argument (one value)",
         stateChanging = true,
         icon = "terminal",
         localizedDescriptions = emptyMap(),

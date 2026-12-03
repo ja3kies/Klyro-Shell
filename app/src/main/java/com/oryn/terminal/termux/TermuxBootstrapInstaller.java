@@ -286,7 +286,7 @@ public final class TermuxBootstrapInstaller {
         args.add("-i");
         args.add("HOME=" + home);
         args.add("PREFIX=" + prefix);
-        args.add("PATH=" + prefix + "/bin:/system/bin:/system/xbin");
+        args.add("PATH=" + prefix + "/bin:/system/bin:/system/xbin:" + home + "/bin:" + home + "/.local/bin");
         args.add("TERM=xterm-256color");
         args.add("COLORTERM=truecolor");
         // Keep the configured signed HTTPS source instead of probing/randomizing upstream mirrors.

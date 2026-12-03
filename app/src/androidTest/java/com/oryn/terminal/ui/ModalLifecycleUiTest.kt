@@ -342,7 +342,7 @@ class ModalLifecycleUiTest {
         host { close -> KlyroWorkspaceSheet(entries=listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId="general",tabs=emptyList(),tabWorkspaces=emptyMap(),activeTabId=null,
             onSelectProject={},onCreateProject={true},onRenameProject={_,_->true},onDeleteProject={true},
-            onAssignCurrentTab={},onSwitchTab={},onDismiss=close) }
+            onAssignCurrentTab={ _, _ -> false },onSwitchTab={},onDismiss=close) }
         ui.onNodeWithText("New").performClick()
         ui.onNodeWithText("Workspace name").performClick()
         try {
