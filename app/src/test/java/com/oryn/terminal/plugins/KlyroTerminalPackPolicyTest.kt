@@ -26,6 +26,22 @@ class KlyroTerminalPackPolicyTest {
         assertNull(restored.restore(TerminalPackKind.KEYS).keys)
     }
 
+    @Test fun terminalAppearanceOffersOnlyInstalledThemesAndTheDefault() {
+        val installed = KlyroTerminalPackState().install("navigation").install("pitch-cyan")
+            .apply("navigation")
+        assertEquals(installed, installed.selectTheme("navigation"))
+        assertEquals(installed, installed.selectTheme("blue-hour"))
+        val selected = installed.selectTheme("pitch-cyan")
+        assertEquals("pitch-cyan", selected.theme)
+        assertEquals("navigation", selected.keys)
+        val defaultTheme = selected.selectTheme(null)
+        assertNull(defaultTheme.theme)
+        assertEquals(selected.installed, defaultTheme.installed)
+        assertEquals("navigation", defaultTheme.keys)
+        assertEquals("pitch-cyan", defaultTheme.restore(TerminalPackKind.THEME).theme)
+        assertEquals(defaultTheme, defaultTheme.selectTheme(null))
+    }
+
     @Test fun keyProfilesPreserveEveryExistingKeyExactlyOnce() {
         val baseline = KlyroTerminalPacks.keyRows(null).flatten()
         for (profile in listOf("navigation", "editing")) {

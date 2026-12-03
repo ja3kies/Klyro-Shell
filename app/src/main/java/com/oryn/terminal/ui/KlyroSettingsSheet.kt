@@ -186,7 +186,8 @@ internal fun KlyroSettingsSheet(
     var brandRevision by remember { mutableStateOf(0) }
     var brandUpdating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val colors = LocalKlyroColors.current
+    val appColors = LocalKlyroColors.current
+    val colors = if (section == "appearance") appColors.neutralAppearance() else appColors
     val motionEnabled = rememberHomeMotionEnabled()
     var authorizedFolderCount by remember { mutableStateOf(-1) }
     var folderRevision by remember { mutableStateOf(0) }
@@ -288,7 +289,7 @@ internal fun KlyroSettingsSheet(
     }
 
     // Use actual measured overflow instead of guessing page height from row counts.
-    KlyroModalTheme {
+    KlyroModalTheme(colors) {
         KlyroSheet(onDismissRequest = onDismiss, dismissEnabled = canDismissSheet) {
             Column(
                 modifier = Modifier.widthIn(max = KlyroUiMetrics.sheetContentWidth)
@@ -312,7 +313,10 @@ internal fun KlyroSettingsSheet(
                     } else {
                         TextButton(
                             onClick = ::navigateBack,
-                            modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)
+                            modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = if (section == "appearance") colors.foreground else colors.accent
+                            )
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(painterResource(R.drawable.hugeicons_arrow_left_01),
@@ -323,7 +327,10 @@ internal fun KlyroSettingsSheet(
                         }
                     }
                     TextButton(onClick = onDismiss, enabled = canDismissSheet,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = if (section == "appearance") colors.foreground else colors.accent
+                        )) {
                         Text("Close")
                     }
                 }
@@ -374,7 +381,9 @@ internal fun KlyroSettingsSheet(
                     }
                     "appearance" -> {
                         val appearanceInlineWidth = 240.dp
+                        var advancedAppearance by rememberSaveable { mutableStateOf(false) }
                         Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceLg)) {
+                            KlyroSectionHeading(stringResource(R.string.appearance_application_section))
                             KlyroAppearanceGroup("App theme") {
                                 KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
                                     listOf("system" to "System", "light" to "Light",
@@ -535,19 +544,10 @@ internal fun KlyroSettingsSheet(
                                     }
                                 }
                             }
-                            KlyroAppearanceGroup("Terminal controls") {
-                                val glassEnabled = rememberTerminalDockGlass()
-                                val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
-                                KlyroAnimatedSwitchRow("Compact key bar", "Make the touch keys narrower and flatter.",
-                                    checked = rememberTerminalDockCompact(), motionEnabled = motionEnabled,
-                                    onCheckedChange = dockPreferences::setCompactEnabled)
-                                KlyroAnimatedSwitchRow(stringResource(R.string.terminal_frosted_dock),
-                                    stringResource(R.string.terminal_frosted_dock_description),
-                                    checked = glassEnabled, motionEnabled = motionEnabled,
-                                    onCheckedChange = dockPreferences::setGlassEnabled)
-                                TerminalFrameMotifPicker()
-                            }
+                            KlyroSectionHeading(stringResource(R.string.appearance_terminal_section))
                             KlyroAppearanceGroup("Terminal text") {
+                                KlyroTerminalThemeSettings()
+                                SettingsListDivider()
                                 val displayedFontSize = KlyroTerminalFonts.normalizeSize(fontSizeSp)
                                 val fontSizeLabel = displayedFontSize.toInt().toString()
                                 val selectedFont = KlyroTerminalFonts.normalize(fontFamilyId)
@@ -626,163 +626,182 @@ internal fun KlyroSettingsSheet(
 
                                 }
                             }
-                            KlyroAppearanceGroup("Launcher icon") {
-                                if (brandChecking) {
-                                    KlyroInlineNotice("Checking current launcher icon…")
-                                } else if (brandUpdating) {
-                                    KlyroInlineNotice("Updating launcher icon…")
+                            KlyroAppearanceDisclosure(
+                                expanded = advancedAppearance,
+                                motionEnabled = motionEnabled,
+                                onClick = { advancedAppearance = !advancedAppearance }
+                            )
+                            if (advancedAppearance) {
+                                KlyroAppearanceGroup("Terminal controls") {
+                                    val glassEnabled = rememberTerminalDockGlass()
+                                    val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
+                                    KlyroAnimatedSwitchRow("Compact key bar", "Make the touch keys narrower and flatter.",
+                                        checked = rememberTerminalDockCompact(), motionEnabled = motionEnabled,
+                                        onCheckedChange = dockPreferences::setCompactEnabled)
+                                    KlyroAnimatedSwitchRow(stringResource(R.string.terminal_frosted_dock),
+                                        stringResource(R.string.terminal_frosted_dock_description),
+                                        checked = glassEnabled, motionEnabled = motionEnabled,
+                                        onCheckedChange = dockPreferences::setGlassEnabled)
+                                    TerminalFrameMotifPicker()
                                 }
-                                KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = appearanceInlineWidth) {
-                                    listOf(
-                                        KlyroBrandChoice.DEFAULT to "B · Default",
-                                        KlyroBrandChoice.ALTERNATIVE to "A · Animal"
-                                    ).forEach { (choice, title) ->
-                                        Surface(
-                                            modifier = Modifier.weight(1f)
-                                                .heightIn(min = KlyroUiMetrics.minTouch)
-                                                .clickable(
-                                                    enabled = !brandUpdating && !brandChecking,
-                                                    role = Role.RadioButton,
-                                                    onClickLabel = "Select launcher icon $title"
-                                                ) {
-                                                    brandUpdating = true
-                                                    brandSwitchError = false
-                                                    scope.launch {
-                                                        val (ok, actual) = withContext(Dispatchers.IO) {
-                                                            val succeeded = runCatching {
-                                                                KlyroBrandChoice.isVerifiedSelection(context, choice) ||
-                                                                    KlyroBrandChoice.select(context, choice)
-                                                            }.getOrDefault(false)
-                                                            succeeded to KlyroBrandChoice.confirmedSelection(context)
+                                KlyroAppearanceGroup("Launcher icon") {
+                                    if (brandChecking) {
+                                        KlyroInlineNotice("Checking current launcher icon…")
+                                    } else if (brandUpdating) {
+                                        KlyroInlineNotice("Updating launcher icon…")
+                                    }
+                                    KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = appearanceInlineWidth) {
+                                        listOf(
+                                            KlyroBrandChoice.DEFAULT to "B · Default",
+                                            KlyroBrandChoice.ALTERNATIVE to "A · Animal"
+                                        ).forEach { (choice, title) ->
+                                            Surface(
+                                                modifier = Modifier.weight(1f)
+                                                    .heightIn(min = KlyroUiMetrics.minTouch)
+                                                    .clickable(
+                                                        enabled = !brandUpdating && !brandChecking,
+                                                        role = Role.RadioButton,
+                                                        onClickLabel = "Select launcher icon $title"
+                                                    ) {
+                                                        brandUpdating = true
+                                                        brandSwitchError = false
+                                                        scope.launch {
+                                                            val (ok, actual) = withContext(Dispatchers.IO) {
+                                                                val succeeded = runCatching {
+                                                                    KlyroBrandChoice.isVerifiedSelection(context, choice) ||
+                                                                        KlyroBrandChoice.select(context, choice)
+                                                                }.getOrDefault(false)
+                                                                succeeded to KlyroBrandChoice.confirmedSelection(context)
+                                                            }
+                                                            if (actual != null) selectedBrand = actual
+                                                            brandReady = actual != null
+                                                            brandSwitchError = !ok || actual == null
+                                                            brandUpdating = false
                                                         }
-                                                        if (actual != null) selectedBrand = actual
-                                                        brandReady = actual != null
-                                                        brandSwitchError = !ok || actual == null
-                                                        brandUpdating = false
-                                                    }
-                                                }.semantics {
-                                                    contentDescription = "Launcher icon $title"
-                                                    selected = brandReady && selectedBrand == choice
-                                                    stateDescription = when {
-                                                        brandChecking -> "Checking launcher icon"
-                                                        brandUpdating -> "Updating launcher icon"
-                                                        !brandReady -> "Current icon unconfirmed"
-                                                        selectedBrand == choice -> "Selected"
-                                                        else -> "Not selected"
-                                                    }
-                                                },
-                                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                            color = if (brandReady && selectedBrand == choice)
-                                                colors.sheet else Color.Transparent,
-                                            border = if (brandReady && selectedBrand == choice) BorderStroke(1.dp, colors.accent) else null
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.padding(8.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                    }.semantics {
+                                                        contentDescription = "Launcher icon $title"
+                                                        selected = brandReady && selectedBrand == choice
+                                                        stateDescription = when {
+                                                            brandChecking -> "Checking launcher icon"
+                                                            brandUpdating -> "Updating launcher icon"
+                                                            !brandReady -> "Current icon unconfirmed"
+                                                            selectedBrand == choice -> "Selected"
+                                                            else -> "Not selected"
+                                                        }
+                                                    },
+                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                                                color = if (brandReady && selectedBrand == choice)
+                                                    colors.sheet else Color.Transparent,
+                                                border = if (brandReady && selectedBrand == choice) BorderStroke(1.dp, colors.accent) else null
                                             ) {
-                                                Icon(
-                                                    painterResource(
-                                                        if (choice == KlyroBrandChoice.DEFAULT)
-                                                            R.drawable.ic_klyro_brand_b
-                                                        else R.drawable.ic_klyro_brand_a
-                                                    ),
-                                                    contentDescription = null,
-                                                    tint = Color.Unspecified,
-                                                    modifier = Modifier.size(48.dp)
-                                                )
-                                                Text(title, color = colors.foreground,
-                                                    style = MaterialTheme.typography.labelMedium)
+                                                Column(
+                                                    modifier = Modifier.padding(8.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        painterResource(
+                                                            if (choice == KlyroBrandChoice.DEFAULT)
+                                                                R.drawable.ic_klyro_brand_b
+                                                            else R.drawable.ic_klyro_brand_a
+                                                        ),
+                                                        contentDescription = null,
+                                                        tint = Color.Unspecified,
+                                                        modifier = Modifier.size(48.dp)
+                                                    )
+                                                    Text(title, color = colors.foreground,
+                                                        style = MaterialTheme.typography.labelMedium)
+                                                }
                                             }
                                         }
                                     }
-                                }
-                                if (brandSwitchError && !brandChecking && !brandUpdating) {
-                                    KlyroInlineNotice(if (brandReady)
-                                        "The icon change could not be completed. The confirmed selection is shown. Choose an icon to try again."
-                                        else "The current launcher icon could not be confirmed. Choose an icon or retry the check.",
-                                        isError = true)
-                                    if (!brandReady) {
-                                        TextButton(onClick = { brandRevision += 1 },
-                                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                            Text("Retry icon check")
+                                    if (brandSwitchError && !brandChecking && !brandUpdating) {
+                                        KlyroInlineNotice(if (brandReady)
+                                            "The icon change could not be completed. The confirmed selection is shown. Choose an icon to try again."
+                                            else "The current launcher icon could not be confirmed. Choose an icon or retry the check.",
+                                            isError = true)
+                                        if (!brandReady) {
+                                            TextButton(onClick = { brandRevision += 1 },
+                                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                                                Text("Retry icon check")
+                                            }
                                         }
                                     }
+                                    Text("Reopen your launcher if the icon has not refreshed.",
+                                        color = colors.muted, style = MaterialTheme.typography.labelSmall)
                                 }
-                                Text("Reopen your launcher if the icon has not refreshed.",
-                                    color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                            }
-                            KlyroAppearanceGroup("Home illustration") {
-                                Column(Modifier.selectableGroup(),
-                                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
-                                    HomeIllustration.entries.forEach { option ->
-                                        val active = illustration.kind == option
-                                        Surface(
-                                            modifier = Modifier.fillMaxWidth()
-                                                .heightIn(min = KlyroUiMetrics.minTouch)
-                                                .clickable(role = Role.RadioButton) {
-                                                    illustrationPrefs.edit().putString("kind", option.name).apply()
-                                                }.semantics { selected = active },
-                                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                            color = if (active) androidx.compose.ui.graphics.lerp(colors.key, colors.accent, .12f) else colors.key,
-                                            border = if (active) BorderStroke(1.dp, colors.accent) else null
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(KlyroUiMetrics.spaceSm),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                                KlyroAppearanceGroup("Home illustration") {
+                                    Column(Modifier.selectableGroup(),
+                                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
+                                        HomeIllustration.entries.forEach { option ->
+                                            val active = illustration.kind == option
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth()
+                                                    .heightIn(min = KlyroUiMetrics.minTouch)
+                                                    .clickable(role = Role.RadioButton) {
+                                                        illustrationPrefs.edit().putString("kind", option.name).apply()
+                                                    }.semantics { selected = active },
+                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                                                color = colors.key,
+                                                border = if (active) BorderStroke(1.dp, colors.accent) else null
                                             ) {
-                                                Column(Modifier.weight(1f)) {
-                                                    val label = when (option) {
-                                                        HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_title)
-                                                        HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_title)
-                                                        else -> option.label
+                                                Row(
+                                                    modifier = Modifier.padding(KlyroUiMetrics.spaceSm),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                                                ) {
+                                                    Column(Modifier.weight(1f)) {
+                                                        val label = when (option) {
+                                                            HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_title)
+                                                            HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_title)
+                                                            else -> option.label
+                                                        }
+                                                        val description = when (option) {
+                                                            HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_description)
+                                                            HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_description)
+                                                            else -> option.description
+                                                        }
+                                                        Text(label, color = colors.foreground,
+                                                            style = MaterialTheme.typography.bodyMedium)
+                                                        Text(description, color = colors.muted,
+                                                            style = MaterialTheme.typography.labelSmall)
                                                     }
-                                                    val description = when (option) {
-                                                        HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_description)
-                                                        HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_description)
-                                                        else -> option.description
-                                                    }
-                                                    Text(label, color = colors.foreground,
-                                                        style = MaterialTheme.typography.bodyMedium)
-                                                    Text(description, color = colors.muted,
+                                                    if (active) Text("Selected", color = colors.accent,
                                                         style = MaterialTheme.typography.labelSmall)
                                                 }
-                                                if (active) Text("Selected", color = colors.accent,
-                                                    style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
                                     }
-                                }
-                                if (illustration.kind != HomeIllustration.TILT_MAZE) {
-                                    KlyroAnimatedSwitchRow("Advanced settings", "Customize animation behavior",
-                                        checked = illustration.advanced, motionEnabled = motionEnabled,
-                                        onCheckedChange = { enabled ->
-                                            illustrationPrefs.edit().putBoolean("advanced", enabled).apply()
-                                        })
-                                    if (illustration.advanced) {
-                                        val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Animation speed", color = colors.muted, modifier = Modifier.weight(1f))
-                                            Text(speedLabel, color = colors.foreground)
-                                        }
-                                        KlyroThinSlider(
-                                            value = illustration.speed,
-                                            onValueChange = { illustrationPrefs.edit().putFloat("speed",
-                                                HomeIllustrationSettings.normalizeSpeed(it)).apply() },
-                                            valueRange = .5f..2f, steps = 5, valueLabel = speedLabel,
-                                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Home animation speed" }
-                                        )
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text("Slower", color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                                            Text("Faster", color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        if (illustration.speed != 1f) {
-                                            TextButton(onClick = {
-                                                illustrationPrefs.edit().putFloat("speed", 1f).apply()
-                                            }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                                .semantics { contentDescription = "Reset home animation speed" }) {
-                                                Text("Reset")
+                                    if (illustration.kind != HomeIllustration.TILT_MAZE) {
+                                        KlyroAnimatedSwitchRow("Advanced settings", "Customize animation behavior",
+                                            checked = illustration.advanced, motionEnabled = motionEnabled,
+                                            onCheckedChange = { enabled ->
+                                                illustrationPrefs.edit().putBoolean("advanced", enabled).apply()
+                                            })
+                                        if (illustration.advanced) {
+                                            val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                Text("Animation speed", color = colors.muted, modifier = Modifier.weight(1f))
+                                                Text(speedLabel, color = colors.foreground)
+                                            }
+                                            KlyroThinSlider(
+                                                value = illustration.speed,
+                                                onValueChange = { illustrationPrefs.edit().putFloat("speed",
+                                                    HomeIllustrationSettings.normalizeSpeed(it)).apply() },
+                                                valueRange = .5f..2f, steps = 5, valueLabel = speedLabel,
+                                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Home animation speed" }
+                                            )
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text("Slower", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                                                Text("Faster", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            if (illustration.speed != 1f) {
+                                                TextButton(onClick = {
+                                                    illustrationPrefs.edit().putFloat("speed", 1f).apply()
+                                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                                    .semantics { contentDescription = "Reset home animation speed" }) {
+                                                    Text("Reset")
+                                                }
                                             }
                                         }
                                     }

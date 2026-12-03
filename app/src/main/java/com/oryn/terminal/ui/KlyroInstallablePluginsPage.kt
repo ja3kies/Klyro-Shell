@@ -1,7 +1,6 @@
 package com.oryn.terminal.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,10 +37,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -292,7 +291,8 @@ internal fun KlyroInstallablePluginsPage(
             val status = when {
                 entry.kind == InstallableKind.PACKAGE -> snapshot?.installed?.get(entry.id)?.let { "Installed · $it" }
                 entry.id == "workspace-report" -> if (reportEnabled) "Enabled" else null
-                entry.id == packs.theme || entry.id == packs.keys -> "Applied"
+                KlyroTerminalPacks.kind(entry.id) == TerminalPackKind.THEME -> themeInstallStatus(entry.id, packs)
+                entry.id == packs.keys -> "Applied"
                 entry.id in packs.installed -> "Installed"
                 else -> null
             }
@@ -317,7 +317,7 @@ internal fun KlyroInstallablePluginsPage(
             text = {
                 Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                    if (entry.description.isNotBlank()) Text(entry.description)
+                    if (packKind != TerminalPackKind.THEME && entry.description.isNotBlank()) Text(entry.description)
                     when {
                         entry.kind == InstallableKind.PACKAGE -> {
                             Text("Scope: Private Termux", color = colors.muted)
@@ -329,9 +329,14 @@ internal fun KlyroInstallablePluginsPage(
                             if (packageCanInstall) Text("May download dependencies. Existing packages will not be removed.",
                                 color = colors.muted)
                         }
-                        packKind != null -> {
+                        packKind == TerminalPackKind.THEME -> {
+                            KlyroTerminalThemeDetails(entry.id, entry.description, entry.id in packs.installed, active)
+                        }
+                        packKind == TerminalPackKind.KEYS -> {
                             Text("Bundled · Offline · Terminal only", color = colors.muted)
-                            KlyroPackPreview(entry.id, packKind)
+                            KlyroTerminalPacks.keyRows(entry.id).forEach { row ->
+                                Text(row.joinToString("   ") { it.text }, color = colors.foreground, fontFamily = FontFamily.Monospace)
+                            }
                             Text(if (active) "Applied to the terminal. Restore the previous selection at any time."
                                 else "Preview only. Installing does not change your terminal.", color = colors.muted)
                         }
@@ -345,13 +350,19 @@ internal fun KlyroInstallablePluginsPage(
                     packageCanInstall && readyCandidate != null -> CatalogButton("Install") {
                         perform(packageWrite = true) { "${entry.name} installed · ${runtime.installPackage(readyCandidate)}." }
                     }
-                    active && packKind != null -> CatalogButton("Restore previous") {
+                    packKind == TerminalPackKind.THEME && entry.id !in packs.installed -> {
+                        val installedNotice = stringResource(R.string.terminal_theme_install_notice, entry.name)
+                        CatalogButton(stringResource(R.string.terminal_theme_install)) {
+                            perform { packPreferences.update { it.install(entry.id) }; installedNotice }
+                        }
+                    }
+                    active && packKind == TerminalPackKind.KEYS -> CatalogButton("Restore previous") {
                         perform { packPreferences.update { it.restore(packKind) }; "Previous terminal selection restored." }
                     }
-                    packKind != null && entry.id in packs.installed -> CatalogButton("Apply") {
+                    packKind == TerminalPackKind.KEYS && entry.id in packs.installed -> CatalogButton("Apply") {
                         perform { packPreferences.update { it.apply(entry.id) }; "${entry.name} applied to the terminal." }
                     }
-                    packKind != null -> CatalogButton("Install") {
+                    packKind == TerminalPackKind.KEYS -> CatalogButton("Install") {
                         perform { packPreferences.update { it.install(entry.id) }; "${entry.name} installed. Apply it when ready." }
                     }
                     entry.id == "workspace-report" && reportEnabled -> {
@@ -427,23 +438,4 @@ private fun CatalogButton(label: String, onClick: () -> Unit) {
     Button(onClick = onClick, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) { Text(label) }
-}
-
-@Composable
-private fun KlyroPackPreview(id: String, kind: TerminalPackKind) {
-    val colors = LocalKlyroColors.current
-    if (kind == TerminalPackKind.THEME) {
-        val theme = KlyroTerminalPacks.theme(id) ?: return
-        val bg = Color(android.graphics.Color.parseColor(theme.background))
-        val fg = Color(android.graphics.Color.parseColor(theme.foreground))
-        val accent = Color(android.graphics.Color.parseColor(theme.cursor))
-        Column(Modifier.fillMaxWidth().background(bg, RoundedCornerShape(KlyroUiMetrics.controlCorner)).padding(12.dp)) {
-            Text("❯ ls", color = accent, fontFamily = FontFamily.Monospace)
-            Text("documents  projects", color = fg, fontFamily = FontFamily.Monospace)
-        }
-    } else {
-        KlyroTerminalPacks.keyRows(id).forEach { row ->
-            Text(row.joinToString("   ") { it.text }, color = colors.foreground, fontFamily = FontFamily.Monospace)
-        }
-    }
 }

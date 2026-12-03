@@ -216,6 +216,8 @@ class SettingsRefinementUiTest {
 
     @Test fun appearanceTitleRemainsVisibleWhenScrollingToLauncher() {
         ui.setContent { MaterialTheme { Fixture("appearance") } }
+        ui.onNodeWithContentDescription("Launcher icon B · Default").assertDoesNotExist()
+        ui.onNodeWithText("Advanced appearance").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Launcher icon B · Default").performScrollTo()
         ui.onNodeWithText("Appearance").assertIsDisplayed()
         ui.onNodeWithText("Settings").assertIsDisplayed()

@@ -15,6 +15,16 @@ class SettingsRefinement(unittest.TestCase):
         self.assertLess(appearance.index('KlyroAppearanceGroup("App theme"'), appearance.index('KlyroAppearanceGroup("Terminal text"'))
         self.assertLess(appearance.index('KlyroAppearanceGroup("Terminal text"'), appearance.index('KlyroAppearanceGroup("Launcher icon"'))
 
+    def test_appearance_hierarchy_exposes_common_controls_and_folds_advanced(self):
+        appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
+        self.assertIn("rememberSaveable { mutableStateOf(false) }", appearance)
+        self.assertLess(appearance.index("appearance_application_section"), appearance.index("appearance_terminal_section"))
+        self.assertLess(appearance.index("KlyroTerminalThemeSettings()"), appearance.index("if (advancedAppearance)"))
+        advanced = appearance.split("if (advancedAppearance)", 1)[1]
+        for group in ("Terminal controls", "Launcher icon", "Home illustration"):
+            self.assertIn(f'KlyroAppearanceGroup("{group}")', advanced)
+        self.assertIn('if (section == "appearance") appColors.neutralAppearance() else appColors', S)
+
     def test_same_responsive_layout_serves_all_choice_groups(self):
         self.assertGreaterEqual(S.count('KlyroSettingsChoiceGrid('), 4)
         home = S.split('when (section) {', 1)[1].split('"appearance" ->', 1)[0]

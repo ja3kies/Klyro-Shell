@@ -1,0 +1,8 @@
+<resources>
+    <string name="appearance_application_section">Application</string>
+    <string name="appearance_terminal_section">Terminal</string>
+    <string name="appearance_advanced">Advanced appearance</string>
+    <string name="appearance_advanced_summary">Key bar, launcher icon and home illustration</string>
+    <string name="appearance_expanded">Expanded</string>
+    <string name="appearance_collapsed">Collapsed</string>
+</resources>

@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -245,13 +246,17 @@ fun klyroColorScheme(colors: KlyroColors, dark: Boolean): androidx.compose.mater
 }
 
 @Composable
-fun KlyroModalTheme(content: @Composable () -> Unit) {
-    val colors = LocalKlyroColors.current
+fun KlyroModalTheme(
+    colors: KlyroColors = LocalKlyroColors.current,
+    content: @Composable () -> Unit
+) {
     val scheme = klyroColorScheme(colors, colors.dark)
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = MaterialTheme.typography,
-        shapes = MaterialTheme.shapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalKlyroColors provides colors) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = MaterialTheme.typography,
+            shapes = MaterialTheme.shapes,
+            content = content
+        )
+    }
 }
