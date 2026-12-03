@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -95,23 +96,32 @@ internal fun HomeSessionSurface(
     bannerSpace: Dp, mascotEnabled: Boolean, greeting: HomeGreeting?, content: @Composable ColumnScope.() -> Unit
 ) {
     val ui = LocalKlyroColors.current
-    val diameter = 64.dp
+    val diameter = 96.dp
+    val overlap = if (mascotEnabled) diameter / 2 else 0.dp
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().heightIn(min = bannerSpace), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxWidth().heightIn(min = (bannerSpace - overlap).coerceAtLeast(0.dp)),
+            contentAlignment = Alignment.BottomCenter) {
             if (mascotEnabled && greeting != null) Text(
                 stringResource(if (greeting == HomeGreeting.WELCOME) R.string.home_welcome else R.string.home_welcome_back),
-                Modifier.padding(bottom = 4.dp).background(ui.sheet, RoundedCornerShape(16.dp))
+                Modifier.padding(horizontal = 12.dp, vertical = 4.dp).background(ui.sheet, RoundedCornerShape(16.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 color = ui.foreground, style = MaterialTheme.typography.bodyMedium
             )
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.fillMaxWidth().padding(top = if (mascotEnabled) diameter / 2 else 0.dp)
+                Modifier.fillMaxWidth().padding(top = overlap)
                     .background(ui.sheet, RoundedCornerShape(KlyroUiMetrics.cardCorner))
-                    .padding(top = if (mascotEnabled) diameter / 2 else 0.dp).padding(KlyroUiMetrics.spaceMd),
-                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm), content = content
-            )
+                    .padding(top = overlap).padding(KlyroUiMetrics.spaceMd),
+                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+            ) {
+                if (mascotEnabled) Text(
+                    stringResource(R.string.home_mascot_handle),
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    color = ui.foreground, style = MaterialTheme.typography.labelMedium
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm), content = content)
+            }
             if (mascotEnabled) {
                 val motion = rememberHomeMotionEnabled()
                 val tilt = remember { Animatable(0f) }
@@ -122,10 +132,10 @@ internal fun HomeSessionSurface(
                         tilt.animateTo(0f, tween(240))
                     }
                 }
-                Box(Modifier.size(diameter).background(ui.sheet, CircleShape).padding(3.dp)
+                Box(Modifier.size(diameter).testTag("home-mascot-avatar").background(ui.sheet, CircleShape).padding(3.dp)
                     .background(ui.tile, CircleShape), contentAlignment = Alignment.Center) {
                     Image(painterResource(R.drawable.klyro_home_fox), null,
-                        Modifier.size(48.dp).graphicsLayer { rotationZ = tilt.value })
+                        Modifier.size(72.dp).graphicsLayer { rotationZ = tilt.value })
                 }
             }
         }
