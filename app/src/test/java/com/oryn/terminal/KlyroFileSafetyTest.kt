@@ -98,7 +98,7 @@ class KlyroFileSafetyTest {
         val root = Files.createTempDirectory("klyro-root-")
         try {
             Files.createDirectory(root.resolve("project"))
-            Files.writeString(root.resolve("chosen.txt"), "valid")
+            Files.write(root.resolve("chosen.txt"), "valid".toByteArray())
             assertThrows(IOException::class.java) {
                 KlyroFileSafety.exportFile(root.toFile(), "project/../chosen.txt")
             }
@@ -109,7 +109,7 @@ class KlyroFileSafetyTest {
         val root = Files.createTempDirectory("klyro-root-")
         try {
             Files.createDirectories(root.resolve("real/sub"))
-            Files.writeString(root.resolve("real/sub/chosen.txt"), "valid")
+            Files.write(root.resolve("real/sub/chosen.txt"), "valid".toByteArray())
             Files.createSymbolicLink(root.resolve("alias"), root.resolve("real"))
             assertThrows(IOException::class.java) {
                 KlyroFileSafety.exportFile(root.toFile(), "alias/sub/chosen.txt")
