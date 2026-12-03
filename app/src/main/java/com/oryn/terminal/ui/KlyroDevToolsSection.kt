@@ -5,6 +5,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -80,8 +85,7 @@ private fun devToolIconRes(iconName: String): Int = when (iconName) {
 private data class PendingDevToolConfirmation(val entry: KlyroDevToolEntry, val argument: String?)
 
 /**
- * Developer Tools inside the existing palette. No nested LazyColumn; palette
- * owns scrolling. Unavailable commands never silently no-op; state-changing
+ * One shared lazy list for developer tools and optional palette results. Unavailable commands never silently no-op; state-changing
  * commands require explicit confirmation.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -107,7 +111,10 @@ internal fun KlyroDevToolsSection(
     availableOnly: Boolean = false,
     readFailed: Boolean = false,
     errorMessage: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    showDeveloperTools: Boolean = true,
+    prefix: LazyListScope.() -> Unit = {}
 ) {
     val colors = LocalKlyroColors.current
     val configuration = LocalConfiguration.current
@@ -154,8 +161,7 @@ internal fun KlyroDevToolsSection(
         favorites + rest
     }
 
-    // A single lazy-list item must not compose hundreds of command cards at once.
-    var visibleLimit by remember(filtered) { mutableStateOf(24) }
+    var showManagement by rememberSaveable { mutableStateOf(false) }
 
     fun dispatch(entry: KlyroDevToolEntry, argument: String?) {
         val command = entry.buildCommand(argument)
@@ -228,7 +234,12 @@ internal fun KlyroDevToolsSection(
         requestConfirmationOrDispatch(entry, null)
     }
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+    LazyColumn(state = listState, modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+        prefix()
+        if (showDeveloperTools) {
+        item(key = "devtools:header") {
+        Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
         Text("Developer Tools", color = colors.muted,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
@@ -244,7 +255,6 @@ internal fun KlyroDevToolsSection(
                 }
             }
         }
-        var showManagement by rememberSaveable { mutableStateOf(false) }
         TextButton(onClick = { showManagement = !showManagement },
             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
             Text(if (showManagement) "Hide import and export" else "Manage command definitions")
@@ -282,7 +292,10 @@ internal fun KlyroDevToolsSection(
             }
         }
 
+        }
+        }
         if (filtered.isEmpty()) {
+            item(key = "devtools:empty") {
             if (readFailed) {
                 KlyroEmptyState(
                     title = "Developer tools unavailable",
@@ -300,8 +313,9 @@ internal fun KlyroDevToolsSection(
                     trailing = false
                 )
             }
+            }
         } else {
-            filtered.take(visibleLimit).forEach { entry ->
+            items(filtered, key = { "devtools:entry:" + it.id }) { entry ->
                 val isAvailable = entry.id in availableIds
                 val isGlobalFavorite = entry.id in globalFavoriteIds || entry.id in favoriteIds
                 val isWorkspaceFavorite = workspaceId != null && entry.id in workspaceFavoriteIds
@@ -373,13 +387,12 @@ internal fun KlyroDevToolsSection(
                 }
             }
         }
-        if (filtered.size > visibleLimit) {
-            TextButton(onClick = { visibleLimit += 24 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)) {
-                Text("Show more (${filtered.size - visibleLimit} remaining)")
+        executionFeedback?.let { feedback ->
+            item(key = "devtools:feedback") {
+                KlyroInlineNotice(feedback, isError = feedback.startsWith("Error") || feedback.startsWith("Unavailable"))
             }
         }
-        executionFeedback?.let { KlyroInlineNotice(it, isError = it.startsWith("Error") || it.startsWith("Unavailable")) }
+        }
     }
 
     pendingConfirmation?.let { pending ->

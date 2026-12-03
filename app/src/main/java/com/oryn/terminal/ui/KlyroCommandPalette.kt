@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -202,7 +201,7 @@ internal fun KlyroCommandPalette(
         }
     }
     val resultsScroll = rememberLazyListState()
-    LaunchedEffect(query, pinnedOnly, availableOnly, filteredDevTools.size) {
+    LaunchedEffect(query, pinnedOnly, availableOnly) {
         if (resultsScroll.layoutInfo.totalItemsCount > 0) resultsScroll.scrollToItem(0)
     }
     fun clearSearch() {
@@ -372,13 +371,31 @@ internal fun KlyroCommandPalette(
                         if (pluginRegistryFailed) TextButton(onClick = onRetryPlugins) { Text("Retry plugins") }
                     }
                     info?.let { KlyroInlineNotice(it, isError = unsafeFeedback) }
-                    LazyColumn(
-                        state = resultsScroll,
+                    KlyroDevToolsSection(
+                        devToolEntries = filteredDevTools,
+                        availableIds = devToolAvailableIds,
+                        globalFavoriteIds = devToolFavoriteIds,
+                        workspaceFavoriteIds = devToolWorkspaceFavoriteIds,
+                        workspaceId = devToolWorkspaceId,
+                        workspaceName = devToolWorkspaceName,
+                        onToggleFavorite = onToggleDevToolFavorite,
+                        onInsertCommand = onInsertDevTool,
+                        onRunCommand = onRunDevTool,
+                        onUnavailableFeedback = onDevToolUnavailableFeedback,
+                        onClearFilters = { pinnedOnly = false; availableOnly = false },
+                        onRetry = onRetryDevTools,
+                        onImportManifest = onImportDevTools,
+                        onExportManifest = onExportDevTools,
+                        pinnedOnly = pinnedOnly,
+                        availableOnly = availableOnly,
+                        readFailed = devToolReadFailed,
+                        errorMessage = devToolErrorMessage,
+                        listState = resultsScroll,
+                        showDeveloperTools = filteredDevTools.isNotEmpty() || devToolReadFailed || devToolErrorMessage != null,
                         modifier = Modifier.fillMaxWidth()
                             .weight(1f, fill = false)
                             .heightIn(max = KlyroUiMetrics.paletteListMax),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                        prefix = {
                         if (matches.isEmpty() && pluginMatches.isEmpty() && filteredDevTools.isEmpty()) {
                             item {
                                 Column(Modifier.fillMaxWidth().padding(12.dp),
@@ -581,32 +598,8 @@ internal fun KlyroCommandPalette(
                                 }
                             }
                         }
-            if (filteredDevTools.isNotEmpty() || devToolReadFailed || devToolErrorMessage != null) {
-                item {
-                    KlyroDevToolsSection(
-                        devToolEntries = filteredDevTools,
-                        availableIds = devToolAvailableIds,
-                        globalFavoriteIds = devToolFavoriteIds,
-                        workspaceFavoriteIds = devToolWorkspaceFavoriteIds,
-                        workspaceId = devToolWorkspaceId,
-                        workspaceName = devToolWorkspaceName,
-                        onToggleFavorite = onToggleDevToolFavorite,
-                        onInsertCommand = onInsertDevTool,
-                        onRunCommand = onRunDevTool,
-                        onUnavailableFeedback = onDevToolUnavailableFeedback,
-                        onClearFilters = { pinnedOnly = false; availableOnly = false },
-                        onRetry = onRetryDevTools,
-                        onImportManifest = onImportDevTools,
-                        onExportManifest = onExportDevTools,
-                        pinnedOnly = pinnedOnly,
-                        availableOnly = availableOnly,
-                        readFailed = devToolReadFailed,
-                        errorMessage = devToolErrorMessage,
-                        modifier = Modifier.fillMaxWidth()
+                        }
                     )
-                }
-            }
-                    }
                 }
             }
         }
