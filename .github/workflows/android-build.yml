@@ -324,6 +324,36 @@ jobs:
           "$SDK_TOOLS/apksigner" sign --ks "$RUNNER_TEMP/klyro.p12" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out app/build/outputs/apk/androidTest/debug/klyro-shell-tests-signed.apk "$RUNNER_TEMP/aligned-tests.apk"
           "$SDK_TOOLS/apksigner" verify --verbose app/build/outputs/apk/androidTest/debug/klyro-shell-tests-signed.apk
           rm app/build/outputs/apk/debug/app-debug.apk
+      - name: Build installable stable candidate from release variant
+        if: env.KLYRO_SIGNING_AVAILABLE == 'true'
+        shell: bash
+        env:
+          STORE_PASS: ${{ secrets.KLYRO_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.KLYRO_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KLYRO_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/klyro.p12"' EXIT
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          dst="$RUNNER_TEMP/stable-candidate"
+          mkdir -p "$dst"
+          apk="$dst/klyro-shell.apk"
+          "$sdk/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/release-aligned.apk"
+          "$sdk/apksigner" sign --ks "$RUNNER_TEMP/klyro.p12" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "$apk" "$RUNNER_TEMP/release-aligned.apk"
+          "$sdk/apksigner" verify --verbose "$apk"
+          "$sdk/zipalign" -c -P 16 4 "$apk"
+          "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/release-badging"
+          python3 tools/stable_candidate.py "$apk" "$RUNNER_TEMP/release-badging" "$GITHUB_SHA" "$GITHUB_REF_NAME"
+      - name: Upload signed release candidate
+        if: env.KLYRO_SIGNING_AVAILABLE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: klyro-shell-stable-candidate
+          path: |
+            ${{ runner.temp }}/stable-candidate/klyro-shell.apk
+            ${{ runner.temp }}/stable-candidate/klyro-update.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Write signed update metadata
         if: ${{ env.KLYRO_SIGNING_AVAILABLE == 'true' }}
         env:
@@ -418,7 +448,7 @@ jobs:
       - name: Download Klyro-signed APK and metadata
         uses: actions/download-artifact@v4
         with:
-          name: klyro-shell-debug
+          name: klyro-shell-stable-candidate
           path: release-assets
       - name: Verify asset and publish stable release
         env:
@@ -429,10 +459,11 @@ jobs:
           test -s release-assets/klyro-shell.apk
           test -s release-assets/klyro-update.json
           python3 - "$GITHUB_REF_NAME" release-assets/klyro-update.json <<'PY'
-          import json, re, sys
+          import json, os, re, sys
           tag = sys.argv[1]
           data = json.load(open(sys.argv[2], encoding="utf-8"))
           if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag): raise SystemExit("Invalid release tag")
+          if data.get("commitSha") != os.environ["GITHUB_SHA"]: raise SystemExit("Candidate source mismatch")
           if data.get("packageName") != "com.klyro.shell" or data.get("versionName") != tag[1:]:
               raise SystemExit("Release metadata does not match the tag")
           PY
