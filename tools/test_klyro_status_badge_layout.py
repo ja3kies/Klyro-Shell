@@ -8,6 +8,7 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         # The compact tile keeps full status text reachable at large font scales.
         status = MAIN.split('stateLabel,', 1)[1].split('homeStatus.terminalFailure?.let', 1)[0]
         self.assertIn('homeStatus.runtimeMessage', status)
+        self.assertIn('if (!calmHomeReady) Text(', status)
         self.assertIn('liveRegion = LiveRegionMode.Polite', status)
         self.assertNotIn('maxLines =', status)
         self.assertIn('modifier = Modifier.weight(1f)', MAIN)
@@ -24,7 +25,7 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         self.assertIn('ButtonDefaults.filledTonalButtonColors(', shared)
         self.assertIn('RoundedCornerShape(KlyroUiMetrics.controlCorner)', shared)
         self.assertIn('disabledContentColor', shared)
-        self.assertIn('accentAction = true', action)
+        self.assertIn('accentAction = !calmHomeReady', action)
 
     def test_utility_bar_is_persistent_and_compact(self):
         # Plugins/Settings are app chrome, not the last row of Home's scroll.
