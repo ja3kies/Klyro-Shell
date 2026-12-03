@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
@@ -64,6 +65,7 @@ import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.res.painterResource
 import com.oryn.terminal.R
 import androidx.compose.material3.OutlinedTextField
@@ -85,7 +87,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -111,6 +115,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.sp
@@ -623,7 +628,7 @@ fun TerminalPane(
     }
     val toolsMenu: @Composable () -> Unit = {
             Box {
-                TextButton(
+                IconButton(
                     onClick = { showToolsMenu = true },
                     modifier = Modifier.size(KlyroUiMetrics.minTouch)
                 ) {
@@ -686,62 +691,63 @@ fun TerminalPane(
             .background(TerminalBackground)
     ) {
         if (!compact) {
-            Box(
+            Row(
                 modifier = Modifier.fillMaxWidth()
                     .background(TerminalSurface)
-                    .heightIn(min = 52.dp)
-                    .padding(horizontal = 10.dp)
+                    .heightIn(min = KlyroUiMetrics.compactRow)
+                    .padding(horizontal = KlyroUiMetrics.spaceSm),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "TERMINAL",
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    color = TerminalMuted,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.sp
-                )
-                Surface(
-                    modifier = Modifier.align(Alignment.Center)
-                        .widthIn(max = 160.dp)
-                        .heightIn(min = KlyroUiMetrics.minTouch)
-                        .clickable(
-                            onClickLabel = "Choose workspace",
-                            role = Role.Button,
-                            onClick = { showWorkspaceSheet = true }
-                        )
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = "Workspace: $currentProject"
-                        },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                        KlyroUiMetrics.controlCorner
-                    ),
-                    color = inactiveTabSurface
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                // A finite width protects More even at large font scales or with long workspace names.
+                Box(Modifier.weight(1f)) {
+                    Surface(
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                            .clickable(
+                                onClickLabel = "Choose workspace",
+                                role = Role.Button,
+                                onClick = { showWorkspaceSheet = true }
+                            )
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "Workspace: $currentProject"
+                            },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                            KlyroUiMetrics.controlCorner
+                        ),
+                        color = inactiveTabSurface
                     ) {
-                        Text(
-                            currentProject,
-                            modifier = Modifier.weight(1f, fill = false).widthIn(max = 118.dp),
-                            color = TerminalText,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                        Icon(
-                            painter = painterResource(R.drawable.hugeicons_chevron_right),
-                            contentDescription = null,
-                            modifier = Modifier.rotate(90f).size(16.dp),
-                            tint = TerminalMuted
-                        )
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = KlyroUiMetrics.spaceMd,
+                                vertical = KlyroUiMetrics.spaceXs
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.hugeicons_grid2x2),
+                                contentDescription = null,
+                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall),
+                                tint = TerminalMuted
+                            )
+                            Text(
+                                currentProject,
+                                modifier = Modifier.weight(1f, fill = false),
+                                color = TerminalText,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            Icon(
+                                painter = painterResource(R.drawable.hugeicons_chevron_right),
+                                contentDescription = null,
+                                modifier = Modifier.rotate(90f).size(KlyroUiMetrics.spaceLg),
+                                tint = TerminalMuted
+                            )
+                        }
                     }
                 }
-                Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                    toolsMenu()
-                }
+                toolsMenu()
             }
         }
 
@@ -755,9 +761,10 @@ fun TerminalPane(
             if (compact) toolsMenu()
             Row(
                 modifier = Modifier.weight(1f)
+                    .sessionOverflowIndicator(tabStripScroll, TerminalAccent)
                     .horizontalScroll(tabStripScroll)
                     .selectableGroup()
-                    .padding(start = 10.dp, top = 2.dp, bottom = 2.dp),
+                    .padding(start = 10.dp, top = 2.dp, bottom = KlyroUiMetrics.spaceXs),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2250,4 +2257,21 @@ private fun writeToRunningSession(session: TerminalSession, value: String) {
 private fun sendCodePointToRunningSession(session: TerminalSession, codePoint: Int) {
     if (!session.isRunning() || session.emulator == null) return
     session.writeCodePoint(false, codePoint)
+}
+
+// This ornament neither consumes gestures nor changes terminal geometry while scrolling.
+private fun Modifier.sessionOverflowIndicator(scroll: ScrollState, ink: Color): Modifier = drawBehind {
+    val maxValue = scroll.maxValue
+    val inset = KlyroUiMetrics.spaceSm.toPx()
+    val track = size.width - 2 * inset
+    if (maxValue in 1 until Int.MAX_VALUE && track > 0f) {
+        val thumb = (track * size.width / (size.width + maxValue))
+            .coerceIn(minOf(KlyroUiMetrics.spaceXl.toPx(), track), track)
+        val fraction = (scroll.value.toFloat() / maxValue).coerceIn(0f, 1f)
+        val position = if (layoutDirection == LayoutDirection.Rtl) 1f - fraction else fraction
+        val y = size.height - 1.5.dp.toPx()
+        val left = inset + (track - thumb) * position
+        drawLine(ink.copy(alpha = 0.62f), Offset(left, y), Offset(left + thumb, y),
+            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+    }
 }
