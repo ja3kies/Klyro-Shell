@@ -19,7 +19,20 @@ import org.junit.Test
 class TerminalSessionManagementRouteUiTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun pinnedMoreMenuRemainsReachableAfterEightTabsScrollToTheActiveSession() {
+    @Test fun pinnedMoreMenuRemainsReachableAfterEightTabsScrollToTheActiveSession() = withTerminal {
+        ui.onNodeWithContentDescription("More actions").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Manage active session").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Rename").assertIsDisplayed()
+        ui.onNodeWithText("Close terminal").assertIsDisplayed()
+    }
+
+    @Test fun commandPaletteOpensFromTerminalMoreMenu() = withTerminal {
+        ui.onNodeWithContentDescription("More actions").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Command Palette").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Find a shell command").assertIsDisplayed()
+    }
+
+    private fun withTerminal(checkRoute: () -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val client = OrynTerminalSessionClient(context, null)
         val viewClient = OrynTerminalViewClient(context)
@@ -53,11 +66,7 @@ class TerminalSessionManagementRouteUiTest {
                 }
             }
 
-            ui.onNodeWithContentDescription("More actions")
-                .assertIsDisplayed().performClick()
-            ui.onNodeWithText("Manage active session").assertIsDisplayed().performClick()
-            ui.onNodeWithText("Rename").assertIsDisplayed()
-            ui.onNodeWithText("Close terminal").assertIsDisplayed()
+            checkRoute()
         } finally {
             client.dispose()
         }

@@ -11,11 +11,12 @@ class KlyroDevToolsStore(context: Context) {
     private val preferences: SharedPreferences =
         context.applicationContext.getSharedPreferences("klyro_devtools_custom_v1", Context.MODE_PRIVATE)
 
-    var custom by mutableStateOf(read())
-        private set
+    // read() updates error state. Initialize those delegates before invoking it.
     var readFailed by mutableStateOf(false)
         private set
     var lastError by mutableStateOf<String?>(null)
+        private set
+    var custom by mutableStateOf(read())
         private set
 
     fun reload() {
@@ -130,9 +131,10 @@ class KlyroDevToolFavoritesStore(context: Context) {
     private val preferences: SharedPreferences =
         context.applicationContext.getSharedPreferences("klyro_devtools_favorites_v1", Context.MODE_PRIVATE)
 
-    var favorites by mutableStateOf(read())
-        private set
+    // The initial read can report failure even on the first construction.
     var readFailed by mutableStateOf(false)
+        private set
+    var favorites by mutableStateOf(read())
         private set
 
     fun reload() { favorites = read() }
