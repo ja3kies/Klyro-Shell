@@ -35,6 +35,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.conflate
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -80,6 +82,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -100,6 +103,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
@@ -145,6 +149,9 @@ private data class JobActivityUi(
     val sample: KlyroJobProbe.Sample,
     val detectedAtElapsedMs: Long
 )
+
+private fun KlyroJobProbe.Sample.sameStatusAs(other: KlyroJobProbe.Sample): Boolean =
+    state == other.state && shellPid == other.shellPid && foregroundGroup == other.foregroundGroup
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -264,36 +271,54 @@ fun TerminalPane(
     }
     val lifecycleOwner = context as? LifecycleOwner
     var tabJobActivity by remember { mutableStateOf<Map<Long, JobActivityUi>>(emptyMap()) }
-    var activityElapsedMs by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
+    var recentOutputTabIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var detailsElapsedMs by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
+    val latestOutputTimes by rememberUpdatedState(lastOutputElapsedMs)
+    val openDetailsId by rememberUpdatedState(sessionSheetId)
+    LaunchedEffect(sessionSheetId) {
+        if (sessionSheetId != null) detailsElapsedMs = SystemClock.elapsedRealtime()
+    }
 
     LaunchedEffect(jobSessions, lifecycleOwner) {
-        while (true) {
-            // No /proc polling while the app is backgrounded. Sampling uses the
-            // IO dispatcher so terminal rendering and typing never block.
-            val foreground = lifecycleOwner?.lifecycle?.currentState
-                ?.isAtLeast(Lifecycle.State.RESUMED) != false
-            if (foreground) {
+        // Expire old output badges even when there is no remaining process to sample.
+        tabJobActivity = tabJobActivity.filterKeys { it in jobSessions }
+        recentOutputTabIds = recentOutputTabIds.filterTo(mutableSetOf()) { it in jobSessions }
+        if (jobSessions.isEmpty()) return@LaunchedEffect
+        suspend fun monitorJobs() {
+            while (true) {
                 val measured = withContext(Dispatchers.IO) {
                     jobSessions.mapValues { (_, terminal) -> KlyroJobProbe.sample(terminal) }
                 }
                 val now = SystemClock.elapsedRealtime()
                 val previous = tabJobActivity
-                tabJobActivity = measured.mapValues { (tabId, sample) ->
+                val next = measured.mapValues { (tabId, sample) ->
                     val old = previous[tabId]
-                    val sameJob = sample.hasForegroundJob() &&
-                        old?.sample?.hasForegroundJob() == true &&
-                        old.sample.shellPid == sample.shellPid &&
-                        old.sample.foregroundGroup == sample.foregroundGroup
-                    JobActivityUi(sample, if (sameJob) old.detectedAtElapsedMs else now)
+                    if (old != null && old.sample.sameStatusAs(sample)) {
+                        old
+                    } else {
+                        JobActivityUi(sample, now)
+                    }
                 }
-                activityElapsedMs = now
+                // Compose sees no state change if successive samples are equivalent.
+                tabJobActivity = next
+                val outputs = latestOutputTimes
+                recentOutputTabIds = jobSessions.keys.filterTo(mutableSetOf()) { id ->
+                    val lastOutput = outputs[id] ?: 0L
+                    KlyroJobProbe.recentOutput(lastOutput, now)
+                }
+                if (next[openDetailsId]?.sample?.hasForegroundJob() == true) {
+                    detailsElapsedMs = now
+                }
+                delay(1_400L)
             }
-            delay(if (foreground) 1_400L else 3_500L)
+        }
+        val lifecycle = lifecycleOwner?.lifecycle
+        if (lifecycle == null) monitorJobs() else {
+            // Resume samples immediately and cancel polling entirely in the background.
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { monitorJobs() }
         }
     }
-    fun recentOutput(id: Long): Boolean = KlyroJobProbe.recentOutput(
-        lastOutputElapsedMs[id] ?: 0L, activityElapsedMs
-    )
+    fun recentOutput(id: Long): Boolean = id in recentOutputTabIds
     // Keep TalkBack descriptions stable during duration ticks.
     fun activitySpeech(id: Long): String = if (id in finishedTabIds) "Session ended" else
         KlyroJobProbe.statusLabel(tabJobActivity[id]?.sample, recentOutput(id))
@@ -303,7 +328,7 @@ fun TerminalPane(
         val result = activitySpeech(id)
         return if (uiState?.sample?.hasForegroundJob() == true) {
             "$result · " + KlyroJobProbe.elapsedLabel(
-                uiState.detectedAtElapsedMs, activityElapsedMs
+                uiState.detectedAtElapsedMs, detailsElapsedMs
             )
         } else result
     }
@@ -460,14 +485,9 @@ fun TerminalPane(
         }
         searchingTranscript = true
         delay(170)
-        var scannedRevision: Long? = null
-        while (true) {
-            val revision = latestOutputRevision
-            if (scannedRevision == revision) {
-                delay(170)
-                continue
-            }
-            scannedRevision = revision
+        // Idle search has no polling wakeups. Conflate bursts to keep the newest
+        // revision (including the trailing update) without restarting the scan loop.
+        snapshotFlow { latestOutputRevision }.conflate().collect {
             val emulator = session.emulator
             val snapshot = if (emulator == null) null else TranscriptSearch.scanPage(
                 emulator.screen, emulator.mColumns, emulator.mRows,
@@ -618,7 +638,7 @@ fun TerminalPane(
     val singleKeyRow = terminalLayout.compactToolbar &&
         (maxWidth >= 736.dp || adaptiveToolbarActive)
     val canSendKeys = session.isRunning() && session.emulator != null && activeTabId !in finishedTabIds
-    LaunchedEffect(canSendKeys, viewClient, outputRevision) {
+    LaunchedEffect(canSendKeys, viewClient) {
         // Clear sticky modifiers when a PTY exits while a key is held.
         if (!canSendKeys) {
             controlActive = false; altActive = false
@@ -975,15 +995,19 @@ fun TerminalPane(
         }
 
         // Portrait: two fixed rows; compact height: one scrollable row to preserve PTY height.
-        val canSelect = remember(session, outputRevision, terminalActionRevision) {
-            session.emulator?.let { emulator ->
-                val screen = emulator.screen
-                screen.activeTranscriptRows > 0 ||
-                    TerminalActionPolicy.hasCopyableOutput(
-                        screen.getSelectedText(0, 0,
-                            emulator.mColumns - 1, emulator.mRows - 1)
-                    )
-            } ?: false
+        // A collapsed dock never asks for selection state. Its page content is
+        // mounted lazily; defer even the bounded visible-screen snapshot until then.
+        val canSelect by remember(session, outputRevision, terminalActionRevision) {
+            lazy(LazyThreadSafetyMode.NONE) {
+                session.emulator?.let { emulator ->
+                    val screen = emulator.screen
+                    screen.activeTranscriptRows > 0 ||
+                        TerminalActionPolicy.hasCopyableOutput(
+                            screen.getSelectedText(0, 0,
+                                emulator.mColumns - 1, emulator.mRows - 1)
+                        )
+                } ?: false
+            }
         }
         fun toggleDockShift() { shiftActive = !shiftActive; viewClient.setShiftDown(shiftActive) }
         fun toggleDockFn() { fnActive = !fnActive; viewClient.setFnDown(fnActive) }

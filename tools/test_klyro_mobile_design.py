@@ -241,7 +241,9 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertNotIn("Slider(", picker.replace("KlyroThinSlider(", ""))
         self.assertIn("CornerRadius(track / 2f)", picker)
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
-        self.assertEqual(workspace.count("KlyroMenuItem("), 4)
+        self.assertEqual(workspace.count("KlyroMenuItem("), 2)
+        self.assertIn('contentDescription = "Edit " + entry.name', workspace)
+        self.assertIn('contentDescription = "Delete " + entry.name', workspace)
         self.assertIn('"Session actions for "', workspace)
         self.assertNotIn("editingSessions", workspace)
         self.assertNotIn("rememberInfiniteTransition", workspace)
@@ -278,11 +280,11 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn('pasteClipboard()', terminal)
         self.assertNotIn("sessionClient.setOutputObserver(observer)", terminal)
 
-        # Each workspace has a single full-row selectable action; its
-        # independent overflow remains a separate TalkBack target.
+        # Selection and direct Edit/Delete are independent TalkBack targets.
         self.assertEqual(workspace.count('onClickLabel = "Select workspace "'), 1)
         self.assertIn("role = Role.RadioButton", workspace)
-        self.assertIn("Options for ", workspace)
+        self.assertIn('contentDescription = "Edit " + entry.name', workspace)
+        self.assertIn('contentDescription = "Delete " + entry.name', workspace)
         self.assertIn('if (!themeMode.startsWith("mono-"))', settings)
 
     def test_adversarial_visual_semantics_and_screen_readability(self):
