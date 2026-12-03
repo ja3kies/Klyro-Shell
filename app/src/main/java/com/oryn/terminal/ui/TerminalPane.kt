@@ -677,7 +677,10 @@ fun TerminalPane(
                     expanded = showToolsMenu,
                     onDismissRequest = { showToolsMenu = false },
                     modifier = Modifier.width(width).heightIn(max = height)
-                        .testTag("terminal-actions-menu").semantics { paneTitle = "Terminal actions" },
+                        .semantics {
+                            testTag = "terminal-actions-menu"
+                            paneTitle = "Terminal actions"
+                        },
                     offset = DpOffset(0.dp, KlyroUiMetrics.spaceXs),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(
                         KlyroUiMetrics.selectedCorner
@@ -690,7 +693,7 @@ fun TerminalPane(
                         Column(
                             modifier = Modifier.fillMaxWidth()
                                 .background(ui.tile)
-                                .testTag("terminal-actions-context")
+                                .semantics { testTag = "terminal-actions-context" }
                                 .padding(horizontal = KlyroUiMetrics.spaceLg, vertical = KlyroUiMetrics.spaceSm),
                             verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
                         ) {
