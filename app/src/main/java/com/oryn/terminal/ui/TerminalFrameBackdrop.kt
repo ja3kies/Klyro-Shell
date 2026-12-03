@@ -4,9 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -36,8 +34,8 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.oryn.terminal.R
 import kotlinx.coroutines.delay
@@ -81,22 +79,33 @@ internal fun TerminalFrameMotifPicker() {
     val prefs = rememberFramePrefs()
     val motif by rememberTerminalFrameMotif()
     var expanded by remember { mutableStateOf(false) }
+    val (menuFocus, restoreMenuFocus) = rememberKlyroMenuFocusReturn()
+    val expandedStatus = stringResource(if (expanded) R.string.klyro_menu_expanded else R.string.klyro_menu_collapsed)
+    fun dismissMenu() {
+        expanded = false
+        restoreMenuFocus()
+    }
     Box {
         TextButton(
             onClick = { expanded = true },
             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                .focusRequester(menuFocus).semantics { stateDescription = expandedStatus }
         ) {
             Text(stringResource(R.string.terminal_frame_current, stringResource(motif.labelRes())))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        KlyroAnchoredMenu(
+            title = stringResource(R.string.terminal_frame_menu_title),
+            expanded = expanded,
+            onDismissRequest = ::dismissMenu,
+            singleChoice = true
+        ) {
             TerminalFrameMotif.entries.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(option.labelRes())) },
-                    leadingIcon = { RadioButton(selected = option == motif, onClick = null) },
-                    modifier = Modifier.semantics { selected = option == motif },
+                KlyroMenuChoice(
+                    label = stringResource(option.labelRes()),
+                    selected = option == motif,
                     onClick = {
                         prefs.edit().putString(FRAME_MOTIF, option.id).apply()
-                        expanded = false
+                        dismissMenu()
                     }
                 )
             }

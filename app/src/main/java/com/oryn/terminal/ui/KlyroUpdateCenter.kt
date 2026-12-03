@@ -56,8 +56,6 @@ internal fun KlyroUpdateCenter(
         } catch (_: Exception) { linkError = true }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Update center", style = MaterialTheme.typography.titleLarge,
-            color = colors.foreground, fontWeight = FontWeight.SemiBold)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             UpdateChannel.entries.forEachIndexed { index, item ->
                 SegmentedButton(
@@ -92,7 +90,7 @@ internal fun KlyroUpdateCenter(
             result is UpdateLookup.Current -> "Up to date"
             result == UpdateLookup.NonePublished -> "No release published"
             error != null -> "Check failed"
-            else -> "Check for updates"
+            else -> "Not checked yet"
         }
         Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -134,23 +132,23 @@ internal fun KlyroUpdateCenter(
             "A signed build is available, but one Preview source could not be checked. Refresh to confirm the newest version.")
         error?.let { KlyroInlineNotice(it, isError = true) }
         installMessage?.let { KlyroInlineNotice(it) }
-        if (candidate != null && !stale) {
-            Button(onClick = onAction, enabled = !busy,
+        if (!busy) {
+            val installable = candidate != null && !stale
+            Button(onClick = if (installable) onAction else onRefresh,
                 modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
                 shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) {
-                Text(when {
-                    installing -> "Verifying…"
-                    verifying -> "Checking signature…"
-                    downloading -> "Downloading…"
-                    downloaded -> "Install update"
-                    else -> "Download update"
-                })
+                Text(if (installable) {
+                    if (downloaded) "Install update" else "Download update"
+                } else if (stale || error != null) "Retry check"
+                else "Check for updates")
             }
-        }
-        KlyroSecondaryButton(onClick = onRefresh, enabled = !busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)) {
-            Text(if (checking) "Checking…" else if (stale) "Retry / refresh" else "Check for updates")
+            if (installable) {
+                KlyroSecondaryButton(onClick = onRefresh, accentAction = false,
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    Text("Recheck available version")
+                }
+            }
         }
         Text(lastChecked?.let { "Last successful check · " + DateFormat.getDateTimeInstance(
             DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "Not checked in this session",

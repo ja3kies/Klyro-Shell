@@ -8,4 +8,7 @@
     <string name="terminal_frame_maze">Maze</string>
     <string name="terminal_frosted_dock">Frosted glass key bar</string>
     <string name="terminal_frosted_dock_description">Show the terminal background through the key bar.</string>
+    <string name="terminal_frame_menu_title">Terminal backdrop</string>
+    <string name="klyro_menu_expanded">Expanded</string>
+    <string name="klyro_menu_collapsed">Collapsed</string>
 </resources>

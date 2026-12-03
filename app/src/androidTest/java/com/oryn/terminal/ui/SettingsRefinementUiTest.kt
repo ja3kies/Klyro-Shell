@@ -43,6 +43,7 @@ class SettingsRefinementUiTest {
         themeMode: String = "light",
         onThemeModeChange: (String) -> Unit = {},
         onFontChange: (Float) -> Unit = {},
+        report: String = "Fixture report",
         onDismiss: () -> Unit = {}
     ) {
         KlyroSettingsSheet(
@@ -51,7 +52,7 @@ class SettingsRefinementUiTest {
             fontFamilyId = "system", onFontFamilyChange = {}, onFontChange = onFontChange,
             onResetFont = {}, onResetModifiers = {}, activeModifiers = emptySet(),
             onSetupStorage = {}, onImportStorageFolder = {}, onImportFile = {}, onExportFile = {},
-            diagnosticReport = "Fixture report", onRecheckEnvironment = {}, onCopyDiagnostic = {},
+            diagnosticReport = report, onRecheckEnvironment = {}, onCopyDiagnostic = {},
             onShareDiagnostic = {}, onDismiss = onDismiss
         )
     }
@@ -234,5 +235,37 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Close").performClick()
         ui.runOnIdle { assertEquals(1, closes) }
         ui.onNodeWithTag("klyro-modal-sheet").assertDoesNotExist()
+    }
+
+    @Test fun diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently() {
+        val report = "KLYRO HEALTH SNAPSHOT\nBash verification in current app state: PASS"
+        ui.setContent { MaterialTheme { Fixture("diagnostics", report = report) } }
+        ui.onNodeWithTag("klyro-settings-heading").assertIsDisplayed()
+        ui.onNodeWithText("Environment ready").assertIsDisplayed()
+        ui.onNodeWithText("Recheck environment").assertIsDisplayed()
+        ui.onNodeWithText("Copy").assertDoesNotExist()
+        ui.onNodeWithText("Show diagnostic report").performScrollTo().performClick()
+        ui.onNodeWithText("Copy").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Share").assertIsDisplayed()
+        ui.onNodeWithTag("klyro-settings-heading").assertIsDisplayed()
+    }
+
+    @Test fun updateCheckHasNoDuplicateActionOnceItIsRunning() {
+        val checking = mutableStateOf(false)
+        var calls = 0
+        ui.setContent { MaterialTheme {
+            KlyroUpdateCenter(
+                installedVersion = "1.0", channel = com.oryn.terminal.updates.UpdateChannel.STABLE,
+                result = null, checking = checking.value, downloading = false, verifying = false, installing = false,
+                progress = 0f, lastChecked = null, downloaded = false, error = null, installMessage = null,
+                stale = false, onChannel = {}, onRefresh = { calls++; checking.value = true },
+                onCancel = {}, onAction = {}
+            )
+        } }
+        ui.onNodeWithText("Check for updates").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Checking for updates…").assertIsDisplayed()
+        ui.onNodeWithText("Check for updates").assertDoesNotExist()
+        ui.onNodeWithText("Recheck available version").assertDoesNotExist()
+        ui.runOnIdle { assertEquals(1, calls) }
     }
 }

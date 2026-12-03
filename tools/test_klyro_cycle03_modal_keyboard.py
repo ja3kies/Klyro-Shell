@@ -88,7 +88,7 @@ class CycleThreeUX(unittest.TestCase):
 
     def test_appearance_sections_can_scroll(self):
         self.assertIn('.weight(1f, fill = false)', self.settings)
-        self.assertIn('.verticalScroll(remember(section) { ScrollState(0) })', self.settings)
+        self.assertIn('.verticalScroll(rememberScrollState())', self.settings)
 
     def test_appearance_font_reset_is_accessible(self):
         self.assertIn("onClick = onResetFont,", self.settings)

@@ -95,7 +95,7 @@ class InAppUpdateContractTest(unittest.TestCase):
     def test_expired_preview_has_separate_message_and_recovery_action(self):
         self.assertIn('connection.responseCode in setOf(404, 410)', REPO)
         self.assertIn('stalePreview = true', REPO)
-        self.assertIn('Retry / refresh', CENTER)
+        self.assertIn('Retry check', CENTER)
         self.assertIn('candidate != null && !stale', CENTER)
         self.assertIn('if (isUpdateBusy() || updateStalePreview)', SETTINGS)
 

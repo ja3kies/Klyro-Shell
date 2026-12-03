@@ -69,7 +69,10 @@ class SettingsRefinement(unittest.TestCase):
 
     def test_diagnostics_title_precedes_report_navigation(self):
         diagnostics = S.split('"diagnostics" -> {', 1)[1].split('"about" -> {', 1)[0]
-        self.assertLess(diagnostics.index('KlyroSectionHeading("Diagnostics"'),
+        header = S.split('sectionContentState.SaveableStateProvider(section)', 1)[0]
+        self.assertIn('KlyroSheetTitle(settingsSectionTitle(section)', header)
+        self.assertIn('"diagnostics" -> "Diagnostics"', S)
+        self.assertLess(diagnostics.index('KlyroEnvironmentVerdict'),
                         diagnostics.index('SettingsRowLink("Freeze reports"'))
 
 

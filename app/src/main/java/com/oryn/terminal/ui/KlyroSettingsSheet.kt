@@ -7,7 +7,6 @@ import android.provider.Settings
 import android.graphics.Color as AndroidColor
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,6 +71,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
@@ -90,6 +90,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 
 /**
@@ -132,6 +133,7 @@ internal fun KlyroSettingsSheet(
         com.oryn.terminal.diagnostics.FreezeRecorder.settingsVisible.value = true
         onDispose { com.oryn.terminal.diagnostics.FreezeRecorder.settingsVisible.value = false }
     }
+    val sectionContentState = rememberSaveableStateHolder()
     val requestedReports by com.oryn.terminal.diagnostics.FreezeRecorder.openReports.collectAsState()
     LaunchedEffect(requestedReports) {
         if (requestedReports) {
@@ -297,7 +299,7 @@ internal fun KlyroSettingsSheet(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     if (section == "home") {
-                        KlyroSheetTitle("Settings", modifier = Modifier.weight(1f))
+                        KlyroSheetTitle("Settings", modifier = Modifier.weight(1f).testTag("klyro-settings-heading"))
                     } else {
                         TextButton(
                             onClick = ::navigateBack,
@@ -316,19 +318,22 @@ internal fun KlyroSettingsSheet(
                         Text("Close")
                     }
                 }
-                if (section == "appearance") KlyroSectionHeading("Appearance")
-                // Keep Back and Close reachable while large Settings sections scroll.
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .verticalScroll(remember(section) { ScrollState(0) }),
-                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.bentoGridGap)
-                ) {
+                if (section != "home") {
+                    KlyroSheetTitle(settingsSectionTitle(section), modifier = Modifier.testTag("klyro-settings-heading"))
+                }
+                // Restore each section's scroll when returning from another route or activity recreation.
+                sectionContentState.SaveableStateProvider(section) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.bentoGridGap)
+                    ) {
                 when (section) {
                     "home" -> {
                         Column {
                             KlyroSectionHeading("Preferences")
-                            SettingsRowLink("Appearance", "Themes & type", R.drawable.hugeicons_palette) { section = "appearance" }
+                            SettingsRowLink("Appearance", "Theme, fonts and illustrations", R.drawable.hugeicons_palette) { section = "appearance" }
                             SettingsListDivider()
                             val mascot = com.oryn.terminal.rememberHomeMascotEnabled()
                             Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
@@ -340,18 +345,18 @@ internal fun KlyroSettingsSheet(
                                 Switch(checked = mascot, onCheckedChange = null)
                             }
                             SettingsListDivider()
-                            SettingsRowLink("Keyboard", "Keys & modifiers", R.drawable.hugeicons_keyboard) { section = "keyboard" }
+                            SettingsRowLink("Keyboard", "Keys and terminal layout", R.drawable.hugeicons_keyboard) { section = "keyboard" }
                             SettingsListDivider()
-                            SettingsRowLink("Storage", "Files & folders", R.drawable.hugeicons_folder_01) { section = "files" }
+                            SettingsRowLink("Storage", "Folder access and transfers", R.drawable.hugeicons_folder_01) { section = "files" }
                             SettingsListDivider()
-                            SettingsRowLink("Privacy", "Local controls", R.drawable.hugeicons_shield_01) { section = "privacy" }
+                            SettingsRowLink("Privacy", "Permissions and local data", R.drawable.hugeicons_shield_01) { section = "privacy" }
                         }
                         Column {
                             KlyroSectionHeading("Support")
-                            SettingsRowLink("Diagnostics", "Environment checks and reports",
+                            SettingsRowLink("Diagnostics", "Environment checks and freeze reports",
                                 R.drawable.hugeicons_pulse_rectangle_01) { section = "diagnostics" }
                             SettingsListDivider()
-                            SettingsRowLink("App updates", "Check and install Klyro updates",
+                            SettingsRowLink("App updates", "${updateChannel.label} channel",
                                 R.drawable.hugeicons_download_01) { section = "updates" }
                             SettingsListDivider()
                             SettingsRowLink("About", "Build information and licences",
@@ -505,7 +510,7 @@ internal fun KlyroSettingsSheet(
                             KlyroAppearanceGroup("Terminal controls") {
                                 val glassEnabled = rememberTerminalDockGlass()
                                 val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
-                                KlyroAnimatedSwitchRow("Compact key bar", "Flat shortcuts in a narrower toolbar.",
+                                KlyroAnimatedSwitchRow("Compact key bar", "Make the touch keys narrower and flatter.",
                                     checked = rememberTerminalDockCompact(), motionEnabled = motionEnabled,
                                     onCheckedChange = dockPreferences::setCompactEnabled)
                                 KlyroAnimatedSwitchRow(stringResource(R.string.terminal_frosted_dock),
@@ -758,7 +763,6 @@ internal fun KlyroSettingsSheet(
                         }
                     }
                     "keyboard" -> {
-                        KlyroSectionHeading("Keyboard")
                         Text("Modifier status", color = colors.muted,
                             style = MaterialTheme.typography.labelMedium)
                         Row(
@@ -821,7 +825,7 @@ internal fun KlyroSettingsSheet(
                         Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).toggleable(
                             adaptiveToolbar, role = Role.Switch) { setBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, it) { value -> adaptiveToolbar = value } },
                             verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { Text("Adaptive toolbar"); Text("One shortcut row while keyboard is open or text is large", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+                            Column(Modifier.weight(1f)) { Text("Adaptive toolbar"); Text("Use one row when the keyboard is open or text is large", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                             Switch(checked = adaptiveToolbar, onCheckedChange = null)
                         }
                         Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).toggleable(
@@ -833,7 +837,6 @@ internal fun KlyroSettingsSheet(
                     }
                     "files" -> {
                         val authorized = authorizedFolderCount > 0
-                        KlyroSectionHeading("Files & storage")
                         KlyroFolderAccessSummary(authorizedFolderCount)
                         if (authorizedFolderCount == -2) {
                             TextButton(onClick = { folderRevision += 1 },
@@ -849,15 +852,18 @@ internal fun KlyroSettingsSheet(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.accent, contentColor = colors.onAccent
                             )
-                        ) { Text(if (authorized) "Add another folder" else "Choose a folder") }
-                        SettingsRowLink("Import from folder",
-                            "Copy up to 30 files into ~/storage-imports.",
+                        ) { Text(if (authorized) "Allow access to another folder" else "Allow folder access") }
+                        Text("For Downloads, import a file directly. Android does not grant access to the whole Downloads folder.",
+                            style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        SettingsRowLink("Copy from allowed folders",
+                            if (authorized) "Copy up to 30 files into ~/storage-imports."
+                            else "Allow folder access first, then copy files into Klyro.",
                             R.drawable.hugeicons_folder_01) {
                             onDismiss()
                             onImportStorageFolder()
                         }
                         SettingsRowLink("Import a file",
-                            "Choose a document through Android's file picker.",
+                            "Copy one Android document into Klyro.",
                             R.drawable.hugeicons_download_01) {
                             onDismiss()
                             onImportFile()
@@ -868,11 +874,8 @@ internal fun KlyroSettingsSheet(
                             onDismiss()
                             onExportFile()
                         }
-                        Text("Android restricts the Download root. Use Import a file for downloads; SAF does not mount ~/storage/downloads.",
-                            style = MaterialTheme.typography.bodySmall, color = colors.muted)
                     }
                     "privacy" -> {
-                        KlyroSectionHeading("Privacy")
                         Text("Terminal output may contain secrets. Swipe the key bar left and use Select output to copy it. Multiline pastes require confirmation; diagnostics exclude transcripts.",
                             style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
                         Surface(color = colors.tile,
@@ -914,30 +917,10 @@ internal fun KlyroSettingsSheet(
                             }
                         }
                     }
-                    "freeze" -> FreezeReportsPane(onStabilityTestStarted = onDismiss)
+                    "freeze" -> FreezeReportsPane(onStabilityTestStarted = onDismiss, showHeading = false)
                     "diagnostics" -> {
-                        KlyroSectionHeading("Diagnostics", "Local checks; no commands run automatically.")
-                        Surface(
-                            color = colors.tile,
-                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
-                        ) {
-                            Column(Modifier.fillMaxWidth().heightIn(max = 260.dp)
-                                .verticalScroll(rememberScrollState())) {
-                                Text(
-                                    diagnosticReport,
-                                    modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                    color = colors.foreground,
-                                    fontFamily = FontFamily.Monospace,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                        if (verifyingRuntime) {
-                            KlyroInlineNotice(
-                                "Checking the private environment. The current report " +
-                                    "will refresh when verification finishes."
-                            )
-                        }
+                        var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
+                        KlyroEnvironmentVerdict(diagnosticReport, verifyingRuntime)
                         Button(
                             onClick = onRecheckEnvironment,
                             enabled = !verifyingRuntime,
@@ -948,39 +931,59 @@ internal fun KlyroSettingsSheet(
                                 contentColor = colors.onAccent
                             )
                         ) {
-                            Text(if (verifyingRuntime) "Checking environment…" else "Recheck environment")
+                            Text("Recheck environment")
                         }
-                        KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
-                            KlyroSecondaryButton(
-                                onClick = onCopyDiagnostic,
-                                modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                                accentAction = false
-                            ) {
-                                Icon(painterResource(R.drawable.hugeicons_clipboard_list),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                                Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
-                                Text("Copy")
-                            }
-                            KlyroSecondaryButton(
-                                onClick = onShareDiagnostic,
-                                modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                                accentAction = false
-                            ) {
-                                Icon(painterResource(R.drawable.hugeicons_upload_01),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                                Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
-                                Text("Share")
-                            }
-                        }
-                        Text("Review before sharing. Raw errors and terminal transcripts are excluded.",
-                            color = colors.muted, style = MaterialTheme.typography.labelSmall)
                         SettingsRowLink("Freeze reports", "Inspect saved reports and stability checks",
                             R.drawable.hugeicons_pulse_rectangle_01) { section = "freeze" }
+                        TextButton(onClick = { showDiagnosticReport = !showDiagnosticReport },
+                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                            Text(if (showDiagnosticReport) "Hide diagnostic report" else "Show diagnostic report")
+                        }
+                        if (showDiagnosticReport) {
+                            Surface(
+                                color = colors.tile,
+                                shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
+                            ) {
+                                Column(Modifier.fillMaxWidth().heightIn(max = 260.dp)
+                                    .verticalScroll(rememberScrollState())) {
+                                    Text(
+                                        diagnosticReport,
+                                        modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+                                        color = colors.foreground,
+                                        fontFamily = FontFamily.Monospace,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                            KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
+                                KlyroSecondaryButton(
+                                    onClick = onCopyDiagnostic,
+                                    modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
+                                    accentAction = false
+                                ) {
+                                    Icon(painterResource(R.drawable.hugeicons_clipboard_list),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                                    Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
+                                    Text("Copy")
+                                }
+                                KlyroSecondaryButton(
+                                    onClick = onShareDiagnostic,
+                                    modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
+                                    accentAction = false
+                                ) {
+                                    Icon(painterResource(R.drawable.hugeicons_upload_01),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                                    Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
+                                    Text("Share")
+                                }
+                            }
+                            Text("Review before sharing. Raw errors and terminal transcripts are excluded.",
+                                color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                     "about" -> {
-                        KlyroSectionHeading("About Klyro Shell")
                         Surface(shape = RoundedCornerShape(KlyroUiMetrics.cardCorner), color = colors.tile) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
@@ -1134,6 +1137,7 @@ internal fun KlyroSettingsSheet(
                         )
                     }
                 }
+                    }
                 }
             }
         }
@@ -1198,6 +1202,44 @@ internal fun KlyroFolderAccessSummary(count: Int) {
             Text(label, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                 fontWeight = FontWeight.SemiBold, color = colors.foreground)
         }
+    }
+}
+
+private fun settingsSectionTitle(section: String): String = when (section) {
+    "appearance" -> "Appearance"
+    "keyboard" -> "Keyboard"
+    "files" -> "Storage"
+    "privacy" -> "Privacy"
+    "diagnostics" -> "Diagnostics"
+    "freeze" -> "Freeze reports"
+    "about" -> "About"
+    "updates" -> "App updates"
+    else -> "Settings"
+}
+
+@Composable
+private fun KlyroEnvironmentVerdict(report: String, verifying: Boolean) {
+    val colors = LocalKlyroColors.current
+    val knownLines = remember(report) { report.lineSequence().take(12).toSet() }
+    val missing = "Private bootstrap: MISSING" in knownLines || "Private proot runtime: MISSING" in knownLines
+    val passed = !missing && "Bash verification in current app state: PASS" in knownLines
+    val warning = "Runtime warnings: PRESENT" in knownLines
+    val title = when {
+        verifying -> "Checking the environment…"
+        missing -> "Environment setup incomplete"
+        passed && warning -> "Ready with warnings"
+        passed -> "Environment ready"
+        else -> "Environment check not confirmed"
+    }
+    Column(
+        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium,
+            color = if (!verifying && passed && !warning) colors.readyInk else colors.foreground)
+        Text(if (verifying) "The report refreshes when the check finishes."
+            else "Local snapshot. It does not check the network or running commands.",
+            style = MaterialTheme.typography.bodySmall, color = colors.muted)
     }
 }
 

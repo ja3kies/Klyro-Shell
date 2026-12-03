@@ -130,8 +130,10 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertNotIn('Text("PRIVATE ENVIRONMENT"', home)
         self.assertNotIn('A standalone Android shell with its own private environment', home)
         self.assertNotIn('Text("ARM64"', pane)
-        self.assertIn("KlyroUiMetrics.menuWidth", pane)
-        self.assertIn("containerColor = ui.sheet", pane)
+        menu = src(UI / "KlyroAnchoredMenu.kt")
+        self.assertIn("KlyroAnchoredMenu(", pane)
+        self.assertIn("KlyroUiMetrics.menuWidth", menu)
+        self.assertIn("containerColor = colors.sheet", menu)
         self.assertNotIn("DropdownMenuItem(", pane)
         self.assertIn('Built-ins insert without Enter; press Enter to run.', commands)
         self.assertIn('Recent items are not Bash history.', commands)
@@ -216,7 +218,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertEqual(shared.count("ModalBottomSheet("), 1)
         self.assertEqual(shared.count("DropdownMenuItem("), 1)
         self.assertIn("internal fun KlyroSheetTitle(", shared)
-        for page, expected in (("KlyroSettingsSheet.kt", 1),
+        for page, expected in (("KlyroSettingsSheet.kt", 2),
                                ("KlyroCommandPalette.kt", 1),
                                ("KlyroWorkspaceSheet.kt", 1),
                                ("KlyroSessionSheets.kt", 1)):
@@ -298,9 +300,11 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         terminal = src(UI / "TerminalPane.kt")
         drawable = ROOT / "app/src/main/res/drawable"
 
-        # When switching from the Bento home grid to a subsection, reset
-        # scroll: the title/back button must not remain above the viewport.
-        self.assertIn("remember(section) { ScrollState(0) }", settings)
+        # A route restores its own body scroll without pushing fixed Back/title out of view.
+        self.assertIn("sectionContentState.SaveableStateProvider(section)", settings)
+        self.assertIn(".verticalScroll(rememberScrollState())", settings)
+        self.assertLess(settings.index('testTag("klyro-settings-heading")'),
+                        settings.index("sectionContentState.SaveableStateProvider(section)"))
         self.assertIn('Text(if (section == "freeze") "Diagnostics" else "Settings")', settings)
         self.assertNotIn("prominent = true", settings)
         self.assertIn('R.drawable.hugeicons_palette', settings)

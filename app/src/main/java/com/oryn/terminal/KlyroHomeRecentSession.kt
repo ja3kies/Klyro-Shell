@@ -13,6 +13,23 @@ internal fun homeRecentSession(
         tab.first in finished)
 }
 
+internal data class HomeWorkspaceSessionCounts(val open: Int, val retained: Int)
+
+internal fun homeWorkspaceSessionCounts(
+    workspaceId: String,
+    tabs: List<Pair<Long, String>>,
+    membership: Map<Long, String>,
+    finished: Set<Long>
+): HomeWorkspaceSessionCounts {
+    var open = 0
+    var retained = 0
+    for ((id, _) in tabs) {
+        if ((membership[id] ?: "general") != workspaceId) continue
+        if (id in finished) retained++ else open++
+    }
+    return HomeWorkspaceSessionCounts(open, retained)
+}
+
 internal fun homeDisplayDirectory(path: String?, home: String, runtimeRoot: String? = null): String? {
     val value = path?.takeIf { it.isNotBlank() } ?: return null
     val hostPath = normalizedAppDataPath(value)

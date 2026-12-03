@@ -25,7 +25,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun FreezeReportsPane(
     onStabilityTestStarted: () -> Unit = {},
-    storeProvider: () -> com.oryn.terminal.diagnostics.FreezeReportStore = FreezeRecorder::repository
+    storeProvider: () -> com.oryn.terminal.diagnostics.FreezeReportStore = FreezeRecorder::repository,
+    showHeading: Boolean = true
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -66,7 +67,7 @@ internal fun FreezeReportsPane(
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Freeze reports", style = MaterialTheme.typography.titleLarge)
+        if (showHeading) Text("Freeze reports", style = MaterialTheme.typography.titleLarge)
         Text(status, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         FreezeRecorder.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row {

@@ -75,7 +75,7 @@ class AsyncBashLaunchUX(unittest.TestCase):
         self.assertIn("launchingBash = bashLaunchInProgress", MAIN)
         self.assertIn("launchingBash: Boolean", MAIN)
         self.assertIn("homeAction != KlyroHomeAction.START_BASH || !launchingBash", MAIN)
-        self.assertIn('"Starting Bash…"', MAIN)
+        self.assertIn("stringResource(R.string.home_opening_terminal)", MAIN)
         self.assertIn("homeAction == KlyroHomeAction.RESUME_SESSION", MAIN)
 
     def test_tab_plus_and_session_sheet_respect_pending_launch(self):

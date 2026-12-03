@@ -16,7 +16,7 @@ class ScreenshotRefinementTest(unittest.TestCase):
         self.assertIn('KlyroHomeRecentSessionCard(recentSession, recentDirectory, homeWorkspaceName)', HOME)
         self.assertNotIn('"ARM64"', identity)
         self.assertIn('val calmHomeReady =', HOME)
-        self.assertIn('if (calmHomeReady) screenChrome else ui.sheet', HOME)
+        self.assertIn('stringResource(R.string.home_environment_ready)', HOME)
 
     def test_plugin_tabs_use_selection_outline_instead_of_primary_action_fill(self):
         self.assertIn('border = if (selected) BorderStroke', PLUGINS)

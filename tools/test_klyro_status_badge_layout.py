@@ -8,7 +8,8 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         # The compact tile keeps full status text reachable at large font scales.
         status = MAIN.split('stateLabel,', 1)[1].split('homeStatus.terminalFailure?.let', 1)[0]
         self.assertIn('homeStatus.runtimeMessage', status)
-        self.assertIn('if (!calmHomeReady) Text(', status)
+        self.assertIn('if (calmHomeReady) {', MAIN)
+        self.assertIn('R.string.home_environment_ready', MAIN)
         self.assertIn('liveRegion = LiveRegionMode.Polite', status)
         self.assertNotIn('maxLines =', status)
         self.assertIn('modifier = Modifier.weight(1f)', MAIN)
@@ -25,7 +26,9 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         self.assertIn('ButtonDefaults.filledTonalButtonColors(', shared)
         self.assertIn('RoundedCornerShape(KlyroUiMetrics.controlCorner)', shared)
         self.assertIn('disabledContentColor', shared)
-        self.assertIn('accentAction = !calmHomeReady', action)
+        self.assertIn('accentAction = false', action)
+        self.assertIn('if (runtimeVerified && !stackRuntimeAction) recheckAction()', MAIN)
+        self.assertIn('if (runtimeVerified && stackRuntimeAction) recheckAction()', MAIN)
 
     def test_destinations_stay_near_the_terminal_and_adapt_at_large_text(self):
         destinations = (Path(__file__).resolve().parents[1] /

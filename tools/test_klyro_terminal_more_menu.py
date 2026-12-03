@@ -26,11 +26,10 @@ class TerminalMoreMenuTest(unittest.TestCase):
         self.assertNotIn("openSessionSheet(", MENU)
 
     def test_popup_preserves_native_dismissal_and_bounds(self):
-        self.assertIn("DropdownMenu(", MENU)
+        self.assertIn("KlyroAnchoredMenu(", MENU)
         self.assertIn("onDismissRequest = { showToolsMenu = false }", MENU)
-        self.assertIn("Modifier.width(width).heightIn(max = height)", MENU)
-        self.assertIn("maxWidth -", MENU)
-        self.assertIn("maxHeight -", MENU)
+        self.assertIn("maxWidth = maxWidth -", MENU)
+        self.assertIn("maxHeight = maxHeight -", MENU)
         self.assertNotIn("hideKeyboard", MENU)
 
     def test_more_menu_does_not_duplicate_clipboard_or_tab_controls(self):

@@ -1,0 +1,47 @@
+"""Keep obvious Settings improvements without changing the existing routes."""
+from pathlib import Path
+import unittest
+
+UI = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/terminal/ui"
+SHEET = (UI / "KlyroSettingsSheet.kt").read_text()
+UPDATES = (UI / "KlyroUpdateCenter.kt").read_text()
+
+
+class SettingsClarity(unittest.TestCase):
+    def test_selected_section_header_is_fixed_and_scroll_is_kept_per_route(self):
+        self.assertIn('testTag("klyro-settings-heading")', SHEET)
+        heading = SHEET.index('testTag("klyro-settings-heading")')
+        scrolling = SHEET.index('.verticalScroll(rememberScrollState())')
+        self.assertLess(heading, scrolling)
+        self.assertIn('sectionContentState.SaveableStateProvider(section)', SHEET)
+        self.assertIn('BackHandler(enabled = canDismissSheet) { navigateBack() }', SHEET)
+
+    def test_diagnostics_verdict_leads_and_export_remains_available(self):
+        pane = SHEET.split('"diagnostics" -> {', 1)[1].split('"about" -> {', 1)[0]
+        self.assertIn('KlyroEnvironmentVerdict', pane)
+        self.assertIn('if (showDiagnosticReport)', pane)
+        self.assertLess(pane.index('KlyroEnvironmentVerdict'), pane.index('onClick = onRecheckEnvironment'))
+        self.assertLess(pane.index('onClick = onRecheckEnvironment'), pane.index('if (showDiagnosticReport)'))
+        self.assertIn('section = "freeze"', pane)
+        self.assertIn('onClick = onCopyDiagnostic', pane)
+        self.assertIn('onClick = onShareDiagnostic', pane)
+
+    def test_storage_names_grants_and_copies_separately(self):
+        self.assertIn('Allow folder access', SHEET)
+        self.assertIn('Copy from allowed folders', SHEET)
+        pane = SHEET.split('"files" -> {', 1)[1].split('"privacy" -> {', 1)[0]
+        self.assertIn('For Downloads, import a file directly.', pane)
+        self.assertLess(pane.index('For Downloads'), pane.index('SettingsRowLink("Import a file"'))
+        for callback in ('onSetupStorage()', 'onImportStorageFolder()', 'onImportFile()', 'onExportFile()'):
+            self.assertIn(callback, SHEET)
+
+    def test_updates_has_one_primary_action_per_idle_state(self):
+        self.assertIn('if (!busy)', UPDATES)
+        self.assertIn('Recheck available version', UPDATES)
+        self.assertIn('Retry check', UPDATES)
+        self.assertIn('Cancel download', UPDATES)
+        self.assertIn('if (downloaded) "Install update" else "Download update"', UPDATES)
+
+
+if __name__ == "__main__":
+    unittest.main()

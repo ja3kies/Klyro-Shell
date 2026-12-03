@@ -70,7 +70,7 @@ class KlyroThreePassAdversarialAudit(unittest.TestCase):
         workspaces = READ(UI / "KlyroWorkspaceSheet.kt")
         home = READ(APP / "MainActivity.kt")
         self.assertIn(".weight(1f, fill = false)", settings)
-        self.assertIn(".verticalScroll(remember(section) { ScrollState(0) })", settings)
+        self.assertIn(".verticalScroll(rememberScrollState())", settings)
         self.assertNotIn('section == "files" || section == "diagnostics"', settings)
         self.assertIn("heightIn(max = 260.dp)", settings)
         self.assertIn("verticalScroll(rememberScrollState())", settings)

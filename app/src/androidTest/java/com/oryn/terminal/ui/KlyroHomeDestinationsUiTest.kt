@@ -14,6 +14,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.oryn.terminal.HomeWorkspaceSessionCounts
+import com.oryn.terminal.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,16 +48,20 @@ class KlyroHomeDestinationsUiTest {
 
     @Test fun largeTypeKeepsSecondaryDestinationsOnTheirOwnRows() {
         ui.setContent {
-            val density = Density(LocalDensity.current.density, fontScale = 1.5f)
+            val density = Density(LocalDensity.current.density, fontScale = 2f)
             CompositionLocalProvider(LocalDensity provides density) {
                 MaterialTheme {
                     Box(Modifier.width(360.dp)) {
-                        KlyroHomeDestinations("A workspace with a long name", {}, {}, {})
+                        KlyroHomeDestinations("A workspace with a long name", {}, {}, {}, HomeWorkspaceSessionCounts(2, 1))
                     }
                 }
             }
         }
 
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        val open = resources.getQuantityString(R.plurals.home_workspace_open, 2, 2)
+        val retained = resources.getQuantityString(R.plurals.home_workspace_retained, 1, 1)
+        ui.onNodeWithText("$open · $retained").assertExists()
         val plugins = ui.onNodeWithText("Plugins").fetchSemanticsNode().boundsInRoot
         val settings = ui.onNodeWithText("Settings").fetchSemanticsNode().boundsInRoot
         assertTrue("Secondary destinations must not share a row at large font scale",

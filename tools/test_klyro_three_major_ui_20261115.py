@@ -18,8 +18,8 @@ class ThreeMajorUiRegressions(unittest.TestCase):
         self.assertIn("onClick = ::navigateBack", header)
         self.assertIn('Text("Close")', header)
         self.assertIn(".weight(1f, fill = false)", header)
-        self.assertIn(".verticalScroll(remember(section)", header)
-        self.assertLess(header.index('Text("Close")'), header.index(".verticalScroll(remember(section)"))
+        self.assertIn(".verticalScroll(rememberScrollState())", header)
+        self.assertLess(header.index('Text("Close")'), header.index(".verticalScroll(rememberScrollState())"))
         self.assertIn(".navigationBarsPadding()", header)
         self.assertIn(".imePadding()", header)
 

@@ -30,7 +30,8 @@ class HomeSettingsUX(unittest.TestCase):
   self.assertIn('verifyingRuntime = verifyingRuntime',M)
   self.assertIn('verifyingRuntime = verifyingRuntime',P)
   self.assertIn('enabled = !verifyingRuntime',S)
-  self.assertIn('Text(if (verifyingRuntime) "Checking environment…"',S)
+  self.assertIn('KlyroEnvironmentVerdict(diagnosticReport, verifyingRuntime)',S)
+  self.assertIn('verifying -> "Checking the environment…"',S)
  def test_existing_terminal_modifier_release_preserved(self):
   self.assertIn('onResetModifiers = {\n                controlActive = false',P)
   self.assertIn('viewClient?.setFnDown(false)',M)

@@ -9,7 +9,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
 import com.oryn.terminal.HomeRecentSession
+import com.oryn.terminal.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -18,7 +20,8 @@ import org.junit.Test
 class KlyroHomeRecentSessionCardUiTest {
     @get:Rule val ui = createComposeRule()
 
-    @Test fun currentSessionCardIsTheSingleAccessibleResumeAction() {
+    @Test fun retainedOutputIsTheSingleAccessibleReviewAction() {
+        val action = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.home_view_saved_output)
         var resumed = 0
         ui.setContent {
             MaterialTheme {
@@ -34,13 +37,12 @@ class KlyroHomeRecentSessionCardUiTest {
 
         val summary = ui.onNodeWithTag("home-current-session-summary").fetchSemanticsNode()
         assertTrue(summary.config.contains(SemanticsActions.OnClick))
-        assertEquals("Return to terminal", summary.config[SemanticsActions.OnClick].label)
+        assertEquals(action, summary.config[SemanticsActions.OnClick].label)
         assertEquals(Role.Button, summary.config[SemanticsProperties.Role])
-        ui.onNodeWithText("Return to terminal").assertExists()
+        ui.onNodeWithText(action).assertExists()
         ui.onNodeWithText("Build").assertExists()
         ui.onNodeWithText("General").assertExists()
         ui.onNodeWithText("~/project").assertExists()
-        ui.onNodeWithText("Output retained").assertExists()
         ui.onNodeWithTag("home-current-session-summary").performClick()
         ui.runOnIdle { assertEquals(1, resumed) }
     }
@@ -60,7 +62,10 @@ class KlyroHomeRecentSessionCardUiTest {
         }
 
         ui.onNodeWithText("Build").assertExists()
-        ui.onNodeWithText("Return to terminal").assertExists()
+        val action = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.home_resume_session)
+        ui.onNodeWithText(action).assertExists()
+        val summary = ui.onNodeWithTag("home-current-session-summary").fetchSemanticsNode()
+        assertEquals(action, summary.config[SemanticsActions.OnClick].label)
         ui.onNodeWithText("General").assertDoesNotExist()
         ui.onNodeWithText("/").assertDoesNotExist()
     }

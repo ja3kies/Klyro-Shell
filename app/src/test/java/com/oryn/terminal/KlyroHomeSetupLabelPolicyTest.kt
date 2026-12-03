@@ -11,24 +11,28 @@ class KlyroHomeSetupLabelPolicyTest {
         bootstrap: Boolean = false,
         error: Boolean = false,
         sessions: Boolean = false
-    ): String = KlyroHomeSetupLabelPolicy.label(
+    ): KlyroHomeSetupLabel = KlyroHomeSetupLabelPolicy.label(
         installing, verifying, runtime, bootstrap, error, sessions)
 
     @Test fun anInstalledRuntimeAlwaysOffersVerificationNotReinstallation() {
-        assertEquals("Recheck environment", label(runtime = true, error = true))
-        assertEquals("Verify environment", label(runtime = true))
-        assertEquals("Recheck environment", label(runtime = true, error = true, sessions = true))
+        assertEquals(KlyroHomeSetupLabel.RECHECK, label(runtime = true, error = true))
+        assertEquals(KlyroHomeSetupLabel.VERIFY, label(runtime = true))
+        assertEquals(KlyroHomeSetupLabel.RECHECK, label(runtime = true, error = true, sessions = true))
     }
 
     @Test fun bootstrapAndRuntimeRepairAreExplicitlyDistinct() {
-        assertEquals("Retry PRoot installation", label(bootstrap = true, error = true))
-        assertEquals("Install PRoot runtime", label(bootstrap = true))
-        assertEquals("Retry private environment setup", label(error = true))
+        assertEquals(KlyroHomeSetupLabel.RETRY_PROOT, label(bootstrap = true, error = true))
+        assertEquals(KlyroHomeSetupLabel.INSTALL_PROOT, label(bootstrap = true))
+    }
+
+    @Test fun defaultSetupIsClearWithoutHidingRecoveryActions() {
+        assertEquals(KlyroHomeSetupLabel.SETUP, label())
+        assertEquals(KlyroHomeSetupLabel.RETRY_SETUP, label(error = true))
     }
 
     @Test fun activeSessionsAndOperationsHaveAccuratePriorities() {
-        assertEquals("Close sessions to install runtime", label(sessions = true))
-        assertEquals("Installing environment…", label(installing = true, sessions = true))
-        assertEquals("Checking Bash…", label(verifying = true, sessions = true))
+        assertEquals(KlyroHomeSetupLabel.BLOCKED_BY_SESSION, label(sessions = true))
+        assertEquals(KlyroHomeSetupLabel.INSTALLING, label(installing = true, sessions = true))
+        assertEquals(KlyroHomeSetupLabel.VERIFYING, label(verifying = true, sessions = true))
     }
 }

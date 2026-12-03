@@ -107,6 +107,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -1374,6 +1375,9 @@ private fun OrynTerminalApp(
     val calmHomeReady = badge.severity == KlyroRuntimeBadgeSeverity.READY &&
         technicalErrorDetails == null && homeStatus.terminalFailure == null
     val homeWorkspaceName = workspaces.firstOrNull { it.id == selectedWorkspaceId }?.name ?: "General"
+    val workspaceSessions = remember(selectedWorkspaceId, tabs, tabWorkspaces, finishedTabIds) {
+        homeWorkspaceSessionCounts(selectedWorkspaceId, tabs, tabWorkspaces, finishedTabIds)
+    }
     val recentSession = homeRecentSession(activeTabId, tabs, tabWorkspaces,
         workspaces.associate { it.id to it.name }, finishedTabIds)
     val recentPty = recentSession?.let { jobSessions[it.id] }
@@ -1572,9 +1576,9 @@ private fun OrynTerminalApp(
                                 Spacer(Modifier.width(KlyroUiMetrics.spaceMd))
                                 Text(
                                     if (homeAction == KlyroHomeAction.RESUME_SESSION)
-                                        "Return to terminal"
-                                    else if (launchingBash) "Starting Bash…"
-                                    else "Launch Bash",
+                                        stringResource(R.string.home_resume_session)
+                                    else if (launchingBash) stringResource(R.string.home_opening_terminal)
+                                    else stringResource(R.string.home_open_terminal),
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f).klyroPressScale(launchPressed)
                                 )
@@ -1599,14 +1603,33 @@ private fun OrynTerminalApp(
                                 shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                             ) {
                                 Text(
-                                    KlyroHomeSetupLabelPolicy.label(
+                                    stringResource(when (KlyroHomeSetupLabelPolicy.label(
                                         installing, verifyingRuntime, runtimeInstalled,
                                         bootstrapInstalled, technicalErrorDetails != null,
                                         hasLiveSessions
-                                    ),
+                                    )) {
+                                        KlyroHomeSetupLabel.INSTALLING -> R.string.home_setup_installing
+                                        KlyroHomeSetupLabel.VERIFYING -> R.string.home_setup_verifying
+                                        KlyroHomeSetupLabel.BLOCKED_BY_SESSION -> R.string.home_setup_blocked
+                                        KlyroHomeSetupLabel.RECHECK -> R.string.home_setup_recheck
+                                        KlyroHomeSetupLabel.VERIFY -> R.string.home_setup_verify
+                                        KlyroHomeSetupLabel.RETRY_PROOT -> R.string.home_setup_retry_proot
+                                        KlyroHomeSetupLabel.INSTALL_PROOT -> R.string.home_setup_install_proot
+                                        KlyroHomeSetupLabel.RETRY_SETUP -> R.string.home_setup_retry
+                                        KlyroHomeSetupLabel.SETUP -> R.string.home_setup
+                                    }),
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
+                        }
+                        if (installing) {
+                            LinearProgressIndicator(
+                                progress = { (progress / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(6.dp),
+                                color = ui.accent,
+                                trackColor = ui.tile
+                            )
+                            Text("$progress%", color = ui.muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
 
@@ -1614,19 +1637,25 @@ private fun OrynTerminalApp(
                         workspaceName = homeWorkspaceName,
                         onWorkspaces = { showHomeWorkspaces = true },
                         onPlugins = { showPlugins = true },
-                        onSettings = { showHomeSettings = true }
+                        onSettings = { showHomeSettings = true },
+                        workspaceSessions = workspaceSessions
                     )
 
-                    Surface(
+                    if (calmHomeReady) {
+                        Text(
+                            stringResource(R.string.home_environment_ready),
+                            modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceXs, horizontal = KlyroUiMetrics.spaceMd),
+                            color = ui.muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else Surface(
                         modifier = Modifier.fillMaxWidth().animateContentSize(),
-                        color = if (calmHomeReady) screenChrome else ui.sheet,
+                        color = ui.sheet,
                         shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
                         border = null
                     ) {
                         Column(
-                            modifier = Modifier.padding(
-                                if (calmHomeReady) KlyroUiMetrics.spaceSm else KlyroUiMetrics.spaceLg
-                            ),
+                            modifier = Modifier.padding(KlyroUiMetrics.spaceLg),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             val stackRuntimeAction = LocalDensity.current.fontScale >= 1.3f ||
@@ -1641,7 +1670,7 @@ private fun OrynTerminalApp(
                                             if (verifyingRuntime) stateDescription = "Checking environment"
                                             else if (installing) stateDescription = "Unavailable during installation"
                                         },
-                                    accentAction = !calmHomeReady,
+                                    accentAction = false,
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                 ) {
                                     Text(
@@ -1657,7 +1686,7 @@ private fun OrynTerminalApp(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Box(
-                                    modifier = Modifier.size(if (calmHomeReady) 32.dp else 44.dp).background(
+                                    modifier = Modifier.size(44.dp).background(
                                         stateColor.copy(alpha = .12f), RoundedCornerShape(14.dp)
                                     ),
                                     contentAlignment = Alignment.Center
@@ -1667,7 +1696,7 @@ private fun OrynTerminalApp(
                                             painterResource(R.drawable.hugeicons_checkmark_circle_01),
                                             contentDescription = null,
                                             tint = stateColor,
-                                            modifier = Modifier.size(if (calmHomeReady) 20.dp else 24.dp)
+                                            modifier = Modifier.size(24.dp)
                                         )
                                     } else {
                                         Text(
@@ -1689,7 +1718,7 @@ private fun OrynTerminalApp(
                                         fontWeight = FontWeight.SemiBold,
                                         lineHeight = 20.sp
                                     )
-                                    if (!calmHomeReady) Text(
+                                    Text(
                                         if (badge.severity == KlyroRuntimeBadgeSeverity.READY)
                                             homeStatus.runtimeMessage.substringAfter(
                                                 " · ", homeStatus.runtimeMessage)
@@ -1804,16 +1833,6 @@ private fun OrynTerminalApp(
                                         }
                                     }
                                 }
-                            }
-                            if (installing) {
-                                LinearProgressIndicator(
-                                    progress = { (progress / 100f).coerceIn(0f, 1f) },
-                                    modifier = Modifier.fillMaxWidth().height(6.dp),
-                                    color = ui.accent,
-                                    trackColor = ui.tile
-                                )
-                                Text("$progress%", color = ui.accent, fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace)
                             }
                             if (KlyroRuntimeRepairPolicy.canOffer(
                                     runtimeInstalled, runtimeVerified,

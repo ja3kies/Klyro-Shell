@@ -21,9 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.oryn.terminal.HomeWorkspaceSessionCounts
 import com.oryn.terminal.R
 
 /** Navigation stays near the session and is available without a PTY. */
@@ -32,9 +34,17 @@ internal fun KlyroHomeDestinations(
     workspaceName: String,
     onWorkspaces: () -> Unit,
     onPlugins: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    workspaceSessions: HomeWorkspaceSessionCounts = HomeWorkspaceSessionCounts(0, 0)
 ) {
     val ui = LocalKlyroColors.current
+    val inProgress = workspaceSessions.open.takeIf { it > 0 }?.let {
+        pluralStringResource(R.plurals.home_workspace_open, it, it)
+    }
+    val retained = workspaceSessions.retained.takeIf { it > 0 }?.let {
+        pluralStringResource(R.plurals.home_workspace_retained, it, it)
+    }
+    val sessions = listOfNotNull(inProgress, retained).joinToString(" · ").ifEmpty { null }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
@@ -45,6 +55,7 @@ internal fun KlyroHomeDestinations(
             HomeDestination(
                 title = "Workspaces",
                 subtitle = workspaceName,
+                detail = sessions,
                 icon = R.drawable.hugeicons_folder_01,
                 onClickLabel = "Open workspaces",
                 onClick = onWorkspaces,
@@ -86,7 +97,8 @@ private fun HomeDestination(
     onClickLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    subtitle: String? = null
+    subtitle: String? = null,
+    detail: String? = null
 ) {
     val ui = LocalKlyroColors.current
     Row(
@@ -108,6 +120,9 @@ private fun HomeDestination(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+            if (detail != null) {
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = ui.muted)
             }
         }
         if (subtitle != null) {

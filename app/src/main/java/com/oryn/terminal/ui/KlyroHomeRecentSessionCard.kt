@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.oryn.terminal.HomeRecentSession
@@ -32,9 +33,10 @@ internal fun KlyroHomeRecentSessionCard(
     onResume: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
+    val action = stringResource(if (recent.finished) R.string.home_view_saved_output else R.string.home_resume_session)
     Surface(
         modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-            .clickable(role = Role.Button, onClickLabel = "Return to terminal", onClick = onResume)
+            .clickable(role = Role.Button, onClickLabel = action, onClick = onResume)
             .testTag("home-current-session-summary"),
         color = colors.accent,
         contentColor = colors.onAccent,
@@ -50,12 +52,11 @@ internal fun KlyroHomeRecentSessionCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
                 Text(recent.title, style = MaterialTheme.typography.titleMedium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Return to terminal", style = MaterialTheme.typography.labelLarge)
+                Text(action, style = MaterialTheme.typography.labelLarge)
                 if (recent.workspace != selectedWorkspace) Text(recent.workspace,
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (directory != null && directory != "/") Text(directory,
                     style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (recent.finished) Text("Output retained", style = MaterialTheme.typography.bodySmall)
             }
             Icon(painterResource(R.drawable.hugeicons_chevron_right), null,
                 modifier = Modifier.size(KlyroUiMetrics.glyphSmall))

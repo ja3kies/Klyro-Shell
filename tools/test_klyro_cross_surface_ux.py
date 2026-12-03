@@ -115,7 +115,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         spaces = READ(UI / "KlyroWorkspaceSheet.kt")
         self.assertIn(".heightIn(max = KlyroUiMetrics.sheetContentMax)", settings)
         self.assertIn(".weight(1f, fill = false)", settings)
-        self.assertIn(".verticalScroll(remember(section) { ScrollState(0) })", settings)
+        self.assertIn(".verticalScroll(rememberScrollState())", settings)
         self.assertIn("heightIn(max = 260.dp)", settings)
         self.assertIn(".verticalScroll(workspaceScroll)", spaces)
         self.assertIn(".weight(1f, fill = false)", spaces)

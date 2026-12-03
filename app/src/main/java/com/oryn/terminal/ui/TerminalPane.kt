@@ -22,7 +22,6 @@ import android.widget.Toast
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -121,7 +120,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.liveRegion
@@ -134,7 +132,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Popup
@@ -676,10 +673,6 @@ fun TerminalPane(
         }
     }
     val toolsMenu: @Composable () -> Unit = {
-        val width = minOf(KlyroUiMetrics.menuWidth, maxWidth - KlyroUiMetrics.spaceXl)
-            .coerceAtLeast(KlyroUiMetrics.minTouch)
-        val height = minOf(KlyroUiMetrics.paletteListMax, maxHeight - KlyroUiMetrics.minTouch)
-            .coerceAtLeast(KlyroUiMetrics.minTouch)
         Box {
             IconButton(
                 onClick = { showToolsMenu = !showToolsMenu },
@@ -695,62 +688,54 @@ fun TerminalPane(
                     tint = if (showToolsMenu) TerminalText else TerminalMuted,
                     modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
             }
-            KlyroModalTheme {
-                DropdownMenu(
-                    expanded = showToolsMenu,
-                    onDismissRequest = { showToolsMenu = false },
-                    modifier = Modifier.width(width).heightIn(max = height)
-                        .semantics {
-                            testTag = "terminal-actions-menu"
-                            paneTitle = "Terminal actions"
-                        },
-                    offset = DpOffset(0.dp, KlyroUiMetrics.spaceXs),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                        KlyroUiMetrics.selectedCorner
-                    ),
-                    containerColor = ui.sheet
-                ) {
-                    if (activeSession != null) {
-                        val workspaceId = tabWorkspaces[activeSession.first] ?: KlyroWorkspaceCatalog.GENERAL
-                        val workspace = workspaces.firstOrNull { it.id == workspaceId }?.name ?: "General"
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                                .background(ui.tile)
-                                .semantics { testTag = "terminal-actions-context" }
-                                .padding(horizontal = KlyroUiMetrics.spaceLg, vertical = KlyroUiMetrics.spaceSm),
-                            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
-                        ) {
-                            Text(activeSession.second,
-                                modifier = Modifier.semantics { heading() },
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold, color = ui.foreground,
-                                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            Text(if (activeSession.first in finishedTabIds) "$workspace · Session ended" else workspace,
-                                style = MaterialTheme.typography.bodySmall, color = ui.muted,
-                                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        }
+            KlyroAnchoredMenu(
+                title = "Terminal actions",
+                expanded = showToolsMenu,
+                onDismissRequest = { showToolsMenu = false },
+                modifier = Modifier.semantics { testTag = "terminal-actions-menu" },
+                maxWidth = maxWidth - KlyroUiMetrics.spaceXl,
+                maxHeight = maxHeight - KlyroUiMetrics.minTouch
+            ) {
+                if (activeSession != null) {
+                    val workspaceId = tabWorkspaces[activeSession.first] ?: KlyroWorkspaceCatalog.GENERAL
+                    val workspace = workspaces.firstOrNull { it.id == workspaceId }?.name ?: "General"
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(ui.tile)
+                            .semantics { testTag = "terminal-actions-context" }
+                            .padding(horizontal = KlyroUiMetrics.spaceLg, vertical = KlyroUiMetrics.spaceSm),
+                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+                    ) {
+                        Text(activeSession.second,
+                            modifier = Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold, color = ui.foreground,
+                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(if (activeSession.first in finishedTabIds) "$workspace · Session ended" else workspace,
+                            style = MaterialTheme.typography.bodySmall, color = ui.muted,
+                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
-                    KlyroMenuItem("Command Palette", R.drawable.hugeicons_search_01, emphasized = true) {
-                        showToolsMenu = false
-                        showCommandPalette = true
-                    }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceXs, horizontal = KlyroUiMetrics.spaceLg),
-                        color = ui.muted.copy(alpha = .24f)
-                    )
-                    KlyroMenuItem("Workspaces", R.drawable.hugeicons_grid2x2) {
-                        showToolsMenu = false
-                        showWorkspaceSheet = true
-                    }
-                    KlyroMenuItem("Settings", R.drawable.hugeicons_settings_01) {
-                        showToolsMenu = false
-                        initialSettingsSection = "home"
-                        showTerminalSettings = true
-                    }
-                    KlyroMenuItem("Home", R.drawable.hugeicons_home_03) {
-                        showToolsMenu = false
-                        onReturnHome()
-                    }
+                }
+                KlyroMenuItem("Command Palette", R.drawable.hugeicons_search_01, emphasized = true) {
+                    showToolsMenu = false
+                    showCommandPalette = true
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceXs, horizontal = KlyroUiMetrics.spaceLg),
+                    color = ui.muted.copy(alpha = .24f)
+                )
+                KlyroMenuItem("Workspaces", R.drawable.hugeicons_grid2x2) {
+                    showToolsMenu = false
+                    showWorkspaceSheet = true
+                }
+                KlyroMenuItem("Settings", R.drawable.hugeicons_settings_01) {
+                    showToolsMenu = false
+                    initialSettingsSection = "home"
+                    showTerminalSettings = true
+                }
+                KlyroMenuItem("Home", R.drawable.hugeicons_home_03) {
+                    showToolsMenu = false
+                    onReturnHome()
                 }
             }
         }

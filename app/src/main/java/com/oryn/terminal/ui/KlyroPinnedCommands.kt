@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -145,9 +146,11 @@ internal fun KlyroPinnedCommandBar(
                     Box(Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)) {
                         when {
                             command != null -> {
+                                val (menuFocus, restoreMenuFocus) = rememberKlyroMenuFocusReturn()
                                 Surface(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                                         .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
+                                        .focusRequester(menuFocus)
                                         .combinedClickable(
                                             role = Role.Button, onClickLabel = if (canExecute) (if (command.runImmediately) "Review and run " else "Insert ") + command.label else "Options for " + command.label,
                                             onLongClickLabel = "Options for " + command.label,
@@ -158,7 +161,8 @@ internal fun KlyroPinnedCommandBar(
                                             },
                                             onLongClick = { menuId = command.id }
                                         ).semantics {
-                                            stateDescription = if (!canExecute) "Terminal unavailable; opens options"
+                                            stateDescription = if (menuId == command.id) "Options expanded"
+                                            else if (!canExecute) "Terminal unavailable; opens options"
                                             else (if (command.runImmediately) "Review before run" else "Insert only") +
                                                 (if (command.workspaceId == null) ", global" else ", workspace")
                                         }.testTag("pinned-command-" + command.id),
@@ -179,8 +183,11 @@ internal fun KlyroPinnedCommandBar(
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
-                                DropdownMenu(expanded = menuId == command.id, onDismissRequest = { menuId = null },
-                                    containerColor = colors.sheet) {
+                                KlyroAnchoredMenu(
+                                    title = "Options for " + command.label,
+                                    expanded = menuId == command.id,
+                                    onDismissRequest = { menuId = null; restoreMenuFocus() }
+                                ) {
                                     KlyroMenuItem("Edit", R.drawable.hugeicons_pen_01) { edit(command) }
                                     KlyroMenuItem("Delete", R.drawable.hugeicons_trash, destructive = true) {
                                         menuId = null; remove = command
