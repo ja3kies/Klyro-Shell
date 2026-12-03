@@ -51,8 +51,10 @@ class ThreeMajorUiRegressions(unittest.TestCase):
         self.assertIn("tabs.forEach { (id, tabTitle) ->", region)
         self.assertIn('onClick = onNewTab', region)
         self.assertIn("Modifier.weight(1f)", region)
-        self.assertLess(region.index('tabs.forEach { (id, tabTitle) ->'),
-                        region.index('onClick = onNewTab'))
+        rail = region.split('.horizontalScroll(tabStripScroll)', 1)[1].split('if (compact) {', 1)[0]
+        self.assertNotIn('newSession()', rail)
+        self.assertIn('newSession()', region.split('if (compact) {', 1)[1])
+        self.assertIn('newSession()', region.split('// The new-session action', 1)[0])
         self.assertIn('enabled = tabs.size < 8 && !launchingBash', region)
         self.assertIn('contentDescription = if (launchingBash) "Starting Bash…"', region)
         self.assertIn('else if (tabs.size < 8) "New terminal"', region)

@@ -55,8 +55,8 @@ class HomePatternContract(unittest.TestCase):
 
     def test_compact_screen_does_not_hide_primary_action(self):
         self.assertIn("screenHeightDp < 660", HOME)
-        self.assertIn("80.dp else 194.dp", HOME)
-        self.assertIn("148.dp else 256.dp", HOME)
+        self.assertIn("56.dp else 112.dp", HOME)
+        self.assertIn("112.dp else 176.dp", HOME)
         self.assertIn(".verticalScroll(rememberScrollState())", HOME)
 
 

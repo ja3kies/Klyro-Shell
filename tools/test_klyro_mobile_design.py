@@ -144,7 +144,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         # exists; otherwise the only route to "New workspace" is the terminal.
         self.assertNotIn("if (workspaces.size > 1) {", home)
         self.assertIn('onClickLabel = "Open workspaces"', home)
-        self.assertIn('Text("Workspaces", color = ui.muted', home)
+        self.assertIn('Text("Workspaces", color = ui.foreground', home)
 
         settings = src(UI / "KlyroSettingsSheet.kt")
         # System Back must walk the same one-level-up path as the visible

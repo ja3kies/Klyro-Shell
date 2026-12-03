@@ -44,4 +44,24 @@ class KlyroHomeRecentSessionCardUiTest {
         ui.onNodeWithTag("home-current-session-summary").performClick()
         ui.runOnIdle { assertEquals(1, resumed) }
     }
+    @Test fun chosenWorkspaceAndRuntimeRootAreNotRepeatedInTheResumeCard() {
+        ui.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalKlyroColors provides KlyroColors.create(false, "cyan")
+                ) {
+                    KlyroHomeRecentSessionCard(
+                        HomeRecentSession(7, "Build", "General", finished = false),
+                        directory = "/",
+                        selectedWorkspace = "General"
+                    ) {}
+                }
+            }
+        }
+
+        ui.onNodeWithText("Build").assertExists()
+        ui.onNodeWithText("Return to terminal").assertExists()
+        ui.onNodeWithText("General").assertDoesNotExist()
+        ui.onNodeWithText("/").assertDoesNotExist()
+    }
 }
