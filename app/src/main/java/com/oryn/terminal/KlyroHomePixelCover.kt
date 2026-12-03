@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
@@ -76,7 +77,7 @@ internal fun homePatternIntensity(degrees: Float): Float =
     (.63 + .21 * cos(degrees.toDouble() * Math.PI / 180.0)).toFloat()
 
 internal fun homePatternTint(accent: Color, degrees: Float, background: Color): Color =
-    lerp(background, accent, homePatternIntensity(degrees))
+    accent.copy(alpha = homePatternIntensity(degrees)).compositeOver(background)
 
 /** Native replacement for the old GIF, preserving Home's existing banner layout. */
 @Composable
