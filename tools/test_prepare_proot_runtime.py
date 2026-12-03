@@ -10,7 +10,7 @@ class SignedRepositoryParsingTest(unittest.TestCase):
 
     def test_requires_all_pinned_arm64_packages(self):
         self.assertEqual(set(PACKAGES), set(package_records(self.records())))
-        for broken in (self.records().replace("5.1.107.102", "wrong"),
+        for broken in (self.records().replace(PACKAGES["proot"], "wrong"),
                        self.records().replace("aarch64", "x86_64"),
                        self.records().split("\n\n")[0]):
             with self.assertRaises(ValueError):
@@ -19,9 +19,9 @@ class SignedRepositoryParsingTest(unittest.TestCase):
     def test_selects_pinned_version_after_newer_versions(self):
         proot = next(record for record in self.records().split("\n\n")
                      if "Package: proot\n" in record)
-        newer = proot.replace("Version: 5.1.107.102", "Version: 5.1.107.104")
+        newer = proot.replace("Version: " + PACKAGES["proot"], "Version: 5.1.107.999")
         selected = package_records(newer + "\n\n" + self.records())
-        self.assertEqual("5.1.107.102", selected["proot"]["Version"])
+        self.assertEqual(PACKAGES["proot"], selected["proot"]["Version"])
 
     def test_rejects_traversal_absolute_paths_and_missing_hashes(self):
         for filename in ("/data/local/tmp/payload", "pool/../../payload", "https://example.com/pkg"):

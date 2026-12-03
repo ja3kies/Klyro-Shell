@@ -17,7 +17,7 @@ The ARM64 runtime assets are unmodified files extracted from official Termux APT
 
 | Package | Version | Upstream source |
 |---|---:|---|
-| `proot` | `5.1.107.102` | https://github.com/termux/proot |
+| `proot` | `5.1.107.104` | https://github.com/termux/proot |
 | `libtalloc` | `2.5.0` | https://www.samba.org/ftp/talloc/ |
 | `libandroid-shmem` | `0.7` | https://github.com/termux/libandroid-shmem |
 
