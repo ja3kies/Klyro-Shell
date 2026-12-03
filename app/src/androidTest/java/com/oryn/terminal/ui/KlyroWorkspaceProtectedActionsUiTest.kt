@@ -1,0 +1,72 @@
+package com.oryn.terminal.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasSetTextAction
+import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class KlyroWorkspaceProtectedActionsUiTest {
+    @get:Rule val ui = createComposeRule()
+
+    @Test fun editAndDeleteAreDirectAndDeletionRequiresConfirmation() {
+        val entries = mutableStateOf(listOf(
+            KlyroWorkspaceCatalog.Entry(KlyroWorkspaceCatalog.GENERAL, "General"),
+            KlyroWorkspaceCatalog.Entry("fixture", "Project")
+        ))
+        var deleteCalls = 0
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroWorkspaceSheet(
+                        entries = entries.value,
+                        selectedId = "fixture",
+                        tabs = emptyList(),
+                        tabWorkspaces = emptyMap(),
+                        activeTabId = null,
+                        onSelectProject = {},
+                        onCreateProject = { false },
+                        onRenameProject = { id, name ->
+                            entries.value = entries.value.map {
+                                if (it.id == id) KlyroWorkspaceCatalog.Entry(id, name) else it
+                            }
+                            true
+                        },
+                        onDeleteProject = { id ->
+                            deleteCalls++
+                            entries.value = entries.value.filterNot { it.id == id }
+                            true
+                        },
+                        onAssignCurrentTab = {},
+                        onSwitchTab = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        ui.onNodeWithContentDescription("Edit General").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Delete General").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Edit Project").assertIsDisplayed().performClick()
+        ui.onNode(hasSetTextAction()).performTextReplacement("Renamed")
+        ui.onNodeWithText("Save").performClick()
+        ui.onNodeWithContentDescription("Delete Renamed").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Delete Renamed?").assertIsDisplayed()
+        ui.onNodeWithText("Cancel").performClick()
+        ui.runOnIdle { assertEquals(0, deleteCalls) }
+        ui.onNodeWithContentDescription("Delete Renamed").performClick()
+        ui.onNodeWithText("Delete", substring = false).performClick()
+        ui.runOnIdle {
+            assertEquals(1, deleteCalls)
+            assertEquals(listOf(KlyroWorkspaceCatalog.GENERAL), entries.value.map { it.id })
+        }
+    }
+}
