@@ -44,8 +44,9 @@ object KlyroDevToolsDiscovery {
         val configDev = File(homeCanonical, ".config/dev")
         roots.add(configDev)
         val profileFiles = mutableListOf(File(homeCanonical, ".zshrc"), File(homeCanonical, ".bashrc"))
-        if (configDev.isDirectory) {
+        if (configDev.isDirectory && canonical(configDev)?.toPath()?.startsWith(homeCanonical.toPath()) == true) {
             configDev.walkTopDown()
+                .onEnter { directory -> !Files.isSymbolicLink(directory.toPath()) }
                 .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) }
                 .take(MAX_SCAN_ENTRIES)
                 .forEach { profileFiles.add(it) }
@@ -74,7 +75,8 @@ object KlyroDevToolsDiscovery {
                 return
             }
             if (!Files.isRegularFile(canonicalFile.toPath(), LinkOption.NOFOLLOW_LINKS)) return
-            val name = canonicalFile.name
+            // The invoked name is the directory entry, not its symlink target.
+            val name = file.name
             if (!COMMAND.matches(name)) return
             if (!canonicalFile.canExecute()) {
                 warnings.add("$name is not executable; availability not claimed")
@@ -94,8 +96,13 @@ object KlyroDevToolsDiscovery {
                 if (root.exists()) warnings.add("Unreadable scan root: ${root.name}")
                 continue
             }
+            if (prefixCanonical.none { canonicalRoot.toPath().startsWith(it.toPath()) }) {
+                warnings.add("Ignored scan root outside Klyro-owned roots: ${root.name}")
+                continue
+            }
             val children = try {
                 val walked = canonicalRoot.walkTopDown()
+                    .onEnter { directory -> !Files.isSymbolicLink(directory.toPath()) }
                     .onFail { _, e -> warnings.add("Unable to read ${root.name}: ${e.message ?: "error"}") }
                     .filter { it.isFile }
                     .filter { !Files.isSymbolicLink(it.toPath()) }
@@ -114,9 +121,23 @@ object KlyroDevToolsDiscovery {
         for (prefix in prefixCanonical) {
             val bin = File(prefix, "bin")
             val root = canonical(bin) ?: continue
-            if (!root.isDirectory) continue
-            val children = try { root.listFiles()?.toList().orEmpty() } catch (_: Exception) { emptyList() }
-            for (child in children) acceptExecutable(child, root)
+            if (!root.isDirectory || !root.toPath().startsWith(prefix.toPath())) {
+                warnings.add("Ignored bin outside Klyro-owned root")
+                continue
+            }
+            try {
+                Files.newDirectoryStream(root.toPath()).use { children ->
+                    for ((index, child) in children.withIndex()) {
+                        if (index >= MAX_SCAN_ENTRIES) {
+                            warnings.add("Executable scan truncated at $MAX_SCAN_ENTRIES entries")
+                            break
+                        }
+                        acceptExecutable(child.toFile(), root)
+                    }
+                }
+            } catch (_: Exception) {
+                warnings.add("Unable to read Klyro executable directory")
+            }
         }
 
         for (profile in profileFiles) {

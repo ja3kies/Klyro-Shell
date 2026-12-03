@@ -124,6 +124,28 @@ class KlyroDevToolsProductionTest {
         }
     }
 
+    @Test fun discoveryPreservesExecutableAliasAndRejectsLinkedRoots() {
+        val root = Files.createTempDirectory("klyro-devtools-boundary").toFile()
+        try {
+            val home = File(root, "home").apply { mkdirs() }
+            val prefix = File(root, "prefix").apply { mkdirs() }
+            val bin = File(prefix, "bin").apply { mkdirs() }
+            val real = File(bin, "actual-tool").apply { writeText("test"); setExecutable(true) }
+            Files.createSymbolicLink(File(bin, "tool-alias").toPath(), real.toPath())
+            val outside = File(root, "outside").apply { mkdirs() }
+            File(outside, "outside-tool").apply { writeText("test"); setExecutable(true) }
+            Files.createSymbolicLink(File(home, "bin").toPath(), outside.toPath())
+            val result = KlyroDevToolsDiscovery.discoverKlyroPrivateHome(home, prefix)
+            assertTrue("tool-alias" in result.availableCommandNames)
+            assertFalse("outside-tool" in result.availableCommandNames)
+            assertFalse(result.commands.any { it.id == "outside-tool" })
+        } finally {
+            // Unlink before deleting the fixture tree.
+            Files.deleteIfExists(File(root, "home/bin").toPath())
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun profileParserIsLiteralAndDoesNotExecute() {
         val text = """
             alias safe='echo ok'

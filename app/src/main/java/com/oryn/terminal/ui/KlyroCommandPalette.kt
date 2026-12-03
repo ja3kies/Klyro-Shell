@@ -245,6 +245,9 @@ internal fun KlyroCommandPalette(
                     // One in-sheet help page; scroll independently on small phones.
                     Column(Modifier.fillMaxWidth().heightIn(max = KlyroUiMetrics.paletteListMax)
                         .verticalScroll(rememberScrollState())) {
+                        Text("Built-ins insert without Enter; press Enter to run. Developer Tools can run after explicit confirmation. Recent items are not Bash history.",
+                            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        KlyroInlineNotice(KlyroFirstCommandPolicy.SAFE_STARTER_HINT)
                         Text(KlyroWelcomeGuide.MESSAGE,
                             modifier = Modifier.fillMaxWidth().padding(8.dp),
                             fontFamily = FontFamily.Monospace,
@@ -275,23 +278,17 @@ internal fun KlyroCommandPalette(
                         },
                         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                     )
-                    Text(
-                        "Built-ins insert without Enter; press Enter to run. Developer Tools can run after explicit confirmation. Recent items are not Bash history.",
-                        color = colors.muted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    TextButton(
-                        onClick = {
+                    // Keep the search and results visible even when the IME is open.
+                    if (query.isBlank() && recentIds.isEmpty() && pinnedIds.isEmpty()) {
+                        TextButton(onClick = {
                             keyboard?.hide()
                             if (KlyroFirstCommandPolicy.safeToInsert(KlyroFirstCommandPolicy.SAFE_STARTER)) {
                                 insertCurated(KlyroFirstCommandPolicy.SAFE_STARTER, KlyroFirstCommandPolicy.SAFE_STARTER)
                             }
-                        },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) {
-                        Text(KlyroFirstCommandPolicy.SAFE_STARTER_LABEL)
+                        }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                            Text(KlyroFirstCommandPolicy.SAFE_STARTER_LABEL)
+                        }
                     }
-                    KlyroInlineNotice(KlyroFirstCommandPolicy.SAFE_STARTER_HINT)
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val singleColumn = maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.5f
                     FlowRow(

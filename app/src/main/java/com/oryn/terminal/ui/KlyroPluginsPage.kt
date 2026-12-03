@@ -449,11 +449,25 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             PluginHeading(plugin, "v${plugin.version} · ${KlyroCounts.of(plugin.commands.size, "command")}")
                             val expanded = expandedId == plugin.id
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween) {
                             TextButton(onClick = { expandedId = if (expanded) null else plugin.id },
-                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)
                                     .semantics {
                                         stateDescription = if (expanded) "Expanded" else "Collapsed"
                                     }) { Text(if (expanded) "Hide commands" else "View commands") }
+                            TextButton(
+                                onClick = { error = null; removeId = plugin.id },
+                                enabled = !registryLoading && !mutationBusy && !confirmedMutationPending && !registryReadFailed,
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = colors.danger, disabledContentColor = colors.muted
+                                ),
+                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                    .semantics { contentDescription = "Remove ${plugin.name}" }
+                            ) {
+                                Text("Remove")
+                            }
+                            }
                             if (expanded) SelectionContainer {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     plugin.commands.forEach { command ->
@@ -484,17 +498,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                                     enabled = !registryLoading && !mutationBusy && !confirmedMutationPending && !registryReadFailed,
                                     modifier = Modifier.clearAndSetSemantics { })
                             }
-                            TextButton(
-                                onClick = { error = null; removeId = plugin.id },
-                                enabled = !registryLoading && !mutationBusy && !confirmedMutationPending && !registryReadFailed,
-                                colors = ButtonDefaults.textButtonColors(
-                                    contentColor = colors.danger, disabledContentColor = colors.muted
-                                ),
-                                modifier = Modifier.align(Alignment.End).heightIn(min = KlyroUiMetrics.minTouch)
-                                    .semantics { contentDescription = "Remove ${plugin.name}" }
-                            ) {
-                                Text("Remove")
-                            }
+
                         }
                     }
                     }

@@ -1782,7 +1782,9 @@ fun TerminalPane(
             computed.onSuccess { (entries, available, warnings) ->
                 devToolEntries = entries
                 devToolAvailableIds = available
-                devToolError = warnings.firstOrNull()?.take(240)
+                // Skipped paths are expected during safe discovery, not a catalog failure.
+                devToolError = devToolStore.lastError
+                if (warnings.isNotEmpty()) android.util.Log.d("KlyroDevTools", "Discovery skipped ${warnings.size} entries")
             }.onFailure { e ->
                 devToolEntries = devToolStore.allEntries()
                 devToolAvailableIds = emptySet()
@@ -1828,7 +1830,7 @@ isPluginCommandActive = pluginManager::isActiveCommand,
             },
             onDevToolUnavailableFeedback = { entry ->
                 Toast.makeText(context,
-                    "${entry.label} is unavailable in Klyro's private runtime. Install it inside Klyro or import a compatible command.",
+                    "${entry.template.substringBefore(' ')} was not found in Klyro. A command definition is not an installed executable.",
                     Toast.LENGTH_LONG).show()
             },
             onInsertDevTool = { entry, argument ->

@@ -154,6 +154,9 @@ internal fun KlyroDevToolsSection(
         favorites + rest
     }
 
+    // A single lazy-list item must not compose hundreds of command cards at once.
+    var visibleLimit by remember(filtered) { mutableStateOf(24) }
+
     fun dispatch(entry: KlyroDevToolEntry, argument: String?) {
         val command = entry.buildCommand(argument)
         if (command == null || !KlyroDevToolsCatalog.isSafeTemplate(entry.template)) {
@@ -209,7 +212,7 @@ internal fun KlyroDevToolsSection(
         executionFeedback = null
         if (entry.id !in availableIds) {
             onUnavailableFeedback(entry)
-            executionFeedback = "Unavailable: ${entry.label} is not verified in Klyro's private runtime. Nothing was queued."
+            executionFeedback = "Unavailable: ${entry.template.substringBefore(' ')} was not found in Klyro’s runtime. It may be a custom shell function or require a package. Importing a definition does not install a tool."
             return
         }
         if (entry.hasArgumentPicker) {
@@ -241,6 +244,12 @@ internal fun KlyroDevToolsSection(
                 }
             }
         }
+        var showManagement by rememberSaveable { mutableStateOf(false) }
+        TextButton(onClick = { showManagement = !showManagement },
+            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+            Text(if (showManagement) "Hide import and export" else "Manage command definitions")
+        }
+        if (showManagement) {
         KlyroInlineNotice(
             "Klyro reads only its private runtime. Termux files are never scanned directly; " +
                 "export a manifest in Termux and import it explicitly."
@@ -254,6 +263,8 @@ internal fun KlyroDevToolsSection(
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).weight(1f)) {
                 Icon(painterResource(R.drawable.hugeicons_upload_01), null, modifier = Modifier.size(18.dp)); Text("Export")
             }
+        }
+
         }
 
         if (categories.size > 1) {
@@ -290,7 +301,7 @@ internal fun KlyroDevToolsSection(
                 )
             }
         } else {
-            filtered.forEach { entry ->
+            filtered.take(visibleLimit).forEach { entry ->
                 val isAvailable = entry.id in availableIds
                 val isGlobalFavorite = entry.id in globalFavoriteIds || entry.id in favoriteIds
                 val isWorkspaceFavorite = workspaceId != null && entry.id in workspaceFavoriteIds
@@ -345,8 +356,7 @@ internal fun KlyroDevToolsSection(
                                     onToggleFavorite(entry.id, KlyroDevToolFavoriteScope.WORKSPACE)
                                 }
                         }
-                        if (!isAvailable) Text("Not installed in Klyro's private runtime. Install inside Klyro or import a compatible definition.",
-                            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        // Requirements are shown on demand, not repeated on every card.
                         if (needsArg) {
                             ArgumentPicker(entry, argumentInput, { argumentInput = KlyroTextLimit.takeCodePoints(it, KlyroDevToolsCatalog.MAX_ARGUMENT_LENGTH) })
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -361,6 +371,12 @@ internal fun KlyroDevToolsSection(
                         }
                     }
                 }
+            }
+        }
+        if (filtered.size > visibleLimit) {
+            TextButton(onClick = { visibleLimit += 24 },
+                modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)) {
+                Text("Show more (${filtered.size - visibleLimit} remaining)")
             }
         }
         executionFeedback?.let { KlyroInlineNotice(it, isError = it.startsWith("Error") || it.startsWith("Unavailable")) }
