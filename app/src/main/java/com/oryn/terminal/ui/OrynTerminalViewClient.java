@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 
 import com.termux.terminal.TerminalSession;
+import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
 /** Minimal input/gesture bridge for Termux's terminal view, with Oryn-owned modifier state. */
@@ -27,7 +28,11 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
 
     /** A stale AndroidView must not detach a newer view of the same PTY. */
     public void detachViewIfCurrent(View oldView) {
-        if (terminalView == oldView) terminalView = null;
+        if (terminalView == oldView) {
+            terminalView = null;
+            pendingTopRow = 0;
+            viewportGeneration++;
+        }
     }
 
     public void invalidateTerminal() {
@@ -105,7 +110,30 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
         return false;
     }
 
-    @Override public void onEmulatorSet() { }
+    private int pendingTopRow;
+    private int viewportGeneration;
+
+    @Override public void onEmulatorSet() {
+        if (!(terminalView instanceof TerminalView)) return;
+        TerminalView view = (TerminalView) terminalView;
+        TerminalSession session = view.getCurrentSession();
+        if (session == null || session.getEmulator() == null) return;
+        int top = view.getTopRow() < 0 ? view.getTopRow() : pendingTopRow;
+        pendingTopRow = !session.getEmulator().isAlternateBufferActive()
+                ? session.getEmulator().getScreen().mapViewportAfterResize(top) : 0;
+        final int generation = ++viewportGeneration;
+        // Termux invokes this callback just before resetting its viewport.
+        if (pendingTopRow < 0) view.post(() -> {
+            if (generation != viewportGeneration) return;
+            int row = pendingTopRow;
+            pendingTopRow = 0;
+            if (terminalView == view && view.getCurrentSession() == session
+                    && view.getTopRow() == 0 && !session.getEmulator().isAlternateBufferActive()) {
+                view.setTopRow(Math.max(row, -session.getEmulator().getScreen().getActiveTranscriptRows()));
+                view.invalidate();
+            }
+        });
+    }
     @Override public void logError(String tag, String message) { Log.e(tag, message); }
     @Override public void logWarn(String tag, String message) { Log.w(tag, message); }
     @Override public void logInfo(String tag, String message) { Log.i(tag, message); }

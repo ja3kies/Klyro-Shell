@@ -95,7 +95,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn("collectIsPressedAsState()", pane)
         self.assertIn("stateDescription = spokenState", pane)
         self.assertIn('KlyroShortcutTone.PASTE -> "Clipboard available"', pane)
-        self.assertIn("TerminalDisplayActions.clearSafely(session)", pane)
+        self.assertIn("TerminalDisplayActions.clearSafely(", pane)
         self.assertIn('R.drawable.hugeicons_eraser', pane)
 
     def test_search_checkbox_has_single_full_width_toggle_target(self):

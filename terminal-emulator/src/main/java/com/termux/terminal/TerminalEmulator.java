@@ -329,6 +329,17 @@ public final class TerminalEmulator {
         return mScreen;
     }
 
+    /** Clear previous output without sending input or modifying the parser. */
+    public void clearDisplayKeepingCursorLine() {
+        if (isAlternateBufferActive()) return;
+        int first = mCursorRow, last = mCursorRow;
+        while (first > 0 && mScreen.getLineWrap(first - 1)) first--;
+        while (last + 1 < mRows && mScreen.getLineWrap(last)) last++;
+        mScreen.blockSet(0, 0, mColumns, first, ' ', TextStyle.NORMAL);
+        mScreen.blockSet(0, last + 1, mColumns, mRows - last - 1, ' ', TextStyle.NORMAL);
+        mScreen.clearTranscript();
+    }
+
     public boolean isAlternateBufferActive() {
         return mScreen == mAltBuffer;
     }

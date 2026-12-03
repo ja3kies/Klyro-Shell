@@ -1013,33 +1013,41 @@ fun TerminalPane(
         fun toggleDockFn() { fnActive = !fnActive; viewClient.setFnDown(fnActive) }
         fun findDockOutput() { searchIndex = 0; showTranscriptSearch = true }
         fun clearDockOutput() {
-            // Ctrl-L is a user-requested shell input, never a synthetic escape
-            // sequence or command followed by Enter. Recheck the foreground group.
             keyboardPagerScope.launch {
                 val sample = withContext(Dispatchers.IO) { KlyroJobProbe.sample(session) }
                 if (currentSessionId() != activeTabId || !session.isRunning()) return@launch
-                if (sample.state == KlyroJobProbe.State.SHELL_FOREGROUND &&
-                    session.emulator?.isAlternateBufferActive == false) {
-                    sendCodePointIfRunning(session, 12)
-                    activeTerminalView?.setTopRow(0)
-                    return@launch
-                }
-            when (TerminalDisplayActions.clearSafely(session)) {
-                TerminalDisplayActions.ClearResult.SCROLLBACK_ONLY -> {
-                    terminalActionRevision++
-                    activeTerminalView?.setTopRow(0)
-                    activeTerminalView?.invalidate()
-                    Toast.makeText(context,
-                        "Scrollback cleared; current program and input preserved",
-                        Toast.LENGTH_SHORT).show()
-                }
-                TerminalDisplayActions.ClearResult.UNAVAILABLE -> {
-                    Toast.makeText(context,
+                when (TerminalDisplayActions.clearSafely(
+                    session, sample.state == KlyroJobProbe.State.SHELL_FOREGROUND
+                )) {
+                    TerminalDisplayActions.ClearResult.SCREEN_AND_SCROLLBACK -> {
+                        terminalActionRevision++
+                        activeTerminalView?.setTopRow(0)
+                        activeTerminalView?.invalidate()
+                    }
+                    TerminalDisplayActions.ClearResult.SCROLLBACK_ONLY -> {
+                        terminalActionRevision++
+                        activeTerminalView?.setTopRow(0)
+                        activeTerminalView?.invalidate()
+                        Toast.makeText(context,
+                            "Scrollback cleared; current program and input preserved",
+                            Toast.LENGTH_SHORT).show()
+                    }
+                    TerminalDisplayActions.ClearResult.UNAVAILABLE -> Toast.makeText(context,
                         "Clear unavailable in full-screen programs or a closed terminal",
                         Toast.LENGTH_SHORT).show()
                 }
             }
-            }
+        }
+        fun jumpToScrollEdge(oldest: Boolean) {
+            val view = activeTerminalView ?: return
+            val emulator = view.getCurrentSession()?.emulator ?: return
+            if (view.getCurrentSession() !== session || emulator.isAlternateBufferActive ||
+                view.isSelectingText()) return
+            val history = emulator.screen.activeTranscriptRows
+            view.setTopRow(if (oldest) -history else 0)
+            view.invalidate()
+            if (oldest && history > 0) Toast.makeText(context,
+                "Oldest retained terminal output", Toast.LENGTH_SHORT).show()
         }
         val escapeKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("ESC", modifier = Modifier.weight(1f), darkChrome = darkChrome,
@@ -1111,7 +1119,9 @@ fun TerminalPane(
         }
         val lineEndKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("END", description = "Go to end of line",
-                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) {
+                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
+                longClickDescription = "Return to live terminal output",
+                onLongClick = { jumpToScrollEdge(oldest = false) }) {
                 write(session, TerminalNavigationPolicy.horizontalLongPress(true,
                     session.emulator?.isAlternateBufferActive == true,
                     controlActive, altActive, shiftActive))
@@ -1133,18 +1143,24 @@ fun TerminalPane(
         }
         val homeKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("HOME", description = "Go to start of line",
-                modifier = Modifier.weight(1f), enabled = canSendKeys) {
+                modifier = Modifier.weight(1f), enabled = canSendKeys,
+                longClickDescription = "Go to oldest retained output",
+                onLongClick = { jumpToScrollEdge(oldest = true) }) {
                 write(session, TerminalNavigationPolicy.horizontalLongPress(false,
                     session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive))
             }
         }
         val pageUpKey: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("PGUP", description = "Page up", modifier = Modifier.weight(1f), enabled = canSendKeys) {
+            TerminalExtraKey("PGUP", description = "Page up", modifier = Modifier.weight(1f), enabled = canSendKeys,
+                longClickDescription = "Go to oldest retained output",
+                onLongClick = { jumpToScrollEdge(oldest = true) }) {
                 write(session, TerminalNavigationPolicy.page(false, controlActive, altActive, shiftActive))
             }
         }
         val pageDownKey: @Composable RowScope.() -> Unit = {
-            TerminalExtraKey("PGDN", description = "Page down", modifier = Modifier.weight(1f), enabled = canSendKeys) {
+            TerminalExtraKey("PGDN", description = "Page down", modifier = Modifier.weight(1f), enabled = canSendKeys,
+                longClickDescription = "Return to live terminal output",
+                onLongClick = { jumpToScrollEdge(oldest = false) }) {
                 write(session, TerminalNavigationPolicy.page(true, controlActive, altActive, shiftActive))
             }
         }
@@ -1294,11 +1310,15 @@ fun TerminalPane(
                                     keyListener = null
                                     setShowSoftInputOnFocus(false)
                                     setHorizontallyScrolling(false)
+                                    isVerticalScrollBarEnabled = true
+                                    isScrollbarFadingEnabled = false
+                                    scrollBarStyle = android.view.View.SCROLLBARS_INSIDE_INSET
                                     setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
                                     // Selection preview shares the current terminal ink,
                                     // including light mode; no isolated black subpanel.
                                     setTextColor(ui.terminalInk.toArgb())
                                     setBackgroundColor(ui.terminal.toArgb())
+                                    colorSelectionScrollbar(this, ui.terminalInk.toArgb())
                                     typeface = android.graphics.Typeface.MONOSPACE
                                     setPadding(12, 8, 12, 8)
                                     outputSelectionView = this
@@ -1314,6 +1334,7 @@ fun TerminalPane(
                                 // React to theme changes without replacing selection or transcript.
                                 view.setTextColor(ui.terminalInk.toArgb())
                                 view.setBackgroundColor(ui.terminal.toArgb())
+                                colorSelectionScrollbar(view, ui.terminalInk.toArgb())
                             }
                         )
                     }
@@ -2287,6 +2308,12 @@ internal fun TerminalExtraKey(
         }
     }
     }
+}
+
+private fun colorSelectionScrollbar(view: EditText, ink: Int) {
+    if (android.os.Build.VERSION.SDK_INT < 29) return
+    val current = view.verticalScrollbarThumbDrawable as? android.graphics.drawable.ColorDrawable
+    if (current?.color != ink) view.verticalScrollbarThumbDrawable = android.graphics.drawable.ColorDrawable(ink)
 }
 
 private fun writeToRunningSession(session: TerminalSession, value: String) {

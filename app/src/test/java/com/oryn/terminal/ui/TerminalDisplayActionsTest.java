@@ -35,4 +35,27 @@ public class TerminalDisplayActionsTest {
     @Test public void bracketedPasteModeAndStdinAreUntouched(){feed("\033[?2004h");TerminalDisplayActions.clearEmulator(e);e.paste("hello");assertEquals("\033[200~hello\033[201~",new String(output.input.toByteArray(),StandardCharsets.UTF_8));}
     @Test public void saturatedHistoryPurgesOnlyHistory(){for(int i=0;i<300;i++)feed("line\r\n");assertTrue(e.getScreen().getActiveTranscriptRows()>0);String before=screen();TerminalDisplayActions.clearEmulator(e);assertEquals(0,e.getScreen().getActiveTranscriptRows());assertEquals(before,screen());}
     @Test public void clearIsIsolatedAndResizeStillWorks(){TerminalEmulator other=new TerminalEmulator(new Output(),40,5,100,null);byte[] b="other".getBytes(StandardCharsets.UTF_8);other.append(b,b.length);TerminalDisplayActions.clearEmulator(e);e.resize(20,8);assertEquals(20,e.mColumns);assertEquals("other",other.getScreen().getTranscriptText());}
+
+    @Test public void shellClearRemovesOldOutputWithoutSendingControlL() {
+        feed("old output\r\nklyro ~ $ echo \"kept\"");
+        int row = e.getCursorRow(), col = e.getCursorCol();
+        assertEquals(TerminalDisplayActions.ClearResult.SCREEN_AND_SCROLLBACK,
+                TerminalDisplayActions.clearEmulator(e, true));
+        assertFalse(screen().contains("old output"));
+        assertTrue(screen().contains("echo \"kept\""));
+        assertEquals(row, e.getCursorRow());
+        assertEquals(col, e.getCursorCol());
+        assertEquals(0, output.input.size());
+    }
+
+    @Test public void shellClearKeepsWrappedEditAndRefusesFullScreenApps() {
+        feed("old output\r\nklyro ~ $ " + "x".repeat(55));
+        String input = screen().substring(screen().indexOf("klyro"));
+        TerminalDisplayActions.clearEmulator(e, true);
+        assertTrue(screen().endsWith(input));
+        feed("\033[?1049hprogram");
+        String before = screen();
+        assertEquals(TerminalDisplayActions.ClearResult.UNAVAILABLE, TerminalDisplayActions.clearEmulator(e, true));
+        assertEquals(before, screen());
+    }
 }

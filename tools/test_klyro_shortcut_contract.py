@@ -25,7 +25,7 @@ class ShortcutRegressionContracts(unittest.TestCase):
     def test_clear_refreshes_local_transcript_action_mode(self):
         self.assertIn("terminalActionRevision++", PANE)
         self.assertIn("remember(session, outputRevision, terminalActionRevision)", PANE)
-        self.assertIn("TerminalDisplayActions.clearSafely(session)", PANE)
+        self.assertIn("TerminalDisplayActions.clearSafely(", PANE)
 
     def test_clear_warns_when_only_history_was_removed(self):
         self.assertIn("Scrollback cleared; current program and input preserved", PANE)
@@ -35,7 +35,7 @@ class ShortcutRegressionContracts(unittest.TestCase):
         self.assertIn("lineEndKey(); selectKey()", PANE)
         self.assertIn("findKey(); pasteKey()", PANE)
         self.assertIn("glyph = R.drawable.klyro_select_output", PANE)
-        self.assertIn("sendCodePointIfRunning(session, 12)", PANE)
+        self.assertNotIn("sendCodePointIfRunning(session, 12)", PANE)
 
     def test_paste_available_when_selection_mode_appears(self):
         paste = PANE.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]

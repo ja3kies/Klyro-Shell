@@ -60,7 +60,7 @@ class KlyroThreePassAdversarialAudit(unittest.TestCase):
         self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, keyState)", terminal)
         self.assertIn("stateDescription = spokenState", terminal)
         self.assertIn('ShortcutState.INACTIVE -> "Unavailable"', terminal)
-        self.assertIn("TerminalDisplayActions.clearSafely(session)", terminal)
+        self.assertIn("TerminalDisplayActions.clearSafely(", terminal)
         self.assertIn("ClipboardPastePolicy.requiresConfirmation(content)", terminal)
 
     def test_pass_three_compact_layout_and_launcher_consistency(self):

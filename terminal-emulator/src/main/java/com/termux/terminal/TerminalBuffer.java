@@ -227,6 +227,19 @@ public final class TerminalBuffer {
         mLines[externalToInternalRow(row)].mLineWrap = false;
     }
 
+    private int previousHistoryRows;
+    private int resizeShift;
+    private int[] reflowRows;
+
+    /** Translate a scrolled viewport row from the immediately preceding geometry. */
+    public int mapViewportAfterResize(int topRow) {
+        if (topRow >= 0) return 0;
+        int previous = Math.max(-previousHistoryRows, topRow);
+        int mapped = reflowRows == null ? previous - resizeShift
+                : reflowRows[previous + previousHistoryRows];
+        return Math.max(-mActiveTranscriptRows, Math.min(0, mapped));
+    }
+
     /**
      * Resize the screen which this transcript backs. Currently, this only works if the number of columns does not
      * change or the rows expand (that is, it only works when shrinking the number of rows).
@@ -236,6 +249,9 @@ public final class TerminalBuffer {
      * @param cursor     An int[2] containing the (column, row) cursor location.
      */
     public void resize(int newColumns, int newRows, int newTotalRows, int[] cursor, long currentStyle, boolean altScreen) {
+        previousHistoryRows = mActiveTranscriptRows;
+        reflowRows = null;
+        resizeShift = 0;
         // newRows > mTotalRows should not normally happen since mTotalRows is TRANSCRIPT_ROWS (10000):
         if (newColumns == mColumns && newRows <= mTotalRows) {
             // Fast resize where just the rows changed.
@@ -259,6 +275,7 @@ public final class TerminalBuffer {
                     shiftDownOfTopRow = actualShift;
                 }
             }
+            resizeShift = shiftDownOfTopRow;
             mScreenFirstRow += shiftDownOfTopRow;
             mScreenFirstRow = (mScreenFirstRow < 0) ? (mScreenFirstRow + mTotalRows) : (mScreenFirstRow % mTotalRows);
             mTotalRows = newTotalRows;
@@ -289,6 +306,9 @@ public final class TerminalBuffer {
 
             int currentOutputExternalRow = 0;
             int currentOutputExternalColumn = 0;
+            int reflowScrolls = 0;
+            // Only historical rows can be the top of a scrolled viewport.
+            if (oldActiveTranscriptRows != 0) reflowRows = new int[oldActiveTranscriptRows + 1];
 
             // Loop over every character in the initial state.
             // Blank lines should be skipped only if at end of transcript (just as is done in the "fast" resize), so we
@@ -303,6 +323,9 @@ public final class TerminalBuffer {
                 boolean cursorAtThisRow = externalOldRow == oldCursorRow;
                 // The cursor may only be on a non-null line, which we should not skip:
                 if (oldLine == null || (!(!newCursorPlaced && cursorAtThisRow)) && oldLine.isBlank()) {
+                    if (reflowRows != null && externalOldRow < 0)
+                        reflowRows[externalOldRow + oldActiveTranscriptRows] =
+                                currentOutputExternalRow + reflowScrolls + skippedBlankLines;
                     skippedBlankLines++;
                     continue;
                 } else if (skippedBlankLines > 0) {
@@ -310,6 +333,7 @@ public final class TerminalBuffer {
                     for (int i = 0; i < skippedBlankLines; i++) {
                         if (currentOutputExternalRow == mScreenRows - 1) {
                             scrollDownOneLine(0, mScreenRows, currentStyle);
+                            reflowScrolls++;
                         } else {
                             currentOutputExternalRow++;
                         }
@@ -331,6 +355,9 @@ public final class TerminalBuffer {
                             lastNonSpaceIndex = i + 1;
                 }
 
+                int historyIndex = reflowRows != null && externalOldRow < 0
+                        ? externalOldRow + oldActiveTranscriptRows : -1;
+                if (historyIndex >= 0) reflowRows[historyIndex] = currentOutputExternalRow + reflowScrolls;
                 int currentOldCol = 0;
                 long styleAtCol = 0;
                 for (int i = 0; i < lastNonSpaceIndex; i++) {
@@ -347,12 +374,15 @@ public final class TerminalBuffer {
                         if (currentOutputExternalRow == mScreenRows - 1) {
                             if (newCursorPlaced) newCursorRow--;
                             scrollDownOneLine(0, mScreenRows, currentStyle);
+                            reflowScrolls++;
                         } else {
                             currentOutputExternalRow++;
                         }
                         currentOutputExternalColumn = 0;
                     }
 
+                    if (i == (Character.isSupplementaryCodePoint(codePoint) ? 1 : 0) && historyIndex >= 0)
+                        reflowRows[historyIndex] = currentOutputExternalRow + reflowScrolls;
                     int offsetDueToCombiningChar = ((displayWidth <= 0 && currentOutputExternalColumn > 0) ? 1 : 0);
                     int outputColumn = currentOutputExternalColumn - offsetDueToCombiningChar;
                     setChar(outputColumn, currentOutputExternalRow, codePoint, styleAtCol);
@@ -373,11 +403,16 @@ public final class TerminalBuffer {
                     if (currentOutputExternalRow == mScreenRows - 1) {
                         if (newCursorPlaced) newCursorRow--;
                         scrollDownOneLine(0, mScreenRows, currentStyle);
+                        reflowScrolls++;
                     } else {
                         currentOutputExternalRow++;
                     }
                     currentOutputExternalColumn = 0;
                 }
+            }
+
+            if (reflowRows != null) {
+                for (int i = 0; i < oldActiveTranscriptRows; i++) reflowRows[i] -= reflowScrolls;
             }
 
             cursor[0] = newCursorColumn;
