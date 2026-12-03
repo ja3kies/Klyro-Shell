@@ -130,6 +130,7 @@ import android.os.Looper
 import com.oryn.terminal.ui.KlyroTerminalPalette
 import com.oryn.terminal.ui.OrynTerminalViewClient
 import com.oryn.terminal.ui.TerminalPane
+import com.oryn.terminal.plugins.KlyroInstallablePolicy
 import com.oryn.terminal.ui.KlyroInstallablePluginsPage
 import com.oryn.terminal.ui.KlyroWorkspaceReport
 import com.termux.terminal.TerminalSession
@@ -973,8 +974,15 @@ class MainActivity : ComponentActivity() {
     private fun runtimeMutationInProgress(): Boolean =
         isInstalling || TermuxBootstrapInstaller.isBusy() || ProotRuntimeInstaller.isBusy()
 
+    private fun blockRuntimeReplacementDuringPackageInstall(): Boolean {
+        if (!KlyroInstallablePolicy.packageWriteInProgress()) return false
+        Toast.makeText(this, "Wait for the package installation to finish before changing the runtime.",
+            Toast.LENGTH_LONG).show()
+        return true
+    }
+
     private fun installEnvironment(forceBootstrapRepair: Boolean = false) {
-        if (isInstalling || isVerifyingRuntime) return
+        if (isInstalling || isVerifyingRuntime || blockRuntimeReplacementDuringPackageInstall()) return
         if (bashLaunchInProgress || diagnosticLaunchInProgress || terminalState.hasLiveSessions()) {
             Toast.makeText(this, "Close running sessions and finish starting terminals before changing the runtime",
                 Toast.LENGTH_LONG).show()
@@ -1035,6 +1043,10 @@ class MainActivity : ComponentActivity() {
 
     private fun installProotRuntime() {
         if (isVerifyingRuntime) return
+        if (blockRuntimeReplacementDuringPackageInstall()) {
+            isInstalling = false
+            return
+        }
         if (ProotRuntimeInstaller.isBusy()) {
             observePreviousInstall()
             return
@@ -1465,6 +1477,7 @@ private fun OrynTerminalApp(
             KlyroInstallablePluginsPage(
                 report = KlyroWorkspaceReport(homeWorkspaceName, workspaceSessions.size,
                     workspaceSessions.count { (id, _) -> id in finishedTabIds }),
+                runtimeChanging = installing || verifyingRuntime,
                 onBack = { showPlugins = false }
             )
         } else if (session != null && sessionClient != null && viewClient != null) {

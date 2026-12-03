@@ -42,7 +42,11 @@ import com.oryn.terminal.plugins.InstallableKind
 import com.oryn.terminal.plugins.KlyroCatalogRuntime
 import com.oryn.terminal.plugins.KlyroInstallable
 import com.oryn.terminal.plugins.KlyroInstallableCatalog
+import com.oryn.terminal.plugins.KlyroInstallablePolicy
+import com.oryn.terminal.termux.ProotRuntimeInstaller
+import com.oryn.terminal.termux.TermuxBootstrapInstaller
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -53,7 +57,11 @@ private val packageOperationLock = Any()
 internal data class KlyroWorkspaceReport(val name: String, val total: Int, val finished: Int)
 
 @Composable
-internal fun KlyroInstallablePluginsPage(report: KlyroWorkspaceReport, onBack: () -> Unit) {
+internal fun KlyroInstallablePluginsPage(
+    report: KlyroWorkspaceReport,
+    runtimeChanging: Boolean = false,
+    onBack: () -> Unit
+) {
     val colors = LocalKlyroColors.current
     val context = LocalContext.current
     val runtime = remember(context) { KlyroCatalogRuntime(context) }
@@ -103,7 +111,7 @@ internal fun KlyroInstallablePluginsPage(report: KlyroWorkspaceReport, onBack: (
     }
 
     if (shortcuts) {
-        KlyroPluginsPage(onBack = { shortcuts = false }, title = "Shortcuts")
+        KlyroPluginsPage(onBack = { shortcuts = false }, title = "Shortcuts", backLabel = "Plugins")
         return
     }
 
@@ -115,11 +123,18 @@ internal fun KlyroInstallablePluginsPage(report: KlyroWorkspaceReport, onBack: (
     }
 
     fun apply(entry: KlyroInstallable) {
+        val packageWrite = entry.kind == InstallableKind.PACKAGE
+        if (packageWrite && (runtimeChanging || TermuxBootstrapInstaller.isBusy() ||
+                ProotRuntimeInstaller.isBusy() || !KlyroInstallablePolicy.tryBeginPackageWrite())) {
+            selected = null
+            notice = "Wait for the current package or runtime operation to finish."
+            return
+        }
         val enable = !extensionEnabled
         selected = null
         busy = true
         notice = null
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 notice = withContext(Dispatchers.IO + NonCancellable) {
                     when (entry.kind) {
@@ -140,6 +155,7 @@ internal fun KlyroInstallablePluginsPage(report: KlyroWorkspaceReport, onBack: (
             } catch (error: Exception) {
                 notice = error.message?.take(200) ?: "The operation didn’t complete."
             } finally {
+                if (packageWrite) KlyroInstallablePolicy.endPackageWrite()
                 revision++
                 busy = false
             }
@@ -222,7 +238,7 @@ internal fun KlyroInstallablePluginsPage(report: KlyroWorkspaceReport, onBack: (
     selected?.let { entry ->
         val installed = state(entry)
         val canChange = when (entry.kind) {
-            InstallableKind.PACKAGE -> runtimeReady && packageListVerified && installed == null && !loading
+            InstallableKind.PACKAGE -> runtimeReady && packageListVerified && installed == null && !loading && !runtimeChanging
             InstallableKind.EXTENSION -> !loading && readError == null
         }
         AlertDialog(

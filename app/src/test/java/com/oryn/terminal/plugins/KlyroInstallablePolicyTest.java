@@ -16,4 +16,16 @@ public final class KlyroInstallablePolicyTest {
         assertFalse(versions.containsKey("jq"));
         assertEquals("1.2", versions.get("findutils"));
     }
+
+    @Test public void activePackageWriteCannotBeStartedTwice() {
+        assertFalse(KlyroInstallablePolicy.packageWriteInProgress());
+        assertTrue(KlyroInstallablePolicy.tryBeginPackageWrite());
+        try {
+            assertTrue(KlyroInstallablePolicy.packageWriteInProgress());
+            assertFalse(KlyroInstallablePolicy.tryBeginPackageWrite());
+        } finally {
+            KlyroInstallablePolicy.endPackageWrite();
+        }
+        assertFalse(KlyroInstallablePolicy.packageWriteInProgress());
+    }
 }
