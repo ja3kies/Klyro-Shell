@@ -91,7 +91,7 @@ class SessionTabActionContract(unittest.TestCase):
                 self.assertIn(action, ui_test)
 
     def test_more_menu_stays_pinned_outside_the_horizontally_scrolling_tab_group(self):
-        strip = PANE.split("// The new-session action remains", 1)[1].split(
+        strip = PANE.split("// The first two pills", 1)[1].split(
             "Box(\n                modifier = Modifier\n                    .size(48.dp)", 1
         )[0]
         self.assertLess(strip.index("if (compact) toolsMenu()"),

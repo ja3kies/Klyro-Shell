@@ -92,11 +92,11 @@ internal fun mayflyRingPhase(distance: Float, degrees: Float, corner: Boolean): 
     return (.5 + .5 * cos(turns * 2.0 * PI)).toFloat()
 }
 
-internal fun DrawScope.drawHomeMayfly(accent: Color, degrees: Float) {
+internal fun DrawScope.drawHomeMayfly(accent: Color, degrees: Float, background: Color) {
     val tile = 76.dp.toPx()
     val radius = tile * .475f
-    val dark = lerp(Color.Black, accent, .12f)
-    val bright = lerp(Color.Black, accent, .86f)
+    val dark = lerp(background, accent, .12f)
+    val bright = lerp(background, accent, .86f)
     drawRect(dark)
     // Antialiased concentric bands propagate from each center instead of
     // merely scaling a static texture. Two shared shaders cover every tile.

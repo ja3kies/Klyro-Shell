@@ -1,6 +1,17 @@
 package com.oryn.terminal.ui
 
 import android.content.ClipData
+import android.graphics.drawable.GradientDrawable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import android.content.Intent
 import android.content.ClipboardManager
 import android.content.Context
@@ -738,14 +749,16 @@ fun TerminalPane(
     }
     val tabStripScroll = rememberScrollState()
     val selectedTabRequester = remember { BringIntoViewRequester() }
-    val inlineSession = KlyroTerminalLayoutPolicy.inlineSingleSession(
+    val inlineSessionCount = KlyroTerminalLayoutPolicy.inlineSessionCount(
         tabs.size, maxWidth.value, density.fontScale, terminalLayout
     )
+    val inlineTabs = tabs.take(inlineSessionCount)
+    val overflowTabs = tabs.drop(inlineSessionCount)
     val lifecycleState = lifecycleOwner?.lifecycle?.currentStateFlow?.collectAsState()
     val headerMotion = keyboardMotionEnabled && lifecycleState?.value?.isAtLeast(Lifecycle.State.RESUMED) == true
     val rainline = rememberKlyroRainlinePhase(headerMotion && tabs.any { compactActivity(it.first) == "JOB" })
-    LaunchedEffect(activeTabId, tabs, compact, inlineSession) {
-        if (!inlineSession && activeTabId != null && tabs.any { it.first == activeTabId }) {
+    LaunchedEffect(activeTabId, overflowTabs, compact) {
+        if (activeTabId != null && overflowTabs.any { it.first == activeTabId }) {
             withFrameNanos { }
             selectedTabRequester.bringIntoView()
         }
@@ -852,13 +865,13 @@ fun TerminalPane(
                         ) {
                             Row(
                                 modifier = Modifier.padding(
-                                    horizontal = KlyroUiMetrics.spaceMd,
+                                    horizontal = if (inlineSessionCount == 2) KlyroUiMetrics.spaceXs else KlyroUiMetrics.spaceMd,
                                     vertical = KlyroUiMetrics.spaceXs
                                 ),
                                 horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (!inlineSession) Icon(
+                                if (inlineSessionCount == 0) Icon(
                                     painterResource(R.drawable.hugeicons_grid2x2),
                                     contentDescription = null,
                                     modifier = Modifier.size(KlyroUiMetrics.glyphSmall),
@@ -882,15 +895,31 @@ fun TerminalPane(
                             }
                         }
                     }
-                    if (inlineSession) sessionTab(tabs.single(), Modifier.weight(1f))
+                    inlineTabs.forEachIndexed { index, tab ->
+                        key(tab.first) {
+                            if (index > 0) Spacer(Modifier.width(KlyroUiMetrics.spaceXs))
+                            sessionTab(tab, Modifier.weight(1f).then(
+                                if (index == 1 && tabs.size < 8 && !launchingBash)
+                                    Modifier.sessionAddCutout(TerminalSurface) else Modifier
+                            ))
+                        }
+                    }
                     drawerButton()
                     newSession()
                     toolsMenu()
                 }
             }
 
-            // The new-session action remains fixed outside the scroller in both layouts.
-            if (!inlineSession) {
+            // The first two pills and the plus stay put when the overflow rail opens.
+            AnimatedVisibility(
+                visible = overflowTabs.isNotEmpty(),
+                enter = if (headerMotion) expandVertically(
+                    expandFrom = Alignment.Top, animationSpec = tween(220)
+                ) + fadeIn(tween(160)) else EnterTransition.None,
+                exit = if (headerMotion) shrinkVertically(
+                    shrinkTowards = Alignment.Top, animationSpec = tween(180)
+                ) + fadeOut(tween(120)) else ExitTransition.None
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceSm),
                     verticalAlignment = Alignment.CenterVertically
@@ -905,7 +934,7 @@ fun TerminalPane(
                         horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        tabs.forEach { (id, tabTitle) ->
+                        overflowTabs.forEach { (id, tabTitle) ->
                             key(id) {
                                 sessionTab(id to tabTitle, if (id == activeTabId)
                                     Modifier.bringIntoViewRequester(selectedTabRequester) else Modifier)
@@ -1376,7 +1405,6 @@ fun TerminalPane(
                                     // including light mode; no isolated black subpanel.
                                     setTextColor(ui.terminalInk.toArgb())
                                     setBackgroundColor(ui.terminal.toArgb())
-                                    colorSelectionScrollbar(this, ui.terminalInk.toArgb())
                                     typeface = android.graphics.Typeface.MONOSPACE
                                     setPadding(12, 8, 12, 8)
                                     outputSelectionView = this
@@ -1386,7 +1414,7 @@ fun TerminalPane(
                                 // React to theme changes without replacing selection or transcript.
                                 view.setTextColor(ui.terminalInk.toArgb())
                                 view.setBackgroundColor(ui.terminal.toArgb())
-                                colorSelectionScrollbar(view, ui.terminalInk.toArgb())
+                                applyKlyroSelectionScrollbar(view, ui.terminalInk.toArgb())
                             },
                             onRelease = { view ->
                                 if (outputSelectionView === view) outputSelectionView = null
@@ -2368,10 +2396,35 @@ internal fun TerminalExtraKey(
     }
 }
 
-private fun colorSelectionScrollbar(view: TextView, ink: Int) {
-    if (android.os.Build.VERSION.SDK_INT < 29) return
-    val current = view.verticalScrollbarThumbDrawable as? android.graphics.drawable.ColorDrawable
-    if (current?.color != ink) view.verticalScrollbarThumbDrawable = android.graphics.drawable.ColorDrawable(ink)
+internal fun applyKlyroSelectionScrollbar(view: TextView, ink: Int) {
+    if (android.os.Build.VERSION.SDK_INT < 29 || view.tag == ink) return
+    // A programmatically created TextView has no XML scrollbar drawable.
+    // The setter initializes it; calling the getter first can dereference null.
+    view.setVerticalScrollbarThumbDrawable(GradientDrawable().apply {
+        val scale = view.resources.displayMetrics.density
+        setSize((3 * scale).toInt().coerceAtLeast(1), (18 * scale).toInt().coerceAtLeast(1))
+        cornerRadius = 2 * scale
+        setColor(ink)
+    })
+    view.tag = ink
+}
+
+private fun Modifier.sessionAddCutout(surface: Color) = drawWithContent {
+    drawContent()
+    // Softly mask just the trailing edge, following the chrome in both themes.
+    val width = 12.dp.toPx().coerceAtMost(size.width)
+    if (width > 0f) {
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val left = if (rtl) 0f else size.width - width
+        drawRect(
+            brush = Brush.horizontalGradient(
+                if (rtl) listOf(surface, Color.Transparent) else listOf(Color.Transparent, surface),
+                startX = left, endX = left + width
+            ),
+            topLeft = Offset(left, 0f),
+            size = androidx.compose.ui.geometry.Size(width, size.height)
+        )
+    }
 }
 
 private fun writeToRunningSession(session: TerminalSession, value: String) {

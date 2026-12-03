@@ -48,13 +48,13 @@ class ThreeMajorUiRegressions(unittest.TestCase):
         region = PANE.split('val tabStripScroll = rememberScrollState()', 1)[1].split(
             'if (sessionFailureMessage != null)', 1)[0]
         self.assertIn(".horizontalScroll(tabStripScroll)", region)
-        self.assertIn("tabs.forEach { (id, tabTitle) ->", region)
+        self.assertIn("overflowTabs.forEach { (id, tabTitle) ->", region)
         self.assertIn('onClick = onNewTab', region)
         self.assertIn("Modifier.weight(1f)", region)
         rail = region.split('.horizontalScroll(tabStripScroll)', 1)[1].split('if (compact) {', 1)[0]
         self.assertNotIn('newSession()', rail)
         self.assertIn('newSession()', region.split('if (compact) {', 1)[1])
-        self.assertIn('newSession()', region.split('// The new-session action', 1)[0])
+        self.assertIn('newSession()', region.split('// The first two pills', 1)[0])
         self.assertIn('enabled = tabs.size < 8 && !launchingBash', region)
         self.assertIn('contentDescription = if (launchingBash) "Starting Bash…"', region)
         self.assertIn('else if (tabs.size < 8) "New terminal"', region)

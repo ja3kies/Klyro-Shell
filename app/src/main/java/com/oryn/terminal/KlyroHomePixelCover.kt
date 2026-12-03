@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
@@ -71,14 +72,11 @@ internal fun homePatternColoredCell(column: Int, row: Int): Boolean {
 }
 
 /** Animate luminance within the selected theme, without rotating into unrelated hues. */
-internal fun homePatternTint(accent: Color, degrees: Float): Color {
-    val intensity = (.63 + .21 * cos(degrees.toDouble() * Math.PI / 180.0)).toFloat()
-    return Color(
-        red = accent.red * intensity,
-        green = accent.green * intensity,
-        blue = accent.blue * intensity,
-    )
-}
+internal fun homePatternIntensity(degrees: Float): Float =
+    (.63 + .21 * cos(degrees.toDouble() * Math.PI / 180.0)).toFloat()
+
+internal fun homePatternTint(accent: Color, degrees: Float, background: Color): Color =
+    lerp(background, accent, homePatternIntensity(degrees))
 
 /** Native replacement for the old GIF, preserving Home's existing banner layout. */
 @Composable
@@ -89,7 +87,8 @@ internal fun KlyroHomePixelCover(
     onBoundsChanged: ((Rect) -> Unit)? = null,
     illustration: HomeIllustrationSettings = rememberHomeIllustrationSettings().value
 ) {
-    val accent = LocalKlyroColors.current.accent
+    val palette = LocalKlyroColors.current
+    val accent = lerp(palette.accent, palette.foreground, .19f)
     val motionEnabled = rememberHomeMotionEnabled()
     val started = rememberCoverStarted()
     val phase = if (animate && motionEnabled && started) key(illustration.kind, illustration.effectiveSpeed) {
@@ -126,11 +125,11 @@ internal fun KlyroHomePixelCover(
                     .map { column -> (column + .5f) * cell to (row + .5f) * cell }
             }
             onDrawBehind {
-                drawRect(Color.Black)
+                drawRect(screenChrome)
                 val angle = phase?.value ?: 0f
                 when (illustration.kind) {
                     HomeIllustration.MAYFLY -> {
-                        drawHomeMayfly(accent, angle)
+                        drawHomeMayfly(accent, angle, screenChrome)
                         return@onDrawBehind
                     }
                     HomeIllustration.GRADIENT -> {
@@ -138,7 +137,7 @@ internal fun KlyroHomePixelCover(
                         return@onDrawBehind
                     }
                     HomeIllustration.WARM_LION -> {
-                        warmLionMask?.let { drawHomeWarmLion(accent, angle, it) }
+                        warmLionMask?.let { drawHomeWarmLion(accent, angle, it, screenChrome) }
                         return@onDrawBehind
                     }
                     HomeIllustration.CHECKERBOARD -> Unit
@@ -163,7 +162,7 @@ internal fun KlyroHomePixelCover(
                         for (row in -1..(rows / 16)) {
                             for (column in -1..(columns / 16)) {
                                 translate(left = column * tile, top = row * tile) {
-                                    drawPath(pattern, homePatternTint(accent, angle))
+                                    drawPath(pattern, homePatternTint(accent, angle, screenChrome))
                                 }
                             }
                         }
@@ -176,11 +175,11 @@ internal fun KlyroHomePixelCover(
         Canvas(Modifier.fillMaxSize()) {
             drawRect(
                 brush = Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = .45f),
-                    .16f to Color.Transparent,
+                    0f to screenChrome.copy(alpha = .94f),
+                    .23f to Color.Transparent,
                     .50f to Color.Transparent,
-                    .74f to screenChrome.copy(alpha = .28f),
-                    .90f to screenChrome.copy(alpha = .76f),
+                    .70f to screenChrome.copy(alpha = .83f),
+                    .86f to screenChrome,
                     1f to screenChrome
                 )
             )

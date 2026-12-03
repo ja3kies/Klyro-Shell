@@ -14,9 +14,9 @@ class HomePatternContract(unittest.TestCase):
         self.assertIn("homePatternColoredCell", COVER)
         self.assertIn("4.dp.toPx()", COVER)
         self.assertIn("drawWithCache", COVER)
-        self.assertIn("drawRect(Color.Black)", COVER)
-        self.assertIn("LocalKlyroColors.current.accent", COVER)
-        self.assertIn("drawPath(pattern, homePatternTint(accent, angle))", COVER)
+        self.assertIn("drawRect(screenChrome)", COVER)
+        self.assertIn("val palette = LocalKlyroColors.current", COVER)
+        self.assertIn("drawPath(pattern, homePatternTint(accent, angle, screenChrome))", COVER)
         self.assertNotIn("ImageDecoder", COVER)
         self.assertNotIn("AndroidView", COVER)
         self.assertNotIn("R.drawable.klyro_home_landscape_loop", COVER)
@@ -42,8 +42,8 @@ class HomePatternContract(unittest.TestCase):
         self.assertIn("animate = (!showHomeSettings && !showHomeWorkspaces) || homePatternVisibility.shouldAnimate", HOME)
         self.assertIn("LocalHomePatternVisibility provides homePatternVisibility", HOME)
         self.assertIn(".50f to Color.Transparent", COVER)
-        self.assertIn(".74f to screenChrome.copy(alpha = .28f)", COVER)
-        self.assertIn(".90f to screenChrome.copy(alpha = .76f)", COVER)
+        self.assertIn(".70f to screenChrome.copy(alpha = .83f)", COVER)
+        self.assertIn(".86f to screenChrome", COVER)
         self.assertIn("1f to screenChrome", COVER)
         home = HOME.split("// One scrollable dashboard", 1)[1]
         parts = [".padding(top = bannerSpace,", '"Klyro Shell"',
@@ -52,9 +52,9 @@ class HomePatternContract(unittest.TestCase):
                          [home.index(part) for part in parts])
 
     def test_compact_screen_does_not_hide_primary_action(self):
-        self.assertIn("screenHeightDp < 660", HOME)
+        self.assertIn("screenHeightDp * .28f", HOME)
         self.assertIn("bannerHeight - WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()", HOME)
-        self.assertIn("96.dp else 128.dp", HOME)
+        self.assertIn(".coerceIn(144f, 256f).dp", HOME)
         self.assertIn(".verticalScroll(homeScrollState)", HOME)
 
 

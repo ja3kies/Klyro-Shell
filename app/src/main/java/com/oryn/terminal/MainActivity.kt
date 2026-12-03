@@ -1436,20 +1436,12 @@ private fun OrynTerminalApp(
     val homePatternVisibility = remember { HomePatternVisibility() }
     val homeVisible = !showPlugins &&
         !(session != null && sessionClient != null && viewClient != null)
-    val compactHomeHeight = LocalConfiguration.current.screenHeightDp < 660
-    val bannerHeight = if (compactHomeHeight) 96.dp else 128.dp
-    // The foreground lives inside safeDrawing but the pattern runs edge-to-edge.
-    // Keep dark-theme and light-theme text off the pattern's black backdrop.
-    val bannerSpace = (bannerHeight - WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding())
-        .coerceAtLeast(0.dp)
-    // The cover is dark in every theme, so its status-bar icons must stay light.
-    // Restore normal light-theme icons when navigating away from Home.
-    LaunchedEffect(homeVisible, darkChrome, screenChrome) {
-        (context as? ComponentActivity)?.let { activity ->
-            WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-                .isAppearanceLightStatusBars = !homeVisible && !darkChrome
-        }
-    }
+    // Scale the artwork with the window rather than leaving a fixed strip and
+    // an empty section below the dashboard on tall phones.
+    val bannerHeight = (LocalConfiguration.current.screenHeightDp * .28f)
+        .coerceIn(144f, 256f).dp
+    val bannerSpace = (bannerHeight - WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() -
+        KlyroUiMetrics.minTouch).coerceAtLeast(0.dp)
 
     Box(Modifier.fillMaxSize().background(screenChrome)) {
         if (homeVisible) {

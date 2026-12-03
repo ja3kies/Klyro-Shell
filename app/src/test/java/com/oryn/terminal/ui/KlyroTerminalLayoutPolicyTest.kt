@@ -1,22 +1,26 @@
 package com.oryn.terminal.ui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KlyroTerminalLayoutPolicyTest {
-    @Test fun singleSessionSharesHeaderOnlyWhenItFitsComfortably() {
+    @Test fun firstTwoStayInTheHeaderWhenAThirdSessionOpens() {
         val standard = KlyroTerminalLayoutPolicy.resolve(320, 420f, 1f)
-        fun inline(tabs: Int, width: Float, scale: Float, layout: KlyroTerminalLayout = standard) =
-            KlyroTerminalLayoutPolicy.inlineSingleSession(tabs, width, scale, layout)
+        fun inline(tabs: Int, width: Float = 393f, scale: Float = 1f,
+                   layout: KlyroTerminalLayout = standard) =
+            KlyroTerminalLayoutPolicy.inlineSessionCount(tabs, width, scale, layout)
 
-        assertTrue(inline(1, 393f, 1f))
-        assertFalse(inline(1, 359f, 1f))
-        assertFalse(inline(1, 393f, 1.3f))
-        assertFalse(inline(0, 393f, 1f))
-        assertFalse(inline(2, 393f, 1f))
-        assertFalse(inline(1, 393f, 1f, standard.copy(sessionDrawerEnabled = true)))
-        assertFalse(inline(1, 393f, 1f, standard.copy(compactHeader = true)))
+        assertEquals(0, inline(0))
+        assertEquals(1, inline(1))
+        assertEquals(2, inline(2))
+        assertEquals(2, inline(3))
+        assertEquals(2, inline(8))
+        assertEquals(0, inline(2, width = 359f))
+        assertEquals(0, inline(2, scale = 1.3f))
+        assertEquals(0, inline(2, layout = standard.copy(sessionDrawerEnabled = true)))
+        assertEquals(0, inline(2, layout = standard.copy(compactHeader = true)))
     }
 
     @Test fun defaultsPreserveCurrentLayout() {

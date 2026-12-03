@@ -14,6 +14,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.filters.SdkSuppress
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.test.platform.app.InstrumentationRegistry
 import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
@@ -59,33 +62,79 @@ class TerminalSessionManagementRouteUiTest {
         ui.onNodeWithText("Home").performScrollTo().assertIsDisplayed()
     }
 
-    private fun withTerminal(fontScale: Float = 1f, checkRoute: () -> Unit) {
+    @Test fun twoSessionsShareTheHeaderAndTheThirdStartsTheNextRow() =
+        withTerminal(tabCount = 3, minWidthDp = 360f) {
+            fun sessionTop(id: Int) = ui.onNodeWithContentDescription("Terminal $id, workspace General")
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+            assertEquals(sessionTop(1), sessionTop(2), 1f)
+            assertTrue(sessionTop(3) > sessionTop(2))
+        }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun selectOpensAndClosesWithShortTranscript() = withTerminal(outputLines = 5) {
+        openSelection()
+        ui.onNodeWithText("Close").performClick()
+        ui.onNodeWithTag("terminal-selection-page").assertDoesNotExist()
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun selectSurvivesLongTranscriptAndPageChange() = withTerminal(outputLines = 11_500) {
+        openSelection()
+        ui.onNodeWithText("Older").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Newer").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Close").performClick()
+        openSelection()
+    }
+
+    private fun openSelection() {
+        ui.onNodeWithContentDescription("Select terminal output").performClick()
+        ui.onNodeWithTag("terminal-selection-page").assertIsDisplayed()
+    }
+
+    private fun withTerminal(
+        fontScale: Float = 1f, tabCount: Int = 8, minWidthDp: Float = 0f,
+        outputLines: Int = 0, checkRoute: () -> Unit
+    ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val client = OrynTerminalSessionClient(context, null)
         val viewClient = OrynTerminalViewClient(context)
         val session = TerminalSession("/system/bin/sh", "/", arrayOf("sh"), emptyArray(), 100, client)
-        val emulator = TerminalEmulator(session, 80, 24, 100, client)
+        val emulator = TerminalEmulator(session, 80, 24, maxOf(100, outputLines + 24), client)
+        if (outputLines > 0) {
+            val bytes = buildString {
+                repeat(outputLines) { append("KLYRO_").append(it + 1).append("\r\n") }
+            }.encodeToByteArray()
+            emulator.append(bytes, bytes.size)
+        }
+        val fixtures = (1L..8L).map { it to "Terminal $it" }.take(tabCount)
+        val activeId = fixtures.last().first
         TerminalSession::class.java.getDeclaredField("mEmulator")
             .apply { isAccessible = true }.set(session, emulator)
         try {
             ui.setContent {
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                val scale = LocalDensity.current
+                val width = ui.activity.resources.displayMetrics.widthPixels
+                val forcedDensity = if (minWidthDp > 0f)
+                    minOf(scale.density, width / (minWidthDp + 24f)) else scale.density
+                CompositionLocalProvider(LocalDensity provides Density(forcedDensity, fontScale)) {
                     MaterialTheme {
                     TerminalPane(
                         session = session, darkChrome = true, themeMode = "dark", accentId = "mint",
                         onAccentIdChange = {}, onThemeModeChange = {}, title = "Build",
-                        tabs = (1L..8L).map { it to "Terminal $it" },
-                        activeTabId = 8L, outputRevision = 0,
+                        tabs = fixtures,
+                        activeTabId = activeId, outputRevision = 0,
                         launchingBash = false,
                         workspaces = listOf(KlyroWorkspaceCatalog.Entry("general", "General")),
                         selectedWorkspaceId = "general",
                         tabWorkspaces = (1L..8L).associateWith { "general" },
                         tabsWithUnreadOutput = emptySet(), finishedTabIds = emptySet(),
-                        jobSessions = mapOf(8L to session), lastOutputElapsedMs = emptyMap(),
+                        jobSessions = mapOf(activeId to session), lastOutputElapsedMs = emptyMap(),
                         onSelectWorkspace = {}, onCreateWorkspace = { true },
                         onRenameWorkspace = { _, _ -> true }, onDeleteWorkspace = { true },
                         onAssignWorkspace = { _, _ -> false }, diagnosticReport = "Fixture", onRecheck = {},
-                        currentSessionId = { 8L }, onSelectTab = {}, onRenameTab = { _, _ -> },
+                        currentSessionId = { activeId }, onSelectTab = {}, onRenameTab = { _, _ -> },
                         onCloseTab = {}, onNewTab = {}, onReturnHome = {}, onImportFile = {},
                         onExportFile = {}, onSetupStorage = {}, onImportStorageFolder = {},
                         sessionClient = client, viewClient = viewClient, sessionFailureMessage = null,

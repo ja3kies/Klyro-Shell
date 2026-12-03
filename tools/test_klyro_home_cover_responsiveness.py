@@ -19,7 +19,7 @@ class HomeCoverResponsivenessTest(unittest.TestCase):
         geometry, draw = COVER.split("onDrawBehind {", 1)
         self.assertIn("val pattern = Path()", geometry)
         self.assertNotIn("phase?.value", geometry)
-        self.assertIn("homePatternTint(accent, angle)", draw)
+        self.assertIn("homePatternTint(accent, angle, screenChrome)", draw)
         self.assertIn("phase?.value", draw)
         self.assertIn("findViewTreeLifecycleOwner()", COVER)
         self.assertNotIn("ImageDecoder", COVER)
