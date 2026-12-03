@@ -15,6 +15,11 @@ jobs:
         with:
           ref: 933f615907c63e417b539ed6666a0aa5e0dd7ca2
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: qa-harness
+          persist-credentials: false
       - name: Enable KVM access on the isolated runner
         run: sudo chmod 666 /dev/kvm
       - uses: android-actions/setup-android@v3
@@ -63,7 +68,7 @@ jobs:
           [[ "$launcher" == com.klyro.shell/* ]]
           adb shell am start -W -n "$launcher"
           robot_status=0
-          python3 tools/klyro_ui_robot.py --mode smoke --create-session --output "$evidence/robot" --source-root app/src/main/java || robot_status=$?
+          python3 qa-harness/tools/klyro_ui_robot.py --mode smoke --create-session --output "$evidence/robot" --source-root app/src/main/java || robot_status=$?
           if (( robot_status )); then
             adb shell uiautomator dump /sdcard/klyro-smoke.xml
             adb pull /sdcard/klyro-smoke.xml "$evidence/smoke-window.xml"
