@@ -5,6 +5,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -54,6 +59,7 @@ internal fun KlyroAccentSwatch(
     accent: Color,
     active: Boolean,
     description: String,
+    label: String? = null,
     onClick: () -> Unit
 ) {
     val motion = rememberHomeMotionEnabled()
@@ -63,12 +69,15 @@ internal fun KlyroAccentSwatch(
         label = "accent-swatch-selection"
     )
     val tile = LocalKlyroColors.current.tile
-    Box(
-        modifier = Modifier.size(KlyroUiMetrics.minTouch)
+    val target = if (label == null) Modifier.size(KlyroUiMetrics.minTouch) else
+        Modifier.defaultMinSize(minWidth = KlyroUiMetrics.minTouch, minHeight = KlyroUiMetrics.minTouch)
+    Row(
+        modifier = target
             .clickable(role = Role.RadioButton, onClickLabel = "Select $description") { onClick() }
             .semantics { selected = active; contentDescription = description }
             .testTag("accent-$description"),
-        contentAlignment = Alignment.Center
+        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier.size(KlyroUiMetrics.accentSwatch)
@@ -116,5 +125,7 @@ internal fun KlyroAccentSwatch(
                 }
             )
         }
+        if (label != null) Text(label, style = MaterialTheme.typography.labelSmall,
+            color = LocalKlyroColors.current.foreground)
     }
 }
