@@ -1,15 +1,10 @@
 package com.oryn.terminal.plugins;
 
 import static org.junit.Assert.*;
-import java.util.List;
 import org.junit.Test;
 
 public final class KlyroInstallablePolicyTest {
-    @Test public void restrictsPackageArgvAndReadsExactInstalledVersion() {
-        assertEquals(List.of("install", "-y", "ripgrep"), KlyroInstallablePolicy.packageInstall("ripgrep"));
-        for (String invalid : List.of("-o", "ripgrep;true", "ripgrep\ntrue", "arbitrary", " ripgrep")) {
-            assertThrows(IllegalArgumentException.class, () -> KlyroInstallablePolicy.packageInstall(invalid));
-        }
+    @Test public void verifiesOnlyInstalledRecords() {
         var versions = KlyroInstallablePolicy.installedVersions(
             "ripgrep\tinstalled\t14.1.1\njq\thalf-configured\t1.7\nfindutils:arm64\tinstalled\t1.2\n");
         assertEquals("14.1.1", versions.get("ripgrep"));

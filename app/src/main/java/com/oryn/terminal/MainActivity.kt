@@ -125,6 +125,7 @@ import com.oryn.terminal.termux.KlyroStorageCommandBridge
 import android.os.Handler
 import android.os.Looper
 import com.oryn.terminal.ui.KlyroTerminalPalette
+import com.oryn.terminal.ui.rememberTerminalPackState
 import com.oryn.terminal.ui.OrynTerminalViewClient
 import com.oryn.terminal.ui.TerminalPane
 import com.oryn.terminal.plugins.KlyroInstallablePolicy
@@ -136,6 +137,7 @@ import java.io.IOException
 class MainActivity : ComponentActivity() {
     private var activePalette: KlyroColors = KlyroColors.create(false, "lime")
     private var appliedTerminalPalette: KlyroColors? = null
+    private var appliedTerminalPackId: String? = null
     private var installProgress by mutableIntStateOf(0)
     private var isInstalling by mutableStateOf(false)
     private var statusMessage by mutableStateOf("Checking Klyro's private environment…")
@@ -533,11 +535,15 @@ class MainActivity : ComponentActivity() {
             // SideEffect runs after EVERY recomposition, including every
             // output-revision tick emitted by pkg/apt. Binder/window insets
             // calls are only necessary when chrome or the theme changes.
+            val terminalPackId = rememberTerminalPackState().theme
             SideEffect {
+                if (appliedTerminalPalette != palette || appliedTerminalPackId != terminalPackId) {
+                    KlyroTerminalPalette.apply(palette, terminalState.sessions.map { it.session }, terminalPackId)
+                    terminalState.viewClient?.invalidateTerminal()
+                    appliedTerminalPackId = terminalPackId
+                }
                 if (appliedTerminalPalette != palette) {
                     activePalette = palette
-                    KlyroTerminalPalette.apply(palette, terminalState.sessions.map { it.session })
-                    terminalState.viewClient?.invalidateTerminal()
                     appliedTerminalPalette = palette
                     window.decorView.setBackgroundColor(palette.chrome.toArgb())
                     if (android.os.Build.VERSION.SDK_INT >= 29) {
@@ -1190,7 +1196,7 @@ class MainActivity : ComponentActivity() {
                         "Maximum of 8 sessions. Close one to continue.", Toast.LENGTH_SHORT).show()
                     return@launch
                 }
-                KlyroTerminalPalette.apply(activePalette, terminalState.sessions.map { it.session })
+                KlyroTerminalPalette.apply(activePalette, terminalState.sessions.map { it.session }, appliedTerminalPackId)
                 val newViewClient = OrynTerminalViewClient(applicationContext)
                 terminalState.attachSession(newSession, newSessionClient, newViewClient,
                     tabId, workspaceId = workspaceStore.existingOrGeneral(targetWorkspaceId))

@@ -1,25 +1,31 @@
 package com.oryn.terminal.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Surface
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,29 +38,46 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.oryn.terminal.R
 import com.oryn.terminal.plugins.InstallableKind
 import com.oryn.terminal.plugins.KlyroCatalogRuntime
 import com.oryn.terminal.plugins.KlyroInstallable
 import com.oryn.terminal.plugins.KlyroInstallableCatalog
 import com.oryn.terminal.plugins.KlyroInstallablePolicy
+import com.oryn.terminal.plugins.KlyroPackageIndexPolicy
+import com.oryn.terminal.plugins.KlyroPackageSnapshot
+import com.oryn.terminal.plugins.KlyroTerminalPacks
+import com.oryn.terminal.plugins.PackageIndexStatus
+import com.oryn.terminal.plugins.TerminalPackKind
 import com.oryn.terminal.termux.ProotRuntimeInstaller
 import com.oryn.terminal.termux.TermuxBootstrapInstaller
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
-private val packageOperationLock = Any()
-
 internal data class KlyroWorkspaceReport(val name: String, val total: Int, val finished: Int)
+private data class PackageSearch(
+    val query: String,
+    val revision: Int,
+    val results: List<KlyroInstallable>,
+    val failed: Boolean = false
+)
 
 @Composable
 internal fun KlyroInstallablePluginsPage(
@@ -65,95 +88,91 @@ internal fun KlyroInstallablePluginsPage(
     val colors = LocalKlyroColors.current
     val context = LocalContext.current
     val runtime = remember(context) { KlyroCatalogRuntime(context) }
+    val packPreferences = remember(context) { KlyroTerminalPackPreferences(context) }
+    val packs = rememberTerminalPackState()
     val scope = rememberCoroutineScope()
-    var shortcuts by rememberSaveable { mutableStateOf(false) }
     var installedOnly by rememberSaveable { mutableStateOf(false) }
     var category by rememberSaveable { mutableStateOf(InstallableKind.EXTENSION.name) }
     var query by rememberSaveable { mutableStateOf("") }
-    var versions by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var runtimeReady by remember { mutableStateOf(false) }
-    var packageListVerified by remember { mutableStateOf(false) }
-    var extensionEnabled by remember { mutableStateOf(false) }
-    var revision by remember { mutableStateOf(0) }
+    var snapshot by remember { mutableStateOf<KlyroPackageSnapshot?>(null) }
+    var search by remember { mutableStateOf<PackageSearch?>(null) }
+    var lookupFailed by remember { mutableStateOf(false) }
+    var candidate by remember { mutableStateOf<KlyroPackageIndexPolicy.Candidate?>(null) }
+    var candidateReady by remember { mutableStateOf(false) }
+    var reportEnabled by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<KlyroInstallable?>(null) }
+    var revision by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
-    var loading by remember { mutableStateOf(true) }
     var notice by remember { mutableStateOf<String?>(null) }
-    var readError by remember { mutableStateOf<String?>(null) }
     var showReport by rememberSaveable { mutableStateOf(false) }
+    val packages = category == InstallableKind.PACKAGE.name
+    val activeQuery = query.trim()
+    val queryValid = KlyroPackageIndexPolicy.searchPattern(activeQuery) != null
+    val index = snapshot?.index
 
-    LaunchedEffect(runtime, revision, category) {
-        loading = true
-        readError = null
-        val extension = withContext(Dispatchers.IO) { runCatching(runtime::extensionEnabled) }
-        extensionEnabled = extension.getOrDefault(false)
-        if (category == InstallableKind.PACKAGE.name) {
-            packageListVerified = false
-            val (ready, installed) = withContext(Dispatchers.IO) {
-                synchronized(packageOperationLock) {
-                    val availability = runCatching(runtime::runtimeReady)
-                    availability to availability.fold(
-                        onSuccess = { if (it) runCatching(runtime::packageVersions) else Result.success(emptyMap()) },
-                        onFailure = { Result.failure(it) }
-                    )
-                }
-            }
-            runtimeReady = ready.getOrDefault(false)
-            versions = installed.getOrDefault(emptyMap())
-            packageListVerified = runtimeReady && installed.isSuccess
-            if (ready.isFailure || installed.isFailure) {
-                readError = "Klyro could not verify the package list. Refresh to try again."
-            }
-        } else if (extension.isFailure) {
-            readError = "Klyro could not verify offline extensions."
+    LaunchedEffect(runtime, revision) {
+        reportEnabled = withContext(Dispatchers.IO) { runCatching(runtime::extensionEnabled).getOrDefault(false) }
+    }
+    LaunchedEffect(runtime, packages, revision, runtimeChanging) {
+        if (!packages || runtimeChanging) return@LaunchedEffect
+        snapshot = null
+        lookupFailed = false
+        try {
+            snapshot = runInterruptible(Dispatchers.IO, runtime::snapshot)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            lookupFailed = true
         }
-        loading = false
+    }
+    LaunchedEffect(runtime, activeQuery, index, packages, installedOnly, revision, runtimeChanging) {
+        if (!packages || installedOnly || !queryValid || index?.searchable != true || runtimeChanging) return@LaunchedEffect
+        search = null
+        delay(300)
+        try {
+            val result = runInterruptible(Dispatchers.IO) { runtime.search(activeQuery) }
+            search = PackageSearch(activeQuery, revision, result)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            search = PackageSearch(activeQuery, revision, emptyList(), failed = true)
+        }
+    }
+    LaunchedEffect(runtime, selected, index, revision) {
+        val entry = selected
+        candidate = null
+        candidateReady = false
+        if (entry?.kind != InstallableKind.PACKAGE || index?.searchable != true) return@LaunchedEffect
+        try {
+            candidate = runInterruptible(Dispatchers.IO) { runtime.candidate(entry.id) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            candidate = null
+        } finally {
+            candidateReady = true
+        }
     }
 
-    if (shortcuts) {
-        KlyroPluginsPage(onBack = { shortcuts = false }, title = "Shortcuts", backLabel = "Plugins")
-        return
-    }
+    BackHandler { if (!busy) { if (selected != null) selected = null else onBack() } }
 
-    BackHandler { if (!busy) onBack() }
-
-    fun state(entry: KlyroInstallable): String? = when (entry.kind) {
-        InstallableKind.PACKAGE -> versions[entry.id]?.takeIf { packageListVerified }
-        InstallableKind.EXTENSION -> if (extensionEnabled) entry.version else null
-    }
-
-    fun apply(entry: KlyroInstallable) {
-        val packageWrite = entry.kind == InstallableKind.PACKAGE
+    fun perform(packageWrite: Boolean = false, action: () -> String) {
+        if (busy) return
         if (packageWrite && (runtimeChanging || TermuxBootstrapInstaller.isBusy() ||
                 ProotRuntimeInstaller.isBusy() || !KlyroInstallablePolicy.tryBeginPackageWrite())) {
-            selected = null
             notice = "Wait for the current package or runtime operation to finish."
             return
         }
-        val enable = !extensionEnabled
         selected = null
         busy = true
         notice = null
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                notice = withContext(Dispatchers.IO + NonCancellable) {
-                    when (entry.kind) {
-                        InstallableKind.PACKAGE -> {
-                            val version = synchronized(packageOperationLock) {
-                                runtime.packageVersions()[entry.id] ?: runtime.installPackage(entry.id)
-                            }
-                            "${entry.name} is installed in Private Termux ($version)."
-                        }
-                        InstallableKind.EXTENSION -> {
-                            runtime.setExtensionEnabled(enable)
-                            if (enable) "Workspace report enabled." else "Workspace report disabled."
-                        }
-                    }
-                }
-            } catch (error: CancellationException) {
-                throw error
+                notice = withContext(Dispatchers.IO + NonCancellable) { action() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
-                notice = error.message?.take(200) ?: "The operation didn’t complete."
+                notice = error.message?.take(220) ?: "The operation didn’t complete."
             } finally {
                 if (packageWrite) KlyroInstallablePolicy.endPackageWrite()
                 revision++
@@ -162,136 +181,269 @@ internal fun KlyroInstallablePluginsPage(
         }
     }
 
-    val entries = KlyroInstallableCatalog.entries.filter {
-        it.kind.name == category && (!installedOnly || state(it) != null) &&
-            (query.isBlank() || "${it.name} ${it.kind.label} ${it.description}".contains(query.trim(), ignoreCase = true))
+    val normalizedSearch = search?.takeIf { it.query == activeQuery && it.revision == revision }
+    val extensions = remember { KlyroInstallableCatalog.extensions }
+    val entries = if (packages) {
+        if (installedOnly) snapshot?.installed.orEmpty().keys.sorted().map { id ->
+            KlyroInstallableCatalog.featured.firstOrNull { it.id == id } ?: KlyroInstallableCatalog.pkg(id)
+        } else if (activeQuery.isNotEmpty() && index?.searchable == true) {
+            normalizedSearch?.results.orEmpty()
+        } else {
+            KlyroInstallableCatalog.featured
+        }
+    } else extensions
+    val filtered = entries.filter { entry ->
+        val localMatch = activeQuery.isEmpty() || "${entry.id} ${entry.name} ${entry.description}".contains(activeQuery, true)
+        val searchMatch = packages && !installedOnly && index?.searchable == true && queryValid
+        (searchMatch || localMatch) && (!installedOnly || packages || entry.id in packs.installed ||
+            (entry.id == "workspace-report" && reportEnabled))
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("klyro_plugin_catalog")
             .padding(horizontal = KlyroUiMetrics.sheetGutter),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onBack, enabled = !busy) { Text("Back") }
-                TextButton(onClick = { shortcuts = true }, enabled = !busy) { Text("Shortcuts") }
-            }
-            Text("Plugins", style = MaterialTheme.typography.headlineMedium)
-            Text("Add offline features to Klyro or install tools in Private Termux.",
-                style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onBack, enabled = !busy,
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Back", color = colors.accent) }
+            Text("Plugins", style = MaterialTheme.typography.headlineMedium, color = colors.foreground,
+                modifier = Modifier.semantics { heading() })
+            Text("Make the terminal yours, or add tools to Private Termux.",
+                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !installedOnly, onClick = { installedOnly = false }, label = { Text("Explore") })
-                FilterChip(selected = installedOnly, onClick = { installedOnly = true }, label = { Text("Installed") })
+            Row(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                CatalogFilter("Explore", !installedOnly, !busy) { installedOnly = false }
+                CatalogFilter("Installed", installedOnly, !busy) { installedOnly = true }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
                 InstallableKind.entries.forEach { kind ->
-                    FilterChip(selected = category == kind.name, onClick = {
-                        category = kind.name
-                        query = ""
-                    }, label = { Text(kind.label) })
-                }
-            }
-            OutlinedTextField(query, { query = it.take(100) }, Modifier.fillMaxWidth(),
-                label = { Text("Find plugins") }, singleLine = true)
-        }
-        item {
-            if (category == InstallableKind.PACKAGE.name && !loading && !runtimeReady && readError == null) {
-                Text("Set up the Klyro terminal environment to install packages.")
-            }
-            readError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            notice?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodyMedium) }
-            if (installedOnly || readError != null) {
-                TextButton(onClick = { revision++ }, enabled = !busy && !loading) { Text("Refresh installed") }
-            }
-        }
-        if (entries.isEmpty() && !loading) item {
-            Text(if (query.isBlank()) "No installations verified for these scopes." else "No matching plugins.")
-        }
-        items(entries, key = { "${it.kind}:${it.id}" }) { entry ->
-            val installed = state(entry)
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
-                color = colors.tile, contentColor = colors.foreground) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(entry.kind.label, style = MaterialTheme.typography.labelMedium)
-                    Text(entry.name, style = MaterialTheme.typography.titleMedium)
-                    Text(entry.description, style = MaterialTheme.typography.bodyMedium)
-                    if (installed != null) Text(
-                        if (entry.kind == InstallableKind.EXTENSION) "Enabled · $installed" else "Installed · $installed",
-                        style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { selected = entry }, enabled = !busy) { Text("Details") }
-                        if (entry.kind == InstallableKind.EXTENSION && extensionEnabled) {
-                            TextButton(onClick = { showReport = true }) { Text("Open report") }
-                        }
+                    CatalogFilter(kind.label, category == kind.name, !busy) {
+                        if (category != kind.name) { category = kind.name; query = ""; notice = null }
                     }
                 }
             }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it.take(64) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = colors.foreground, unfocusedTextColor = colors.foreground,
+                    focusedBorderColor = colors.accent, unfocusedBorderColor = colors.muted,
+                    focusedLabelColor = colors.accent, unfocusedLabelColor = colors.muted
+                ),
+                label = { Text(if (packages) "Find packages" else "Find extensions") },
+                leadingIcon = { Icon(painterResource(R.drawable.hugeicons_search_01), null, tint = colors.muted) },
+                singleLine = true
+            )
+        }
+        if (packages) item {
+            val message = when {
+                runtimeChanging -> "Private Termux setup is in progress."
+                lookupFailed -> "Private Termux could not be read."
+                index == PackageIndexStatus.RUNTIME_UNAVAILABLE -> "Set up Private Termux before installing packages."
+                index == PackageIndexStatus.MISSING -> "No local APT index yet. Refresh to see available packages."
+                index == PackageIndexStatus.OFFLINE_NO_INDEX -> "Offline. There is no local APT index to search."
+                index == PackageIndexStatus.OFFLINE_INDEX -> "Offline. Searching the local APT index."
+                index == PackageIndexStatus.STALE -> "The local APT index may be out of date."
+                index == PackageIndexStatus.UNTRUSTED_OR_UNAVAILABLE -> "The APT index could not be authenticated or read."
+                index == null -> "Checking the local APT index…"
+                installedOnly && snapshot?.versionsVerified == false -> "Installed versions could not be verified."
+                else -> null
+            }
+            message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+            if (index != PackageIndexStatus.RUNTIME_UNAVAILABLE && !runtimeChanging) {
+                TextButton(onClick = { perform(packageWrite = true) { runtime.refresh(); "Package index refreshed." } },
+                    enabled = !busy && index != PackageIndexStatus.OFFLINE_INDEX && index != PackageIndexStatus.OFFLINE_NO_INDEX) { Text("Refresh index", color = colors.accent) }
+            }
+            if (!installedOnly && activeQuery.isNotEmpty() && !queryValid) {
+                Text("Use at least two characters from a package name.", color = colors.muted)
+            }
+            if (!installedOnly && normalizedSearch?.failed == true)
+                Text("Package search failed. Try refreshing the index.", color = colors.warningInk)
+        }
+        if (busy || (packages && index == null && !lookupFailed && !runtimeChanging) ||
+            (packages && !installedOnly && queryValid && index?.searchable == true && normalizedSearch == null)) {
+            item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.accent) }
+        }
+        notice?.let { value -> item {
+            Text(value, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.foreground)
+        } }
+        if (filtered.isEmpty() && !busy) item {
+            val text = when {
+                !packages && installedOnly -> "No extensions installed."
+                !packages -> "No matching extensions."
+                installedOnly && snapshot?.versionsVerified == true -> "No matching installed packages."
+                installedOnly -> null
+                normalizedSearch?.failed == true -> null
+                normalizedSearch != null -> "No packages match this name."
+                else -> null
+            }
+            text?.let { Text(it, color = colors.muted) }
+        }
+        if (packages && !installedOnly && (activeQuery.isEmpty() || index?.searchable != true) && filtered.isNotEmpty()) item {
+            Text("Featured", style = MaterialTheme.typography.titleSmall, color = colors.foreground,
+                modifier = Modifier.semantics { heading() })
+        }
+        items(filtered, key = { "${it.kind}:${it.id}" }) { entry ->
+            val status = when {
+                entry.kind == InstallableKind.PACKAGE -> snapshot?.installed?.get(entry.id)?.let { "Installed · $it" }
+                entry.id == "workspace-report" -> if (reportEnabled) "Enabled" else null
+                entry.id == packs.theme || entry.id == packs.keys -> "Applied"
+                entry.id in packs.installed -> "Installed"
+                else -> null
+            }
+            CatalogRow(entry, status, !busy) { candidateReady = false; candidate = null; selected = entry }
         }
     }
 
     selected?.let { entry ->
-        val installed = state(entry)
-        val canChange = when (entry.kind) {
-            InstallableKind.PACKAGE -> runtimeReady && packageListVerified && installed == null && !loading && !runtimeChanging
-            InstallableKind.EXTENSION -> !loading && readError == null
-        }
+        val packKind = KlyroTerminalPacks.kind(entry.id)
+        val active = entry.id == packs.theme || entry.id == packs.keys
+        val installed = if (packages) snapshot?.installed?.get(entry.id) else null
+        val readyCandidate = candidate?.takeIf { it.id == entry.id }
+        val packageCanInstall = entry.kind == InstallableKind.PACKAGE && readyCandidate != null &&
+            installed == null && snapshot?.versionsVerified == true && index != PackageIndexStatus.OFFLINE_INDEX && !runtimeChanging
         AlertDialog(
+            onDismissRequest = { selected = null },
             containerColor = colors.sheet,
             shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             titleContentColor = colors.foreground,
             textContentColor = colors.foreground,
-            onDismissRequest = { selected = null },
             title = { Text(entry.name) },
             text = {
-                Column(
-                    Modifier.heightIn(max = 330.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(entry.description)
-                    Text("Source: ${entry.source}")
-                    Text("Version: ${entry.version ?: installed?.takeIf { entry.kind == InstallableKind.PACKAGE } ?: "selected by Termux"}")
-                    Text(when (entry.kind) {
-                        InstallableKind.PACKAGE -> "Installs in Private Termux. May download dependencies."
-                        InstallableKind.EXTENSION -> "Scope: Klyro workspaces. Offline, with no shell or file access."
-                    })
+                Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                    if (entry.description.isNotBlank()) Text(entry.description)
+                    when {
+                        entry.kind == InstallableKind.PACKAGE -> {
+                            Text("Scope: Private Termux", color = colors.muted)
+                            val packageDetails = readyCandidate?.let { "Available v${it.version} · ${it.source}" }
+                                ?: if (index?.searchable == true && !candidateReady) "Checking the available version…"
+                                else "Not verified in the active package index."
+                            Text(packageDetails, color = colors.muted)
+                            installed?.let { Text("Installed v$it", color = colors.foreground) }
+                            if (packageCanInstall) Text("May download dependencies. Existing packages will not be removed.",
+                                color = colors.muted)
+                        }
+                        packKind != null -> {
+                            Text("Bundled · Offline · Terminal only", color = colors.muted)
+                            KlyroPackPreview(entry.id, packKind)
+                            Text(if (active) "Applied to the terminal. Restore the previous selection at any time."
+                                else "Preview only. Installing does not change your terminal.", color = colors.muted)
+                        }
+                        else -> Text("Built into Klyro. Uses session counts only; no shell, files, or network.", color = colors.muted)
+                    }
                 }
             },
-            dismissButton = { TextButton(onClick = { selected = null }) { Text("Close") } },
+            dismissButton = { TextButton(onClick = { selected = null }) { Text("Close", color = colors.accent) } },
             confirmButton = {
-                if (canChange) Button(onClick = { apply(entry) }) {
-                    Text(when {
-                        entry.kind != InstallableKind.EXTENSION -> "Install"
-                        extensionEnabled -> "Disable"
-                        else -> "Enable"
-                    })
+                when {
+                    packageCanInstall && readyCandidate != null -> CatalogButton("Install") {
+                        perform(packageWrite = true) { "${entry.name} installed · ${runtime.installPackage(readyCandidate)}." }
+                    }
+                    active && packKind != null -> CatalogButton("Restore previous") {
+                        perform { packPreferences.update { it.restore(packKind) }; "Previous terminal selection restored." }
+                    }
+                    packKind != null && entry.id in packs.installed -> CatalogButton("Apply") {
+                        perform { packPreferences.update { it.apply(entry.id) }; "${entry.name} applied to the terminal." }
+                    }
+                    packKind != null -> CatalogButton("Install") {
+                        perform { packPreferences.update { it.install(entry.id) }; "${entry.name} installed. Apply it when ready." }
+                    }
+                    entry.id == "workspace-report" && reportEnabled -> {
+                        TextButton(onClick = { perform { runtime.setExtensionEnabled(false); "Workspace report disabled." } }) {
+                            Text("Disable", color = colors.accent)
+                        }
+                        CatalogButton("Open report") { selected = null; showReport = true }
+                    }
+                    entry.id == "workspace-report" -> CatalogButton("Enable") {
+                        perform { runtime.setExtensionEnabled(true); "Workspace report enabled." }
+                    }
+                    else -> Unit
                 }
             }
         )
     }
 
-    if (showReport && extensionEnabled) {
-        AlertDialog(
-            containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
-            titleContentColor = colors.foreground,
-            textContentColor = colors.foreground,
-            onDismissRequest = { showReport = false },
-            title = { Text("Workspace report") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(report.name, style = MaterialTheme.typography.titleSmall)
-                    Text("Sessions in this workspace: ${report.total}")
-                    Text("Running shells: ${(report.total - report.finished).coerceAtLeast(0)}")
-                    Text("Finished sessions: ${report.finished}")
-                }
-            },
-            confirmButton = { TextButton(onClick = { showReport = false }) { Text("Done") } }
+    if (showReport && reportEnabled) AlertDialog(
+        onDismissRequest = { showReport = false },
+        containerColor = colors.sheet,
+        shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        titleContentColor = colors.foreground,
+        textContentColor = colors.foreground,
+        title = { Text("Workspace report") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(report.name, style = MaterialTheme.typography.titleSmall)
+                Text("Sessions in this workspace: ${report.total}")
+                Text("Running shells: ${(report.total - report.finished).coerceAtLeast(0)}")
+                Text("Finished sessions: ${report.finished}")
+            }
+        },
+        confirmButton = { TextButton(onClick = { showReport = false }) { Text("Done", color = colors.accent) } }
+    )
+}
+
+@Composable
+private fun CatalogFilter(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val colors = LocalKlyroColors.current
+    FilterChip(
+        selected = selected, enabled = enabled, onClick = onClick, label = { Text(label) },
+        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = colors.sheet, labelColor = colors.foreground,
+            selectedContainerColor = colors.key, selectedLabelColor = colors.foreground
         )
+    )
+}
+
+@Composable
+private fun CatalogRow(entry: KlyroInstallable, status: String?, enabled: Boolean, onClick: () -> Unit) {
+    val colors = LocalKlyroColors.current
+    Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner), color = colors.sheet, contentColor = colors.foreground) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(if (entry.kind == InstallableKind.PACKAGE) R.drawable.hugeicons_terminal
+                else R.drawable.hugeicons_puzzle), null, tint = colors.accent, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text(entry.name, style = MaterialTheme.typography.titleMedium, color = colors.foreground)
+                if (entry.description.isNotBlank()) Text(entry.description, color = colors.muted,
+                    style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                status?.let { Text(it, color = colors.accent, style = MaterialTheme.typography.labelMedium) }
+            }
+            Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = colors.muted, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun CatalogButton(label: String, onClick: () -> Unit) {
+    val colors = LocalKlyroColors.current
+    Button(onClick = onClick, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
+        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) { Text(label) }
+}
+
+@Composable
+private fun KlyroPackPreview(id: String, kind: TerminalPackKind) {
+    val colors = LocalKlyroColors.current
+    if (kind == TerminalPackKind.THEME) {
+        val theme = KlyroTerminalPacks.theme(id) ?: return
+        val bg = Color(android.graphics.Color.parseColor(theme.background))
+        val fg = Color(android.graphics.Color.parseColor(theme.foreground))
+        val accent = Color(android.graphics.Color.parseColor(theme.cursor))
+        Column(Modifier.fillMaxWidth().background(bg, RoundedCornerShape(KlyroUiMetrics.controlCorner)).padding(12.dp)) {
+            Text("❯ ls", color = accent, fontFamily = FontFamily.Monospace)
+            Text("documents  projects", color = fg, fontFamily = FontFamily.Monospace)
+        }
+    } else {
+        KlyroTerminalPacks.keyRows(id).forEach { row ->
+            Text(row.joinToString("   ") { it.text }, color = colors.foreground, fontFamily = FontFamily.Monospace)
+        }
     }
 }

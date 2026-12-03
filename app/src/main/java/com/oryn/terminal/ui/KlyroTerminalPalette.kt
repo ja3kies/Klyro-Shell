@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import com.oryn.terminal.plugins.KlyroTerminalPacks
 import com.termux.terminal.TerminalColors
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TextStyle
@@ -28,7 +29,22 @@ object KlyroTerminalPalette {
         return rgb(target)
     }
 
-    internal fun properties(colors: KlyroColors): Properties = Properties().apply {
+    internal fun canvas(colors: KlyroColors, packId: String?): Color =
+        KlyroTerminalPacks.theme(packId)?.let { Color(android.graphics.Color.parseColor(it.background)) }
+            ?: colors.terminal
+
+    internal fun properties(colors: KlyroColors, packId: String? = null): Properties {
+        val installed = KlyroTerminalPacks.theme(packId)
+        if (installed != null) return Properties().apply {
+            setProperty("foreground", installed.foreground)
+            setProperty("background", installed.background)
+            setProperty("cursor", installed.cursor)
+            installed.ansi.forEachIndexed { index, color -> setProperty("color$index", color) }
+        }
+        return defaultProperties(colors)
+    }
+
+    private fun defaultProperties(colors: KlyroColors): Properties = Properties().apply {
         // Contrast is a white application with a BLACK terminal. Native ANSI
         // colours must follow the terminal canvas, not the system-bar theme.
         val blackTerminal = colors.accentId == "mono-contrast"
@@ -67,10 +83,10 @@ object KlyroTerminalPalette {
         setProperty("color6", terminalAccent)
     }
 
-    fun apply(colors: KlyroColors, sessions: Iterable<TerminalSession> = emptyList()) {
+    fun apply(colors: KlyroColors, sessions: Iterable<TerminalSession> = emptyList(), packId: String? = null) {
         val scheme = TerminalColors.COLOR_SCHEME
         val previous = scheme.mDefaultColors.clone()
-        scheme.updateWith(properties(colors))
+        scheme.updateWith(properties(colors, packId))
         val indices = (0..15).toList() + listOf(
             TextStyle.COLOR_INDEX_FOREGROUND,
             TextStyle.COLOR_INDEX_BACKGROUND,

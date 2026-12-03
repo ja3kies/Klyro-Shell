@@ -32,7 +32,10 @@ class ShortcutRegressionContracts(unittest.TestCase):
         self.assertNotIn("only at an idle Klyro prompt", PANE)
 
     def test_swap_paste_select_positions_and_appearance(self):
-        self.assertIn("lineEndKey(); selectKey()", PANE)
+        self.assertIn("TerminalPackKey.END -> lineEndKey()", PANE)
+        self.assertIn("TerminalPackKey.SELECT -> selectKey()", PANE)
+        pack = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/terminal/plugins/KlyroTerminalPacks.kt"
+        self.assertIn("TerminalPackKey.HOME, TerminalPackKey.END, TerminalPackKey.SELECT)", pack.read_text())
         self.assertIn("findKey(); pasteKey()", PANE)
         self.assertIn("glyph = R.drawable.klyro_select_output", PANE)
         self.assertNotIn("sendCodePointIfRunning(session, 12)", PANE)

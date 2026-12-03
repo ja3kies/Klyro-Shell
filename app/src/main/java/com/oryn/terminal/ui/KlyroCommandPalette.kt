@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -130,8 +131,9 @@ internal fun KlyroCommandPalette(
     }
     var query by rememberSaveable { mutableStateOf("") }
     var showingGuide by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(showingGuide) {
-        if (!showingGuide) {
+    var managingCommandPacks by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(showingGuide, managingCommandPacks) {
+        if (!showingGuide && !managingCommandPacks) {
             androidx.compose.runtime.withFrameNanos { }
             searchFocus.requestFocus()
         }
@@ -213,8 +215,13 @@ internal fun KlyroCommandPalette(
 
     KlyroModalTheme {
         KlyroSheet(onDismissRequest = onDismiss,
-            dismissEnabled = pendingCautionCommand == null && !confirmClearRecent) {
-            Column(
+            dismissEnabled = !managingCommandPacks && pendingCautionCommand == null && !confirmClearRecent) {
+            if (managingCommandPacks) {
+                Box(Modifier.fillMaxWidth().heightIn(max = KlyroUiMetrics.sheetContentMax).imePadding()) {
+                    KlyroPluginsPage(onBack = { managingCommandPacks = false },
+                        title = "Command packs", backLabel = "Palette")
+                }
+            } else Column(
                 modifier = Modifier.widthIn(max = KlyroUiMetrics.sheetContentWidth)
                     .fillMaxWidth()
                     .heightIn(max = KlyroUiMetrics.sheetContentMax)
@@ -254,6 +261,12 @@ internal fun KlyroCommandPalette(
                             color = colors.foreground)
                     }
                 } else {
+                    TextButton(onClick = {
+                        keyboard?.hide()
+                        managingCommandPacks = true
+                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text("Manage command packs")
+                    }
                     OutlinedTextField(
                         value = query,
                         onValueChange = {

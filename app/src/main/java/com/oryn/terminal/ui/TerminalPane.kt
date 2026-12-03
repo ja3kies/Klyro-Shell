@@ -145,6 +145,8 @@ import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import com.oryn.terminal.core.OrynPaths
 import com.oryn.terminal.plugins.KlyroPluginManager
+import com.oryn.terminal.plugins.KlyroTerminalPacks
+import com.oryn.terminal.plugins.TerminalPackKey
 import com.oryn.terminal.plugins.KlyroPluginCommand
 import com.oryn.terminal.plugins.KlyroDevToolsCatalog
 import com.oryn.terminal.plugins.KlyroDevToolsDiscovery
@@ -219,6 +221,8 @@ fun TerminalPane(
     onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false }
 ) {
     val ui = LocalKlyroColors.current
+    val terminalPacks = rememberTerminalPackState()
+    val terminalCanvas = KlyroTerminalPalette.canvas(ui, terminalPacks.theme)
     // TerminalView stays dark for ANSI contrast; only surrounding chrome changes.
     val TerminalBackground = ui.background
     val TerminalSurface = ui.chrome
@@ -459,8 +463,8 @@ fun TerminalPane(
     LaunchedEffect(terminalTypeface, activeTerminalView) {
         activeTerminalView?.setTypeface(terminalTypeface)
     }
-    LaunchedEffect(ui.terminal, activeTerminalView) {
-        activeTerminalView?.setBackgroundColor(ui.terminal.toArgb())
+    LaunchedEffect(terminalCanvas, activeTerminalView) {
+        activeTerminalView?.setBackgroundColor(terminalCanvas.toArgb())
         activeTerminalView?.invalidate()
     }
     fun changeTerminalFont(size: Float) {
@@ -1004,7 +1008,7 @@ fun TerminalPane(
             modifier = Modifier.fillMaxWidth().weight(1f)
                 .padding(horizontal = 8.dp, vertical = 2.dp)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-                .background(ui.terminal)
+                .background(terminalCanvas)
         ) {
         key(session) {
         AndroidView(
@@ -1026,7 +1030,7 @@ fun TerminalPane(
                     setTerminalViewClient(viewClient)
                     setTextSize(terminalTextSizePx)
                     setTypeface(terminalTypeface)
-                    setBackgroundColor(ui.terminal.toArgb())
+                    setBackgroundColor(terminalCanvas.toArgb())
                     isFocusable = true
                     isFocusableInTouchMode = true
                     sessionClient.attachView(this)
@@ -1233,11 +1237,30 @@ fun TerminalPane(
                 write(session, TerminalNavigationPolicy.page(true, controlActive, altActive, shiftActive))
             }
         }
+        val packRows = remember(terminalPacks.keys) { KlyroTerminalPacks.keyRows(terminalPacks.keys) }
+        val renderPackKey: @Composable RowScope.(TerminalPackKey) -> Unit = { key ->
+            when (key) {
+                TerminalPackKey.ESC -> escapeKey()
+                TerminalPackKey.TAB -> tabKey()
+                TerminalPackKey.CTRL -> ctrlKey()
+                TerminalPackKey.ALT -> altKey()
+                TerminalPackKey.HOME -> homeKey()
+                TerminalPackKey.END -> lineEndKey()
+                TerminalPackKey.SELECT -> selectKey()
+                TerminalPackKey.SHIFT -> shiftKey()
+                TerminalPackKey.FN -> fnKey()
+                TerminalPackKey.LEFT -> leftKey()
+                TerminalPackKey.UP -> upKey()
+                TerminalPackKey.DOWN -> downKey()
+                TerminalPackKey.RIGHT -> rightKey()
+                TerminalPackKey.CLEAR -> clearKey()
+            }
+        }
         val firstRow: @Composable RowScope.() -> Unit = {
-            escapeKey(); tabKey(); ctrlKey(); altKey(); homeKey(); lineEndKey(); selectKey()
+            packRows[0].forEach { key -> renderPackKey(key) }
         }
         val secondRow: @Composable RowScope.() -> Unit = {
-            shiftKey(); fnKey(); leftKey(); upKey(); downKey(); rightKey(); clearKey()
+            packRows[1].forEach { key -> renderPackKey(key) }
         }
         KlyroTerminalKeyDock(
             expanded = keyboardDockExpanded,
