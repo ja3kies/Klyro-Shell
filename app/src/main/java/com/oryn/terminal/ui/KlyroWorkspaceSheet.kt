@@ -150,7 +150,7 @@ internal fun KlyroWorkspaceSheet(
     val canChangeSessionMode = editorId == null && deletingId == null
     val orderChangedExternally = isEditingSessions && orderAtEditStart.toList() != projectTabIds
     val orderedTabs = if (isEditingSessions && !orderChangedExternally) {
-        draftOrder.mapNotNull { id -> projectTabsById[id]?.let { id to it } }
+        draftOrder.asIterable().mapNotNull { id -> projectTabsById[id]?.let { id to it } }
     } else projectTabs
     val selectedToClose = projectTabIds.filter { it in closeSelection }
     fun clearSessionMode() {
