@@ -7,6 +7,8 @@ import re
 from urllib.parse import quote
 from zipfile import ZipFile
 
+from prepare_proot_runtime import NOTICE_HASHES, verify_notice
+
 RUNTIME_FILES = {
     "bin/proot": "libproot.so",
     "loader": "libproot-loader.so",
@@ -31,6 +33,10 @@ def inventory(apk, metadata, runtime_graph=None):
         prefix = "lib/arm64-v8a/"
         native = {name: sha(archive.read(name)) for name in names if name.startswith(prefix)
                   and name.endswith(".so")}
+        for name in NOTICE_HASHES:
+            verify_notice(name, archive.read(f"assets/proot/licenses/{name}"))
+        if not archive.read("assets/proot/licenses/SOURCE-PROVENANCE.txt").strip():
+            raise ValueError("Missing runtime source provenance")
         manifest = archive.read("assets/proot/runtime-manifest.txt").decode()
         seen = set()
         package = version = None

@@ -33,3 +33,14 @@ La variante release signée est un artefact séparé du même build.
 Exécuter le robot sur un profil dédié sans session personnelle en cours. Un
 test hôte ou émulateur ne lève pas les exigences Pixel et transfert OEM.
 Effacer ou réinitialiser un appareil personnel n’est pas requis.
+
+## Notices du runtime ARM64
+
+L’APK doit inclure les textes d’origine de PRoot, libtalloc et libandroid-shmem.
+Les sources et les empreintes des archives sont consignées dans
+[`SOURCE-PROVENANCE.txt`](../third_party/termux-runtime/SOURCE-PROVENANCE.txt).
+La génération du SBOM refuse une notice manquante ou modifiée. Les recettes
+consultées sont épinglées à une révision, mais cela ne démontre pas qu’elles
+correspondent exactement au build Termux distribué. La divergence entre
+la recette libtalloc et le texte de licence de la source reste à résoudre
+avant diffusion Stable.

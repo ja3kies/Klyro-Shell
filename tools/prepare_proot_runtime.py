@@ -18,6 +18,12 @@ KEY_COMMIT = "cf263f833188fc7421eded4149fee617c0aad55b"
 KEY_NAMES = ("agnostic-apollo", "grimler", "kcubeterm", "landfillbaby", "mradityaalok",
              "2096779623", "thunder-coding", "termux-autobuilds")
 PACKAGES = {"proot": "5.1.107.104", "libtalloc": "2.5.0", "libandroid-shmem": "0.7"}
+NOTICE_DIR = Path(__file__).resolve().parents[1] / "third_party/termux-runtime"
+NOTICE_HASHES = {
+    "proot-5.1.107.104.COPYING": "0ffa6454acbe7e410ac6f0007df83b9b3161fe55484c1f4b87487c0f2d228a6d",
+    "libtalloc-2.5.0.LICENSE": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+    "libandroid-shmem-0.7.LICENSE": "0dd43abe17196b0224cb0b159819af798cd508a82a21e5870126fff4e899a7eb",
+}
 MAX_DOWNLOAD = 32 * 1024 * 1024
 
 
@@ -72,6 +78,20 @@ def package_records(index):
     return records
 
 
+def verify_notice(name, content):
+    if hashlib.sha256(content).hexdigest() != NOTICE_HASHES[name]:
+        raise ValueError(f"Native runtime notice does not match upstream: {name}")
+
+
+def copy_runtime_notices(destination):
+    for package, version in PACKAGES.items():
+        name = f"{package}-{version}." + ("COPYING" if package == "proot" else "LICENSE")
+        content = (NOTICE_DIR / name).read_bytes()
+        verify_notice(name, content)
+        (destination / name).write_bytes(content)
+    shutil.copyfile(NOTICE_DIR / "SOURCE-PROVENANCE.txt", destination / "SOURCE-PROVENANCE.txt")
+
+
 def prepare(destination):
     destination.mkdir(parents=True, exist_ok=False)
     evidence = destination / "repository"
@@ -98,6 +118,7 @@ def prepare(destination):
     assets = destination / "assets/proot"
     native.mkdir(parents=True)
     (assets / "licenses").mkdir(parents=True)
+    copy_runtime_notices(assets / "licenses")
     manifest = []
     files = {"proot": (("bin/proot", "libproot.so", "bin/proot"),
                        ("libexec/proot/loader", "libproot-loader.so", "loader")),

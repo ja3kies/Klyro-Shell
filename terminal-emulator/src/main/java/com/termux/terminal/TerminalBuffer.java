@@ -46,20 +46,33 @@ public final class TerminalBuffer {
     /** Snapshot only a bounded suffix; never allocate the entire scrollback before trimming. */
     public TranscriptText getTranscriptTail(int limit) {
         if (limit <= 0) throw new IllegalArgumentException("Positive text limit required");
-        int first = mScreenRows - 1;
+        final int oldest = -mActiveTranscriptRows;
+        int last = mScreenRows - 1;
+        // The fixed-height viewport is padded with empty rows; they are not output.
+        while (last >= 0 && mLines[externalToInternalRow(last)].isBlank()) last--;
+        if (last < oldest) return new TranscriptText("", false);
+
+        int first = last;
         long units = 0;
-        while (first >= -mActiveTranscriptRows) {
-            units += mLines[externalToInternalRow(first)].getSpaceUsed() + 1L;
+        while (first >= oldest) {
+            TerminalRow row = mLines[externalToInternalRow(first)];
+            // Match selection semantics: retain every cell on a wrapped row, but
+            // do not spend the text budget on the unused columns of hard lines.
+            units += row.mLineWrap ? row.getSpaceUsed() : row.endOfText();
+            if (first < last && !row.mLineWrap) units++;
             if (units >= limit) break;
             first--;
         }
-        first = Math.max(first, -mActiveTranscriptRows);
-        String text = getSelectedText(0, first, mColumns, mScreenRows - 1);
-        boolean truncated = first > -mActiveTranscriptRows || text.length() > limit;
-        int start = Math.max(0, text.length() - limit);
-        if (start > 0 && Character.isLowSurrogate(text.charAt(start)) &&
+        first = Math.max(first, oldest);
+        String text = getSelectedText(0, first, mColumns, last);
+        int start = 0, end = text.length();
+        while (end > 0 && text.charAt(end - 1) == '\n') end--;
+        while (start < end && text.charAt(start) == '\n') start++;
+        boolean truncated = first > oldest || end - start > limit;
+        start = Math.max(start, end - limit);
+        if (start > 0 && start < end && Character.isLowSurrogate(text.charAt(start)) &&
                 Character.isHighSurrogate(text.charAt(start - 1))) start++;
-        return new TranscriptText(text.substring(start), truncated);
+        return new TranscriptText(text.substring(start, end), truncated);
     }
 
     public String getTranscriptText() {

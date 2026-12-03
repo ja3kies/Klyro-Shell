@@ -235,6 +235,13 @@ public final class TerminalRow {
         }
     }
 
+    /** Exclusive UTF-16 end of a hard line, without terminal cell padding. */
+    int endOfText() {
+        int end = getSpaceUsed();
+        while (end > 0 && mText[end - 1] == ' ') end--;
+        return end;
+    }
+
     boolean isBlank() {
         for (int charIndex = 0, charLen = getSpaceUsed(); charIndex < charLen; charIndex++)
             if (mText[charIndex] != ' ') return false;

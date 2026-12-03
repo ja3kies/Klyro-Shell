@@ -4,6 +4,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from apk_release_inventory import RUNTIME_FILES, inventory, sha
+from prepare_proot_runtime import NOTICE_DIR, NOTICE_HASHES
 
 
 class ReleaseInventoryTest(unittest.TestCase):
@@ -12,7 +13,7 @@ class ReleaseInventoryTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
 
-    def apk(self, *, changed=False, omit=False):
+    def apk(self, *, changed=False, omit=False, omit_notice=False, corrupt_notice=False):
         apk = self.root / "sample.apk"
         manifest = []
         with ZipFile(apk, "w") as archive:
@@ -23,6 +24,10 @@ class ReleaseInventoryTest(unittest.TestCase):
                 manifest.extend((f"# {package}=1.2", f"{sha(path.encode())} {path}"))
                 archive.writestr(f"lib/arm64-v8a/{name}", b"changed" if changed else path.encode())
             archive.writestr("assets/proot/runtime-manifest.txt", "\n".join(manifest))
+            if not omit_notice:
+                for name in (*NOTICE_HASHES, "SOURCE-PROVENANCE.txt"):
+                    content = (NOTICE_DIR / name).read_bytes()
+                    archive.writestr(f"assets/proot/licenses/{name}", b"wrong" if corrupt_notice else content)
             archive.writestr("META-INF/example_library.version", "1.0")
         return apk, {"apkSha256": sha(apk.read_bytes()), "packageName": "com.klyro.shell",
                      "versionName": "1.2.3", "commitSha": "a" * 40}
@@ -50,3 +55,9 @@ class ReleaseInventoryTest(unittest.TestCase):
         graph.touch()
         with self.assertRaisesRegex(ValueError, "Empty"):
             inventory(apk, m, graph)
+
+    def test_missing_or_changed_native_notices_fail_closed(self):
+        for kwargs, error in (({"omit_notice": True}, KeyError), ({"corrupt_notice": True}, ValueError)):
+            apk, m = self.apk(**kwargs)
+            with self.subTest(kwargs=kwargs), self.assertRaises(error):
+                inventory(apk, m)
