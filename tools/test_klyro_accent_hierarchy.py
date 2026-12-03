@@ -10,7 +10,7 @@ PLUGINS = (APP / "ui/KlyroPluginsPage.kt").read_text(encoding="utf-8")
 
 class AccentHierarchyContract(unittest.TestCase):
     def test_home_brand_and_destination_labels_are_neutral(self):
-        heading = HOME.split('"Klyro Shell",', 1)[1][:220]
+        heading = (APP / "HomeSessionSurface.kt").read_text()
         self.assertIn("color = ui.foreground", heading)
         self.assertNotIn("ui.accent", heading)
         destinations = (APP / "ui/KlyroHomeDestinations.kt").read_text(encoding="utf-8")

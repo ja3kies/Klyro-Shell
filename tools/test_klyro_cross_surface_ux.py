@@ -13,8 +13,8 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
     def test_home_uses_launcher_identity_and_plugins_have_system_back(self):
         home = READ(APP / "MainActivity.kt")
         plugins = READ(UI / "KlyroPluginsPage.kt")
-        self.assertIn('ic_klyro_brand_b', home)
-        self.assertIn('"Klyro Shell"', home)
+        self.assertNotIn('ic_klyro_brand_b', home)
+        self.assertIn("HomeSessionSurface(", home)
         self.assertIn('hugeicons_puzzle', READ(UI / "KlyroHomeDestinations.kt"))
         self.assertIn('rememberSaveable { mutableStateOf(false) }', home)
         self.assertIn("KlyroInstallablePluginsPage(", home)

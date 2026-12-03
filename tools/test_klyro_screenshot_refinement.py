@@ -11,7 +11,7 @@ class ScreenshotRefinementTest(unittest.TestCase):
     def test_home_avoids_repeating_workspace_context_in_brand(self):
         identity = HOME.split('// One scrollable dashboard', 1)[1].split('// A live', 1)[0]
         self.assertNotIn('homeWorkspaceName', identity)
-        self.assertIn('"Klyro Shell"', identity)
+        self.assertIn("HomeSessionSurface(", identity)
         self.assertNotIn('"Android terminal"', identity)
         self.assertIn('KlyroHomeRecentSessionCard(recentSession, recentDirectory, homeWorkspaceName)', HOME)
         self.assertNotIn('"ARM64"', identity)

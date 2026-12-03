@@ -66,7 +66,7 @@ class DualBrandSmartAllTest(unittest.TestCase):
         home = (SRC / "MainActivity.kt").read_text()
         settings = (SRC / "ui/KlyroSettingsSheet.kt").read_text()
         for mark in ("ic_klyro_brand_a", "ic_klyro_brand_b"):
-            self.assertIn(mark, home)
+            self.assertNotIn(mark, home)
             self.assertIn(mark, settings)
         self.assertIn("KlyroBrandChoice.select(context, choice)", settings)
 

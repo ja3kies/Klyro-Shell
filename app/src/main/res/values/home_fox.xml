@@ -1,0 +1,5 @@
+<resources>
+    <string name="home_welcome">Welcome</string>
+    <string name="home_welcome_back">Good to see you again!</string>
+    <string name="home_mascot">Home mascot</string>
+</resources>
