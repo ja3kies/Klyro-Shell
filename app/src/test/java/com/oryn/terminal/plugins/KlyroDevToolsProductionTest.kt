@@ -97,6 +97,10 @@ class KlyroDevToolsProductionTest {
         val dev = File(home, ".config/dev").apply { mkdirs() }
         val outside = File(root, "outside").apply { mkdirs() }
         try {
+            val localBin = File(home, ".local/bin").apply { mkdirs() }
+            File(localBin, "project-cli").apply { writeText("echo ok"); setExecutable(true) }
+            val nested = File(localBin, "nested").apply { mkdir() }
+            File(nested, "hidden-cli").apply { writeText("echo no"); setExecutable(true) }
             val script = File(bin, "my-tool").apply {
                 writeText("#!/bin/sh\necho ok\n", StandardCharsets.UTF_8); setExecutable(true)
             }
@@ -109,6 +113,11 @@ class KlyroDevToolsProductionTest {
 
             val result = KlyroDevToolsDiscovery.discoverKlyroPrivateHome(home, null)
             val names = result.commands.map { it.id }.toSet()
+            assertTrue("project-cli" in result.availableCommandNames)
+            assertFalse("hidden-cli" in names)
+            val cli = result.commands.single { it.id == "project-cli" }
+            assertEquals("project-cli", cli.buildCommand())
+            assertEquals("project-cli 'My Project'", cli.buildCommand("My Project"))
             assertTrue("my-tool" in names)
             assertTrue("myalias" in names)
             assertTrue("myfunc" in names)

@@ -261,6 +261,7 @@ internal fun KlyroDevToolsSection(
         }
         if (showManagement) {
         KlyroInlineNotice(
+            "Install your CLI in Klyro, or place its executable in ~/bin or ~/.local/bin. Reopen the palette to find it. " +
             "Klyro reads only its private runtime. Termux files are never scanned directly; " +
                 "export a manifest in Termux and import it explicitly."
         )
