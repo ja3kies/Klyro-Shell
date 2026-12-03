@@ -9,5 +9,6 @@ class LiveSelectionPaletteTest(unittest.TestCase):
         self.assertIn("view.setTextColor(ui.terminalInk.toArgb())",part)
         self.assertIn("view.setBackgroundColor(ui.terminal.toArgb())",part)
         self.assertNotIn("view.setText(",part)
-        self.assertIn("keyListener = null",part)
+        self.assertIn("TextView(activityContext)",part)
+        self.assertNotIn("selectAll()",part)
 if __name__=="__main__": unittest.main()

@@ -10,6 +10,8 @@ import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+import com.oryn.terminal.workspace.WorkspaceSessionBatch
+import androidx.compose.runtime.snapshots.Snapshot
 import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.ui.OrynTerminalViewClient
 import com.termux.terminal.TerminalSession
@@ -222,23 +224,47 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SESSION, activeTabId ?: 0, tabs.size.toLong())
     }
 
-    fun closeTab(id: Long) {
-        val index = tabs.indexOfFirst { it.id == id }
-        if (index < 0) return
-        if (pendingNativePaste?.tabId == id) pendingNativePaste = null
-        val entry = tabs.removeAt(index)
-        unreadActivity.remove(id)
-        publishPendingOutput.remove(id)
-        outputRevisions.remove(id)
-        lastOutputElapsed.remove(id)
-        entry.client.dispose()
-        entry.viewClient.attachView(null)
-        entry.session.finishIfRunning()
-        if (activeTabId == id) {
+    fun reorderWorkspaceSessions(workspaceId: String, orderedIds: List<Long>): Boolean {
+        val order = WorkspaceSessionBatch.order(tabWorkspaceIds, workspaceId, orderedIds) ?: return false
+        val byId = tabs.associateBy { it.id }
+        // Keep the slots of other workspaces and avoid intermediate duplicate slots.
+        Snapshot.withMutableSnapshot {
+            order.forEachIndexed { index, id ->
+                if (tabs[index].id != id) tabs[index] = byId.getValue(id)
+            }
+        }
+        return true
+    }
+
+    fun closeWorkspaceSessions(workspaceId: String, ids: List<Long>): Boolean {
+        if (!WorkspaceSessionBatch.canClose(tabWorkspaceIds, workspaceId, ids)) return false
+        closeTabs(ids.toSet())
+        return true
+    }
+
+    fun closeTab(id: Long) = closeTabs(setOf(id))
+
+    private fun closeTabs(ids: Set<Long>) {
+        val closing = tabs.filter { it.id in ids }
+        if (closing.isEmpty()) return
+        val previousActive = activeTabId
+        val replacement = WorkspaceSessionBatch.replacement(tabs.map { it.id }, previousActive, ids)
+        if (pendingNativePaste?.tabId?.let { it in ids } == true) pendingNativePaste = null
+        tabs.removeAll { it.id in ids }
+        for (entry in closing) {
+            unreadActivity.remove(entry.id)
+            publishPendingOutput.remove(entry.id)
+            outputRevisions.remove(entry.id)
+            lastOutputElapsed.remove(entry.id)
+            entry.client.dispose()
+            entry.viewClient.attachView(null)
+            entry.session.finishIfRunning()
+        }
+        if (previousActive != null && previousActive in ids) {
             activeTabId = null
             sessionFailureMessage = null
             sessionStatus = ""
-            tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))?.let { selectTab(it.id) }
+            replacement?.let(::selectTab)
         }
         updateDiagnosticSession()
         notifyRunningPtyInventoryChanged()

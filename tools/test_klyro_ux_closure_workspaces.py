@@ -11,7 +11,8 @@ class WorkspaceUXClosure(unittest.TestCase):
   self.assertIn('.verticalScroll(workspaceScroll)',W)
   self.assertIn('.weight(1f, fill = false)',W)
   self.assertIn('tabs.none { it.first == renameSessionId }',W)
-  self.assertIn('tabs.none { it.first == closeSessionId }',W)
+  self.assertIn('reviewed.all { it in projectTabIds }',W)
+  self.assertIn('sessionModeWorkspace == selected.id',W)
  def test_editor_cannot_erase_draft_by_tapping_new(self):
   self.assertIn('enabled = editorId == null && entries.size',W)
   self.assertNotIn('editorError = false',W)

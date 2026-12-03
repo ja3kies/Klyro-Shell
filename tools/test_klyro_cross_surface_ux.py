@@ -68,7 +68,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn('TerminalExtraKey("SELECT", description = "Select terminal output"', pane)
         self.assertIn("selectTerminalOutput(expectedSelection = true)", pane)
         self.assertNotIn('"PASTE", description = "Paste clipboard text"', pane)
-        self.assertIn("keyListener = null", pane)
+        self.assertIn("TextView(activityContext)", pane)
         self.assertIn("ui.terminalInk.toArgb()", pane)
         self.assertIn("setTextIsSelectable(true)", pane)
         self.assertNotIn('KlyroMenuItem("Select output"', pane)

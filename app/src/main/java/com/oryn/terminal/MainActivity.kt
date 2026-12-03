@@ -665,6 +665,15 @@ class MainActivity : ComponentActivity() {
                             terminalState.assignWorkspace(tabId, workspaceId)
                     },
                     currentSessionId = { terminalState.activeTabId },
+                    onReorderWorkspaceSessions = { workspaceId, ids ->
+                        workspaceStore.contains(workspaceId) && terminalState.reorderWorkspaceSessions(workspaceId, ids)
+                    },
+                    onCloseWorkspaceSessions = { workspaceId, ids ->
+                        val closed = workspaceStore.contains(workspaceId) &&
+                            terminalState.closeWorkspaceSessions(workspaceId, ids)
+                        if (closed && !terminalState.hasRunningPtys()) KlyroSessionService.stopIfEmpty(this)
+                        closed
+                    },
                     onSelectTab = terminalState::selectTab,
                     onRenameTab = terminalState::renameTab,
                     onCloseTab = { id ->
@@ -1272,6 +1281,8 @@ private fun OrynTerminalApp(
     onDeleteWorkspace: (String) -> Boolean,
     onAssignWorkspace: (Long, String) -> Boolean,
     currentSessionId: () -> Long?,
+    onReorderWorkspaceSessions: (String, List<Long>) -> Boolean,
+    onCloseWorkspaceSessions: (String, List<Long>) -> Boolean,
     onSelectTab: (Long) -> Unit,
     onRenameTab: (Long, String) -> Unit,
     onCloseTab: (Long) -> Unit,
@@ -1482,6 +1493,8 @@ private fun OrynTerminalApp(
                 diagnosticReport = diagnosticReport,
                 onRecheck = onRecheck,
                 currentSessionId = currentSessionId,
+                onReorderWorkspaceSessions = onReorderWorkspaceSessions,
+                onCloseWorkspaceSessions = onCloseWorkspaceSessions,
                 onSelectTab = onSelectTab,
                 onRenameTab = onRenameTab,
                 onCloseTab = onCloseTab,
@@ -1849,6 +1862,8 @@ private fun OrynTerminalApp(
                 onRenameProject = onRenameWorkspace, onDeleteProject = onDeleteWorkspace,
                 onAssignCurrentTab = onAssignWorkspace,
                 onSwitchTab = ::resumeHomeTab, onRenameTab = onRenameTab, onCloseTab = onCloseTab,
+                onReorderWorkspaceSessions = onReorderWorkspaceSessions,
+                onCloseWorkspaceSessions = onCloseWorkspaceSessions,
                 onDismiss = { showHomeWorkspaces = false }
             )
         }

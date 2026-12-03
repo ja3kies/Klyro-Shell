@@ -19,7 +19,17 @@ class ProtectedProductContracts(unittest.TestCase):
         self.assertIn("onRenameProject(editTarget.id, editorText)", S)
         self.assertIn("if (onDeleteProject(id)) deletingId = null else deleteFailed = true", S)
         self.assertIn("renameSessionId = id", S)
-        self.assertIn("closeSessionId = id", S)
+        self.assertIn("closeReview = selectedToClose.toLongArray()", S)
+        self.assertIn("onCloseWorkspaceSessions(selected.id, reviewed.toList())", S)
+
+    def test_original_workspace_session_jiggle_keeps_staggered_card_motion(self):
+        # 1b4cca2c introduced this timing and per-session phase; PR #82 confirms it.
+        self.assertIn("infiniteRepeatable(tween(2400, easing = LinearEasing))", S)
+        rows = S.split("orderedTabs.forEachIndexed", 1)[1].split("sessionError?.let", 1)[0]
+        self.assertIn("key(id)", rows)
+        self.assertIn("val offset = (id % 17) / 17.0", rows)
+        self.assertIn("rotationZ = (0.65 * sin(2 * Math.PI * (phase * 5 + offset)))", rows)
+        self.assertIn("translationY = (sin(2 * Math.PI * (phase * 7 + offset * 2))).toFloat().dp.toPx()", rows)
 
     def test_cumulative_publication_is_head_and_ancestry_checked(self):
         self.assertIn("Non-negotiable product contracts", POLICY)

@@ -1,8 +1,10 @@
 package com.oryn.terminal.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.oryn.terminal.ui.motion.klyroPressScale
@@ -32,11 +34,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -73,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import com.oryn.terminal.R
 import com.oryn.terminal.core.KlyroCounts
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+import kotlin.math.sin
 
 /** A workspace groups live PTYs but does not claim to restore dead processes. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -91,12 +97,13 @@ internal fun KlyroWorkspaceSheet(
     onAssignCurrentTab: (Long, String) -> Boolean,
     onSwitchTab: (Long) -> Unit,
     onRenameTab: (Long, String) -> Unit = { _, _ -> },
-    onCloseTab: (Long) -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onCloseTab: (Long) -> Unit = {},
+    onReorderWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
+    onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
     onDismiss: () -> Unit
 ) {
     val c = LocalKlyroColors.current
     var renameSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var closeSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorText by rememberSaveable { mutableStateOf("") }
     var editorError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -104,7 +111,6 @@ internal fun KlyroWorkspaceSheet(
     var assignmentSucceeded by remember(selectedId, activeTabId) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(tabs) {
         if (renameSessionId != null && tabs.none { it.first == renameSessionId }) renameSessionId = null
-        if (closeSessionId != null && tabs.none { it.first == closeSessionId }) closeSessionId = null
     }
     // An explicit Save/Cancel ends editing; external dismissal cannot discard the draft.
     val selected = entries.firstOrNull { it.id == selectedId } ?: entries.firstOrNull()
@@ -127,7 +133,58 @@ internal fun KlyroWorkspaceSheet(
     val projectTabs = tabs.filter {
         (tabWorkspaces[it.first] ?: KlyroWorkspaceCatalog.GENERAL) == selected.id
     }
+    val projectTabIds = projectTabs.map { it.first }
+    val projectTabsById = projectTabs.toMap()
+    var sessionMode by rememberSaveable(selected.id) { mutableStateOf(WorkspaceSessionMode.Browse) }
+    var sessionModeWorkspace by rememberSaveable(selected.id) { mutableStateOf<String?>(null) }
+    var orderAtEditStart by rememberSaveable(selected.id) { mutableStateOf(longArrayOf()) }
+    var draftOrder by rememberSaveable(selected.id) { mutableStateOf(longArrayOf()) }
+    var closeSelection by rememberSaveable(selected.id) { mutableStateOf(longArrayOf()) }
+    var closeReview by rememberSaveable(selected.id) { mutableStateOf<LongArray?>(null) }
+    var reviewHadLiveSessions by rememberSaveable(selected.id) { mutableStateOf(false) }
+    var reviewHadFinishedSessions by rememberSaveable(selected.id) { mutableStateOf(false) }
+    var sessionError by rememberSaveable(selected.id) { mutableStateOf<String?>(null) }
+    val isEditingSessions = sessionModeWorkspace == selected.id && sessionMode == WorkspaceSessionMode.Reorder
+    val isSelectingToClose = sessionModeWorkspace == selected.id && sessionMode == WorkspaceSessionMode.Close
+    val sessionModeActive = isEditingSessions || isSelectingToClose
+    val canChangeSessionMode = editorId == null && deletingId == null
+    val orderChangedExternally = isEditingSessions && orderAtEditStart.toList() != projectTabIds
+    val orderedTabs = if (isEditingSessions && !orderChangedExternally) {
+        draftOrder.mapNotNull { id -> projectTabsById[id]?.let { id to it } }
+    } else projectTabs
+    val selectedToClose = projectTabIds.filter { it in closeSelection }
+    fun clearSessionMode() {
+        sessionMode = WorkspaceSessionMode.Browse
+        sessionModeWorkspace = null
+        orderAtEditStart = longArrayOf()
+        draftOrder = longArrayOf()
+        closeSelection = longArrayOf()
+        closeReview = null
+        renameSessionId = null
+        sessionError = null
+    }
+    fun moveSession(index: Int, delta: Int) {
+        if (orderChangedExternally || index !in draftOrder.indices ||
+            index + delta !in draftOrder.indices) return
+        val order = draftOrder.copyOf()
+        val adjacent = order[index + delta]
+        order[index + delta] = order[index]
+        order[index] = adjacent
+        draftOrder = order
+        sessionError = null
+    }
     val motionEnabled = rememberHomeMotionEnabled()
+    // Restore the staggered launcher-style card motion from 1b4cca2c, not the
+    // earlier synchronized oscillation. One shared clock runs only while visible in Edit.
+    val editPhase = if (projectTabs.isNotEmpty() && isEditingSessions && !orderChangedExternally &&
+        motionEnabled && renameSessionId == null && canChangeSessionMode
+    ) {
+        rememberInfiniteTransition(label = "Session editing").animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+            label = "Edit phase"
+        )
+    } else null
     // Measured overflow, not row count, controls scrolling.
     val workspaceScroll = rememberScrollState()
     val editorFocus = remember { FocusRequester() }
@@ -154,7 +211,7 @@ internal fun KlyroWorkspaceSheet(
     KlyroModalTheme {
         KlyroSheet(onDismissRequest = onDismiss,
             dismissEnabled = editorId == null && deletingId == null &&
-                renameSessionId == null && closeSessionId == null) {
+                !sessionModeActive && renameSessionId == null) {
             Column(
                 Modifier.widthIn(max = KlyroUiMetrics.sheetContentWidth)
                     .fillMaxWidth().heightIn(max = KlyroUiMetrics.sheetContentMax)
@@ -172,12 +229,13 @@ internal fun KlyroWorkspaceSheet(
                     KlyroSheetTitle("Workspaces", modifier = Modifier.weight(1f))
                     TextButton(
                         onClick = { editProject("", "") },
-                        enabled = editorId == null && entries.size < KlyroWorkspaceCatalog.MAX_PROJECTS,
+                        enabled = editorId == null && entries.size < KlyroWorkspaceCatalog.MAX_PROJECTS &&
+                            !sessionModeActive,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
-                            val tint = if (editorId == null &&
+                            val tint = if (editorId == null && !sessionModeActive &&
                                 entries.size < KlyroWorkspaceCatalog.MAX_PROJECTS)
                                 c.accent else c.muted
                             Icon(painterResource(R.drawable.hugeicons_plus_sign),
@@ -208,7 +266,7 @@ internal fun KlyroWorkspaceSheet(
                     val count = sessionCounts[entry.id] ?: 0
                     val active = entry.id == selected.id
                     val customWorkspace = entry.id != KlyroWorkspaceCatalog.GENERAL
-                    val canEdit = customWorkspace && editorId == null && deletingId == null
+                    val canEdit = customWorkspace && editorId == null && deletingId == null && !sessionModeActive
                     val cardColor by animateColorAsState(if (active) androidx.compose.ui.graphics.lerp(c.tile, c.accent, .11f) else c.tile,
                         if (motionEnabled) tween(200) else snap(), label = "workspace-selection")
                     val pressSource = remember(entry.id) { MutableInteractionSource() }
@@ -227,7 +285,7 @@ internal fun KlyroWorkspaceSheet(
                             Row(
                                 modifier = Modifier.weight(1f)
                                     .heightIn(min = KlyroUiMetrics.workspaceRow)
-                                    .combinedClickable(interactionSource = pressSource,
+                                    .combinedClickable(enabled = !sessionModeActive, interactionSource = pressSource,
                                         indication = androidx.compose.foundation.LocalIndication.current,
                                         role = Role.RadioButton,
                                         onClickLabel = "Select workspace " + entry.name,
@@ -277,7 +335,7 @@ internal fun KlyroWorkspaceSheet(
                             if (entry.id != KlyroWorkspaceCatalog.GENERAL) {
                                 IconButton(
                                     onClick = { editProject(entry.id, entry.name) },
-                                    enabled = editorId == null && deletingId == null,
+                                    enabled = canEdit,
                                     modifier = Modifier.size(KlyroUiMetrics.minTouch)
                                 ) {
                                     Icon(painterResource(R.drawable.hugeicons_pen_01),
@@ -287,7 +345,7 @@ internal fun KlyroWorkspaceSheet(
                                 }
                                 IconButton(
                                     onClick = { deletingId = entry.id },
-                                    enabled = editorId == null && deletingId == null,
+                                    enabled = canEdit,
                                     modifier = Modifier.size(KlyroUiMetrics.minTouch)
                                 ) {
                                     Icon(painterResource(R.drawable.hugeicons_trash),
@@ -331,22 +389,8 @@ internal fun KlyroWorkspaceSheet(
                             verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                         ) {
                             KlyroInlineNotice("Save or Cancel this edit before closing Workspaces.")
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                            ) {
-                                if (editing) {
-                                    Icon(
-                                        painterResource(R.drawable.hugeicons_pen_01),
-                                        contentDescription = null,
-                                        tint = c.accent,
-                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
-                                            .workspaceEditJiggle(motionEnabled, editorId)
-                                    )
-                                }
-                                Text(if (editing) "Rename workspace" else "New workspace",
-                                    fontWeight = FontWeight.SemiBold, color = c.foreground)
-                            }
+                            Text(if (editing) "Rename workspace" else "New workspace",
+                                fontWeight = FontWeight.SemiBold, color = c.foreground)
                             OutlinedTextField(
                                 value = editorText,
                                 onValueChange = {
@@ -401,83 +445,174 @@ internal fun KlyroWorkspaceSheet(
                     Text("Sessions", fontWeight = FontWeight.SemiBold,
                         color = c.foreground, style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.weight(1f).semantics { heading() })
+                    if (!sessionModeActive) {
+                        TextButton(
+                            onClick = {
+                                orderAtEditStart = projectTabIds.toLongArray()
+                                draftOrder = projectTabIds.toLongArray()
+                                sessionModeWorkspace = selected.id
+                                sessionMode = WorkspaceSessionMode.Reorder
+                            },
+                            enabled = projectTabIds.isNotEmpty() && canChangeSessionMode,
+                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                        ) { Text("Edit") }
+                        TextButton(
+                            onClick = {
+                                closeSelection = longArrayOf()
+                                closeReview = null
+                                sessionModeWorkspace = selected.id
+                                sessionMode = WorkspaceSessionMode.Close
+                            },
+                            enabled = projectTabIds.isNotEmpty() && canChangeSessionMode,
+                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                        ) { Text("Close", color = if (projectTabIds.isNotEmpty() && canChangeSessionMode)
+                            c.danger else c.muted) }
+                    } else {
+                        TextButton(
+                            onClick = { clearSessionMode() },
+                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                        ) { Text("Cancel") }
+                    }
                 }
-                if (projectTabs.isEmpty()) {
+                if (isEditingSessions && orderChangedExternally) {
+                    KlyroInlineNotice("The session list changed. Cancel and reopen Edit to start again.", isError = true)
+                } else if (isEditingSessions) {
+                    Text("Use the arrows to reorder. Done saves the order.", color = c.muted,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                if (isSelectingToClose && projectTabIds.isNotEmpty()) {
+                    val allSelected = selectedToClose.size == projectTabIds.size
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${selectedToClose.size} selected", color = c.muted,
+                            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+                        TextButton(
+                            onClick = {
+                                closeSelection = if (allSelected) longArrayOf() else projectTabIds.toLongArray()
+                                sessionError = null
+                            },
+                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                        ) { Text(if (allSelected) "Deselect all" else "Select all") }
+                    }
+                }
+                if (orderedTabs.isEmpty()) {
                     Text("No sessions yet.",
                         modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceSm),
                         color = c.muted, style = MaterialTheme.typography.bodySmall)
                 } else {
-                    projectTabs.forEach { (id, name) ->
-                        val current = id == activeTabId
-                        val sessionName = name.ifBlank { "Session" }
-                        val canUseSessionActions = editorId == null && deletingId == null &&
-                            renameSessionId == null && closeSessionId == null
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
-                            color = c.tile,
-                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(end = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // Only the label area switches sessions. Nested buttons do not
-                                // inherit selection or accidentally switch the active terminal.
-                                val sessionLabel = Modifier.weight(1f)
-                                    .heightIn(min = KlyroUiMetrics.minTouch)
-                                Row(
-                                    modifier = (if (!current) sessionLabel.clickable(
-                                        enabled = canUseSessionActions,
-                                        role = Role.Button,
-                                        onClickLabel = "Switch to " + sessionName,
-                                        onClick = {
-                                            onSwitchTab(id)
-                                            onDismiss()
+                    orderedTabs.forEachIndexed { index, (id, name) ->
+                        key(id) {
+                            val current = id == activeTabId
+                            val sessionName = name.ifBlank { "Session" }
+                            val checked = id in selectedToClose
+                            val rowAction = when {
+                                isSelectingToClose -> Modifier.toggleable(
+                                    value = checked, role = Role.Checkbox,
+                                    onValueChange = { select ->
+                                        closeSelection = if (select) (selectedToClose + id).toLongArray()
+                                            else (selectedToClose - id).toLongArray()
+                                        sessionError = null
+                                    }
+                                )
+                                !sessionModeActive && !current -> Modifier.clickable(
+                                    enabled = canChangeSessionMode, role = Role.Button,
+                                    onClickLabel = "Switch to " + sessionName,
+                                    onClick = { onSwitchTab(id); onDismiss() }
+                                )
+                                else -> Modifier
+                            }
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+                                    .graphicsLayer {
+                                        val phase = editPhase?.value
+                                        if (phase == null) {
+                                            rotationZ = 0f
+                                            translationY = 0f
+                                        } else {
+                                            val offset = (id % 17) / 17.0
+                                            rotationZ = (0.65 * sin(2 * Math.PI * (phase * 5 + offset))).toFloat()
+                                            translationY = (sin(2 * Math.PI * (phase * 7 + offset * 2))).toFloat().dp.toPx()
                                         }
-                                    ) else sessionLabel).padding(start = KlyroUiMetrics.spaceMd),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                                    },
+                                color = c.tile, shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                            ) {
+                                Row(
+                                    modifier = rowAction.padding(start = KlyroUiMetrics.spaceMd, end = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        painterResource(R.drawable.hugeicons_terminal),
-                                        contentDescription = null,
-                                        tint = if (current) c.accent else c.muted,
-                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
-                                    )
+                                    if (isSelectingToClose) {
+                                        Checkbox(checked = checked, onCheckedChange = null)
+                                    } else {
+                                        Icon(
+                                            painterResource(R.drawable.hugeicons_terminal),
+                                            contentDescription = null, tint = if (current) c.accent else c.muted,
+                                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                                        )
+                                    }
                                     Text(sessionName, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        color = c.foreground, modifier = Modifier.weight(1f))
-                                    if (current) {
+                                        color = c.foreground,
+                                        modifier = Modifier.weight(1f).padding(horizontal = KlyroUiMetrics.spaceSm))
+                                    if (current && !isEditingSessions) {
                                         Text("Current", color = c.accent,
                                             style = MaterialTheme.typography.labelMedium, maxLines = 1)
                                     }
-                                }
-                                IconButton(
-                                    onClick = { renameSessionId = id },
-                                    enabled = canUseSessionActions,
-                                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                                ) {
-                                    Icon(
-                                        painterResource(R.drawable.hugeicons_pen_01),
-                                        contentDescription = "Edit session " + sessionName,
-                                        tint = c.foreground,
-                                        modifier = Modifier.size(KlyroUiMetrics.glyphMedium)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { closeSessionId = id },
-                                    enabled = canUseSessionActions,
-                                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                                ) {
-                                    Icon(
-                                        painterResource(R.drawable.hugeicons_trash),
-                                        contentDescription = "Close session " + sessionName,
-                                        tint = c.danger,
-                                        modifier = Modifier.size(KlyroUiMetrics.glyphMedium)
-                                    )
+                                    if (isEditingSessions) {
+                                        IconButton(
+                                            onClick = { renameSessionId = id },
+                                            enabled = !orderChangedExternally,
+                                            modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                                        ) {
+                                            Icon(painterResource(R.drawable.hugeicons_pen_01),
+                                                contentDescription = "Edit session " + sessionName,
+                                                modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
+                                        }
+                                        IconButton(
+                                            onClick = { moveSession(index, -1) },
+                                            enabled = !orderChangedExternally && index > 0,
+                                            modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                                        ) {
+                                            Icon(painterResource(R.drawable.hugeicons_arrow_up_02),
+                                                contentDescription = "Move " + sessionName + " up",
+                                                modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
+                                        }
+                                        IconButton(
+                                            onClick = { moveSession(index, 1) },
+                                            enabled = !orderChangedExternally && index < orderedTabs.lastIndex,
+                                            modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                                        ) {
+                                            Icon(painterResource(R.drawable.hugeicons_arrow_down_02),
+                                                contentDescription = "Move " + sessionName + " down",
+                                                modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+                }
+                sessionError?.let { KlyroInlineNotice(it, isError = true) }
+                if (isEditingSessions) {
+                    TextButton(
+                        onClick = {
+                            if (!orderChangedExternally && (draftOrder.contentEquals(orderAtEditStart) ||
+                                    onReorderWorkspaceSessions(selected.id, draftOrder.toList()))) {
+                                clearSessionMode()
+                            } else {
+                                sessionError = "Could not save this order. Review the sessions and try again."
+                            }
+                        },
+                        enabled = !orderChangedExternally,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+                    ) { Text("Done") }
+                } else if (isSelectingToClose) {
+                    Button(
+                        onClick = {
+                            closeReview = selectedToClose.toLongArray()
+                            reviewHadLiveSessions = selectedToClose.any { it !in finishedTabIds }
+                            reviewHadFinishedSessions = selectedToClose.any { it in finishedTabIds }
+                        },
+                        enabled = selectedToClose.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+                    ) { Text("Close selected") }
                 }
                 assignmentSucceeded?.let { succeeded ->
                     if (succeeded) {
@@ -487,7 +622,7 @@ internal fun KlyroWorkspaceSheet(
                     }
                 }
                 val expectedTabId = activeTabId
-                if (expectedTabId != null &&
+                if (!sessionModeActive && expectedTabId != null &&
                     (tabWorkspaces[expectedTabId] ?: KlyroWorkspaceCatalog.GENERAL) != selected.id
                 ) {
                     TextButton(
@@ -508,13 +643,43 @@ internal fun KlyroWorkspaceSheet(
                     onDismiss = { renameSessionId = null })
             }
         }
-        closeSessionId?.let { id ->
-            val target = tabs.firstOrNull { it.first == id }
-            if (target != null) KlyroCloseSessionDialog(
-                sessionName = target.second,
-                sessionRunning = id !in finishedTabIds,
-                onDismiss = { closeSessionId = null },
-                onConfirm = { onCloseTab(id); closeSessionId = null }
+        closeReview?.takeIf { isSelectingToClose }?.let { reviewed ->
+            val canConfirm = reviewed.isNotEmpty() && reviewed.all { it in projectTabIds }
+            val count = reviewed.size
+            AlertDialog(
+                onDismissRequest = { closeReview = null },
+                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+                containerColor = c.sheet,
+                title = { Text(if (count == 1) "Close 1 session?" else "Close $count sessions?") },
+                text = {
+                    Text(when {
+                        !canConfirm -> "The selection changed. Go back and review the sessions again."
+                        reviewHadLiveSessions && reviewHadFinishedSessions ->
+                            "Running shells and child commands will stop. Retained output from finished sessions will be discarded. Other sessions remain open."
+                        reviewHadLiveSessions ->
+                            "This stops the selected shells and any running child commands. Other sessions remain open."
+                        else ->
+                            "The selected shells have already exited. Closing removes retained output. Other sessions remain open."
+                    })
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = canConfirm,
+                        onClick = {
+                            if (canConfirm && onCloseWorkspaceSessions(selected.id, reviewed.toList())) {
+                                clearSessionMode()
+                            } else {
+                                closeReview = null
+                                sessionError = "Could not close the selection. Review the sessions and try again."
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                    ) { Text("Confirm close", color = c.danger) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { closeReview = null },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Keep sessions") }
+                }
             )
         }
 
@@ -558,21 +723,4 @@ internal fun KlyroWorkspaceSheet(
     }
 }
 
-/** Brief iOS-style edit feedback. Only the decorative glyph moves, never the input or hit targets. */
-@Composable
-private fun Modifier.workspaceEditJiggle(motionEnabled: Boolean, editorId: String?): Modifier {
-    val angle = remember(editorId) { Animatable(0f) }
-    LaunchedEffect(editorId, motionEnabled) {
-        angle.snapTo(0f)
-        if (motionEnabled) {
-            angle.animateTo(0f, keyframes {
-                durationMillis = 380
-                -7f at 65
-                6f at 140
-                -4f at 215
-                2f at 290
-            })
-        }
-    }
-    return graphicsLayer { rotationZ = if (motionEnabled) angle.value else 0f }
-}
+private enum class WorkspaceSessionMode { Browse, Reorder, Close }

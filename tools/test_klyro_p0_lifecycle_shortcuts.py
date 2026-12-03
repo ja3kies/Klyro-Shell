@@ -150,7 +150,7 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertIn("postDelayed(task, 120L)", self.viewmodel)
 
     def test_output_subscription_is_released_on_close(self):
-        self.assertIn("outputRevisions.remove(id)", self.viewmodel)
+        self.assertIn("outputRevisions.remove(entry.id)", self.viewmodel)
 
     def test_clipboard_availability_uses_actual_validated_text(self):
         self.assertIn("return readPlainText(manager) != null;", self.clipboard_reader)

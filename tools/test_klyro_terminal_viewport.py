@@ -30,4 +30,5 @@ class ViewportWiringTest(unittest.TestCase):
         select = PANE.split('title = { Text("Select terminal output") }', 1)[1].split("confirmButton", 1)[0]
         self.assertIn("isVerticalScrollBarEnabled = true", select)
         self.assertIn("isScrollbarFadingEnabled = false", select)
-        self.assertIn("keyListener = null", select)
+        self.assertIn("TextView(activityContext)", select)
+        self.assertNotIn("selectAll()", select)

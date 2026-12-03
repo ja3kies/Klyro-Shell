@@ -56,4 +56,29 @@ public class TerminalActionPolicyTest {
         assertTrue(TerminalActionPolicy.hasCopyableOutput("klyro ~ $\nfile.txt\nklyro ~ $"));
         assertTrue(TerminalActionPolicy.hasCopyableOutput("bash-5.3$"));
     }
+
+    @Test public void oversizedOutputUsesLosslessSmallPagesInNewestFirstOrder() {
+        String output = ("klyro ~ $ 😀 é 界  A  B  C\n").repeat(11_500);
+        var pages = TerminalActionPolicy.selectionPages(output);
+        assertTrue(pages.size() > 10);
+        assertEquals(output.length(), pages.get(0).end);
+        StringBuilder reconstructed = new StringBuilder();
+        for (int i = pages.size() - 1; i >= 0; i--) {
+            var page = pages.get(i);
+            assertTrue(page.end - page.start <= TerminalActionPolicy.MAX_SELECTION_PAGE_UTF16_UNITS);
+            assertFalse(Character.isLowSurrogate(output.charAt(page.start)));
+            assertFalse(Character.isHighSurrogate(output.charAt(page.end - 1)));
+            reconstructed.append(output, page.start, page.end);
+        }
+        assertEquals(output, reconstructed.toString());
+    }
+
+    @Test public void giantUnbrokenLineKeepsSurrogateBoundaryAndNewestSuffix() {
+        String output = "x".repeat(22000) + "😀" + "z".repeat(
+                TerminalActionPolicy.MAX_SELECTION_PAGE_UTF16_UNITS - 1);
+        var pages = TerminalActionPolicy.selectionPages(output);
+        assertEquals(22002, pages.get(0).start);
+        assertEquals(22002, pages.get(1).end);
+        assertTrue(TerminalActionPolicy.selectionPages("").isEmpty());
+    }
 }

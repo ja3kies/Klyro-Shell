@@ -58,6 +58,36 @@ public final class TerminalActionPolicy {
 
 
 
+    /** Bound Android text layout and clipboard transactions independently of the snapshot. */
+    public static final int MAX_SELECTION_PAGE_UTF16_UNITS = 16 * 1024;
+
+    public static final class SelectionPage {
+        public final int start;
+        public final int end;
+        SelectionPage(int start, int end) { this.start = start; this.end = end; }
+    }
+
+    /** Newest page first. The exact text, including newlines, can be reconstructed. */
+    public static java.util.List<SelectionPage> selectionPages(String text) {
+        java.util.List<SelectionPage> pages = new java.util.ArrayList<>();
+        for (int end = text.length(); end > 0; ) {
+            int start = Math.max(0, end - MAX_SELECTION_PAGE_UTF16_UNITS);
+            if (start > 0) {
+                for (int boundary = start; boundary < Math.min(start + 512, end - 1); boundary++) {
+                    if (text.charAt(boundary) == '\n') {
+                        start = boundary + 1;
+                        break;
+                    }
+                }
+                if (Character.isLowSurrogate(text.charAt(start)) &&
+                        Character.isHighSurrogate(text.charAt(start - 1))) start++;
+            }
+            pages.add(new SelectionPage(start, end));
+            end = start;
+        }
+        return pages;
+    }
+
     // Empty default prompt is not useful terminal output to copy.
     private static final Pattern EMPTY_KLYRO_PROMPT =
             Pattern.compile("^(?:klyro[ \\t]+[^\\r\\n]*\\$[ \\t]*(?:\\r?\\n|\\r|$))+$",

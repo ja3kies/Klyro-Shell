@@ -1,6 +1,7 @@
 package com.oryn.terminal.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -59,87 +60,101 @@ class FinishedSessionUiTest {
             .assertIsNotEnabled()
     }
 
-    @Test fun workspaceCloseExplainsFinishedOutputWillBeDiscarded() {
-        ui.setContent {
-            MaterialTheme {
-                KlyroWorkspaceSheet(
-                    entries = listOf(KlyroWorkspaceCatalog.Entry("general", "General")),
-                    selectedId = "general", tabs = listOf(7L to "Build"),
-                    finishedTabIds = setOf(7L), tabWorkspaces = emptyMap(), activeTabId = 7L,
-                    onSelectProject = {}, onCreateProject = { true },
-                    onRenameProject = { _, _ -> true }, onDeleteProject = { true },
-                    onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {}, onCloseTab = {}, onDismiss = {}
-                )
-            }
-        }
-
-        ui.onNodeWithText("Sessions").assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
-        ui.onNodeWithContentDescription("Close session Build").performClick()
-        ui.onNodeWithText(
-            "The shell has already exited. Closing removes retained output. Other sessions remain open."
-        ).assertExists()
-    }
-
-    @Test fun workspaceCloseWarnsWhenShellIsStillRunning() {
-        ui.setContent {
-            MaterialTheme {
-                KlyroWorkspaceSheet(
-                    entries = listOf(KlyroWorkspaceCatalog.Entry("general", "General")),
-                    selectedId = "general", tabs = listOf(7L to "Build"),
-                    tabWorkspaces = emptyMap(), activeTabId = 7L,
-                    onSelectProject = {}, onCreateProject = { true },
-                    onRenameProject = { _, _ -> true }, onDeleteProject = { true },
-                    onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {}, onCloseTab = {}, onDismiss = {}
-                )
-            }
-        }
-
-        ui.onNodeWithContentDescription("Close session Build").performClick()
-        ui.onNodeWithText(
-            "This stops its shell and any running child commands. Other sessions remain open."
-        ).assertExists()
-    }
-
-    @Test fun generalSessionControlsTargetTheNamedSessionWithoutSwitchingOrBypassingConfirmation() {
-        var switched: Long? = null
-        var renamed: Pair<Long, String>? = null
-        val closed = mutableListOf<Long>()
+    @Test fun workspaceBulkCloseUsesOneConfirmationAndNeverIncludesNewSessions() {
+        val tabs = mutableStateOf(listOf(7L to "Build", 8L to "Logs"))
+        val closes = mutableListOf<Pair<String, List<Long>>>()
         ui.setContent {
             MaterialTheme {
                 KlyroWorkspaceSheet(
                     entries = listOf(KlyroWorkspaceCatalog.Entry(KlyroWorkspaceCatalog.GENERAL, "General")),
-                    selectedId = KlyroWorkspaceCatalog.GENERAL,
-                    tabs = listOf(7L to "Build", 8L to "Logs"),
-                    tabWorkspaces = emptyMap(), activeTabId = 7L,
+                    selectedId = KlyroWorkspaceCatalog.GENERAL, tabs = tabs.value,
+                    finishedTabIds = setOf(8L), tabWorkspaces = emptyMap(), activeTabId = 7L,
                     onSelectProject = {}, onCreateProject = { false },
                     onRenameProject = { _, _ -> false }, onDeleteProject = { false },
-                    onAssignCurrentTab = { _, _ -> false }, onSwitchTab = { switched = it },
-                    onRenameTab = { id, name -> renamed = id to name },
-                    onCloseTab = { closed += it }, onDismiss = {}
+                    onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {},
+                    onCloseWorkspaceSessions = { workspace, ids -> closes += workspace to ids; true },
+                    onDismiss = {}
                 )
             }
         }
 
-        ui.onNodeWithContentDescription("Edit session Build").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithContentDescription("Edit session Logs").performScrollTo().performClick()
-        ui.onNodeWithText("Rename terminal").assertIsDisplayed()
-        ui.onNode(hasSetTextAction()).performTextReplacement("Archived logs")
-        ui.onNodeWithText("Save").performClick()
-        ui.runOnIdle {
-            assertEquals(8L to "Archived logs", renamed)
-            assertEquals(null, switched)
+        ui.onNodeWithContentDescription("Edit session Build").assertDoesNotExist()
+        ui.onNodeWithText("Close").performScrollTo().performClick()
+        ui.onNodeWithText("Close selected").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithText("Build").performScrollTo().performClick()
+        ui.onNodeWithText("1 selected").assertExists()
+        ui.onNodeWithText("Select all").performScrollTo().performClick()
+        ui.onNodeWithText("Deselect all").performScrollTo().performClick()
+        ui.onNodeWithText("0 selected").assertExists()
+        ui.onNodeWithText("Select all").performScrollTo().performClick()
+        ui.onNodeWithText("Close selected").performScrollTo().performClick()
+        ui.onNodeWithText("Close 2 sessions?").assertIsDisplayed()
+        ui.onNodeWithText(
+            "Running shells and child commands will stop. Retained output from finished sessions will be discarded. Other sessions remain open."
+        ).assertExists()
+        ui.onNodeWithText("Keep sessions").performClick()
+        ui.runOnIdle { assertEquals(emptyList<Pair<String, List<Long>>>(), closes) }
+        ui.onNodeWithText("Close selected").performScrollTo().performClick()
+        ui.runOnIdle { tabs.value = tabs.value + (9L to "New") }
+        ui.onNodeWithText("Close 2 sessions?").assertIsDisplayed()
+        ui.onNodeWithText("Confirm close").performClick()
+        ui.runOnIdle { assertEquals(listOf(KlyroWorkspaceCatalog.GENERAL to listOf(7L, 8L)), closes) }
+        ui.onNodeWithText("Close 2 sessions?").assertDoesNotExist()
+    }
+
+    @Test fun workspaceCloseDisablesConfirmationWhenAReviewedSessionDisappears() {
+        val tabs = mutableStateOf(listOf(7L to "Build", 8L to "Logs"))
+        var closeCalls = 0
+        ui.setContent {
+            MaterialTheme {
+                KlyroWorkspaceSheet(
+                    entries = listOf(KlyroWorkspaceCatalog.Entry(KlyroWorkspaceCatalog.GENERAL, "General")),
+                    selectedId = KlyroWorkspaceCatalog.GENERAL, tabs = tabs.value,
+                    tabWorkspaces = emptyMap(), activeTabId = 7L,
+                    onSelectProject = {}, onCreateProject = { false },
+                    onRenameProject = { _, _ -> false }, onDeleteProject = { false },
+                    onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {},
+                    onCloseWorkspaceSessions = { _, _ -> closeCalls++; true }, onDismiss = {}
+                )
+            }
         }
-        ui.onNodeWithContentDescription("Close session Build").performScrollTo().performClick()
-        ui.onNodeWithText("Close Build?").assertIsDisplayed()
-        ui.onNodeWithText("Keep session").performClick()
-        ui.runOnIdle { assertEquals(emptyList<Long>(), closed) }
-        ui.onNodeWithContentDescription("Close session Logs").performScrollTo().performClick()
-        ui.onNodeWithText("Close Logs?").assertIsDisplayed()
-        ui.onNodeWithText("Close session").performClick()
-        ui.runOnIdle {
-            assertEquals(listOf(8L), closed)
-            assertEquals(null, switched)
+
+        ui.onNodeWithText("Close").performScrollTo().performClick()
+        ui.onNodeWithText("Select all").performScrollTo().performClick()
+        ui.onNodeWithText("Close selected").performScrollTo().performClick()
+        ui.runOnIdle { tabs.value = listOf(7L to "Build") }
+        ui.onNodeWithText("Confirm close").assertIsNotEnabled()
+        ui.onNodeWithText("Keep sessions").performClick()
+        ui.runOnIdle { assertEquals(0, closeCalls) }
+    }
+
+    @Test fun editModeReordersLocallyUntilDoneAndCancelDiscardsChanges() {
+        val reorder = mutableListOf<Pair<String, List<Long>>>()
+        ui.setContent {
+            MaterialTheme {
+                KlyroWorkspaceSheet(
+                    entries = listOf(KlyroWorkspaceCatalog.Entry(KlyroWorkspaceCatalog.GENERAL, "General")),
+                    selectedId = KlyroWorkspaceCatalog.GENERAL, tabs = listOf(7L to "Build", 8L to "Logs"),
+                    tabWorkspaces = emptyMap(), activeTabId = 7L,
+                    onSelectProject = {}, onCreateProject = { false },
+                    onRenameProject = { _, _ -> false }, onDeleteProject = { false },
+                    onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {},
+                    onReorderWorkspaceSessions = { workspace, ids -> reorder += workspace to ids; true },
+                    onDismiss = {}
+                )
+            }
         }
+
+        ui.onNodeWithText("Edit").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Move Logs up").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Move Logs up").assertIsNotEnabled()
+        ui.runOnIdle { assertEquals(emptyList<Pair<String, List<Long>>>(), reorder) }
+        ui.onNodeWithText("Cancel").performScrollTo().performClick()
+        ui.onNodeWithText("Edit").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Move Logs up").performScrollTo().assertIsEnabled().performClick()
+        ui.onNodeWithText("Done").performScrollTo().performClick()
+        ui.runOnIdle { assertEquals(listOf(KlyroWorkspaceCatalog.GENERAL to listOf(8L, 7L)), reorder) }
+        ui.onNodeWithContentDescription("Move Logs up").assertDoesNotExist()
     }
 
     @Test fun failedWorkspaceDeleteKeepsDialogOpenAndAnnouncesRetryGuidance() {

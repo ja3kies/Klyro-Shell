@@ -7,7 +7,7 @@ import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.graphics.Typeface
 import android.os.SystemClock
-import android.widget.EditText
+import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.LaunchedEffect
@@ -204,7 +204,9 @@ fun TerminalPane(
     onClose: () -> Unit,
     runtimeHasWarnings: Boolean = false,
     verifyingRuntime: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onReorderWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
+    onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false }
 ) {
     val ui = LocalKlyroColors.current
     // TerminalView stays dark for ANSI contrast; only surrounding chrome changes.
@@ -244,7 +246,8 @@ fun TerminalPane(
     var terminalActionRevision by remember(session) { mutableStateOf(0) }
     var selectedOutput by remember(session) { mutableStateOf<String?>(null) }
     var selectedOutputTruncated by remember(session) { mutableStateOf(false) }
-    var outputSelectionView by remember(session) { mutableStateOf<EditText?>(null) }
+    var selectedOutputPage by remember(session) { mutableStateOf(0) }
+    var outputSelectionView by remember(session) { mutableStateOf<TextView?>(null) }
     val context = LocalContext.current
     LaunchedEffect(activeTabId) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.TERMINAL, activeTabId ?: 0)
@@ -630,6 +633,7 @@ fun TerminalPane(
         val output = snapshot?.text.orEmpty()
         if (TerminalActionPolicy.hasCopyableOutput(output)) {
             outputSelectionView = null
+            selectedOutputPage = 0
             selectedOutputTruncated = snapshot?.truncated == true
             selectedOutput = TerminalActionPolicy.selectionTail(output)
         } else {
@@ -1312,7 +1316,16 @@ fun TerminalPane(
     // accidentally sending selected content to the running Bash session.
     selectedOutput?.let { output ->
         val truncated = selectedOutputTruncated
-        val visibleOutput = output
+        val pages = remember(output) { TerminalActionPolicy.selectionPages(output) }
+        val selectionPageIndex = selectedOutputPage.coerceIn(0, maxOf(0, pages.lastIndex))
+        val visibleOutput = remember(output, selectionPageIndex) {
+            pages.getOrNull(selectionPageIndex)?.let { output.substring(it.start, it.end) }.orEmpty()
+        }
+        fun goToPage(index: Int) {
+            if (index !in pages.indices) return
+            outputSelectionView = null
+            selectedOutputPage = index
+        }
         fun closeSelection() {
             outputSelectionView = null
             selectedOutput = null
@@ -1335,15 +1348,25 @@ fun TerminalPane(
                     if (visibleOutput.isEmpty()) {
                         Text("No output available to select.")
                     } else {
+                        if (pages.size > 1) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { goToPage(selectionPageIndex + 1) },
+                                    enabled = selectionPageIndex < pages.lastIndex) { Text("Older") }
+                                Text("${selectionPageIndex + 1} / ${pages.size}",
+                                    modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    style = MaterialTheme.typography.labelMedium)
+                                TextButton(onClick = { goToPage(selectionPageIndex - 1) },
+                                    enabled = selectionPageIndex > 0) { Text("Newer") }
+                            }
+                        }
+                        key(selectionPageIndex) {
                         AndroidView(
-                            modifier = Modifier.fillMaxWidth().height(244.dp),
+                            modifier = Modifier.fillMaxWidth().height(244.dp)
+                                .semantics { testTag = "terminal-selection-page" },
                             factory = { activityContext ->
-                                EditText(activityContext).apply {
-                                    setText(visibleOutput)
+                                TextView(activityContext).apply {
                                     setTextIsSelectable(true)
-                                    // Select and copy, but never edit the transcript preview.
-                                    keyListener = null
-                                    setShowSoftInputOnFocus(false)
+                                    setText(visibleOutput, TextView.BufferType.SPANNABLE)
                                     setHorizontallyScrolling(false)
                                     isVerticalScrollBarEnabled = true
                                     isScrollbarFadingEnabled = false
@@ -1357,12 +1380,6 @@ fun TerminalPane(
                                     typeface = android.graphics.Typeface.MONOSPACE
                                     setPadding(12, 8, 12, 8)
                                     outputSelectionView = this
-                                    post {
-                                        if (isAttachedToWindow) {
-                                            requestFocus()
-                                            selectAll()
-                                        }
-                                    }
                                 }
                             },
                             update = { view ->
@@ -1370,8 +1387,12 @@ fun TerminalPane(
                                 view.setTextColor(ui.terminalInk.toArgb())
                                 view.setBackgroundColor(ui.terminal.toArgb())
                                 colorSelectionScrollbar(view, ui.terminalInk.toArgb())
+                            },
+                            onRelease = { view ->
+                                if (outputSelectionView === view) outputSelectionView = null
                             }
                         )
+                        }
                     }
                 }
             },
@@ -1405,7 +1426,7 @@ fun TerminalPane(
                         if (copied) closeSelection()
                     },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                ) { Text("Copy selection") }
+                ) { Text(if (pages.size > 1) "Copy selection or page" else "Copy selection") }
             },
             dismissButton = {
                 TextButton(onClick = { closeSelection() },
@@ -1846,6 +1867,8 @@ fun TerminalPane(
             onSwitchTab = onSelectTab,
             onRenameTab = onRenameTab,
             onCloseTab = onCloseTab,
+            onReorderWorkspaceSessions = onReorderWorkspaceSessions,
+            onCloseWorkspaceSessions = onCloseWorkspaceSessions,
             onDismiss = { showWorkspaceSheet = false }
         )
     }
@@ -2345,7 +2368,7 @@ internal fun TerminalExtraKey(
     }
 }
 
-private fun colorSelectionScrollbar(view: EditText, ink: Int) {
+private fun colorSelectionScrollbar(view: TextView, ink: Int) {
     if (android.os.Build.VERSION.SDK_INT < 29) return
     val current = view.verticalScrollbarThumbDrawable as? android.graphics.drawable.ColorDrawable
     if (current?.color != ink) view.verticalScrollbarThumbDrawable = android.graphics.drawable.ColorDrawable(ink)
