@@ -20,7 +20,8 @@ class TerminalSessionManagementRouteUiTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun pinnedMoreMenuRemainsReachableAfterEightTabsScrollToTheActiveSession() = withTerminal {
-        ui.onNodeWithContentDescription("More actions").assertIsDisplayed().performClick()
+        ui.onNodeWithContentDescription("More actions")
+                .assertIsDisplayed().performClick()
         ui.onNodeWithText("Manage active session").assertIsDisplayed().performClick()
         ui.onNodeWithText("Rename").assertIsDisplayed()
         ui.onNodeWithText("Close terminal").assertIsDisplayed()
