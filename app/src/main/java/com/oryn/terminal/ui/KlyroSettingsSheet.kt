@@ -428,24 +428,36 @@ internal fun KlyroSettingsSheet(
                                     Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
                                         Text("Accent", color = colors.muted,
                                             style = MaterialTheme.typography.bodyMedium)
-                                    FlowRow(
-                                            modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
-                                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+                                        FlowRow(
+                                            modifier = Modifier.selectableGroup().fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
+                                            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
                                         ) {
-                                            Row(
-                                                modifier = Modifier.selectableGroup(),
-                                                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                KlyroColors.primary.forEach { preset ->
-                                                    KlyroAccentSwatch(
-                                                        accent = KlyroColors.create(true, preset.id).accent,
-                                                        active = accentId == preset.id,
-                                                        description = preset.label + " accent",
-                                                        onClick = { onAccentIdChange(preset.id) }
-                                                    )
-                                                }
+                                            KlyroColors.primary.forEach { preset ->
+                                                KlyroAccentSwatch(
+                                                    accent = KlyroColors.create(true, preset.id).accent,
+                                                    active = accentId == preset.id,
+                                                    description = preset.label + " accent",
+                                                    onClick = { onAccentIdChange(preset.id) }
+                                                )
+                                            }
+                                            val saved = remember(context, showColorPicker) {
+                                                val prefs = context.getSharedPreferences("klyro_ui_theme", Context.MODE_PRIVATE)
+                                                KlyroFavoriteColors.decode(prefs.getString("custom_favorites", null))
+                                            }
+                                            saved.forEach { favorite ->
+                                                val id = KlyroFavoriteColors.selectableAccentId(favorite) ?: return@forEach
+                                                val argb = AndroidColor.parseColor(favorite.hex)
+                                                val name = KlyroColorNames.label(argb)
+                                                val title = if (favorite.label == name || favorite.label == "Custom") name
+                                                    else "${favorite.label} · $name"
+                                                KlyroAccentSwatch(
+                                                    accent = Color(argb),
+                                                    active = accentId.equals(id, ignoreCase = true),
+                                                    description = "$title, ${favorite.hex}",
+                                                    label = title,
+                                                    onClick = { onAccentIdChange(id) }
+                                                )
                                             }
                                             Surface(
                                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
@@ -767,7 +779,7 @@ internal fun KlyroSettingsSheet(
                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
                         KlyroSectionHeading("Terminal layout", "Optional; defaults preserve current layout")
                         val terminalPrefs = remember(context) {
-                            context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, android.content.Context.MODE_PRIVATE)
+                            context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, Context.MODE_PRIVATE)
                         }
                         var adaptiveHeader by remember { mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_HEADER, false)) }
                         var adaptiveToolbar by remember { mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, false)) }

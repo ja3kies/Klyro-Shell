@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.captureToImage
@@ -20,6 +25,23 @@ import org.junit.Test
 
 class KlyroAccentSwatchUiTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun savedAccentExposesOneSelectableTargetAtDoubleFontSize() {
+        val active = mutableStateOf(false)
+        val name = "Near Cotton Candy"
+        val description = "$name, #80FFBCD8"
+        ui.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, 2f),
+                LocalKlyroColors provides KlyroColors.create(true, "lime")) {
+                KlyroAccentSwatch(androidx.compose.ui.graphics.Color(0x80FFBCD8),
+                    active.value, description, name) { active.value = true }
+            }
+        }
+        val target = ui.onNodeWithContentDescription(description)
+        target.assertIsDisplayed().assertIsNotSelected().performClick()
+        target.assertIsSelected()
+    }
 
     @Test fun selectionChangesSilhouetteWithoutMovingTheTouchableTarget() {
         assumeTrue(Settings.Global.getFloat(ui.activity.contentResolver,

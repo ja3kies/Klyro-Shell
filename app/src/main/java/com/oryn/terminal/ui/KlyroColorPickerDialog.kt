@@ -93,7 +93,7 @@ internal fun KlyroColorPickerDialog(
     var favorites by remember(context) {
         mutableStateOf(KlyroFavoriteColors.decode(prefs.getString("custom_favorites", "")))
     }
-    var favoriteName by rememberSaveable { mutableStateOf("Custom") }
+    var favoriteName by rememberSaveable { mutableStateOf("") }
     var pendingFavoriteDeletionHex by rememberSaveable { mutableStateOf<String?>(null) }
     val pendingFavoriteDeletion = favorites.firstOrNull { it.hex == pendingFavoriteDeletionHex }
     fun saveFavorites(value: List<KlyroFavoriteColors.Favorite>) {
@@ -419,16 +419,20 @@ internal fun KlyroColorPickerDialog(
                             }
                         )
                         Text("My colors", style = MaterialTheme.typography.titleSmall)
+                        val currentFavoriteHex = "#%08X".format(argb())
+                        val previousLabel = favorites.firstOrNull { it.hex == currentFavoriteHex }?.label
+                        val colorName = KlyroColorNames.label(argb())
+                        Text("$colorName · $currentFavoriteHex", style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             value = favoriteName,
                             onValueChange = { favoriteName = KlyroTextLimit.takeCodePoints(it, 22) },
-                            label = { Text("Color name") },
+                            label = { Text("Custom name (optional)") },
+                            placeholder = { Text(previousLabel ?: colorName) },
                             supportingText = { Text(KlyroCounts.remainingCharacters(
                                 22 - KlyroTextLimit.codePointCount(favoriteName))) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        val currentFavoriteHex = "#%08X".format(argb())
                         val hasFavoriteSpace = KlyroFavoriteColors.canSaveWithoutEviction(
                             favorites, currentFavoriteHex
                         )
@@ -441,8 +445,9 @@ internal fun KlyroColorPickerDialog(
                         Button(
                             onClick = {
                                 saveFavorites(KlyroFavoriteColors.save(
-                                    favorites, currentFavoriteHex, favoriteName
+                                    favorites, currentFavoriteHex, favoriteName.ifBlank { previousLabel ?: colorName }
                                 ))
+                                favoriteName = ""
                             },
                             enabled = KlyroHexInput.isComplete(hexInput) && hasFavoriteSpace,
                             modifier = Modifier.fillMaxWidth()
@@ -511,7 +516,7 @@ internal fun KlyroColorPickerDialog(
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                                         .semantics { contentDescription = "Edit saved color ${favorite.label}" },
                                     onClick = {
-                                        favoriteName = favorite.label
+                                        favoriteName = ""
                                         val favArgb = AndroidColor.parseColor(favorite.hex)
                                         val hsv = FloatArray(3)
                                         AndroidColor.colorToHSV(favArgb or -0x1000000, hsv)
