@@ -91,6 +91,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -2100,6 +2101,7 @@ internal fun TerminalExtraKey(
     onClick: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
+    val haptic = LocalHapticFeedback.current
     val tooltipOffset = with(LocalDensity.current) { (-60).dp.roundToPx() }
     val interaction = remember { MutableInteractionSource() }
     val held by interaction.collectIsPressedAsState()
@@ -2192,11 +2194,17 @@ internal fun TerminalExtraKey(
                     role = Role.Button,
                     onClickLabel = description ?: label,
                     onLongClickLabel = longClickDescription,
-                    onLongClick = onLongClick,
+                    onLongClick = onLongClick?.let {
+                        {
+                            KlyroHaptics.perform(haptic, KlyroHapticCue.LONG_PRESS)
+                            it()
+                        }
+                    },
                     onClick = {
                         // A quick tap must be perceptible even when the press arrives and ends
                         // before the next rendered frame. This is acknowledgment, not success.
                         if (enabled) {
+                            KlyroHaptics.perform(haptic, KlyroHapticCue.TAP)
                             recentPress = true
                             activation++
                             onClick()

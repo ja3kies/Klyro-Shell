@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -104,6 +105,7 @@ internal fun KlyroPinnedCommandBar(
     onExecute: (KlyroPinnedCommand) -> Unit
 ) {
     val colors = LocalKlyroColors.current
+    val haptic = LocalHapticFeedback.current
     if (store.readFailed) {
         Column(Modifier.fillMaxWidth().padding(8.dp)) {
             KlyroInlineNotice("Saved commands could not be read. They have not been overwritten.", isError = true)
@@ -152,11 +154,15 @@ internal fun KlyroPinnedCommandBar(
                                             role = Role.Button, onClickLabel = if (canExecute) (if (command.runImmediately) "Review and run " else "Insert ") + command.label else "Options for " + command.label,
                                             onLongClickLabel = "Options for " + command.label,
                                             onClick = {
+                                                KlyroHaptics.perform(haptic, KlyroHapticCue.TAP)
                                                 if (!canExecute) menuId = command.id
                                                 else if (command.runImmediately) pendingRunId = command.id
                                                 else onExecute(command)
                                             },
-                                            onLongClick = { menuId = command.id }
+                                            onLongClick = {
+                                                KlyroHaptics.perform(haptic, KlyroHapticCue.LONG_PRESS)
+                                                menuId = command.id
+                                            }
                                         ).semantics {
                                             stateDescription = if (!canExecute) "Terminal unavailable; opens options"
                                             else (if (command.runImmediately) "Review before run" else "Insert only") +

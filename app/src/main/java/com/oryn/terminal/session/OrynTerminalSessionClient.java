@@ -281,7 +281,10 @@ public final class OrynTerminalSessionClient implements TerminalSessionClient {
         TerminalView view = terminalView;
         if (!disposed.get() && view != null) view.post(() -> {
             if (!disposed.get() && terminalView == view && view.isAttachedToWindow()) {
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                // The bell is a notification, not a key press. CLOCK_TICK is
+                // the lightest platform cue available at minSdk 26, so a noisy
+                // program cannot turn every bell into a heavy keyboard click.
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             }
         });
     }

@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +50,7 @@ internal fun KlyroSessionDrawer(
 ) {
     if (!open) return
     val colors = LocalKlyroColors.current
+    val haptic = LocalHapticFeedback.current
     BackHandler(enabled = true) { onDismiss() }
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .32f))) {
         Box(
@@ -77,6 +79,7 @@ internal fun KlyroSessionDrawer(
                 Surface(
                     modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                         .clickable(role = Role.Button, onClickLabel = "New terminal", onClick = {
+                            KlyroHaptics.perform(haptic, KlyroHapticCue.TAP)
                             onNewTerminal()
                             onDismiss()
                         }),
@@ -94,6 +97,7 @@ internal fun KlyroSessionDrawer(
                     Surface(
                         modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                             .clickable(role = Role.Tab, onClickLabel = "Switch to session", onClick = {
+                                KlyroHaptics.perform(haptic, KlyroHapticCue.TAP)
                                 onSelectTab(id); onDismiss()
                             })
                             .semantics {

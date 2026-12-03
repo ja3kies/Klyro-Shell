@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -41,6 +42,7 @@ internal fun KlyroKeyboardModeSwitch(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalKlyroColors.current
+    val haptic = LocalHapticFeedback.current
     val actionLabel = if (pinnedVisible) "Show terminal keys" else "Show pinned commands"
     // The control is a two-state tab: its label must name the page that is
     // currently shown, matching `selected`. Naming the destination page here
@@ -54,7 +56,10 @@ internal fun KlyroKeyboardModeSwitch(
             .clickable(
                 role = Role.Tab,
                 onClickLabel = actionLabel,
-                onClick = onToggle
+                onClick = {
+                    KlyroHaptics.perform(haptic, KlyroHapticCue.TOGGLE)
+                    onToggle()
+                }
             )
             .semantics {
                 contentDescription = "Keyboard page: $pageDescription"

@@ -52,6 +52,7 @@ Status vocabulary:
 | 14 | Freeze reports / diagnostics | Report list, deliberate-stall confirmation, “Hide details” toggle, copy/export paths. | Implemented + source-tested | `FreezeReportsPane`; freeze UI tests; device pending |
 | 15 | Dialogs and overlays | Export/import, repair, close, delete, paste, command caution, and colour dialogs use Klyro modal theme; destructive actions use danger styling and explicit consequences. | Implemented + source-tested | cross-surface UX contracts; device pending |
 | 16 | System states — back, IME, rotation, large font, themes, TalkBack | Back routes are explicit per surface; root uses safe-drawing + IME padding; layouts branch on width/font scale. | Partially tested | Compose UI tests + lint; **Device validation blocked** |
+| 17 | Touch feedback — haptics | Terminal extra keys, pinned shortcuts, the keyboard page switch and the session drawer share one soft cue vocabulary. The terminal bell uses the light clock tick; long-press keeps its distinct cue. The platform “touch feedback” setting remains authoritative. | Implemented + JVM/source-tested + Compose tests compiled | `KlyroHaptics`, `KlyroSessionDrawer`, `OrynTerminalSessionClient`; `KlyroHapticsTest`, `TerminalExtraKeyUiTest`, `KlyroSessionDrawerUiTest`; device feel pending |
 
 ## This pass: implemented changes
 
@@ -94,17 +95,66 @@ Status vocabulary:
     delete keeps the sheet open, shows a retry message, and announces the error
     as a polite live region.
 
+## Cycle 2 continuation — 2026-12-03
+
+The continuation pass focused on state that disappeared under rotation, errors
+that were indistinguishable, and touch feedback that felt heavier on one surface
+than another.
+
+1. **Export dialog keeps its context.** The relative path is capped at 512 code
+   points, invalid input stays in the dialog with an inline error, and the
+   dialog/path/error/picker target survive recreation.
+2. **Home keeps its reading state.** Technical details stay expanded across
+   rotation, and the recent-session card shows the workspace and directory as
+   separate facts instead of one replacing the other.
+3. **Warnings and empty states tell the truth.** A multi-warning summary says
+   only the first warning is shown and points to technical details for all;
+   retry/clear/no-match actions no longer show a navigation chevron.
+4. **Counts are shared and correct.** `KlyroCounts` pluralizes the import toast,
+   plugin command counts, workspace counter and colour counter.
+5. **Editor and pin failures are specific and retryable.** The workspace editor
+   distinguishes duplicate names from save failures, announces errors, and
+   reports a failed session move. Pinned-command edit/run/delete state survives
+   rotation, and delete failure keeps a retry path.
+6. **Palette and developer tools cannot silently lose work.** Palette feedback
+   survives rotation, pin writes use checked `commit()` with rollback, and a
+   failed clear-recent keeps the dialog and reports the failure. Developer-tool
+   confirmation is gated by saved id/argument and stale feedback is cleared.
+7. **Secondary surfaces show progress and honest availability.** Freeze-report
+   delete/export show progress and retry; plugin removal shows “Loading
+   plugin…” with Cancel enabled; unavailable saved colours say they cannot be an
+   accent instead of advertising “Use”.
+8. **Touch feedback is one soft vocabulary.** `KlyroHaptics` maps taps and
+   toggles to the light `TextHandleMove` tick, long-press to its distinct cue,
+   and the bell to `CLOCK_TICK`. Terminal keys, pinned shortcuts, the keyboard
+   page switch and the session drawer share it. The platform touch-feedback
+   setting is never bypassed.
+9. **Session close is one dialog.** `KlyroCloseSessionDialog` owns the
+   live-process vs retained-output consequence on terminal, session and
+   workspace surfaces, so the same destructive action does not explain itself
+   differently depending on where it starts.
+
+### Continuation status split
+
+| Layer | Result |
+|---|---|
+| Implemented in source | All nine groups above |
+| JVM/source-tested | `KlyroCountsTest`, `KlyroHapticsTest`, workspace/pin/palette/DevTools/freeze/saved-colour contracts, 701 Python tests |
+| Compose-compiled | Empty-state, pinned-command, extra-key, session-drawer and DevTools tests |
+| Device-validated | **None** — no attached device; ARM64-only APK |
+| Blocked | Haptic feel, TalkBack, 200% font, landscape, IME, light/dark, full APK assembly |
+
 ## Verification split
 
 | Layer | Result |
 |---|---|
-| Python source contracts | **680 tests, OK** |
-| Kotlin compile (`:app:compileDebugKotlin`) | **BUILD SUCCESSFUL** |
+| Python source contracts | **701 tests, OK** |
+| Kotlin compile (`:app:compileDebugKotlin`) | **BUILD SUCCESSFUL** (one deprecation warning) |
 | Android test compile (`:app:compileDebugAndroidTestKotlin`) | **BUILD SUCCESSFUL** |
-| JVM unit tests (`:app:testDebugUnitTest`, both modules) | **559 tests, 0 failures, 0 errors, 0 skipped** (CI run 46787950042) |
-| Android Lint (`:app:lintDebug`) | **BUILD SUCCESSFUL — 0 errors, 56 warnings** (CI run 46787950042) |
-| Compose instrumented tests | Added/updated; require an emulator or device |
-| Screenshot / TalkBack / large-font / rotation | **Blocked** — no device attached; APK is ARM64-only and the hosted x86 emulator cannot load its native libraries |
+| JVM unit tests (`:app:testDebugUnitTest` + `:terminal-emulator:testDebugUnitTest`) | **568 tests, 0 failures, 0 errors, 1 skipped** (app 513; emulator 55) |
+| Android Lint (`:app:lintDebug`) | **BUILD SUCCESSFUL — 0 errors, 81 warnings** |
+| Compose instrumented tests | Added/updated; compiled, not executed |
+| Screenshot / TalkBack / haptics / large-font / rotation | **Blocked** — no device attached; APK is ARM64-only and the hosted x86 emulator cannot load its native libraries |
 
 ## Open findings / next priorities
 
@@ -122,3 +172,7 @@ Status vocabulary:
    terminal” action now starts Bash directly, matching the tab-strip “+”. The
    unused one-option chooser and its stale state/focus guards were removed;
    Compose regression coverage checks dispatch and disabled-at-cap semantics.
+7. **Verify haptic feel on hardware:** terminal taps, long-press, the bell,
+   pinned shortcuts, the keyboard page switch and session switching, with the
+   system touch-feedback setting both on and off. The source contracts prove the
+   cue choice; only a device can prove it feels soft and seamless.
