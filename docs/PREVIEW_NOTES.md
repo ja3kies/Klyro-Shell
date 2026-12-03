@@ -1,3 +1,5 @@
+- The terminal starts with a left-aligned workspace switcher and keeps More in a separate, fixed touch target.
+- The session rail shows a thin position indicator only when it can scroll. Rounder tabs keep background sessions quiet, and Rainline moves only for detected jobs.
 - Saved custom accent colors are reusable directly from My colors, preserving opacity; Edit and Remove remain separate actions.
 - Resume the last open terminal session directly from Home, even before executing a command.
 - Open Workspaces from Home at any time; the row shows the current workspace.

@@ -56,6 +56,21 @@ class SessionTabActionContract(unittest.TestCase):
             with self.subTest(contract=contract):
                 self.assertIn(contract, tab)
 
+    def test_rail_draws_overflow_from_scroll_state_and_respects_layout_direction(self):
+        self.assertIn('.sessionOverflowIndicator(tabStripScroll, TerminalAccent)', PANE)
+        indicator = PANE.split('private fun Modifier.sessionOverflowIndicator', 1)[1]
+        self.assertIn('maxValue in 1 until Int.MAX_VALUE', indicator)
+        self.assertIn('scroll.value', indicator)
+        self.assertIn('LayoutDirection.Rtl', indicator)
+        self.assertNotIn('pointerInput', indicator)
+
+    def test_idle_rail_keeps_state_in_semantics_without_a_decorative_rainline(self):
+        tab = TAB_PATH.read_text()
+        self.assertIn('if (activityTag != null)', tab)
+        self.assertIn('if (active) "Ready" else null', tab)
+        self.assertIn('append(activityAnnouncement)', tab)
+        self.assertIn('activityTag == "JOB" && motionEnabled', tab)
+
     def test_terminal_menu_and_keyboard_contract_are_not_replaced(self):
         self.assertIn('KlyroMenuItem("Paste clipboard"', PANE)
         self.assertIn('KlyroMenuItem("Home"', PANE)

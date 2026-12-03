@@ -63,6 +63,17 @@ internal fun KlyroTerminalSessionTab(
     val colors = LocalKlyroColors.current
     val safeTitle = title.ifBlank { "Session" }
     val contentInk = colors.foreground
+    val pill = RoundedCornerShape(24.dp)
+    val statusText = when (activityTag) {
+        "JOB" -> "Running"
+        "DONE" -> "Ended"
+        "OUT" -> "Output"
+        else -> when (activityAnnouncement) {
+            "Shell foreground" -> if (active) "Ready" else null
+            "Checking" -> if (active) "Checking" else null
+            else -> if (active) "Unknown" else null
+        }
+    }
     val interactions = remember { MutableInteractionSource() }
     val focused = interactions.collectIsFocusedAsState()
     val pressed by interactions.collectIsPressedAsState()
@@ -73,7 +84,7 @@ internal fun KlyroTerminalSessionTab(
         modifier = modifier
             .heightIn(min = 48.dp)
             .widthIn(min = KlyroUiMetrics.minTouch)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(pill)
             .combinedClickable(
                 interactionSource = interactions,
                 indication = null,
@@ -85,7 +96,7 @@ internal fun KlyroTerminalSessionTab(
             .semantics {
                 role = Role.Tab
                 selected = active
-                contentDescription = "$safeTitle, project $workspaceName"
+                contentDescription = "$safeTitle, workspace $workspaceName"
                 stateDescription = buildString {
                     append(if (active) "Selected terminal" else "Open terminal")
                     append(", ")
@@ -107,7 +118,7 @@ internal fun KlyroTerminalSessionTab(
             color = if (active) colors.accent.copy(alpha = .14f) else colors.chrome,
             contentColor = contentInk,
             border = if (focused.value) BorderStroke(2.dp, colors.foreground) else null,
-            shape = RoundedCornerShape(14.dp)
+            shape = pill
         ) {
             Row(
                 modifier = Modifier.drawBehind {
@@ -127,18 +138,12 @@ internal fun KlyroTerminalSessionTab(
                     Text(safeTitle, fontSize = 12.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(when (activityTag) {
-                        "JOB" -> "Running"
-                        "DONE" -> "Ended"
-                        "OUT" -> "Output"
-                        else -> when (activityAnnouncement) {
-                            "Shell foreground" -> "Ready"
-                            "Checking" -> "Checking"
-                            else -> "Unknown"
-                        }
-                    }, fontSize = 10.sp, color = colors.muted, maxLines = 1)
+                    if (statusText != null) {
+                        Text(statusText, fontSize = 10.sp, color = colors.muted,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                KlyroRainlineActivity(activityTag, motionEnabled)
+                if (activityTag != null) KlyroRainlineActivity(activityTag, motionEnabled)
             }
         }
     }

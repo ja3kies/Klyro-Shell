@@ -33,6 +33,14 @@ class TerminalSessionManagementRouteUiTest {
         ui.onNodeWithText("Find a shell command").assertIsDisplayed()
     }
 
+    @Test fun activeTabAndPinnedControlsRemainReachableInTheScrolledRail() = withTerminal {
+        ui.onNodeWithContentDescription("Terminal 8, workspace General")
+            .assertIsDisplayed()
+        ui.onNodeWithContentDescription("Maximum 8 terminal sessions")
+            .assertIsDisplayed()
+        ui.onNodeWithContentDescription("More actions").assertIsDisplayed()
+    }
+
     private fun withTerminal(checkRoute: () -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val client = OrynTerminalSessionClient(context, null)
