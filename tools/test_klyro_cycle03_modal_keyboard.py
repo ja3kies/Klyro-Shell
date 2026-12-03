@@ -99,13 +99,15 @@ class CycleThreeUX(unittest.TestCase):
         self.assertIn("selected = brandReady && selectedBrand == choice", launcher)
         self.assertIn("border = if (brandReady && selectedBrand == choice) BorderStroke(1.dp, colors.accent) else null", launcher)
 
-    def test_accent_selected_state_has_custom_glyph(self):
+    def test_accent_selected_state_has_2dp_border_without_glyph(self):
         self.assertIn("KlyroAccentSwatch(", self.settings)
         swatch = (UI / "KlyroAccentSwatch.kt").read_text()
-        self.assertIn("R.drawable.hugeicons_tick_01", swatch)
-        self.assertIn("tint = accentGlyphTint(accent)", swatch)
+        self.assertNotIn("hugeicons_tick_01", swatch)
+        self.assertNotIn("Icon(", swatch)
+        self.assertIn("val stroke = 2.dp.toPx() * p", swatch)
+        self.assertIn("style = Stroke(width = stroke)", swatch)
+        self.assertIn("color = accentSelectionBorder(accent)", swatch)
         self.assertIn("accent-swatch-selection", swatch)
-        self.assertIn("alpha = selection", swatch)
         self.assertIn("rotationZ = 45f * (1f - selection)", swatch)
         self.assertIn("size.minDimension * (.5f - .2f * p)", swatch)
         self.assertIn("animationSpec = if (motion)", swatch)

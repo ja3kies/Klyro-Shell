@@ -12,7 +12,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -26,32 +25,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.oryn.terminal.R
 import com.oryn.terminal.rememberHomeMotionEnabled
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Darken the actual hue, not a neutral foreground. Keep the state indicator legible. */
-internal fun accentGlyphTint(accent: Color): Color {
-    var factor = .65f
-    fun shade() = Color(accent.red * factor, accent.green * factor, accent.blue * factor)
-    while (factor > .025f && (accent.luminance() + .05f) /
-        (shade().luminance() + .05f) < 3.15f) {
-        factor -= .025f
-    }
-    return shade()
+/** Pick the neutral stroke that best separates from the actual swatch fill. */
+internal fun accentSelectionBorder(accent: Color): Color {
+    val luminance = accent.luminance() + .05f
+    return if (luminance / .05f >= 1.05f / luminance) Color.Black else Color.White
 }
 
 /**
  * Independent Compose adaptation of Calcula's palette-swatch interaction:
- * a rounded diamond settles into a rounded square, with an expanding tonal ring.
+ * a rounded diamond settles into a rounded square, with a 2 dp contrast outline.
  * Only the painted surface rotates; the accessible 48dp target never moves.
  */
 @Composable
@@ -69,7 +62,6 @@ internal fun KlyroAccentSwatch(
         animationSpec = if (motion) tween(300, easing = FastOutSlowInEasing) else snap(),
         label = "accent-swatch-selection"
     )
-    val tile = LocalKlyroColors.current.tile
     val target = if (label == null) Modifier.size(KlyroUiMetrics.minTouch) else
         Modifier.defaultMinSize(minWidth = KlyroUiMetrics.minTouch, minHeight = KlyroUiMetrics.minTouch)
     Row(
@@ -89,7 +81,8 @@ internal fun KlyroAccentSwatch(
                 .drawWithCache {
                     val p = selection.coerceIn(0f, 1f)
                     val radius = size.minDimension * (.5f - .2f * p)
-                    val inset = 2.dp.toPx() * p
+                    val stroke = 2.dp.toPx() * p
+                    val inset = stroke / 2f
                     val angle = -45f * (1f - p) * Math.PI / 180.0
                     val half = Offset(
                         (size.width * cos(angle) - size.height * sin(angle)).toFloat() * .5f,
@@ -102,33 +95,18 @@ internal fun KlyroAccentSwatch(
                     )
                     onDrawBehind {
                         drawRoundRect(brush, cornerRadius = CornerRadius(radius))
-                        if (inset > .01f) {
-                            val gap = inset * .65f
-                            fun dimensions(padding: Float) =
-                                Size(size.width - 2 * padding, size.height - 2 * padding)
-                            drawRoundRect(tile, topLeft = Offset(gap, gap),
-                                size = dimensions(gap),
-                                cornerRadius = CornerRadius((radius - gap).coerceAtLeast(0f)))
-                            drawRoundRect(brush, topLeft = Offset(inset, inset),
-                                size = dimensions(inset),
-                                cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)))
+                        if (stroke > .01f) {
+                            drawRoundRect(
+                                color = accentSelectionBorder(accent),
+                                topLeft = Offset(inset, inset),
+                                size = Size(size.width - stroke, size.height - stroke),
+                                cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)),
+                                style = Stroke(width = stroke)
+                            )
                         }
                     }
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painterResource(R.drawable.hugeicons_tick_01),
-                contentDescription = null,
-                tint = accentGlyphTint(accent),
-                modifier = Modifier.size(18.dp).graphicsLayer {
-                    alpha = selection
-                    scaleX = .75f + .25f * selection
-                    scaleY = scaleX
-                    rotationZ = -45f * (1f - selection)
                 }
-            )
-        }
+        )
         if (label != null) Text(label, style = MaterialTheme.typography.labelSmall,
             color = LocalKlyroColors.current.foreground)
     }

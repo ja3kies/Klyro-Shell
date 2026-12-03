@@ -3,7 +3,7 @@ package com.oryn.terminal.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertEquals
+import androidx.compose.ui.graphics.lerp
 import org.junit.Test
 
 class KlyroAccentGlyphTest {
@@ -13,19 +13,14 @@ class KlyroAccentGlyphTest {
         return (maxOf(first, second) + .05f) / (minOf(first, second) + .05f)
     }
 
-    @Test fun selectionGlyphIsSofterButStillDistinguishable() {
-        for (preset in KlyroColors.primary) {
-            val swatch = KlyroColors.create(true, preset.id)
-            val soft = accentGlyphTint(swatch.accent)
-            val ratio = contrast(soft, swatch.accent)
-            assertTrue("${preset.id}, contrast=$ratio", ratio >= 3f)
-            assertTrue(ratio <= contrast(swatch.onAccent, swatch.accent))
-            val factor = soft.red / swatch.accent.red.coerceAtLeast(.001f)
-            if (swatch.accent.red > .025f) {
-                assertEquals(swatch.accent.green * factor, soft.green, .012f)
-                assertEquals(swatch.accent.blue * factor, soft.blue, .012f)
-            }
-            assertTrue(soft.luminance() < swatch.accent.luminance())
+    @Test fun selectionBorderStaysDistinguishableOnPresetsAndDarkCustomColors() {
+        val samples = listOf(Color.Black, Color.White, Color(0xFF757575), Color(0xFFFFBCD9)) +
+            (KlyroColors.primary + KlyroColors.extended).map { KlyroColors.create(true, it.id).accent }
+        for (sample in samples) {
+            val stroke = accentSelectionBorder(sample)
+            val solidRatio = contrast(stroke, sample)
+            val highlightedRatio = contrast(stroke, lerp(sample, Color.White, .08f))
+            assertTrue("solid=$solidRatio, gradient=$highlightedRatio", minOf(solidRatio, highlightedRatio) >= 3f)
         }
     }
 }
