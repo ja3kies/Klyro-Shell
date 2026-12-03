@@ -10,7 +10,7 @@ class FavoriteDeleteRotationTest(unittest.TestCase):
         self.assertNotIn("var pendingFavoriteDeletion by remember",S)
         self.assertNotIn("pendingFavoriteDeletion = null",S)
         self.assertNotIn("pendingFavoriteDeletion = favorite.hex",S)
-        self.assertIn("saveFavorites(favorites.filterNot { it.hex == favorite.hex })",S)
+        self.assertIn("commitPalette(paletteStore.state.removeFavorite(favorite.hex))",S)
     def test_confirmation_stays_explicit(self):
         self.assertIn('title = { Text("Remove saved color?") }',S)
         self.assertIn('pendingFavoriteDeletion?.let { favorite ->',S)

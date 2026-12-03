@@ -21,8 +21,8 @@ class KlyroPairABTest(unittest.TestCase):
         self.assertIn('keyboardType = KeyboardType.Ascii', picker)
         self.assertIn('LocalConfiguration.current.screenHeightDp', picker)
         self.assertIn('Brush.horizontalGradient(', picker)
-        self.assertIn('if (!showAdvanced && pendingFavoriteDeletion == null)', picker)
-        self.assertIn('if (showAdvanced && pendingFavoriteDeletion == null)', picker)
+        self.assertIn('if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset)', picker)
+        self.assertIn('if (showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset)', picker)
 
     def test_modal_geometry_and_settings_density_are_shared(self):
         design = (UI/"KlyroDesign.kt").read_text()

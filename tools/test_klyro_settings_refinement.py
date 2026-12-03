@@ -29,13 +29,13 @@ class SettingsRefinement(unittest.TestCase):
 
     def test_accent_presets_are_exposed_as_one_radio_group(self):
         appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
-        presets = '(KlyroColors.primary + KlyroColors.extended).forEach { preset ->'
-        self.assertIn(presets, appearance)
-        self.assertIn('saved.forEach { favorite ->', appearance)
-        swatches = appearance.split(presets, 1)[0]
-        self.assertIn('Modifier.selectableGroup()', swatches[-500:])
-        self.assertIn('clickable(role = Role.RadioButton', appearance)
-        self.assertIn('selected = active', appearance)
+        swatches = appearance.split('accentPalette.state.visible.forEach { swatch ->', 1)
+        self.assertEqual(len(swatches), 2)
+        self.assertIn('Modifier.selectableGroup()', swatches[0][-500:])
+        self.assertIn('editing = editingAccentPalette', swatches[1])
+        swatch_component = (UI / 'KlyroAccentSwatch.kt').read_text()
+        self.assertIn('role = if (editing) Role.Button else Role.RadioButton', swatch_component)
+        self.assertIn('if (!editing) selected = active', swatch_component)
 
     def test_font_size_is_rounded_and_slider_remains_accessible(self):
         appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]

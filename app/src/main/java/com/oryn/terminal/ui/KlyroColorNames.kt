@@ -2,7 +2,7 @@ package com.oryn.terminal.ui
 
 /** Local subset of meodai/color-names. See assets/licenses/color-names.txt. */
 internal object KlyroColorNames {
-    private val palette = mapOf(
+    private val originalPalette = mapOf(
         0xFFBF00 to "Amber",
         0xFFB16D to "Apricot",
         0x2EE8BB to "Aquamarine",
@@ -56,15 +56,48 @@ internal object KlyroColorNames {
         0xFFFF00 to "Yellow",
     )
 
-    fun label(argb: Int): String {
+    private val palette = originalPalette + mapOf(
+        0xF0F8FF to "Alice Blue",
+        0xECE6D5 to "Antique White",
+        0xFFE4C4 to "Bisque",
+        0x5F9EA0 to "Cadet Blue",
+        0x6C91C5 to "Cornflower Blue",
+        0xDCDCDC to "Gainsboro",
+        0xF0FFF0 to "Honeydew",
+        0xFFF0F5 to "Lavender Blush",
+        0xFAF0E6 to "Linen",
+        0xFFE4E1 to "Misty Rose",
+        0xFFDEAD to "Navajo White",
+        0xFDF5E6 to "Old Lace",
+        0xA5FBD5 to "Pale Turquoise",
+        0xFFD1AF to "Papaya Whip",
+        0xFFDAB9 to "Peach Puff",
+        0xCD853F to "Peru",
+        0xB0E0E6 to "Powder Blue",
+        0x663399 to "Rebecca Purple",
+        0xF4A460 to "Sandy Brown",
+        0xD8BFD8 to "Thistle",
+        0xEF4026 to "Tomato",
+        0xFBDD7E to "Wheat",
+        0xF5F5F5 to "White Smoke",
+    )
+
+    fun hexLabel(argb: Int): String =
+        if (argb ushr 24 == 255) "#%06X".format(argb and 0xFFFFFF) else "#%08X".format(argb)
+
+    fun label(argb: Int): String = palette[argb and 0xFFFFFF] ?: hexLabel(argb)
+
+    /** Old heuristic is read only to identify legacy auto-generated storage. */
+    fun isLegacyApproximation(argb: Int, label: String): Boolean {
+        if (!label.startsWith("Near ")) return false
         val rgb = argb and 0xFFFFFF
-        palette[rgb]?.let { return it }
-        val nearest = palette.minBy { (candidate, _) ->
+        if (rgb in originalPalette) return false
+        val nearest = originalPalette.minBy { (candidate, _) ->
             val red = (rgb shr 16) - (candidate shr 16)
             val green = ((rgb shr 8) and 255) - ((candidate shr 8) and 255)
             val blue = (rgb and 255) - (candidate and 255)
             2 * red * red + 4 * green * green + 3 * blue * blue
         }
-        return "Near ${nearest.value}"
+        return label == "Near ${nearest.value}"
     }
 }

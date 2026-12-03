@@ -3,12 +3,18 @@ package com.oryn.terminal.ui
 import android.content.Context
 import android.graphics.Color as AndroidColor
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,7 +29,81 @@ class KlyroSavedAccentUiTest {
     private val prefs get() = ui.activity.getSharedPreferences("klyro_ui_theme", Context.MODE_PRIVATE)
 
     @After fun cleanup() {
-        prefs.edit().remove("custom_favorites").commit()
+        prefs.edit().remove("custom_favorites").remove("visible_accents").commit()
+    }
+
+    @Composable private fun SettingsFixture(accentId: String, onChange: (String) -> Unit) {
+        MaterialTheme {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, accentId)) {
+                KlyroSettingsSheet(
+                    initialSection = "appearance", themeMode = "light", onThemeModeChange = {},
+                    accentId = accentId, onAccentIdChange = onChange, fontSizeSp = 14f,
+                    fontFamilyId = "system", onFontFamilyChange = {}, onFontChange = {},
+                    onResetFont = {}, onResetModifiers = {}, activeModifiers = emptySet(),
+                    onSetupStorage = {}, onImportStorageFolder = {}, onImportFile = {}, onExportFile = {},
+                    diagnosticReport = "Fixture", onRecheckEnvironment = {}, onCopyDiagnostic = {},
+                    onShareDiagnostic = {}, onDismiss = {}
+                )
+            }
+        }
+    }
+
+    private fun openLibrary() {
+        ui.onNodeWithContentDescription("Choose custom accent").performScrollTo().performClick()
+        ui.onNodeWithText("Opacity & saved colors").performClick()
+    }
+
+    @Test fun saveAppearsInFirstPanelAndOnlyFullResetErasesTheLibrary() {
+        prefs.edit().remove("visible_accents").remove("custom_favorites").commit()
+        val current = mutableStateOf("custom:#FFFFBCD9")
+        ui.setContent { SettingsFixture(current.value) { current.value = it } }
+        openLibrary()
+        ui.onNodeWithText("Save current color").performScrollTo().performClick()
+        ui.onNodeWithText("Done").performClick()
+        ui.onNodeWithText("Cancel").performClick()
+        val saved = ui.onNodeWithContentDescription("Cotton Candy, #FFBCD9")
+        saved.performScrollTo().assertIsSelected()
+        ui.onNodeWithText("Berry").assertExists()
+
+        ui.onNodeWithText("Edit palette").performScrollTo().performClick()
+        ui.onNodeWithText("Restore default palette").performScrollTo().performClick()
+        saved.assertDoesNotExist()
+        ui.runOnIdle { assertEquals("lime", current.value) }
+        openLibrary()
+        ui.onNodeWithTag("saved-color-use-#FFFFBCD9").performScrollTo().performClick()
+        saved.performScrollTo().assertIsSelected()
+
+        openLibrary()
+        ui.onNodeWithText("Reset all colors").performScrollTo().performClick()
+        ui.onNodeWithText("Cancel").performClick()
+        ui.onNodeWithTag("saved-color-use-#FFFFBCD9").assertExists()
+        ui.onNodeWithText("Reset all colors").performScrollTo().performClick()
+        ui.onNodeWithText("Reset all colors?").assertExists()
+        ui.onNodeWithText("Reset all colors").performClick()
+        saved.assertDoesNotExist()
+        openLibrary()
+        ui.onNodeWithTag("saved-color-use-#FFFFBCD9").assertDoesNotExist()
+    }
+
+    @Test fun defaultSwatchRenamesWithoutChangingHexThenRemovesWithFallback() {
+        prefs.edit().remove("visible_accents").remove("custom_favorites").commit()
+        val current = mutableStateOf("berry")
+        ui.setContent { SettingsFixture(current.value) { current.value = it } }
+        ui.onNodeWithText("Edit palette").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Edit Berry").performScrollTo().performClick()
+        ui.onNodeWithText("Color name").performTextReplacement("My Berry")
+        ui.onNodeWithText("Save").performClick()
+        ui.runOnIdle {
+            assertEquals("berry", current.value)
+            val palette = KlyroAccentPalettePreferences(ui.activity).state
+            assertEquals("#FFDB0A71", palette.visible.first { it.id == "berry" }.hex)
+        }
+        ui.onNodeWithContentDescription("Edit My Berry").performScrollTo().performClick()
+        ui.onNodeWithText("Remove").performScrollTo().performClick()
+        ui.onNodeWithText("Remove color?").assertExists()
+        ui.onNodeWithText("Remove").performClick()
+        ui.onNodeWithContentDescription("Edit My Berry").assertDoesNotExist()
+        ui.runOnIdle { assertEquals("lime", current.value) }
     }
 
     @Test fun tappingSavedSwatchAppliesExactArgbAndClosesPicker() {
@@ -64,6 +144,6 @@ class KlyroSavedAccentUiTest {
         ui.onNodeWithText("Edit").performClick()
         ui.waitForIdle()
         ui.runOnIdle { assertNull(applied.value) }
-        ui.onNodeWithText("Custom accent").assertExists()
+        ui.onNodeWithText("Edit color").assertExists()
     }
 }

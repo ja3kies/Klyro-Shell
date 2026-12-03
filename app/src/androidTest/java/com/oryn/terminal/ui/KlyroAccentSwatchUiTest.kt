@@ -28,13 +28,13 @@ class KlyroAccentSwatchUiTest {
 
     @Test fun savedAccentExposesOneSelectableTargetAtDoubleFontSize() {
         val active = mutableStateOf(false)
-        val name = "Near Cotton Candy"
-        val description = "$name, #80FFBCD8"
+        val name = "Cotton Candy"
+        val description = "$name, #80FFBCD9"
         ui.setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, 2f),
                 LocalKlyroColors provides KlyroColors.create(true, "lime")) {
-                KlyroAccentSwatch(androidx.compose.ui.graphics.Color(0x80FFBCD8),
+                KlyroAccentSwatch(androidx.compose.ui.graphics.Color(0x80FFBCD9),
                     active.value, description, name) { active.value = true }
             }
         }

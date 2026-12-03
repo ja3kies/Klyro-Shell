@@ -8,16 +8,17 @@ import org.junit.Test
 class KlyroFavoriteColorsTest {
     @Test fun favoritesRoundTripAndLimit() {
         var saved = emptyList<KlyroFavoriteColors.Favorite>()
-        repeat(9) { index ->
+        val capacity = KlyroFavoriteColors.MAX_FAVORITES
+        repeat(capacity + 3) { index ->
             saved = KlyroFavoriteColors.save(
                 saved, "#FF%06X".format(index), "Color $index"
             )
         }
-        assertEquals(6, saved.size)
+        assertEquals(capacity, saved.size)
         assertEquals(saved, KlyroFavoriteColors.decode(KlyroFavoriteColors.encode(saved)))
-        assertEquals("Color 5", saved.first().label)
-        assertFalse(KlyroFavoriteColors.canSaveWithoutEviction(saved, "#FF000008"))
-        assertTrue(KlyroFavoriteColors.canSaveWithoutEviction(saved, "#FF000005"))
+        assertEquals("Color ${capacity - 1}", saved.first().label)
+        assertFalse(KlyroFavoriteColors.canSaveWithoutEviction(saved, "#FF%06X".format(capacity)))
+        assertTrue(KlyroFavoriteColors.canSaveWithoutEviction(saved, "#FF%06X".format(capacity - 1)))
     }
 
     @Test fun duplicateHexUpdatesNameRatherThanAddingCopy() {

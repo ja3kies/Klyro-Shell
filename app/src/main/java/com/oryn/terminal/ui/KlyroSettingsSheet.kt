@@ -149,6 +149,14 @@ internal fun KlyroSettingsSheet(
     var showMonochromeThemes by rememberSaveable { mutableStateOf(themeMode.startsWith("mono-")) }
     var cannotOpenPermissions by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val accentPalette = remember(context) { KlyroAccentPalettePreferences(context) }
+    var editingAccentPalette by rememberSaveable { mutableStateOf(false) }
+    var editingAccentId by rememberSaveable { mutableStateOf<String?>(null) }
+    fun updateAccentPalette(next: KlyroAccentPalette, preferred: String = accentId) {
+        val selected = next.resolvedAccent(preferred).takeIf { it != accentId }
+        accentPalette.update(next, activeId = selected)
+        selected?.let(onAccentIdChange)
+    }
     val illustration by rememberHomeIllustrationSettings()
     val illustrationPrefs = remember(context) { homeIllustrationPrefs(context) }
     val updatePreferences = remember(context) {
@@ -215,6 +223,7 @@ internal fun KlyroSettingsSheet(
     }
     fun navigateBack() {
         when {
+            editingAccentId != null -> editingAccentId = null
             showColorPicker -> showColorPicker = false
             showFontLicense -> showFontLicense = false
             showHugeiconsLicense -> showHugeiconsLicense = false
@@ -229,7 +238,7 @@ internal fun KlyroSettingsSheet(
     // control; only the Settings root dismisses the sheet. Keeping the two
     // routes different stranded users who expected Back to return to the
     // section list.
-    val canDismissSheet = !showColorPicker && !showFontLicense &&
+    val canDismissSheet = !showColorPicker && editingAccentId == null && !showFontLicense &&
         !showHugeiconsLicense && !showIllustrationLicense && !brandUpdating && !updateInstalling
     BackHandler(enabled = canDismissSheet) { navigateBack() }
     val version = com.oryn.terminal.BuildConfig.VERSION_NAME
@@ -444,35 +453,41 @@ internal fun KlyroSettingsSheet(
                                     Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
                                         Text("Accent", color = colors.muted,
                                             style = MaterialTheme.typography.bodyMedium)
+                                        TextButton(
+                                            onClick = { editingAccentPalette = !editingAccentPalette },
+                                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                        ) {
+                                            Text(stringResource(if (editingAccentPalette) R.string.accent_done
+                                                else R.string.accent_edit_palette))
+                                        }
                                         FlowRow(
-                                            modifier = Modifier.selectableGroup().fillMaxWidth(),
+                                            modifier = (if (editingAccentPalette) Modifier else Modifier.selectableGroup())
+                                                .fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
                                             verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
                                         ) {
-                                            (KlyroColors.primary + KlyroColors.extended).forEach { preset ->
+                                            accentPalette.state.visible.forEach { swatch ->
+                                                val argb = AndroidColor.parseColor(swatch.hex)
+                                                val custom = swatch.id.startsWith("custom:")
+                                                val hexLabel = KlyroColorNames.hexLabel(argb)
+                                                val accessible = when {
+                                                    editingAccentPalette -> stringResource(R.string.accent_edit_named, swatch.label)
+                                                    !custom -> "${swatch.label} accent"
+                                                    swatch.label == hexLabel -> hexLabel
+                                                    else -> "${swatch.label}, $hexLabel"
+                                                }
                                                 KlyroAccentSwatch(
-                                                    accent = KlyroColors.create(true, preset.id).accent,
-                                                    active = accentId == preset.id,
-                                                    description = preset.label + " accent",
-                                                    onClick = { onAccentIdChange(preset.id) }
-                                                )
-                                            }
-                                            val saved = remember(context, showColorPicker) {
-                                                val prefs = context.getSharedPreferences("klyro_ui_theme", Context.MODE_PRIVATE)
-                                                KlyroFavoriteColors.decode(prefs.getString("custom_favorites", null))
-                                            }
-                                            saved.forEach { favorite ->
-                                                val id = KlyroFavoriteColors.selectableAccentId(favorite) ?: return@forEach
-                                                val argb = AndroidColor.parseColor(favorite.hex)
-                                                val name = KlyroColorNames.label(argb)
-                                                val title = if (favorite.label == name || favorite.label == "Custom") name
-                                                    else "${favorite.label} · $name"
-                                                KlyroAccentSwatch(
-                                                    accent = Color(argb),
-                                                    active = accentId.equals(id, ignoreCase = true),
-                                                    description = "$title, ${favorite.hex}",
-                                                    label = title,
-                                                    onClick = { onAccentIdChange(id) }
+                                                    accent = if (custom) androidx.compose.ui.graphics.lerp(
+                                                        colors.tile, Color(argb or (0xFF shl 24)), (argb ushr 24) / 255f
+                                                    ) else KlyroColors.create(true, swatch.id).accent,
+                                                    active = accentId == swatch.id,
+                                                    description = accessible,
+                                                    label = swatch.label,
+                                                    editing = editingAccentPalette,
+                                                    onClick = {
+                                                        if (editingAccentPalette) editingAccentId = swatch.id
+                                                        else onAccentIdChange(swatch.id)
+                                                    }
                                                 )
                                             }
                                             Surface(
@@ -503,6 +518,19 @@ internal fun KlyroSettingsSheet(
                                                     Text("Custom", style = MaterialTheme.typography.labelMedium)
                                                 }
                                             }
+                                        }
+                                        if (editingAccentPalette) {
+                                            TextButton(
+                                                onClick = {
+                                                    updateAccentPalette(accentPalette.state.resetVisible(accentPalette.defaults))
+                                                    editingAccentPalette = false
+                                                    android.widget.Toast.makeText(
+                                                        context, R.string.accent_restore_completed,
+                                                        android.widget.Toast.LENGTH_SHORT
+                                                    ).show()
+                                                },
+                                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                            ) { Text(stringResource(R.string.accent_restore)) }
                                         }
                                     }
                                 }
@@ -1141,6 +1169,23 @@ internal fun KlyroSettingsSheet(
                 }
             }
         }
+        accentPalette.state.visible.firstOrNull { it.id == editingAccentId }?.let { swatch ->
+            KlyroPaletteColorEditor(
+                item = swatch,
+                canUseHex = { accentPalette.state.canEditColor(swatch.id, it) },
+                onSave = { hex, name ->
+                    val next = accentPalette.state.editVisible(swatch.id, hex, name)
+                    val preferred = if (accentId == swatch.id && hex != swatch.hex) "custom:$hex" else accentId
+                    updateAccentPalette(next, preferred)
+                    editingAccentId = null
+                },
+                onRemove = if (accentPalette.state.visible.size <= 1) null else ({
+                    updateAccentPalette(accentPalette.state.remove(swatch.id))
+                    editingAccentId = null
+                }),
+                onDismiss = { editingAccentId = null }
+            )
+        }
         if (showColorPicker) {
             val initialColor = remember(accentId) {
                 val hex = if (accentId.startsWith("custom:#")) accentId.removePrefix("custom:")
@@ -1149,6 +1194,8 @@ internal fun KlyroSettingsSheet(
             }
             KlyroColorPickerDialog(
                 initialArgb = initialColor,
+                palette = accentPalette,
+                onPaletteAccentChanged = onAccentIdChange,
                 onApply = { onAccentIdChange(it); showColorPicker = false },
                 onDismiss = { showColorPicker = false }
             )

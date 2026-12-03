@@ -4,12 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class KlyroColorNamesTest {
-    @Test fun exactAndNearNamesPreserveArgb() {
+    @Test fun exactNamesAndHexFallbackPreserveArgb() {
         for ((hex, expected) in listOf("#80FFBCD9" to "Cotton Candy",
-                "#00FFBCD8" to "Near Cotton Candy", "#FF000000" to "Black")) {
+                "#00FFBCD8" to "#00FFBCD8", "#FF000000" to "Black", "#FFFFBCD8" to "#FFBCD8",
+                "#FF663399" to "Rebecca Purple")) {
             val label = KlyroColorNames.label(hex.drop(1).toLong(16).toInt())
             assertEquals(expected, label)
-            val saved = KlyroFavoriteColors.save(emptyList(), hex, label)
+            val saved = KlyroFavoriteColors.save(emptyList(), hex, "")
             val restored = KlyroFavoriteColors.decode(KlyroFavoriteColors.encode(saved)).single()
             assertEquals(expected, restored.label)
             assertEquals("custom:$hex", KlyroFavoriteColors.selectableAccentId(restored))

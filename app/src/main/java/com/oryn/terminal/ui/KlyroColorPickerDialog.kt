@@ -3,7 +3,6 @@ package com.oryn.terminal.ui
 import com.oryn.terminal.core.KlyroCounts
 import com.oryn.terminal.core.KlyroTextLimit
 import android.graphics.Color as AndroidColor
-import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.Canvas
@@ -63,6 +62,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
+import com.oryn.terminal.R
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -82,23 +83,25 @@ import kotlin.math.roundToInt
 internal fun KlyroColorPickerDialog(
     initialArgb: Int,
     onApply: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    palette: KlyroAccentPalettePreferences? = null,
+    onPaletteAccentChanged: (String) -> Unit = {}
 ) {
     val colors = LocalKlyroColors.current
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val prefs = remember(context) {
-        context.getSharedPreferences("klyro_ui_theme", Context.MODE_PRIVATE)
-    }
-    var favorites by remember(context) {
-        mutableStateOf(KlyroFavoriteColors.decode(prefs.getString("custom_favorites", "")))
-    }
+    val paletteStore = palette ?: remember(context) { KlyroAccentPalettePreferences(context) }
+    val favorites = paletteStore.state.favorites
     var favoriteName by rememberSaveable { mutableStateOf("") }
     var pendingFavoriteDeletionHex by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingFavoriteHex by rememberSaveable { mutableStateOf<String?>(null) }
+    var showFullReset by rememberSaveable { mutableStateOf(false) }
     val pendingFavoriteDeletion = favorites.firstOrNull { it.hex == pendingFavoriteDeletionHex }
-    fun saveFavorites(value: List<KlyroFavoriteColors.Favorite>) {
-        favorites = value
-        prefs.edit().putString("custom_favorites", KlyroFavoriteColors.encode(value)).apply()
+    val editingFavorite = favorites.firstOrNull { it.hex == editingFavoriteHex }
+    fun commitPalette(next: KlyroAccentPalette, preferred: String = colors.accentId) {
+        val selected = next.resolvedAccent(preferred).takeIf { it != colors.accentId }
+        paletteStore.update(next, activeId = selected)
+        selected?.let(onPaletteAccentChanged)
     }
     val initialHsv = remember(initialArgb) {
         FloatArray(3).also { AndroidColor.colorToHSV(initialArgb or -0x1000000, it) }
@@ -120,8 +123,10 @@ internal fun KlyroColorPickerDialog(
         mutableStateOf("#%06X".format(initialArgb and 0xFFFFFF))
     }
     fun rgb(): Int = AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness))
-    fun argb(): Int =
-        ((alpha * 255f).roundToInt().coerceIn(0, 255) shl 24) or (rgb() and 0xFFFFFF)
+    fun argb(): Int {
+        val hexRgb = hexInput.removePrefix("#").takeIf { KlyroHexInput.isComplete(hexInput) }?.toInt(16)
+        return ((alpha * 255f).roundToInt().coerceIn(0, 255) shl 24) or (hexRgb ?: (rgb() and 0xFFFFFF))
+    }
     fun position(x: Float, y: Float, w: Int, h: Int) {
         pendingPreset = null
         if (w <= 0 || h <= 0) return
@@ -134,7 +139,7 @@ internal fun KlyroColorPickerDialog(
     val hasUnsavedColor = argb() != initialArgb || pendingPreset != null ||
         hexInput != "#%06X".format(initialArgb and 0xFFFFFF)
     KlyroModalTheme {
-        if (!showAdvanced && pendingFavoriteDeletion == null) AlertDialog(
+        if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset) AlertDialog(
             onDismissRequest = { if (!hasUnsavedColor) onDismiss() },
             properties = androidx.compose.ui.window.DialogProperties(
                 dismissOnBackPress = !hasUnsavedColor, dismissOnClickOutside = !hasUnsavedColor),
@@ -338,41 +343,47 @@ internal fun KlyroColorPickerDialog(
                             modifier = Modifier.semantics { contentDescription = "Hue in degrees" }
                         )
                     }
-                    Text("Presets", style = MaterialTheme.typography.labelMedium)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        KlyroColors.extended.forEach { preset ->
-                            val swatch = KlyroColors.create(colors.dark, preset.id)
-                            Button(
-                                onClick = {
-                                    val hsv = FloatArray(3)
-                                    val source = AndroidColor.parseColor(preset.sourceHex)
-                                    AndroidColor.colorToHSV(source or -0x1000000, hsv)
-                                    hue = hsv[0]
-                                    saturation = hsv[1]
-                                    brightness = hsv[2]
-                                    alpha = 1f
-                                    hexInput = "#%06X".format(source and 0xFFFFFF)
-                                    pendingPreset = preset.id
-                                },
-                                modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)
-                                    .semantics {
-                                        selected = pendingPreset == preset.id
-                                        contentDescription = "Preview ${preset.label} preset"
+                    val visiblePresets = KlyroColors.extended.filter { option ->
+                        paletteStore.state.visible.any { it.id == option.id }
+                    }
+                    if (visiblePresets.isNotEmpty()) {
+                        Text("Presets", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            visiblePresets.forEach { preset ->
+                                val name = paletteStore.state.visible.first { it.id == preset.id }.label
+                                val swatch = KlyroColors.create(colors.dark, preset.id)
+                                Button(
+                                    onClick = {
+                                        val hsv = FloatArray(3)
+                                        val source = AndroidColor.parseColor(preset.sourceHex)
+                                        AndroidColor.colorToHSV(source or -0x1000000, hsv)
+                                        hue = hsv[0]
+                                        saturation = hsv[1]
+                                        brightness = hsv[2]
+                                        alpha = 1f
+                                        hexInput = "#%06X".format(source and 0xFFFFFF)
+                                        pendingPreset = preset.id
                                     },
-                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                border = if (pendingPreset == preset.id)
-                                    androidx.compose.foundation.BorderStroke(2.dp, colors.foreground)
-                                else null,
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(3.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = swatch.accent,
-                                    contentColor = swatch.onAccent
-                                )
-                            ) {
-                                Text(preset.label, fontSize = 12.sp, maxLines = 1)
+                                    modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)
+                                        .semantics {
+                                            selected = pendingPreset == preset.id
+                                            contentDescription = "Preview $name preset"
+                                        },
+                                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                                    border = if (pendingPreset == preset.id)
+                                        androidx.compose.foundation.BorderStroke(2.dp, colors.foreground)
+                                    else null,
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(3.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = swatch.accent,
+                                        contentColor = swatch.onAccent
+                                    )
+                                ) {
+                                    Text(name, fontSize = 12.sp, maxLines = 1)
+                                }
                             }
                         }
                     }
@@ -395,7 +406,7 @@ internal fun KlyroColorPickerDialog(
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
-        if (showAdvanced && pendingFavoriteDeletion == null) {
+        if (showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset) {
             AlertDialog(
                 onDismissRequest = { showAdvanced = false },
                 containerColor = colors.sheet,
@@ -422,7 +433,9 @@ internal fun KlyroColorPickerDialog(
                         val currentFavoriteHex = "#%08X".format(argb())
                         val previousLabel = favorites.firstOrNull { it.hex == currentFavoriteHex }?.label
                         val colorName = KlyroColorNames.label(argb())
-                        Text("$colorName · $currentFavoriteHex", style = MaterialTheme.typography.bodySmall)
+                        val currentHexLabel = KlyroColorNames.hexLabel(argb())
+                        Text(if (colorName == currentHexLabel) colorName else "$colorName · $currentHexLabel",
+                            style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             value = favoriteName,
                             onValueChange = { favoriteName = KlyroTextLimit.takeCodePoints(it, 22) },
@@ -438,22 +451,20 @@ internal fun KlyroColorPickerDialog(
                         )
                         if (!hasFavoriteSpace) {
                             Text(
-                                "Saved colors are full (6/6). Remove a color before adding another.",
+                                "Saved colors are full. Remove a color before adding another.",
                                 color = colors.muted, style = MaterialTheme.typography.bodySmall
                             )
                         }
                         Button(
                             onClick = {
-                                saveFavorites(KlyroFavoriteColors.save(
-                                    favorites, currentFavoriteHex, favoriteName.ifBlank { previousLabel ?: colorName }
-                                ))
+                                paletteStore.update(paletteStore.state.save(currentFavoriteHex, favoriteName))
                                 favoriteName = ""
                             },
                             enabled = KlyroHexInput.isComplete(hexInput) && hasFavoriteSpace,
                             modifier = Modifier.fillMaxWidth()
                                 .heightIn(min = KlyroUiMetrics.minTouch)
                         ) { Text("Save current color") }
-                        Text("Tap a saved color to use it. Edit and Remove are separate actions.",
+                        if (favorites.isNotEmpty()) Text(stringResource(R.string.accent_hidden_hint),
                             color = colors.muted, style = MaterialTheme.typography.labelSmall)
                         favorites.forEach { favorite ->
                             val reusableId = KlyroFavoriteColors.selectableAccentId(favorite)
@@ -473,7 +484,12 @@ internal fun KlyroColorPickerDialog(
                                             role = Role.Button,
                                             onClickLabel = if (reusableId != null)
                                                 "Use saved color ${favorite.label}" else null
-                                        ) { reusableId?.let(onApply) }
+                                        ) {
+                                            reusableId?.let {
+                                                paletteStore.update(paletteStore.state.show(favorite), activeId = it)
+                                                onApply(it)
+                                            }
+                                        }
                                         .semantics {
                                             contentDescription = if (reusableId != null)
                                                 "Use saved color ${favorite.label}"
@@ -515,19 +531,7 @@ internal fun KlyroColorPickerDialog(
                                 TextButton(
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                                         .semantics { contentDescription = "Edit saved color ${favorite.label}" },
-                                    onClick = {
-                                        favoriteName = ""
-                                        val favArgb = AndroidColor.parseColor(favorite.hex)
-                                        val hsv = FloatArray(3)
-                                        AndroidColor.colorToHSV(favArgb or -0x1000000, hsv)
-                                        hue = hsv[0]
-                                        saturation = hsv[1]
-                                        brightness = hsv[2]
-                                        alpha = (favArgb ushr 24) / 255f
-                                        hexInput = "#%06X".format(favArgb and 0xFFFFFF)
-                                        pendingPreset = null
-                                        showAdvanced = false
-                                    }
+                                    onClick = { editingFavoriteHex = favorite.hex }
                                 ) { Text("Edit") }
                                 TextButton(
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
@@ -537,12 +541,62 @@ internal fun KlyroColorPickerDialog(
                             }
                         }
 
+                        TextButton(
+                            onClick = { showFullReset = true },
+                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                        ) { Text(stringResource(R.string.accent_full_reset), color = colors.danger) }
+
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = { showAdvanced = false },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                         Text("Done")
+                    }
+                }
+            )
+        }
+        editingFavorite?.let { favorite ->
+            KlyroPaletteColorEditor(
+                item = KlyroAccentPalette.Swatch.personal(favorite),
+                canUseHex = { paletteStore.state.canEditColor("custom:${favorite.hex}", it) },
+                onSave = { hex, name ->
+                    val next = paletteStore.state.editFavorite(favorite.hex, hex, name)
+                    val oldId = KlyroFavoriteColors.selectableAccentId(favorite)
+                    val newId = "custom:$hex"
+                    val wasShown = paletteStore.state.visible.any { it.id == oldId }
+                    if (colors.accentId == oldId && wasShown) commitPalette(next, newId)
+                    else paletteStore.update(next)
+                    editingFavoriteHex = null
+                },
+                onRemove = {
+                    editingFavoriteHex = null
+                    pendingFavoriteDeletionHex = favorite.hex
+                },
+                onDismiss = { editingFavoriteHex = null }
+            )
+        }
+        if (showFullReset) {
+            AlertDialog(
+                onDismissRequest = { showFullReset = false },
+                containerColor = colors.sheet,
+                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+                title = { Text(stringResource(R.string.accent_full_reset_request)) },
+                text = { Text(stringResource(R.string.accent_full_reset_description)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            commitPalette(paletteStore.state.resetAll(paletteStore.defaults))
+                            showFullReset = false
+                            onDismiss()
+                        },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                    ) { Text(stringResource(R.string.accent_full_reset), color = colors.danger) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showFullReset = false },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text(stringResource(R.string.accent_cancel))
                     }
                 }
             )
@@ -556,7 +610,7 @@ internal fun KlyroColorPickerDialog(
                 text = { Text("Remove \"${favorite.label}\" from your saved colors?") },
                 confirmButton = {
                     TextButton(onClick = {
-                        saveFavorites(favorites.filterNot { it.hex == favorite.hex })
+                        commitPalette(paletteStore.state.removeFavorite(favorite.hex))
                         pendingFavoriteDeletionHex = null
                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                         Text("Remove", color = colors.danger)

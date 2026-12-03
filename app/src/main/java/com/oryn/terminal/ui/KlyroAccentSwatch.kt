@@ -60,6 +60,7 @@ internal fun KlyroAccentSwatch(
     active: Boolean,
     description: String,
     label: String? = null,
+    editing: Boolean = false,
     onClick: () -> Unit
 ) {
     val motion = rememberHomeMotionEnabled()
@@ -73,8 +74,11 @@ internal fun KlyroAccentSwatch(
         Modifier.defaultMinSize(minWidth = KlyroUiMetrics.minTouch, minHeight = KlyroUiMetrics.minTouch)
     Row(
         modifier = target
-            .clickable(role = Role.RadioButton, onClickLabel = "Select $description") { onClick() }
-            .semantics { selected = active; contentDescription = description }
+            .clickable(
+                role = if (editing) Role.Button else Role.RadioButton,
+                onClickLabel = if (editing) description else "Select $description"
+            ) { onClick() }
+            .semantics { if (!editing) selected = active; contentDescription = description }
             .testTag("accent-$description"),
         horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
