@@ -508,7 +508,8 @@ internal fun KlyroSettingsSheet(
                                 KlyroAnimatedSwitchRow("Compact key bar", "Flat shortcuts in a narrower toolbar.",
                                     checked = rememberTerminalDockCompact(), motionEnabled = motionEnabled,
                                     onCheckedChange = dockPreferences::setCompactEnabled)
-                                KlyroAnimatedSwitchRow("Glass key bar", "Use translucent terminal controls.",
+                                KlyroAnimatedSwitchRow(stringResource(R.string.terminal_frosted_dock),
+                                    stringResource(R.string.terminal_frosted_dock_description),
                                     checked = glassEnabled, motionEnabled = motionEnabled,
                                     onCheckedChange = dockPreferences::setGlassEnabled)
                                 TerminalFrameMotifPicker()

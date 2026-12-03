@@ -1,6 +1,13 @@
 package com.oryn.terminal.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -8,25 +15,37 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PointMode
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 
 /**
- * Frosted finish for the optional dock. It never samples terminal pixels and
- * the text and icons are drawn after the material, not blurred with it.
+ * Replay a cropped view of the same decorative scene. The blur is applied only
+ * to this child layer, not to the buttons, or to the terminal's actual pixels.
  */
+@Composable
+internal fun BoxScope.KlyroDockPatternUnderlay(scene: TerminalFrameScene) {
+    val position = remember { mutableStateOf<Offset?>(null) }
+    Box(
+        Modifier.matchParentSize()
+            .onGloballyPositioned { position.value = it.positionInRoot() }
+            .blur(5.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+            .terminalFrameBackdrop(scene, sampleAt = position)
+    )
+}
+
+/** A genuinely translucent film; older Android sees the unblurred scene through it. */
 internal fun Modifier.klyroDockFrost(colors: KlyroColors): Modifier = drawWithCache {
     val light = Color.White
-    val lip = light.copy(alpha = if (colors.dark) .26f else .86f)
-    val wash = colors.accent.copy(alpha = if (colors.dark) .16f else .12f)
-        .compositeOver(colors.chrome)
-    val under = colors.terminal.copy(alpha = .46f).compositeOver(colors.chrome)
-    val top = light.copy(alpha = if (colors.dark) .10f else .52f).compositeOver(wash)
-    val glaze = Brush.verticalGradient(0f to top, .44f to wash, 1f to under)
+    val lip = light.copy(alpha = if (colors.dark) .26f else .80f)
+    val wash = colors.chrome.copy(alpha = if (colors.dark) .26f else .23f)
+    val under = colors.terminal.copy(alpha = if (colors.dark) .33f else .10f)
+    val top = colors.chrome.copy(alpha = if (colors.dark) .39f else .38f)
+    val glaze = Brush.verticalGradient(0f to top, .45f to wash, 1f to under)
     val sheen = Brush.radialGradient(
-        colors = listOf(light.copy(alpha = if (colors.dark) .12f else .36f), Color.Transparent),
+        colors = listOf(light.copy(alpha = if (colors.dark) .08f else .19f), Color.Transparent),
         center = Offset(size.width * .19f, 0f),
         radius = (size.width * .58f).coerceAtLeast(1f)
     )
@@ -46,7 +65,7 @@ internal fun Modifier.klyroDockFrost(colors: KlyroColors): Modifier = drawWithCa
     onDrawBehind {
         drawRoundRect(glaze, cornerRadius = cornerRadius)
         drawRoundRect(sheen, cornerRadius = cornerRadius)
-        drawPoints(points, PointMode.Points, colors.foreground.copy(alpha = .09f),
+        drawPoints(points, PointMode.Points, colors.foreground.copy(alpha = .05f),
             strokeWidth = .55.dp.toPx().coerceAtLeast(1f))
         if (size.width > edge && size.height > edge) {
             drawRoundRect(

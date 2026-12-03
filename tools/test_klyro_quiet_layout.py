@@ -20,7 +20,7 @@ class QuietLayoutTest(unittest.TestCase):
     def test_frost_is_optional_and_does_not_blur_the_keys(self):
         dock = (ROOT / "ui/KlyroTerminalKeyDock.kt").read_text()
         frost = (ROOT / "ui/KlyroDockFrost.kt").read_text()
-        self.assertIn("if (glassEnabled) Modifier.klyroDockFrost(colors) else Modifier", dock)
+        self.assertIn("Box(Modifier.matchParentSize().klyroDockFrost(colors))", dock)
         self.assertIn("if (glassEnabled) Color.Transparent else colors.chrome", dock)
         self.assertIn("onDrawBehind", frost)
         self.assertIn("drawWithCache", frost)

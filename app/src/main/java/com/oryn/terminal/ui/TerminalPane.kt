@@ -102,6 +102,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -229,6 +230,10 @@ fun TerminalPane(
     val TerminalAccent = ui.accent
     val TerminalText = ui.foreground
     val TerminalMuted = ui.muted
+    val frameMotif by rememberTerminalFrameMotif()
+    val frameHeader = if (frameMotif == TerminalFrameMotif.OFF) TerminalSurface else Color.Transparent
+    val frameControlPlate = if (frameMotif == TerminalFrameMotif.OFF) Color.Transparent else TerminalSurface
+    val frameButtonPlate = Modifier.background(frameControlPlate, androidx.compose.foundation.shape.CircleShape)
     val inactiveTabSurface = ui.key
     fun write(target: TerminalSession, value: String) {
         TerminalActionPolicy.runIfCurrent(activeTabId, currentSessionId(), target.isRunning()) {
@@ -682,7 +687,7 @@ fun TerminalPane(
                     stateDescription = if (showToolsMenu) "Expanded" else "Collapsed"
                 },
                 colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = if (showToolsMenu) ui.key else Color.Transparent
+                    containerColor = if (showToolsMenu) ui.key else frameControlPlate
                 )
             ) {
                 Icon(painterResource(R.drawable.hugeicons_more_vertical),
@@ -759,12 +764,16 @@ fun TerminalPane(
     val overflowTabs = tabs.drop(inlineSessionCount)
     val lifecycleState = lifecycleOwner?.lifecycle?.currentStateFlow?.collectAsState()
     val headerMotion = keyboardMotionEnabled && lifecycleState?.value?.isAtLeast(Lifecycle.State.RESUMED) == true
-    val frameMotif by rememberTerminalFrameMotif()
     val framePhase = rememberTerminalFramePhase(frameMotif.shouldAnimate(
         started = lifecycleState?.value?.isAtLeast(Lifecycle.State.STARTED) == true,
         paneVisible = true, // TerminalPane is removed when Home or Plugins is displayed.
         motionEnabled = keyboardMotionEnabled
     ))
+    val frameAnchor = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val frameScene = remember(frameMotif, framePhase, TerminalAccent, TerminalText, TerminalBackground) {
+        TerminalFrameScene(frameMotif, framePhase,
+            androidx.compose.ui.graphics.lerp(TerminalAccent, TerminalText, .12f), TerminalBackground, frameAnchor)
+    }
     val rainline = rememberKlyroRainlinePhase(headerMotion && tabs.any { compactActivity(it.first) == "JOB" })
     LaunchedEffect(activeTabId, overflowTabs, compact) {
         if (activeTabId != null && overflowTabs.any { it.first == activeTabId }) {
@@ -782,7 +791,8 @@ fun TerminalPane(
             activityTag = compactActivity(id),
             activityAnnouncement = activitySpeech(id),
             showUnreadOutput = id in tabsWithUnreadOutput,
-            modifier = tabModifier,
+            modifier = tabModifier.background(frameControlPlate,
+                androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
             motionEnabled = headerMotion,
             rainlinePhase = rainline,
             onSelect = { onSelectTab(id) },
@@ -793,6 +803,7 @@ fun TerminalPane(
         Box(
             modifier = Modifier
                 .size(48.dp)
+                .then(frameButtonPlate)
                 .clickable(
                     enabled = tabs.size < 8 && !launchingBash,
                     role = Role.Button,
@@ -837,6 +848,7 @@ fun TerminalPane(
         if (terminalLayout.sessionDrawerEnabled) {
             Box(
                 modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                    .then(frameButtonPlate)
                     .clickable(role = Role.Button, onClickLabel = "Open session drawer") { showSessionDrawer = true }
                     .semantics { contentDescription = "Open session drawer" },
                 contentAlignment = Alignment.Center
@@ -847,14 +859,13 @@ fun TerminalPane(
         modifier = Modifier
             .fillMaxSize()
             .background(TerminalBackground)
-            .terminalFrameBackdrop(frameMotif, framePhase, ui.muted)
+            .then(if (frameMotif != TerminalFrameMotif.OFF && keyboardDockGlass) {
+                Modifier.onGloballyPositioned(frameScene::onPositioned)
+            } else Modifier)
+            .terminalFrameBackdrop(frameScene)
     ) {
-        // Keep the header's existing chrome fill; draw the same scene on top of it,
-        // under the buttons, where the base backdrop would otherwise be occluded.
-        Column(
-            Modifier.fillMaxWidth().background(TerminalSurface)
-                .terminalFrameBackdrop(frameMotif, framePhase, ui.muted, opacity = 0.19f)
-        ) {
+        // One scene continues through the header gaps. Each control covers its own label.
+        Column(Modifier.fillMaxWidth().background(frameHeader)) {
             if (!compact) {
                 Row(
                     modifier = Modifier.fillMaxWidth()
@@ -876,7 +887,7 @@ fun TerminalPane(
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(
                                 KlyroUiMetrics.controlCorner
                             ),
-                            color = Color.Transparent
+                            color = frameControlPlate
                         ) {
                             Row(
                                 modifier = Modifier.padding(
@@ -1281,6 +1292,7 @@ fun TerminalPane(
             onToggle = { keyboardDockExpanded = !keyboardDockExpanded },
             onSelectPage = ::selectDockPage,
             glassEnabled = keyboardDockGlass,
+            frameScene = frameScene,
             compact = compactDock,
             wideRow = singleKeyRow,
             pageProgress = { keyboardPager.currentPage + keyboardPager.currentPageOffsetFraction }

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -23,9 +24,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
@@ -117,71 +122,99 @@ internal fun rememberTerminalFramePhase(running: Boolean): FloatState {
     return phase
 }
 
-/** Decorative draw layer, under existing opaque panels; no added layout or input nodes. */
+/** Both render targets observe one layout anchor and one frame clock. No terminal content is sampled. */
+internal class TerminalFrameScene(
+    val motif: TerminalFrameMotif,
+    val phase: FloatState,
+    val ink: Color,
+    val background: Color,
+    private val anchor: MutableState<Rect?>
+) {
+    val bounds: Rect? get() = anchor.value
+
+    fun onPositioned(coordinates: LayoutCoordinates) {
+        val origin = coordinates.positionInRoot()
+        anchor.value = Rect(origin, Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+    }
+}
+
+/** Draw the shell scene, or an exact crop of it for the dock's isolated blur target. */
 internal fun Modifier.terminalFrameBackdrop(
-    motif: TerminalFrameMotif,
-    phase: FloatState,
-    ink: Color,
-    opacity: Float = 0.28f
+    scene: TerminalFrameScene,
+    sampleAt: State<Offset?>? = null
 ): Modifier {
-    if (motif == TerminalFrameMotif.OFF) return this
+    if (scene.motif == TerminalFrameMotif.OFF) return this
     return drawWithCache {
-        // A minimum tile size keeps the motif legible; widen tiles on tablets
-        // without making the number of columns grow with the display.
-        val tile = maxOf(38.dp.toPx(), size.width / 18f)
-        val line = 1.15.dp.toPx()
+        val motif = scene.motif
+        val sceneBounds = if (sampleAt == null) null else scene.bounds
+        val sample = sampleAt?.value
+        if (sampleAt != null && (sceneBounds == null || sample == null)) {
+            return@drawWithCache onDrawBehind { }
+        }
+        val origin = if (sceneBounds != null && sample != null) sample - sceneBounds.topLeft else Offset.Zero
+        val sceneWidth = sceneBounds?.width ?: size.width
+        val pitch = motif.pitchDp(sceneWidth / density).dp.toPx()
+        // Align one lane with each edge: the same broad shapes pass through the
+        // narrow existing gutters instead of leaving them empty for long periods.
+        val tile = maxOf(pitch, sceneWidth / (sceneWidth / pitch).toInt().coerceAtLeast(1))
+        val line = if (motif == TerminalFrameMotif.SNOW) 2.5.dp.toPx() else 3.2.dp.toPx()
         val pathStroke = Stroke(line)
-        val tint = ink.copy(alpha = opacity)
+        val tint = scene.ink.copy(alpha = .46f)
         val tilePath = when (motif) {
             TerminalFrameMotif.MAZE -> frameMazeTile(tile)
             TerminalFrameMotif.ZIGZAGS -> Path().apply {
-                moveTo(0f, tile * .65f)
-                lineTo(tile / 2f, tile * .35f)
-                lineTo(tile, tile * .65f)
+                moveTo(0f, tile * .66f)
+                lineTo(tile / 2f, tile * .34f)
+                lineTo(tile, tile * .66f)
             }
             else -> null
         }
-        val columns = (size.width / tile).toInt() + 2
-        val rows = (size.height / tile).toInt() + 2
+        val firstColumn = terminalFrameTile(origin.x, tile) - 1
+        val lastColumn = terminalFrameTile(origin.x + size.width, tile) + 1
+        val firstRow = terminalFrameTile(origin.y, tile) - 1
+        val lastRow = terminalFrameTile(origin.y + size.height, tile) + 1
         onDrawBehind {
-            val time = phase.floatValue / 40f
+            // Replace the sharp copy behind this one when rendering an API 31+
+            // glass sample. The foreground controls are not part of this layer.
+            if (sampleAt != null) drawRect(scene.background)
+            val time = scene.phase.floatValue / 40f
             clipRect {
-                for (col in -1..columns) {
-                    val sign = if (col % 2 == 0) 1f else -1f
-                    val travel = when (motif) {
-                        TerminalFrameMotif.SNOW -> time * 8f
-                        TerminalFrameMotif.CIRCLES -> time * 4f * sign
-                        TerminalFrameMotif.MAZE -> time * 2f
-                        else -> 0f
-                    }
-                    val whole = floor(travel).toInt()
-                    for (row in -1..rows) {
-                        val sway = when (motif) {
-                            TerminalFrameMotif.CIRCLES, TerminalFrameMotif.SNOW ->
-                                sin((time + (row - whole) * .5f + col * .23f) * 2f * Math.PI.toFloat())
+                translate(left = -origin.x, top = -origin.y) {
+                    for (col in firstColumn..lastColumn) {
+                        val sign = if (col % 2 == 0) 1f else -1f
+                        val travel = when (motif) {
+                            TerminalFrameMotif.SNOW -> time * 10f
+                            TerminalFrameMotif.CIRCLES -> time * 8f * sign
+                            TerminalFrameMotif.MAZE -> time * 6f
                             else -> 0f
                         }
-                        val stagger = if (col % 2 == 0) .5f else 0f
-                        val y = (row + travel - whole + stagger) * tile
-                        val x = col * tile
-                        when (motif) {
-                            TerminalFrameMotif.CIRCLES -> drawCircle(
-                                tint, tile * (.09f + .035f * sway),
-                                Offset(x + tile * (.5f + sway * .23f), y + tile / 2)
-                            )
-                            TerminalFrameMotif.SNOW -> drawFrameSnowflake(
-                                tint, x + tile * (.5f + sway * .23f), y + tile / 2, tile * .14f, line
-                            )
-                            TerminalFrameMotif.ZIGZAGS -> {
-                                val shift = ((time * 4f + if (row % 2 == 0) 0f else .5f) % 1f) * tile
-                                translate(x + shift, row * tile) {
+                        val whole = floor(travel).toInt()
+                        for (row in firstRow..lastRow) {
+                            val stagger = if (col % 2 == 0) .5f else 0f
+                            val y = (row + travel - whole + stagger) * tile
+                            val x = col * tile
+                            when (motif) {
+                                TerminalFrameMotif.CIRCLES, TerminalFrameMotif.SNOW -> {
+                                    val sway = sin((time + (row - whole) * .5f + col * .23f) * 2f * Math.PI.toFloat())
+                                    val cx = x + tile * sway * .22f
+                                    val cy = y + tile / 2
+                                    if (motif == TerminalFrameMotif.CIRCLES) {
+                                        drawCircle(tint, tile * (.20f + .06f * sway), Offset(cx, cy))
+                                    } else {
+                                        drawFrameSnowflake(tint, cx, cy, tile * .24f, line)
+                                    }
+                                }
+                                TerminalFrameMotif.ZIGZAGS -> {
+                                    val shift = ((time * 9f + if (row % 2 == 0) 0f else .5f) % 1f) * tile
+                                    translate(x + shift, row * tile) {
+                                        tilePath?.let { drawPath(it, tint, style = pathStroke) }
+                                    }
+                                }
+                                TerminalFrameMotif.MAZE -> translate(x, y - stagger * tile) {
                                     tilePath?.let { drawPath(it, tint, style = pathStroke) }
                                 }
+                                TerminalFrameMotif.OFF -> Unit
                             }
-                            TerminalFrameMotif.MAZE -> translate(x, y - stagger * tile) {
-                                tilePath?.let { drawPath(it, tint, style = pathStroke) }
-                            }
-                            TerminalFrameMotif.OFF -> Unit
                         }
                     }
                 }

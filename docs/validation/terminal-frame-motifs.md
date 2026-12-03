@@ -13,9 +13,11 @@
    curseur qui clignote, la rainline et les horloges système. Comparer les
    couleurs des remplissages des commandes, hors contours translucides.
 3. Refaire le contrôle avec le thème sombre et la barre vitrée activée puis
-   désactivée. Le dock, son givre et le panneau de la console conservent leurs
-   remplissages ; ils peuvent masquer le tracé. Ne rien élargir pour exposer
-   artificiellement le motif.
+   désactivée. Avec verre activé, le motif doit continuer derrière le dock
+   et être adouci sous le film ; les touches restent nettes et gardent les
+   mêmes dimensions. Sans verre, le dock est opaque. Sur Android 8 à 11,
+   vérifier le repli : le motif traverse toujours le film, sans flou.
+   Le panneau de la console reste opaque, sans aucun changement de mise en page.
 4. Filmer dix secondes pendant une saisie et un défilement dans un shell
    jetable (p. ex. produire du texte avec `seq 1 200`). Le motif reste animé
    sans régression de la frappe ou du défilement. Refaire deux captures

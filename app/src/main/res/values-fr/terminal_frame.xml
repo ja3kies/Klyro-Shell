@@ -6,4 +6,6 @@
     <string name="terminal_frame_snow">Neige</string>
     <string name="terminal_frame_zigzags">Zigzags</string>
     <string name="terminal_frame_maze">Labyrinthe</string>
+    <string name="terminal_frosted_dock">Barre en verre dépoli</string>
+    <string name="terminal_frosted_dock_description">Laisse voir le fond du terminal à travers la barre de touches.</string>
 </resources>

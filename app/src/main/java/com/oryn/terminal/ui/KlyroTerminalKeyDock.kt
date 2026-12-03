@@ -1,5 +1,6 @@
 package com.oryn.terminal.ui
 
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -75,6 +76,7 @@ internal fun KlyroTerminalKeyDock(
     compact: Boolean = true,
     wideRow: Boolean = false,
     pageProgress: () -> Float = { selectedPage.toFloat() },
+    frameScene: TerminalFrameScene? = null,
     content: @Composable () -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -146,8 +148,13 @@ internal fun KlyroTerminalKeyDock(
                 }
                 }
             }
-            val finish = if (glassEnabled) Modifier.klyroDockFrost(colors) else Modifier
-            Box(Modifier.fillMaxWidth().then(finish)) {
+            Box(Modifier.fillMaxWidth()) {
+                if (glassEnabled) {
+                    if (frameScene != null && frameScene.motif.useDockBlur(glassEnabled, Build.VERSION.SDK_INT)) {
+                        KlyroDockPatternUnderlay(frameScene)
+                    }
+                    Box(Modifier.matchParentSize().klyroDockFrost(colors))
+                }
                 if (pagesMounted && sideRail) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)
                         .testTag("terminal-dock-side-rail"),
