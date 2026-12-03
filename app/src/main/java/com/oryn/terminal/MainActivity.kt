@@ -1592,6 +1592,7 @@ private fun OrynTerminalApp(
                                 modifier = Modifier.size(22.dp)
                             )
                         }
+                        }
                     }
                     if (!runtimeVerified) {
                         Button(
@@ -1617,7 +1618,6 @@ private fun OrynTerminalApp(
                             )
                         }
                     }
-                        }
                 }
 
                 // Workspaces is a top-level destination, so it must stay
