@@ -10,7 +10,8 @@ class KlyroHomeLayoutPolicyTest {
         assertEquals(112f, KlyroHomeLayoutPolicy.coverHeightDp(400), .01f)
         assertEquals(166f, KlyroHomeLayoutPolicy.coverHeightDp(640), .01f)
         assertTrue(KlyroHomeLayoutPolicy.coverHeightDp(820) > 280f)
-        assertEquals(296f, KlyroHomeLayoutPolicy.coverHeightDp(1200), .01f)
+        assertEquals(296f, KlyroHomeLayoutPolicy.coverHeightDp(840), .01f)
+        assertEquals(454.4f, KlyroHomeLayoutPolicy.coverHeightDp(1200), .01f)
     }
 
     @Test fun destinationsUseAvailableHeightButNeverSqueezeLargeLabels() {

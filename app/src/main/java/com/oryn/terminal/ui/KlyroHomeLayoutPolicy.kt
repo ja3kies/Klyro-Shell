@@ -6,8 +6,11 @@ internal object KlyroHomeLayoutPolicy {
     fun coverHeightDp(screenHeightDp: Int): Float =
         if (screenHeightDp < 640) {
             (screenHeightDp * .26f).coerceIn(112f, 166f)
-        } else {
+        } else if (screenHeightDp <= 840) {
             (166f + (screenHeightDp - 640) * .66f).coerceAtMost(296f)
+        } else {
+            // Carry the illustration into the extra height on larger displays.
+            296f + (screenHeightDp - 840) * .44f
         }
 
     fun stackDestinations(widthDp: Float, screenHeightDp: Int, fontScale: Float): Boolean =

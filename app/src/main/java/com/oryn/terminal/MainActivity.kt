@@ -1519,107 +1519,114 @@ private fun OrynTerminalApp(
                         .padding(top = bannerSpace, bottom = KlyroUiMetrics.spaceLg),
                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(ui.sheet, RoundedCornerShape(KlyroUiMetrics.cardCorner))
+                            .padding(KlyroUiMetrics.spaceMd),
+                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                     ) {
-                        Box(
-                            modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                                .klyroStaggeredEntrance(0, "home-brand")
-                                .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
-                                .background(ui.tile),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
                         ) {
-                            Icon(
-                                painter = painterResource(
-                                    if (homeLauncherIcon == KlyroBrandChoice.ALTERNATIVE)
-                                        R.drawable.ic_klyro_brand_a else R.drawable.ic_klyro_brand_b
-                                ),
-                                contentDescription = null,
-                                tint = Color.Unspecified,
+                            Box(
                                 modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                            )
-                        }
-                        Text(
-                            "Klyro Shell",
-                            color = ui.foreground,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                    }
-
-                    // A live (or retained) PTY stays reachable even when new shells
-                    // cannot start. Environment setup is a separate recovery path.
-                    if (homeAction == KlyroHomeAction.RESUME_SESSION && recentSession != null) {
-                        KlyroHomeRecentSessionCard(recentSession, recentDirectory, homeWorkspaceName) {
-                            resumeHomeTab(recentSession.id)
-                        }
-                    } else if (homeAction != KlyroHomeAction.NONE) {
-                        val launchSource = remember { MutableInteractionSource() }
-                        val launchPressed by launchSource.collectIsPressedAsState()
-                        Button(
-                            interactionSource = launchSource,
-                            onClick = onLaunch,
-                            enabled = homeAction != KlyroHomeAction.START_BASH || !launchingBash,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.workspaceRow),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ui.accent,
-                                contentColor = ui.onAccent,
-                                disabledContainerColor = ui.tile,
-                                disabledContentColor = ui.muted
-                            ),
-                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
-                        ) {
-                            if (launchingBash && homeAction == KlyroHomeAction.START_BASH) {
-                                androidx.compose.material3.CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp), strokeWidth = 2.dp,
-                                    color = ui.muted
-                                )
-                            } else {
+                                    .klyroStaggeredEntrance(0, "home-brand")
+                                    .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
+                                    .background(ui.tile),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(
-                                    painterResource(R.drawable.hugeicons_terminal), null,
-                                    modifier = Modifier.size(KlyroUiMetrics.glyphMedium)
+                                    painter = painterResource(
+                                        if (homeLauncherIcon == KlyroBrandChoice.ALTERNATIVE)
+                                            R.drawable.ic_klyro_brand_a else R.drawable.ic_klyro_brand_b
+                                    ),
+                                    contentDescription = null,
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
                                 )
                             }
-                            Spacer(Modifier.width(KlyroUiMetrics.spaceMd))
                             Text(
-                                if (homeAction == KlyroHomeAction.RESUME_SESSION)
-                                    "Return to terminal"
-                                else if (launchingBash) "Starting Bash…"
-                                else "Launch Bash",
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f).klyroPressScale(launchPressed)
-                            )
-                            if (!launchingBash) Icon(
-                                painterResource(R.drawable.hugeicons_chevron_right), null,
-                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                                "Klyro Shell",
+                                color = ui.foreground,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.semantics { heading() }
                             )
                         }
-                    }
-                    if (!runtimeVerified) {
-                        Button(
-                            onClick = onInstall,
-                            enabled = !installing && !verifyingRuntime &&
-                                (!hasLiveSessions || runtimeInstalled),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.compactRow),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (hasRunningSessions) ui.tile else ui.accent,
-                                contentColor = if (hasRunningSessions) ui.foreground else ui.onAccent,
-                                disabledContainerColor = ui.tile,
-                                disabledContentColor = ui.muted
-                            ),
-                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                        ) {
-                            Text(
-                                KlyroHomeSetupLabelPolicy.label(
-                                    installing, verifyingRuntime, runtimeInstalled,
-                                    bootstrapInstalled, technicalErrorDetails != null,
-                                    hasLiveSessions
+
+                        // A live (or retained) PTY stays reachable even when new shells
+                        // cannot start. Environment setup is a separate recovery path.
+                        if (homeAction == KlyroHomeAction.RESUME_SESSION && recentSession != null) {
+                            KlyroHomeRecentSessionCard(recentSession, recentDirectory, homeWorkspaceName) {
+                                resumeHomeTab(recentSession.id)
+                            }
+                        } else if (homeAction != KlyroHomeAction.NONE) {
+                            val launchSource = remember { MutableInteractionSource() }
+                            val launchPressed by launchSource.collectIsPressedAsState()
+                            Button(
+                                interactionSource = launchSource,
+                                onClick = onLaunch,
+                                enabled = homeAction != KlyroHomeAction.START_BASH || !launchingBash,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.workspaceRow),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ui.accent,
+                                    contentColor = ui.onAccent,
+                                    disabledContainerColor = ui.tile,
+                                    disabledContentColor = ui.muted
                                 ),
-                                fontWeight = FontWeight.SemiBold
-                            )
+                                shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
+                            ) {
+                                if (launchingBash && homeAction == KlyroHomeAction.START_BASH) {
+                                    androidx.compose.material3.CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp), strokeWidth = 2.dp,
+                                        color = ui.muted
+                                    )
+                                } else {
+                                    Icon(
+                                        painterResource(R.drawable.hugeicons_terminal), null,
+                                        modifier = Modifier.size(KlyroUiMetrics.glyphMedium)
+                                    )
+                                }
+                                Spacer(Modifier.width(KlyroUiMetrics.spaceMd))
+                                Text(
+                                    if (homeAction == KlyroHomeAction.RESUME_SESSION)
+                                        "Return to terminal"
+                                    else if (launchingBash) "Starting Bash…"
+                                    else "Launch Bash",
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f).klyroPressScale(launchPressed)
+                                )
+                                if (!launchingBash) Icon(
+                                    painterResource(R.drawable.hugeicons_chevron_right), null,
+                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                                )
+                            }
+                        }
+                        if (!runtimeVerified) {
+                            Button(
+                                onClick = onInstall,
+                                enabled = !installing && !verifyingRuntime &&
+                                    (!hasLiveSessions || runtimeInstalled),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.compactRow),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (hasRunningSessions) ui.tile else ui.accent,
+                                    contentColor = if (hasRunningSessions) ui.foreground else ui.onAccent,
+                                    disabledContainerColor = ui.tile,
+                                    disabledContentColor = ui.muted
+                                ),
+                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                            ) {
+                                Text(
+                                    KlyroHomeSetupLabelPolicy.label(
+                                        installing, verifyingRuntime, runtimeInstalled,
+                                        bootstrapInstalled, technicalErrorDetails != null,
+                                        hasLiveSessions
+                                    ),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
 
