@@ -27,12 +27,22 @@ class InAppUpdateContractTest(unittest.TestCase):
 
     def test_stable_source_selects_latest_release_and_named_apk(self):
         self.assertIn('"$api/releases/latest"', REPO)
-        self.assertIn('"$api/releases/tags/stable-latest"', REPO)
-        self.assertIn('tag="stable-latest"', WORKFLOW)
-        self.assertIn("expectedPrerelease = true", REPO)
+        self.assertNotIn("stable-latest", REPO)
+        self.assertNotIn("stable-latest", WORKFLOW)
+        self.assertIn('matchesStableTag(release.optString("tag_name"), candidate.version.name)', REPO)
         self.assertIn("Executors.newFixedThreadPool(2)", REPO)
         self.assertIn('findByName("klyro-shell.apk")', REPO)
         self.assertIn('findByName("klyro-update.json")', REPO)
+
+    def test_stable_publication_requires_approved_current_main_revision(self):
+        stable = WORKFLOW.split("  publish-stable-release:", 1)[1].split("  publish-preview:", 1)[0]
+        self.assertIn("vars.KLYRO_STABLE_APPROVED_SHA", stable)
+        self.assertIn('test "$GITHUB_SHA" = "$APPROVED_SHA"', stable)
+        self.assertIn('test "$GITHUB_SHA" = "$(git rev-parse origin/main)"', stable)
+        self.assertIn("vars.KLYRO_STABLE_APPROVED_APK_SHA256", stable)
+        self.assertIn('test "$ACTUAL_SHA256" = "$APPROVED_APK_SHA256"', stable)
+        self.assertIn("name: klyro-shell-stable-candidate", stable)
+        self.assertNotIn("name: klyro-shell-debug", stable)
 
     def test_preview_is_branch_scoped_and_uses_public_release_assets(self):
         self.assertIn('releases/tags/preview-$branchHash', REPO)
@@ -48,7 +58,7 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn("github.event_name == 'push'", preview)
         self.assertIn("github.event_name == 'workflow_dispatch'", preview)
         self.assertIn("needs: debug-apk", preview)
-        self.assertIn("scope: [branch, global, stable]", preview)
+        self.assertIn("scope: [branch, global]", preview)
         self.assertIn('tag="preview-latest"', preview)
         self.assertIn('CONSOLIDATED_BRANCH="integration/senior-release-20261121"', preview)
         self.assertIn('"$PREVIEW_SCOPE" == global && "$GITHUB_REF_NAME" != "$CONSOLIDATED_BRANCH"', preview)
@@ -147,8 +157,8 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('KLYRO_RELEASE_VERSION_NAME', GRADLE)
         self.assertIn("tags: ['v*']", WORKFLOW)
 
-    def test_stable_release_is_signed_main_ancestor_and_digest_checked(self):
-        self.assertIn('git merge-base --is-ancestor "$GITHUB_SHA" origin/main', WORKFLOW)
+    def test_stable_release_matches_main_tip_and_approved_apk_digest(self):
+        self.assertIn('test "$GITHUB_SHA" = "$(git rev-parse origin/main)"', WORKFLOW)
         self.assertIn('klyro-shell.apk', WORKFLOW)
         self.assertIn('test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"', WORKFLOW)
         self.assertIn('contents: write', WORKFLOW)

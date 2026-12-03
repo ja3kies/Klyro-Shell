@@ -145,3 +145,21 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
         showStackTraces = true
     }
 }
+
+// Resolve the release runtime graph, not the debug/Android-test configurations.
+tasks.register("writeReleaseDependencyInventory") {
+    val runtime = configurations.named("releaseRuntimeClasspath")
+    val output = layout.buildDirectory.file("reports/release-runtime-modules.tsv")
+    outputs.file(output)
+    outputs.upToDateWhen { false }
+    doLast {
+        val modules = runtime.get().incoming.resolutionResult.allComponents
+            .mapNotNull { it.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+            .map { "${it.group}\t${it.module}\t${it.version}" }.distinct().sorted()
+        require(modules.isNotEmpty()) { "Empty release runtime graph" }
+        output.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(modules.joinToString("\n", postfix = "\n"))
+        }
+    }
+}

@@ -81,11 +81,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
             UpdateChannel.PREVIEW -> checkPreview(installed)
         }
 
-    private fun checkStable(installed: KlyroVersion): UpdateLookup = parallelLookup(
-        { checkRelease("$api/releases/latest", UpdateChannel.STABLE, installed) },
-        { checkRelease("$api/releases/tags/stable-latest", UpdateChannel.STABLE, installed,
-            branch = "main", expectedPrerelease = true) }
-    )
+    private fun checkStable(installed: KlyroVersion): UpdateLookup =
+        checkRelease("$api/releases/latest", UpdateChannel.STABLE, installed)
 
     private fun checkPreview(installed: KlyroVersion): UpdateLookup {
         val safeBranch = KlyroUpdatePolicy.CONSOLIDATED_PREVIEW_BRANCH
@@ -192,6 +189,11 @@ internal class KlyroUpdateRepository(private val context: Context) {
             archive = false,
             size = apk.optLong("size", 0)
         ) ?: throw UpdateException("Release update metadata failed validation")
+        if (channel == UpdateChannel.STABLE &&
+            !KlyroUpdatePolicy.matchesStableTag(release.optString("tag_name"), candidate.version.name)
+        ) {
+            return UpdateLookup.NonePublished
+        }
         val published = candidate.copy(
             sourceBranch = manifest.optString("branch").takeIf(String::isNotBlank),
             commitSha = manifest.optString("commitSha").takeIf { it.matches(Regex("[0-9a-f]{40}")) },

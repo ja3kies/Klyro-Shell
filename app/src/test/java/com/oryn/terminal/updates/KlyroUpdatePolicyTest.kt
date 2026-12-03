@@ -63,4 +63,15 @@ class KlyroUpdatePolicyTest {
         assertEquals(null, KlyroUpdatePolicy.normalizeDigest("sha1:" + "a".repeat(64)))
         assertEquals(null, KlyroUpdatePolicy.normalizeDigest("sha256:xyz"))
     }
+    @Test fun stableRequiresMatchingFinalVersionWithoutAliases() {
+        assertTrue(KlyroUpdatePolicy.matchesStableTag("v0.4.24", "0.4.24"))
+        for ((tag, version) in listOf(
+            "stable-latest" to "0.4.24-dev.1970.1",
+            "v0.4.24" to "0.4.24-dev.1970.1",
+            "v0.4.24" to "0.4.25",
+            "v00.4.24" to "00.4.24",
+            "v0.4.24-rc.1" to "0.4.24-rc.1",
+            "0.4.24" to "0.4.24",
+        )) assertFalse(KlyroUpdatePolicy.matchesStableTag(tag, version))
+    }
 }

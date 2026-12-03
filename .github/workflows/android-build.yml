@@ -344,6 +344,15 @@ jobs:
           "$sdk/zipalign" -c -P 16 4 "$apk"
           "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/release-badging"
           python3 tools/stable_candidate.py "$apk" "$RUNNER_TEMP/release-badging" "$GITHUB_SHA" "$GITHUB_REF_NAME"
+      - name: Inventory the signed release candidate
+        if: env.KLYRO_SIGNING_AVAILABLE == 'true'
+        run: |
+          set -euo pipefail
+          gradle :app:writeReleaseDependencyInventory
+          dst="$RUNNER_TEMP/stable-candidate"
+          python3 tools/apk_release_inventory.py "$dst/klyro-shell.apk" "$dst/klyro-update.json" \
+            "$dst/klyro-sbom.cdx.json" --runtime-graph app/build/reports/release-runtime-modules.tsv
+
       - name: Upload signed release candidate
         if: env.KLYRO_SIGNING_AVAILABLE == 'true'
         uses: actions/upload-artifact@v4
@@ -352,6 +361,7 @@ jobs:
           path: |
             ${{ runner.temp }}/stable-candidate/klyro-shell.apk
             ${{ runner.temp }}/stable-candidate/klyro-update.json
+            ${{ runner.temp }}/stable-candidate/klyro-sbom.cdx.json
           if-no-files-found: error
           retention-days: 14
       - name: Write signed update metadata
@@ -438,13 +448,16 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Require semantic version tag on main history
+      - name: Require explicit Stable approval for this revision
+        env:
+          APPROVED_SHA: ${{ vars.KLYRO_STABLE_APPROVED_SHA }}
         shell: bash
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           git fetch origin main
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          test "$GITHUB_SHA" = "$(git rev-parse origin/main)"
+          test "$GITHUB_SHA" = "$APPROVED_SHA"
       - name: Download Klyro-signed APK and metadata
         uses: actions/download-artifact@v4
         with:
@@ -453,6 +466,7 @@ jobs:
       - name: Verify asset and publish stable release
         env:
           GH_TOKEN: ${{ github.token }}
+          APPROVED_APK_SHA256: ${{ vars.KLYRO_STABLE_APPROVED_APK_SHA256 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -470,8 +484,9 @@ jobs:
           ACTUAL_SHA256="$(sha256sum release-assets/klyro-shell.apk | cut -d ' ' -f1)"
           EXPECTED_SHA256="$(python3 -c 'import json; print(json.load(open("release-assets/klyro-update.json"))["apkSha256"])')"
           test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
+          test "$ACTUAL_SHA256" = "$APPROVED_APK_SHA256"
           gh release create "$GITHUB_REF_NAME" \
-            release-assets/klyro-shell.apk release-assets/klyro-update.json \
+            release-assets/klyro-shell.apk release-assets/klyro-update.json release-assets/klyro-sbom.cdx.json \
             --title "$GITHUB_REF_NAME" --generate-notes
 
   publish-preview:
@@ -483,9 +498,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scope: [branch, global, stable]
+        scope: [branch, global]
     concurrency:
-      group: preview-publish-${{ matrix.scope == 'global' && 'global' || matrix.scope == 'stable' && 'stable' || github.ref }}
+      group: preview-publish-${{ matrix.scope == 'global' && 'global' || github.ref }}
       cancel-in-progress: false
     needs: debug-apk
     runs-on: ubuntu-latest
@@ -504,7 +519,7 @@ jobs:
         run: |
           set -euo pipefail
           CONSOLIDATED_BRANCH="integration/senior-release-20261121"
-          if [[ "$PREVIEW_SCOPE" == stable && "$GITHUB_REF_NAME" != main ]] || [[ "$PREVIEW_SCOPE" != stable && "$GITHUB_REF_NAME" == main ]]; then
+          if [[ "$GITHUB_REF_NAME" == main ]]; then
             echo "Channel does not match source branch; skip publication."
             exit 0
           fi
@@ -512,7 +527,7 @@ jobs:
             echo "Isolated branch: publish its own Preview only."
             exit 0
           fi
-          if [[ "$GITHUB_REF_NAME" == "$CONSOLIDATED_BRANCH" || "$PREVIEW_SCOPE" == stable ]]; then
+          if [[ "$GITHUB_REF_NAME" == "$CONSOLIDATED_BRANCH" ]]; then
             head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)"
             if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
               echo "A newer cumulative source revision exists; skip superseded publication."
@@ -525,9 +540,6 @@ jobs:
           if [[ "$PREVIEW_SCOPE" == global ]]; then
             tag="preview-latest"
             title="Klyro Preview · Cumulative integration"
-          elif [[ "$PREVIEW_SCOPE" == stable ]]; then
-            tag="stable-latest"
-            title="Klyro Stable · Validated main build"
           fi
           python3 - <<'PY'
           import hashlib, json, os
@@ -551,7 +563,7 @@ jobs:
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern klyro-update.json --dir "$prior"
             old_code="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["versionCode"]))' "$prior/klyro-update.json")"
             new_code="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["versionCode"]))' release-assets/klyro-update.json)"
-            if [[ "$GITHUB_REF_NAME" == "$CONSOLIDATED_BRANCH" || "$PREVIEW_SCOPE" == stable ]]; then
+            if [[ "$GITHUB_REF_NAME" == "$CONSOLIDATED_BRANCH" ]]; then
               old_sha="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("commitSha","") if d.get("branch")==sys.argv[2] else "")' "$prior/klyro-update.json" "$GITHUB_REF_NAME")"
               if [[ -n "$old_sha" ]]; then
                 [[ "$old_sha" =~ ^[0-9a-f]{40}$ ]]

@@ -40,6 +40,11 @@ internal object KlyroUpdatePolicy {
         } ?: "main"
     }
 
+    private val stableTag = Regex("v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)")
+
+    fun matchesStableTag(tag: String, version: String): Boolean =
+        stableTag.matches(tag) && tag == "v$version"
+
     fun isNewer(installed: KlyroVersion, candidate: KlyroVersion): Boolean =
         candidate.code > installed.code
 
