@@ -18,7 +18,7 @@ SOURCE_REV = os.environ.get("KLYRO_QA_SOURCE_COMMIT", "p1/ux-cross-screen-final-
 BASE_URL = "https://github.com/ja3kies/Klyro-Shell/blob/" + quote(SOURCE_REV, safe="/") + "/"
 
 SOURCE_ANCHORS = {
-    "Initial Home": (MAIN, '"Klyro Shell"'),
+    "Initial Home": (MAIN, "HomeSessionSurface("),
     "Navigate: Plugins": (HOME_DESTINATIONS, '"Open Klyro plugins"'),
     "Navigate: Home": (PLUGINS, 'Text("Home")'),
     "Navigate: Appearance": (SETTINGS, 'SettingsRowLink("Appearance"'),

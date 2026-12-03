@@ -96,8 +96,8 @@ class KlyroThreePassAdversarialAudit(unittest.TestCase):
         self.assertIn('BackHandler { if (!busy)', catalog)
         self.assertNotIn('KlyroPluginsPage(', catalog)
         self.assertIn('Text("Manage command packs")', READ(UI / "KlyroCommandPalette.kt"))
-        self.assertIn("ic_klyro_brand_b", home)
-        self.assertIn('"Klyro Shell"', home)
+        self.assertNotIn("ic_klyro_brand_b", home)
+        self.assertIn("HomeSessionSurface(", home)
         fg = ROOT / "app/src/main/res/drawable/ic_klyro_launcher_foreground.xml"
         root = ET.parse(fg).getroot()
         android = "{http://schemas.android.com/apk/res/android}"
