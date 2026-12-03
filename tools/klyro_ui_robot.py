@@ -22,7 +22,7 @@ ROUTES = [("Plugins", ("Plugins", "Installed", "Explore")),
           ("Home", HOME_MARKERS),
           ("Settings", SETTINGS_ROOT)]
 SETTINGS_SUBPAGES = [
-    ("Appearance", ("Appearance", "Launcher icon", "App theme")),
+    ("Appearance", ("Appearance", ("Launcher icon", "Terminal font"), "App theme")),
     ("Keyboard", ("Keyboard", "Modifier status")),
     ("Storage", ("Files & storage",)),
     ("Privacy", ("Privacy", "Android permissions")),
@@ -258,7 +258,7 @@ def geometry(root):
         stage = "Plugins"
     elif sheet_top is None:
         stage = "Home"
-    elif "launcher icon" in joined:
+    elif "launcher icon" in joined or ("App theme" in labels and "Terminal font" in labels):
         stage = "Appearance"
     elif "modifier status" in joined:
         stage = "Keyboard"
