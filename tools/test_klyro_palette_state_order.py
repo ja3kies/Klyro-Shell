@@ -5,5 +5,5 @@ S=(Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal/ui/K
 class PaletteInitializationOrdering(unittest.TestCase):
  def test_pending_command_declaration_precedes_dismiss_gate(self):
   self.assertLess(S.index('var pendingCautionCommand by rememberSaveable'),
-    S.index('dismissEnabled = pendingCautionCommand == null'))
+    S.index('dismissEnabled = !managingCommandPacks && pendingCautionCommand == null'))
 if __name__=="__main__":unittest.main()

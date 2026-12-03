@@ -24,11 +24,14 @@ class SettingsAnrContracts(unittest.TestCase):
         self.assertNotIn('val diagnosticReport = KlyroHealthReport.format(', MAIN)
 
     def test_status_bar_side_effect_only_runs_when_palette_changes(self):
-        effect = MAIN.split('SideEffect {\n                if (appliedTerminalPalette != palette)', 1)[1].split(
-            'CompositionLocalProvider(', 1)[0]
-        self.assertIn('window.decorView.setBackgroundColor', effect)
-        self.assertIn('WindowInsetsControllerCompat(', effect)
-        self.assertIn('appliedTerminalPalette = palette', effect)
+        effect = MAIN.split('SideEffect {\n                if (appliedTerminalPalette != palette || appliedTerminalPackId', 1)[1]
+        effect = effect.split('CompositionLocalProvider(', 1)[0]
+        terminal, app = effect.split('if (appliedTerminalPalette != palette) {', 1)
+        self.assertIn('KlyroTerminalPalette.apply(', terminal)
+        self.assertNotIn('window.decorView.setBackgroundColor', terminal)
+        self.assertIn('window.decorView.setBackgroundColor', app)
+        self.assertIn('WindowInsetsControllerCompat(', app)
+        self.assertIn('appliedTerminalPalette = palette', app)
 
     def test_selector_does_not_read_entire_scrollback_per_output_revision(self):
         area = PANE.split('val canSelect by remember(session, outputRevision, terminalActionRevision)', 1)[1].split(

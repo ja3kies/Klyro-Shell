@@ -249,20 +249,46 @@ public final class TermuxBootstrapInstaller {
         return buildCommand(marker);
     }
 
-    /** Reuses the isolated Termux environment without sourcing a user's shell startup files. */
-    public String[] buildPackageCommand(String installId) throws IOException {
+    /** Reuse the private Termux argv; never source the shell profile or evaluate catalog input. */
+    public String[] buildPackageCommand(
+            com.oryn.terminal.plugins.KlyroPackageIndexPolicy.Operation op, String value, String version
+    ) throws IOException {
         java.util.List<String> login = java.util.Arrays.asList(buildLoginCommand());
         java.util.ArrayList<String> command = new java.util.ArrayList<>(
                 login.subList(0, login.size() - 2)); // trailing Bash and --login
         String bin = OrynPaths.TERMUX_VIRTUAL_PREFIX + "/bin/";
-        if (installId == null) {
-            command.add(bin + "dpkg-query");
-            command.add("-W");
-            command.add("-f=${binary:Package}\\t${db:Status-Status}\\t${Version}\\n");
-        } else {
-            command.add("DEBIAN_FRONTEND=noninteractive");
-            command.add(bin + "pkg");
-            command.addAll(com.oryn.terminal.plugins.KlyroInstallablePolicy.packageInstall(installId));
+        command.add("LC_ALL=C");
+        switch (op) {
+            case INSTALLED:
+                java.util.Collections.addAll(command, bin + "dpkg-query", "-W",
+                        "-f=${binary:Package}\\t${db:Status-Status}\\t${Version}\\n");
+                break;
+            case INDEXES:
+                java.util.Collections.addAll(command, bin + "apt-get", "indextargets", "--format",
+                        "$(TRUSTED)\t$(FILENAME)", "Created-By: Packages");
+                break;
+            case SEARCH:
+                String literal = com.oryn.terminal.plugins.KlyroPackageIndexPolicy.searchPattern(value);
+                if (literal == null) throw new IllegalArgumentException("Invalid package query.");
+                java.util.Collections.addAll(command, bin + "apt-cache", "search", "--names-only", "--", literal);
+                break;
+            case POLICY:
+            case MADISON:
+                java.util.Collections.addAll(command, bin + "apt-cache",
+                        op == com.oryn.terminal.plugins.KlyroPackageIndexPolicy.Operation.POLICY ? "policy" : "madison",
+                        "--", com.oryn.terminal.plugins.KlyroPackageIndexPolicy.packageId(value));
+                break;
+            case REFRESH:
+                java.util.Collections.addAll(command, bin + "apt-get", "-o", "APT::Update::Error-Mode=any",
+                        "-o", "Acquire::AllowInsecureRepositories=false",
+                        "-o", "Acquire::AllowDowngradeToInsecureRepositories=false", "update");
+                break;
+            case INSTALL:
+                java.util.Collections.addAll(command, "DEBIAN_FRONTEND=noninteractive", bin + "apt-get",
+                        "--no-remove", "-o", "APT::Get::AllowUnauthenticated=false",
+                        "-o", "Acquire::AllowInsecureRepositories=false");
+                command.addAll(com.oryn.terminal.plugins.KlyroPackageIndexPolicy.installArguments(value, version));
+                break;
         }
         return command.toArray(new String[0]);
     }

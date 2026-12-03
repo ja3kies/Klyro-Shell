@@ -300,8 +300,10 @@ public final class TerminalSessionManager {
     }
 
     /** Builds a headless package-manager process for the catalog; never writes into a PTY. */
-    public ProcessBuilder newCatalogPackageProcess(String installId) throws IOException {
-        ProcessBuilder builder = new ProcessBuilder(bootstrap.buildPackageCommand(installId));
+    public ProcessBuilder newCatalogPackageProcess(
+            com.oryn.terminal.plugins.KlyroPackageIndexPolicy.Operation operation, String value, String version
+    ) throws IOException {
+        ProcessBuilder builder = new ProcessBuilder(bootstrap.buildPackageCommand(operation, value, version));
         builder.directory(paths.getRoot());
         builder.environment().clear();
         builder.environment().putAll(buildHostEnvironment(paths));
