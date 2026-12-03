@@ -461,9 +461,12 @@ public final class TerminalBuffer {
             throw new IllegalArgumentException(
                 "Illegal arguments! blockSet(" + sx + ", " + sy + ", " + w + ", " + h + ", " + val + ", " + mColumns + ", " + mScreenRows + ")");
         }
-        for (int y = 0; y < h; y++)
+        final boolean eraseThroughEnd = w > 0 && sx + w == mColumns && val == ' ';
+        for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++)
                 setChar(sx + x, sy + y, val, style);
+            if (eraseThroughEnd) clearLineWrap(sy + y);
+        }
     }
 
     public TerminalRow allocateFullLineIfNecessary(int row) {
