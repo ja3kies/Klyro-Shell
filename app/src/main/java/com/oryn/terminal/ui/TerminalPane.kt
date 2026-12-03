@@ -35,6 +35,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.conflate
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -80,6 +82,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -460,14 +463,9 @@ fun TerminalPane(
         }
         searchingTranscript = true
         delay(170)
-        var scannedRevision: Long? = null
-        while (true) {
-            val revision = latestOutputRevision
-            if (scannedRevision == revision) {
-                delay(170)
-                continue
-            }
-            scannedRevision = revision
+        // Idle search has no polling wakeups. Conflate bursts to keep the newest
+        // revision (including the trailing update) without restarting the scan loop.
+        snapshotFlow { latestOutputRevision }.conflate().collect {
             val emulator = session.emulator
             val snapshot = if (emulator == null) null else TranscriptSearch.scanPage(
                 emulator.screen, emulator.mColumns, emulator.mRows,
@@ -618,7 +616,7 @@ fun TerminalPane(
     val singleKeyRow = terminalLayout.compactToolbar &&
         (maxWidth >= 736.dp || adaptiveToolbarActive)
     val canSendKeys = session.isRunning() && session.emulator != null && activeTabId !in finishedTabIds
-    LaunchedEffect(canSendKeys, viewClient, outputRevision) {
+    LaunchedEffect(canSendKeys, viewClient) {
         // Clear sticky modifiers when a PTY exits while a key is held.
         if (!canSendKeys) {
             controlActive = false; altActive = false
@@ -975,15 +973,19 @@ fun TerminalPane(
         }
 
         // Portrait: two fixed rows; compact height: one scrollable row to preserve PTY height.
-        val canSelect = remember(session, outputRevision, terminalActionRevision) {
-            session.emulator?.let { emulator ->
-                val screen = emulator.screen
-                screen.activeTranscriptRows > 0 ||
-                    TerminalActionPolicy.hasCopyableOutput(
-                        screen.getSelectedText(0, 0,
-                            emulator.mColumns - 1, emulator.mRows - 1)
-                    )
-            } ?: false
+        // A collapsed dock never asks for selection state. Its page content is
+        // mounted lazily; defer even the bounded visible-screen snapshot until then.
+        val canSelect by remember(session, outputRevision, terminalActionRevision) {
+            lazy(LazyThreadSafetyMode.NONE) {
+                session.emulator?.let { emulator ->
+                    val screen = emulator.screen
+                    screen.activeTranscriptRows > 0 ||
+                        TerminalActionPolicy.hasCopyableOutput(
+                            screen.getSelectedText(0, 0,
+                                emulator.mColumns - 1, emulator.mRows - 1)
+                        )
+                } ?: false
+            }
         }
         fun toggleDockShift() { shiftActive = !shiftActive; viewClient.setShiftDown(shiftActive) }
         fun toggleDockFn() { fnActive = !fnActive; viewClient.setFnDown(fnActive) }

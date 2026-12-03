@@ -15,6 +15,6 @@ class JobActivitySource(unittest.TestCase):
   self.assertIn("if (tabs.any { it.id == tabId })",V)
  def test_per_tab_session_reference_not_only_active_session(self):
   self.assertIn("terminalState.sessions.associate { it.id to it.session }",A)
-  self.assertIn("lastOutputElapsedMs = terminalState.lastOutputElapsedMs",A)
+  self.assertIn("lastOutputElapsedMs = { terminalState.lastOutputElapsedMs }",A)
   self.assertIn("jobSessions = jobSessions",A)
 if __name__=="__main__":unittest.main()

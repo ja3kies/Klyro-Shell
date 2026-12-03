@@ -143,7 +143,7 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertIn("pendingMultilinePaste == null && selectedOutput == null", self.pane)
 
     def test_active_output_updates_selectable_action(self):
-        self.assertIn("outputRevision = terminalState.outputRevision(terminalState.activeTabId)", self.activity)
+        self.assertIn("outputRevision = { terminalState.outputRevision(terminalState.activeTabId) }", self.activity)
         self.assertIn("remember(session, outputRevision, terminalActionRevision)", self.pane)
         self.assertIn("queueOutputUpdate(tabId)", self.viewmodel)
         self.assertIn("outputRevisions[id] = (outputRevisions[id] ?: 0L) + 1L", self.viewmodel)
