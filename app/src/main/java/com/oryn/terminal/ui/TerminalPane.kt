@@ -672,6 +672,8 @@ fun TerminalPane(
             viewClient.setShiftDown(false); viewClient.setFnDown(false)
         }
     }
+    val toolsMenuMaxWidth = maxWidth - KlyroUiMetrics.spaceXl
+    val toolsMenuMaxHeight = maxHeight - KlyroUiMetrics.minTouch
     val toolsMenu: @Composable () -> Unit = {
         Box {
             IconButton(
@@ -693,8 +695,8 @@ fun TerminalPane(
                 expanded = showToolsMenu,
                 onDismissRequest = { showToolsMenu = false },
                 modifier = Modifier.semantics { testTag = "terminal-actions-menu" },
-                maxWidth = maxWidth - KlyroUiMetrics.spaceXl,
-                maxHeight = maxHeight - KlyroUiMetrics.minTouch
+                maxWidth = toolsMenuMaxWidth,
+                maxHeight = toolsMenuMaxHeight
             ) {
                 if (activeSession != null) {
                     val workspaceId = tabWorkspaces[activeSession.first] ?: KlyroWorkspaceCatalog.GENERAL
