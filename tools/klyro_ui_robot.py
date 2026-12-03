@@ -254,7 +254,7 @@ def geometry(root):
     scroll = max(scrollables, key=lambda r: (r[2]-r[0])*(r[3]-r[1]), default=None)
     labels = [v for n in available for v in (n.get("text"), n.get("content-desc")) if v]
     joined = " ".join(labels).casefold()
-    if "local extensions" in joined:
+    if "local extensions" in joined or ("Search packs" in labels and "Explore" in labels):
         stage = "Plugins"
     elif sheet_top is None:
         stage = "Home"
