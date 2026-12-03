@@ -3,19 +3,17 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/terminal"
-MAIN = (ROOT / "MainActivity.kt").read_text(encoding="utf-8")
+DESTINATIONS = (ROOT / "ui/KlyroHomeDestinations.kt").read_text(encoding="utf-8")
 SETTINGS = (ROOT / "ui/KlyroSettingsSheet.kt").read_text(encoding="utf-8")
 
 class RobotAccessibleRoutesTests(unittest.TestCase):
-    def test_home_plugin_semantics_remain_stable(self):
-        start = MAIN.index('onClickLabel = "Open Klyro plugins"')
-        fragment = MAIN[start:start + 180]
-        self.assertIn('contentDescription = "Plugins"', fragment)
-
-    def test_home_settings_semantics_remain_stable(self):
-        start = MAIN.index('onClickLabel = "Open Klyro settings"')
-        fragment = MAIN[start:start + 220]
-        self.assertIn('contentDescription = "Settings"', fragment)
+    def test_home_route_text_and_button_semantics_remain_stable(self):
+        for title, action in (("Plugins", "Open Klyro plugins"), ("Settings", "Open Klyro settings")):
+            with self.subTest(title=title):
+                start = DESTINATIONS.index(f'HomeDestination("{title}"')
+                self.assertIn(f'"{action}"', DESTINATIONS[start:start + 155])
+        self.assertIn('Text(title, style = MaterialTheme.typography.titleSmall)', DESTINATIONS)
+        self.assertIn('clickable(role = Role.Button, onClickLabel = onClickLabel', DESTINATIONS)
 
     def test_settings_section_tiles_merge_both_visible_labels(self):
         function = SETTINGS.split("private fun SettingsRowLink(", 1)[1]

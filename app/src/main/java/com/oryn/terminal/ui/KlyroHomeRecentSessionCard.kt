@@ -41,7 +41,7 @@ internal fun KlyroHomeRecentSessionCard(
         shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
     ) {
         Row(
-            modifier = Modifier.padding(KlyroUiMetrics.spaceLg),
+            modifier = Modifier.padding(horizontal = KlyroUiMetrics.spaceLg, vertical = KlyroUiMetrics.spaceMd),
             horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd),
             verticalAlignment = Alignment.CenterVertically
         ) {

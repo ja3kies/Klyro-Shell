@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 ROOT = "app/src/main/java/com/oryn/terminal/"
 MAIN = ROOT + "MainActivity.kt"
+HOME_DESTINATIONS = ROOT + "ui/KlyroHomeDestinations.kt"
 PLUGINS = ROOT + "ui/KlyroPluginsPage.kt"
 SETTINGS = ROOT + "ui/KlyroSettingsSheet.kt"
 # The bootstrap resolves one immutable revision so source excerpts remain
@@ -17,8 +18,8 @@ SOURCE_REV = os.environ.get("KLYRO_QA_SOURCE_COMMIT", "p1/ux-cross-screen-final-
 BASE_URL = "https://github.com/ja3kies/Klyro-Shell/blob/" + quote(SOURCE_REV, safe="/") + "/"
 
 SOURCE_ANCHORS = {
-    "Initial Home": (MAIN, 'Text("KLYRO"'),
-    "Navigate: Plugins": (MAIN, 'onClickLabel = "Open Klyro plugins"'),
+    "Initial Home": (MAIN, '"Klyro Shell"'),
+    "Navigate: Plugins": (HOME_DESTINATIONS, '"Open Klyro plugins"'),
     "Navigate: Home": (PLUGINS, 'Text("Home")'),
     "Navigate: Appearance": (SETTINGS, 'SettingsRowLink("Appearance"'),
     "Navigate: Keyboard": (SETTINGS, 'SettingsRowLink("Keyboard"'),
@@ -32,7 +33,7 @@ SOURCE_ANCHORS = {
     "Impl: SettingsRowLink": (SETTINGS, "private fun SettingsRowLink("),
     "Impl: KlyroSheet": (ROOT + "ui/KlyroUiComponents.kt", "internal fun KlyroSheet("),
     "Impl: KlyroActionRow": (ROOT + "ui/KlyroUiComponents.kt", "internal fun KlyroActionRow("),
-    "Impl: KlyroHomeUtilityBar": (MAIN, "private fun KlyroHomeUtilityBar("),
+    "Impl: KlyroHomeDestinations": (HOME_DESTINATIONS, "internal fun KlyroHomeDestinations("),
     "Diagnostics: Recheck environment": (SETTINGS, "onClick = onRecheckEnvironment"),
     "Custom accent (+)": (SETTINGS, 'onClickLabel = "Choose custom accent"'),
 }
@@ -57,7 +58,7 @@ def source_for(action, from_stage, source_root):
     if action.startswith("Back to Settings: "):
         choice = (SETTINGS, "fun navigateBack()")
     elif action == "Navigate: Settings":
-        choice = ((MAIN, 'onClickLabel = "Open Klyro settings"')
+        choice = ((HOME_DESTINATIONS, '"Open Klyro settings"')
                   if from_stage in (None, "Home", "home")
                   else (SETTINGS, 'onClick = ::navigateBack'))
     else:
@@ -86,7 +87,7 @@ def related_code_for(action, source_root):
     elif action in ("Navigate: Diagnostics", "Navigate: About"):
         names = ("Impl: SettingsRowLink", "Impl: KlyroActionRow", "Impl: KlyroSheet")
     elif action == "Navigate: Plugins":
-        names = ("Impl: KlyroHomeUtilityBar",)
+        names = ("Impl: KlyroHomeDestinations",)
     elif action in ("Navigate: Settings", "Close settings"):
         names = ("Impl: KlyroSheet",)
     else:

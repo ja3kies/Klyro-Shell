@@ -137,6 +137,8 @@ public final class TerminalEmulator {
     public static final int TERMINAL_TRANSCRIPT_ROWS_MIN = 100;
     public static final int TERMINAL_TRANSCRIPT_ROWS_MAX = 50000;
     public static final int DEFAULT_TERMINAL_TRANSCRIPT_ROWS = 2000;
+    /** Holds the 10,000-line stress run even when most lines use two physical rows. */
+    public static final int KLYRO_TRANSCRIPT_ROWS = 24000;
 
 
     /* The supported terminal cursor styles. */

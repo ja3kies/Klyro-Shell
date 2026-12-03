@@ -28,13 +28,10 @@ import kotlinx.coroutines.withContext
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.LocalIndication
 import com.oryn.terminal.ui.motion.klyroPressScale
 import com.oryn.terminal.ui.motion.klyroStaggeredEntrance
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -61,12 +58,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
@@ -94,6 +93,7 @@ import com.oryn.terminal.ui.KlyroSettingsSheet
 import com.oryn.terminal.ui.KlyroWorkspaceSheet
 import com.oryn.terminal.ui.KlyroTerminalFonts
 import com.oryn.terminal.ui.KlyroHomeRecentSessionCard
+import com.oryn.terminal.ui.KlyroHomeDestinations
 import com.oryn.terminal.ui.KlyroBrandChoice
 import com.oryn.terminal.ui.LocalKlyroColors
 import androidx.core.view.WindowInsetsControllerCompat
@@ -1426,8 +1426,11 @@ private fun OrynTerminalApp(
     val homeVisible = !showPlugins &&
         !(session != null && sessionClient != null && viewClient != null)
     val compactHomeHeight = LocalConfiguration.current.screenHeightDp < 660
-    val bannerHeight = if (compactHomeHeight) 112.dp else 176.dp
-    val bannerSpace = if (compactHomeHeight) 56.dp else 112.dp
+    val bannerHeight = if (compactHomeHeight) 96.dp else 128.dp
+    // The foreground lives inside safeDrawing but the pattern runs edge-to-edge.
+    // Keep dark-theme and light-theme text off the pattern's black backdrop.
+    val bannerSpace = (bannerHeight - WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding())
+        .coerceAtLeast(0.dp)
     // The cover is dark in every theme, so its status-bar icons must stay light.
     // Restore normal light-theme icons when navigating away from Home.
     LaunchedEffect(homeVisible, darkChrome, screenChrome) {
@@ -1498,98 +1501,93 @@ private fun OrynTerminalApp(
                 onClose = onClose
             )
         } else {
-            // The primary action, runtime and tools are one scrollable group.
-            // Avoid separating the CTA from its context with an empty viewport.
-            Column(
-                modifier = Modifier.fillMaxSize()
-                    .padding(horizontal = KlyroUiMetrics.sheetGutter,
-                        vertical = KlyroUiMetrics.spaceLg),
-                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceLg)
-            ) {
+            // One scrollable dashboard: keep the tools with the terminal,
+            // not pinned below a spacer that consumes the remaining viewport.
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                        .verticalScroll(homeScrollState),
-                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceLg)
+                    modifier = Modifier.widthIn(max = KlyroUiMetrics.sheetContentWidth)
+                        .fillMaxWidth()
+                        .verticalScroll(homeScrollState)
+                        .padding(horizontal = KlyroUiMetrics.sheetGutter)
+                        .padding(top = bannerSpace, bottom = KlyroUiMetrics.spaceLg),
+                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
                 ) {
-                // The identity sits just beneath the faded cover art.
-                Spacer(Modifier.fillMaxWidth().height(bannerSpace))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.size(56.dp)
-                            .klyroStaggeredEntrance(0, "home-brand")
-                            .clip(RoundedCornerShape(17.dp))
-                            .background(ui.tile),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
                     ) {
-                        Icon(
-                            painter = painterResource(
-                                if (homeLauncherIcon == KlyroBrandChoice.ALTERNATIVE)
-                                    R.drawable.ic_klyro_brand_a else R.drawable.ic_klyro_brand_b
-                            ),
-                            contentDescription = "Klyro Shell logo",
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(56.dp)
+                        Box(
+                            modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                                .klyroStaggeredEntrance(0, "home-brand")
+                                .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
+                                .background(ui.tile),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    if (homeLauncherIcon == KlyroBrandChoice.ALTERNATIVE)
+                                        R.drawable.ic_klyro_brand_a else R.drawable.ic_klyro_brand_b
+                                ),
+                                contentDescription = null,
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                            )
+                        }
+                        Text(
+                            "Klyro Shell",
+                            color = ui.foreground,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { heading() }
                         )
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("KLYRO", color = ui.foreground, fontSize = 23.sp,
-                            fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
-                            modifier = Modifier.semantics { heading() })
-                        Text("Android terminal", color = ui.muted,
-                            fontSize = 12.sp, lineHeight = 18.sp)
-                    }
-                }
 
-                // Keep the terminal action with the content it serves, not
-                // isolated across an empty screen from the runtime and tools.
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // An existing PTY remains reachable while runtime checks fail or run.
-                    if (homeAction != KlyroHomeAction.NONE) {
-                        if (homeAction == KlyroHomeAction.RESUME_SESSION && recentSession != null) {
-                            KlyroHomeRecentSessionCard(recentSession, recentDirectory, homeWorkspaceName) {
-                                resumeHomeTab(recentSession.id)
-                            }
-                        } else {
+                    // A live (or retained) PTY stays reachable even when new shells
+                    // cannot start. Environment setup is a separate recovery path.
+                    if (homeAction == KlyroHomeAction.RESUME_SESSION && recentSession != null) {
+                        KlyroHomeRecentSessionCard(recentSession, recentDirectory, homeWorkspaceName) {
+                            resumeHomeTab(recentSession.id)
+                        }
+                    } else if (homeAction != KlyroHomeAction.NONE) {
                         val launchSource = remember { MutableInteractionSource() }
                         val launchPressed by launchSource.collectIsPressedAsState()
                         Button(
                             interactionSource = launchSource,
                             onClick = onLaunch,
                             enabled = homeAction != KlyroHomeAction.START_BASH || !launchingBash,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.workspaceRow),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = ui.accent,
-                                contentColor = ui.onAccent
+                                contentColor = ui.onAccent,
+                                disabledContainerColor = ui.tile,
+                                disabledContentColor = ui.muted
                             ),
-                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
                         ) {
                             if (launchingBash && homeAction == KlyroHomeAction.START_BASH) {
                                 androidx.compose.material3.CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp), strokeWidth = 2.dp,
-                                    color = ui.onAccent)
-                                Spacer(Modifier.width(10.dp))
+                                    color = ui.muted
+                                )
+                            } else {
+                                Icon(
+                                    painterResource(R.drawable.hugeicons_terminal), null,
+                                    modifier = Modifier.size(KlyroUiMetrics.glyphMedium)
+                                )
                             }
+                            Spacer(Modifier.width(KlyroUiMetrics.spaceMd))
                             Text(
                                 if (homeAction == KlyroHomeAction.RESUME_SESSION)
                                     "Return to terminal"
                                 else if (launchingBash) "Starting Bash…"
                                 else "Launch Bash",
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f).klyroPressScale(launchPressed),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Start
+                                modifier = Modifier.weight(1f).klyroPressScale(launchPressed)
                             )
-                            Icon(
-                                painter = painterResource(R.drawable.hugeicons_chevron_right),
-                                contentDescription = null,
-                                tint = ui.onAccent,
-                                modifier = Modifier.size(22.dp)
+                            if (!launchingBash) Icon(
+                                painterResource(R.drawable.hugeicons_chevron_right), null,
+                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
                             )
                         }
                     }
@@ -1598,7 +1596,7 @@ private fun OrynTerminalApp(
                             onClick = onInstall,
                             enabled = !installing && !verifyingRuntime &&
                                 (!hasLiveSessions || runtimeInstalled),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.compactRow),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (hasRunningSessions) ui.tile else ui.accent,
                                 contentColor = if (hasRunningSessions) ui.foreground else ui.onAccent,
@@ -1617,248 +1615,226 @@ private fun OrynTerminalApp(
                             )
                         }
                     }
-                        }
-                }
 
-                // Workspaces is a top-level destination, so it must stay
-                // reachable from Home even before a second workspace exists.
-                // Hiding this row until `size > 1` made the only Home route to
-                // "New workspace" appear only after the user had already
-                // created one from the terminal.
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-                        .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
-                        .clickable(role = Role.Button, onClickLabel = "Open workspaces") {
-                            showHomeWorkspaces = true
-                        }.padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(painterResource(R.drawable.hugeicons_folder_01), null, tint = ui.muted,
-                        modifier = Modifier.size(22.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Workspaces", color = ui.foreground, style = MaterialTheme.typography.titleSmall)
-                        Text(homeWorkspaceName, color = ui.muted, style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = ui.muted,
-                        modifier = Modifier.size(20.dp))
-                }
+                    KlyroHomeDestinations(
+                        workspaceName = homeWorkspaceName,
+                        onWorkspaces = { showHomeWorkspaces = true },
+                        onPlugins = { showPlugins = true },
+                        onSettings = { showHomeSettings = true }
+                    )
 
-                Surface(
-                    modifier = Modifier.fillMaxWidth().animateContentSize(),
-                    color = if (calmHomeReady) screenChrome else ui.sheet,
-                    shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
-                    border = null
-                ) {
-                    Column(
-                        modifier = Modifier.klyroStaggeredEntrance(1, "home-runtime-status").padding(if (calmHomeReady) 8.dp else 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().animateContentSize(),
+                        color = if (calmHomeReady) screenChrome else ui.sheet,
+                        shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
+                        border = null
                     ) {
-                        val stackRuntimeAction = LocalDensity.current.fontScale >= 1.3f ||
-                            LocalConfiguration.current.screenWidthDp < 360
-                        val recheckAction: @Composable () -> Unit = {
-                            KlyroSecondaryButton(
-                                onClick = onRecheck,
-                                enabled = !verifyingRuntime && !installing,
-                                modifier = Modifier.heightIn(min = 48.dp)
-                                    .semantics {
-                                        contentDescription = "Recheck environment"
-                                        if (verifyingRuntime) stateDescription = "Checking environment"
-                                        else if (installing) stateDescription = "Unavailable during installation"
-                                    },
-                                accentAction = !calmHomeReady,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    if (verifyingRuntime) "Checking…" else "Recheck",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        Column(
+                            modifier = Modifier.padding(
+                                if (calmHomeReady) KlyroUiMetrics.spaceSm else KlyroUiMetrics.spaceLg
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(
-                                modifier = Modifier.size(if (calmHomeReady) 32.dp else 44.dp).background(
-                                    stateColor.copy(alpha = .12f), RoundedCornerShape(14.dp)
-                                ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (badge.severity == KlyroRuntimeBadgeSeverity.READY) {
-                                    Icon(
-                                        painterResource(R.drawable.hugeicons_checkmark_circle_01),
-                                        contentDescription = null,
-                                        tint = stateColor,
-                                        modifier = Modifier.size(if (calmHomeReady) 20.dp else 24.dp)
-                                    )
-                                } else {
-                                    Text(
-                                        if (badge.severity == KlyroRuntimeBadgeSeverity.NEUTRAL) "·" else "!",
-                                        modifier = Modifier.clearAndSetSemantics { },
-                                        color = stateColor, fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(
-                                    stateLabel,
-                                    color = ui.foreground,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    lineHeight = 20.sp
-                                )
-                                if (!calmHomeReady) Text(
-                                    if (badge.severity == KlyroRuntimeBadgeSeverity.READY)
-                                        homeStatus.runtimeMessage.substringAfter(
-                                            " · ", homeStatus.runtimeMessage)
-                                    else homeStatus.runtimeMessage,
-                                    modifier = Modifier.semantics {
-                                        liveRegion = LiveRegionMode.Polite
-                                    },
-                                    color = if (runtimeHasWarnings) ui.warningInk
-                                        else if (technicalErrorDetails != null) ui.danger
-                                        else ui.muted,
-                                    fontSize = 12.sp,
-                                    lineHeight = 18.sp
-                                )
-                            }
-                            if (runtimeVerified && !stackRuntimeAction) recheckAction()
-                        }
-                        if (runtimeVerified && stackRuntimeAction) recheckAction()
-
-                        homeStatus.terminalFailure?.let { failure ->
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = ui.dangerContainer,
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                            val stackRuntimeAction = LocalDensity.current.fontScale >= 1.3f ||
+                                LocalConfiguration.current.screenWidthDp < 360
+                            val recheckAction: @Composable () -> Unit = {
+                                KlyroSecondaryButton(
+                                    onClick = onRecheck,
+                                    enabled = !verifyingRuntime && !installing,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                        .semantics {
+                                            contentDescription = "Recheck environment"
+                                            if (verifyingRuntime) stateDescription = "Checking environment"
+                                            else if (installing) stateDescription = "Unavailable during installation"
+                                        },
+                                    accentAction = !calmHomeReady,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                 ) {
-                                    Text("TERMINAL SESSION",
-                                        color = ui.danger,
-                                        style = MaterialTheme.typography.labelSmall)
-                                    Text(failure,
-                                        color = ui.danger,
+                                    Text(
+                                        if (verifyingRuntime) "Checking…" else "Recheck",
                                         fontSize = 12.sp,
-                                        lineHeight = 17.sp)
-                                }
-                            }
-                        }
-                        if (runtimeHasWarnings && warningLines.isNotEmpty()) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = ui.warningContainer,
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        if (warningLines.size == 1) "1 distinct runtime warning"
-                                        else "${warningLines.size} distinct runtime warnings · first shown; open technical details for all",
-                                        color = ui.warningInk, fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
-                                    Text(
-                                        warningLines.first(),
-                                        color = ui.muted, fontSize = 12.sp, lineHeight = 17.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        maxLines = 3,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
                                 }
                             }
-                        }
-                        if (technicalErrorDetails != null) {
-                            FlowRow(
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                TextButton(
-                                    onClick = onToggleTechnicalDetails,
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)
+                                Box(
+                                    modifier = Modifier.size(if (calmHomeReady) 32.dp else 44.dp).background(
+                                        stateColor.copy(alpha = .12f), RoundedCornerShape(14.dp)
+                                    ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (badge.severity == KlyroRuntimeBadgeSeverity.READY) {
+                                        Icon(
+                                            painterResource(R.drawable.hugeicons_checkmark_circle_01),
+                                            contentDescription = null,
+                                            tint = stateColor,
+                                            modifier = Modifier.size(if (calmHomeReady) 20.dp else 24.dp)
+                                        )
+                                    } else {
+                                        Text(
+                                            if (badge.severity == KlyroRuntimeBadgeSeverity.NEUTRAL) "·" else "!",
+                                            modifier = Modifier.clearAndSetSemantics { },
+                                            color = stateColor, fontSize = 20.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Text(
-                                        if (showTechnicalDetails) "Hide technical details"
-                                        else "Show technical details",
-                                        color = ui.accent,
-                                        fontSize = 13.sp
+                                        stateLabel,
+                                        color = ui.foreground,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        lineHeight = 20.sp
+                                    )
+                                    if (!calmHomeReady) Text(
+                                        if (badge.severity == KlyroRuntimeBadgeSeverity.READY)
+                                            homeStatus.runtimeMessage.substringAfter(
+                                                " · ", homeStatus.runtimeMessage)
+                                        else homeStatus.runtimeMessage,
+                                        modifier = Modifier.semantics {
+                                            liveRegion = LiveRegionMode.Polite
+                                        },
+                                        color = if (runtimeHasWarnings) ui.warningInk
+                                            else if (technicalErrorDetails != null) ui.danger
+                                            else ui.muted,
+                                        fontSize = 12.sp,
+                                        lineHeight = 18.sp
                                     )
                                 }
-                                if (showTechnicalDetails) {
-                                    TextButton(
-                                        onClick = onCopyTechnicalDetails,
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                            .semantics { contentDescription = "Copy technical details" },
-                                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)
+                                if (runtimeVerified && !stackRuntimeAction) recheckAction()
+                            }
+                            if (runtimeVerified && stackRuntimeAction) recheckAction()
+
+                            homeStatus.terminalFailure?.let { failure ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = ui.dangerContainer,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Text("Copy", color = ui.accent, fontSize = 13.sp)
+                                        Text("TERMINAL SESSION",
+                                            color = ui.danger,
+                                            style = MaterialTheme.typography.labelSmall)
+                                        Text(failure,
+                                            color = ui.danger,
+                                            fontSize = 12.sp,
+                                            lineHeight = 17.sp)
                                     }
                                 }
                             }
-                            if (showTechnicalDetails) {
+                            if (runtimeHasWarnings && warningLines.isNotEmpty()) {
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
-                                    color = ui.background,
-                                    shape = RoundedCornerShape(8.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = ui.warningContainer,
+                                    shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .padding(10.dp)
-                                            .verticalScroll(rememberScrollState())
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            technicalErrorDetails,
-                                            color = ui.muted,
-                                            fontSize = 12.sp,
-                                            lineHeight = 17.sp,
-                                            fontFamily = FontFamily.Monospace
+                                            if (warningLines.size == 1) "1 distinct runtime warning"
+                                            else "${warningLines.size} distinct runtime warnings · first shown; open technical details for all",
+                                            color = ui.warningInk, fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            warningLines.first(),
+                                            color = ui.muted, fontSize = 12.sp, lineHeight = 17.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
                             }
-                        }
-                        if (installing) {
-                            LinearProgressIndicator(
-                                progress = { (progress / 100f).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth().height(6.dp),
-                                color = ui.accent,
-                                trackColor = ui.tile
-                            )
-                            Text("$progress%", color = ui.accent, fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace)
-                        }
-                        if (KlyroRuntimeRepairPolicy.canOffer(
-                                runtimeInstalled, runtimeVerified,
-                                technicalErrorDetails != null, hasLiveSessions,
-                                installing, verifyingRuntime
-                            )) {
-                            TextButton(
-                                onClick = { showRepairConfirmation = true },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            ) { Text("Repair private bootstrap", color = ui.warningInk) }
+                            if (technicalErrorDetails != null) {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    TextButton(
+                                        onClick = onToggleTechnicalDetails,
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            if (showTechnicalDetails) "Hide technical details"
+                                            else "Show technical details",
+                                            color = ui.accent,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                    if (showTechnicalDetails) {
+                                        TextButton(
+                                            onClick = onCopyTechnicalDetails,
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                                .semantics { contentDescription = "Copy technical details" },
+                                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)
+                                        ) {
+                                            Text("Copy", color = ui.accent, fontSize = 13.sp)
+                                        }
+                                    }
+                                }
+                                if (showTechnicalDetails) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                                        color = ui.background,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(10.dp)
+                                                .verticalScroll(rememberScrollState())
+                                        ) {
+                                            Text(
+                                                technicalErrorDetails,
+                                                color = ui.muted,
+                                                fontSize = 12.sp,
+                                                lineHeight = 17.sp,
+                                                fontFamily = FontFamily.Monospace
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (installing) {
+                                LinearProgressIndicator(
+                                    progress = { (progress / 100f).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                                    color = ui.accent,
+                                    trackColor = ui.tile
+                                )
+                                Text("$progress%", color = ui.accent, fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace)
+                            }
+                            if (KlyroRuntimeRepairPolicy.canOffer(
+                                    runtimeInstalled, runtimeVerified,
+                                    technicalErrorDetails != null, hasLiveSessions,
+                                    installing, verifyingRuntime
+                                )) {
+                                TextButton(
+                                    onClick = { showRepairConfirmation = true },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                ) { Text("Repair private bootstrap", color = ui.warningInk) }
+                            }
                         }
                     }
-                }
 
                 }
-                KlyroHomeUtilityBar(
-                    onPlugins = { showPlugins = true },
-                    onSettings = { showHomeSettings = true }
-                )
             }
         }
     }
@@ -1980,85 +1956,5 @@ private fun OrynTerminalApp(
                 }
             )
         }
-    }
-}
-
-@Composable
-private fun KlyroHomeUtilityBar(
-    onPlugins: () -> Unit,
-    onSettings: () -> Unit
-) {
-    val ui = LocalKlyroColors.current
-    val pluginsSource = remember { MutableInteractionSource() }
-    val settingsSource = remember { MutableInteractionSource() }
-    val pluginsPressed by pluginsSource.collectIsPressedAsState()
-    val settingsPressed by settingsSource.collectIsPressedAsState()
-    Surface(
-        modifier = Modifier.fillMaxWidth()
-            .klyroStaggeredEntrance(2, "home-utility-bar"),
-        color = ui.sheet,
-        shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.spaceXs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            KlyroHomeUtilityAction(
-                title = "Plugins",
-                iconRes = R.drawable.hugeicons_puzzle,
-                pressed = pluginsPressed,
-                modifier = Modifier.weight(1f)
-                    .clickable(interactionSource = pluginsSource, indication = LocalIndication.current,
-                        role = Role.Button, onClickLabel = "Open Klyro plugins") { onPlugins() }
-                    .semantics { contentDescription = "Plugins" }
-            )
-            Box(Modifier.width(1.dp).height(28.dp).background(ui.key))
-            KlyroHomeUtilityAction(
-                title = "Settings",
-                iconRes = R.drawable.hugeicons_settings_01,
-                pressed = settingsPressed,
-                modifier = Modifier.weight(1f)
-                    .clickable(
-                        interactionSource = settingsSource,
-                        indication = LocalIndication.current,
-                        role = Role.Button,
-                        onClickLabel = "Open Klyro settings"
-                    ) { onSettings() }
-                    .semantics { contentDescription = "Settings" }
-            )
-        }
-    }
-}
-
-@Composable
-private fun KlyroHomeUtilityAction(
-    title: String,
-    iconRes: Int,
-    pressed: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val ui = LocalKlyroColors.current
-    Column(
-        modifier = modifier
-            .heightIn(min = KlyroUiMetrics.minTouch)
-            .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
-            .klyroPressScale(pressed)
-            .padding(horizontal = KlyroUiMetrics.spaceXs, vertical = KlyroUiMetrics.spaceSm),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs, Alignment.CenterVertically)
-    ) {
-        Icon(
-            painterResource(iconRes),
-            contentDescription = null,
-            tint = ui.foreground,
-            modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
-        )
-        Text(
-            title,
-            color = ui.foreground,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            maxLines = 1
-        )
     }
 }

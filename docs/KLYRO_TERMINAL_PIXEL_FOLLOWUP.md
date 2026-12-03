@@ -5,8 +5,10 @@
   est restaurée à partir des rangées du tampon, même si les lignes sont repliées
   différemment après un changement de taille. Le direct reste le comportement à la fin.
 - Maintenir Home/End (ou PgUp/PgDn) atteint le début/fin de l’historique conservé, sans
-  envoyer de touche au shell. La limite existante de 5 000 rangées physiques n’est pas
-  augmentée : une commande de 10 000 lignes ou des lignes repliées peut évincer le début.
+  envoyer de touche au shell. Les nouvelles sessions conservent jusqu’à 24 000 rangées
+  physiques, au lieu de 5 000. Le test complet (1 500 puis 10 000 lignes) garde sa première
+  ligne après repliement sur une grille plus étroite ; les lignes déjà évincées par une
+  ancienne session ne sont pas récupérables.
 - Select affiche une barre verticale dans son aperçu natif en lecture seule.
 - Clear ne transmet plus Ctrl+L. Avec le shell au premier plan, il efface l’ancien
   affichage et l’historique, conserve la ligne logique visible du curseur et ne touche

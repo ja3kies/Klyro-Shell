@@ -48,8 +48,9 @@ class ShortcutRegressionContracts(unittest.TestCase):
         self.assertIn("enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null && nativePasteRequest == null", PANE)
         self.assertIn("ClipboardTextReader.readPlainText(clipboardManager)", PANE)
 
-    def test_more_menu_always_offers_explicit_paste(self):
-        self.assertIn('KlyroMenuItem("Paste clipboard"', PANE)
+    def test_paste_stays_on_the_dock_not_in_the_more_menu(self):
+        self.assertNotIn('KlyroMenuItem("Paste clipboard"', PANE)
+        self.assertIn('TerminalExtraKey("PASTE", description = "Paste clipboard"', PANE)
         self.assertIn("pasteClipboard()", PANE)
 
     def test_copy_selection_works_even_before_native_view_attaches(self):

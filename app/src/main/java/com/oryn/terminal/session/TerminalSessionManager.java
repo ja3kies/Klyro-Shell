@@ -259,7 +259,7 @@ public final class TerminalSessionManager {
                         paths.getRoot().getAbsolutePath(),
                         args,
                         environment,
-                        5000,
+                        com.termux.terminal.TerminalEmulator.KLYRO_TRANSCRIPT_ROWS,
                         client
                 );
         String displayName = KlyroWorkspaceCatalog.cleanName(name);

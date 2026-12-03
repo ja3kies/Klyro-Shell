@@ -43,7 +43,7 @@ class SheetEvidenceTests(unittest.TestCase):
 
     def test_exact_source_excerpt_without_guessing(self):
         with tempfile.TemporaryDirectory() as folder:
-            source = Path(folder) / review.MAIN
+            source = Path(folder) / review.HOME_DESTINATIONS
             source.parent.mkdir(parents=True)
             source.write_text(
                 'fun app() {\n'

@@ -4,10 +4,11 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal"
 M=(ROOT/"MainActivity.kt").read_text()
 P=(ROOT/"ui/TerminalPane.kt").read_text()
+D=(ROOT/"ui/KlyroHomeDestinations.kt").read_text()
 S=(ROOT/"ui/KlyroSettingsSheet.kt").read_text()
 class HomeSettingsUX(unittest.TestCase):
  def test_home_has_settings_without_creating_pty(self):
-  self.assertIn('onClickLabel = "Open Klyro settings"',M)
+  self.assertIn('"Open Klyro settings"',D)
   self.assertIn('showHomeSettings = true',M)
   self.assertRegex(M, r'if \(showHomeSettings\) \{\s*CompositionLocalProvider\(LocalHomePatternVisibility provides homePatternVisibility\) \{\s*KlyroSettingsSheet\(')
   self.assertIn('onDismiss = { showHomeSettings = false }',M)

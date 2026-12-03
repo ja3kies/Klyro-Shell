@@ -5,7 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -21,14 +22,13 @@ import com.termux.terminal.TerminalSession
 import org.junit.Rule
 import org.junit.Test
 
-/** Verifies the visible More-menu route reaches the same active-session sheet. */
+/** Verifies menu actions and the separate active-session management route. */
 class TerminalSessionManagementRouteUiTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun pinnedMoreMenuRemainsReachableAfterEightTabsScrollToTheActiveSession() = withTerminal {
-        ui.onNodeWithContentDescription("More actions")
-                .assertIsDisplayed().performClick()
-        ui.onNodeWithText("Manage active session").assertIsDisplayed().performClick()
+    @Test fun longPressOnActiveTabOpensItsSessionManagement() = withTerminal {
+        ui.onNodeWithContentDescription("Terminal 8, workspace General")
+            .assertIsDisplayed().performTouchInput { longClick() }
         ui.onNodeWithText("Rename").assertIsDisplayed()
         ui.onNodeWithText("Close terminal").assertIsDisplayed()
     }
@@ -47,10 +47,11 @@ class TerminalSessionManagementRouteUiTest {
         ui.onNodeWithContentDescription("More actions").assertIsDisplayed()
     }
 
-    @Test fun menuNamesTheActiveContextAndDoesNotOfferInactivePaste() = withTerminal {
+    @Test fun menuNamesTheActiveContextWithoutDuplicatingPasteOrSessionManagement() = withTerminal {
         ui.onNodeWithContentDescription("More actions").performClick()
         ui.onNodeWithTag("terminal-actions-context").assertIsDisplayed()
-        ui.onNodeWithText("Paste clipboard").assertIsNotEnabled()
+        ui.onNodeWithText("Paste clipboard").assertDoesNotExist()
+        ui.onNodeWithText("Manage active session").assertDoesNotExist()
     }
 
     @Test fun lastDestinationRemainsReachableWithLargeText() = withTerminal(fontScale = 1.8f) {

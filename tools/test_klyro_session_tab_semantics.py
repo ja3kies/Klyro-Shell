@@ -36,14 +36,13 @@ class SessionTabActionContract(unittest.TestCase):
         self.assertIn("customActions = listOf(", tab)
         self.assertIn("onManage()", tab)
 
-    def test_more_menu_routes_to_the_actual_active_session(self):
+    def test_more_menu_names_the_active_session_but_management_stays_on_its_tab(self):
         menu = PANE.split("val toolsMenu:", 1)[1].split("val tabStripScroll", 1)[0]
-        self.assertIn('KlyroMenuItem("Manage active session"', menu)
-        self.assertIn('R.drawable.hugeicons_terminal', menu)
+        self.assertIn("Text(activeSession.second", menu)
         self.assertIn("tabs.firstOrNull { it.first == activeTabId }", PANE)
         self.assertIn("activeSession != null", menu)
-        self.assertIn("showToolsMenu = false", menu)
-        self.assertIn("openSessionSheet", menu)
+        self.assertNotIn("openSessionSheet", menu)
+        self.assertIn("onManage = { openSessionSheet(id) }", PANE)
 
     def test_existing_visual_and_attention_indicators_remain_bound_to_the_tab(self):
         tab = TAB_PATH.read_text()
@@ -74,17 +73,17 @@ class SessionTabActionContract(unittest.TestCase):
         self.assertIn('append(activityAnnouncement)', tab)
 
     def test_terminal_menu_and_keyboard_contract_are_not_replaced(self):
-        self.assertIn('KlyroMenuItem("Paste clipboard"', PANE)
+        self.assertNotIn('KlyroMenuItem("Paste clipboard"', PANE)
         self.assertIn('KlyroMenuItem("Home"', PANE)
         self.assertIn("KlyroTerminalSessionTab(", PANE)
         self.assertNotIn('KlyroMenuItem("Session shortcuts"', PANE)
 
-    def test_real_terminal_menu_opens_the_active_session_management_sheet(self):
+    def test_real_terminal_tab_opens_the_active_session_management_sheet(self):
         ui_test = (ROOT / "app/src/androidTest/java/com/oryn/terminal/ui/"
                    "TerminalSessionManagementRouteUiTest.kt").read_text()
         for action in (
             'onNodeWithContentDescription("More actions")',
-            'onNodeWithText("Manage active session").assertIsDisplayed().performClick()',
+            'performTouchInput { longClick() }',
             'onNodeWithText("Rename").assertIsDisplayed()',
             'onNodeWithText("Close terminal").assertIsDisplayed()',
         ):
@@ -103,7 +102,7 @@ class SessionTabActionContract(unittest.TestCase):
         route_test = (ROOT / "app/src/androidTest/java/com/oryn/terminal/ui/"
                       "TerminalSessionManagementRouteUiTest.kt").read_text()
         self.assertIn("(1L..8L).map", route_test)
-        self.assertIn('onNodeWithContentDescription("More actions")\n                .assertIsDisplayed()', route_test)
+        self.assertIn('onNodeWithContentDescription("More actions").assertIsDisplayed()', route_test)
 
 
 if __name__ == "__main__":

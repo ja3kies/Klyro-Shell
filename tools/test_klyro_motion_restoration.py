@@ -9,7 +9,7 @@ def read(name):
 class MotionRestorationTest(unittest.TestCase):
     def test_home_keeps_immediate_primary_action_and_motion_on_visual_content(self):
         home = read("MainActivity.kt")
-        for marker in ('"home-brand"', '"home-runtime-status"', '"home-utility-bar"', 'klyroPressScale(launchPressed)'):
+        for marker in ('"home-brand"', 'klyroPressScale(launchPressed)', 'KlyroHomePixelCover('):
             self.assertIn(marker, home)
         self.assertIn("onClick = onLaunch", home)
         self.assertIn("interactionSource = launchSource", home)

@@ -27,18 +27,14 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         self.assertIn('disabledContentColor', shared)
         self.assertIn('accentAction = !calmHomeReady', action)
 
-    def test_utility_bar_is_persistent_and_compact(self):
-        # Plugins/Settings are app chrome, not the last row of Home's scroll.
-        bar_call = MAIN.index('KlyroHomeUtilityBar(')
-        scroll_end = MAIN.index('verticalScroll(homeScrollState)')
-        self.assertLess(scroll_end, bar_call)
-        bar = MAIN.split('private fun KlyroHomeUtilityBar(', 1)[1]
-        self.assertIn('title = "Plugins"', bar)
-        self.assertIn('title = "Settings"', bar)
-        self.assertIn('Modifier.weight(1f)', bar)
-        self.assertIn('heightIn(min = KlyroUiMetrics.minTouch)', bar)
-        self.assertIn('contentDescription = "Plugins"', bar)
-        self.assertIn('contentDescription = "Settings"', bar)
+    def test_destinations_stay_near_the_terminal_and_adapt_at_large_text(self):
+        destinations = (Path(__file__).resolve().parents[1] /
+                        "app/src/main/java/com/oryn/terminal/ui/KlyroHomeDestinations.kt").read_text()
+        self.assertLess(MAIN.index("KlyroHomeDestinations("), MAIN.index("val recheckAction:"))
+        for label in ('"Workspaces"', '"Open Klyro plugins"', '"Open Klyro settings"'):
+            self.assertIn(label, destinations)
+        self.assertIn("LocalDensity.current.fontScale >= 1.3f", destinations)
+        self.assertIn("KlyroUiMetrics.minTouch", destinations)
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,9 +9,10 @@ PLUGINS = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroPluginsPage.kt").
 
 class ScreenshotRefinementTest(unittest.TestCase):
     def test_home_avoids_repeating_workspace_context_in_brand(self):
-        identity = HOME.split('Text("KLYRO"', 1)[1].split('// Keep the terminal action', 1)[0]
+        identity = HOME.split('// One scrollable dashboard', 1)[1].split('// A live', 1)[0]
         self.assertNotIn('homeWorkspaceName', identity)
-        self.assertIn('Text("Android terminal"', identity)
+        self.assertIn('"Klyro Shell"', identity)
+        self.assertNotIn('"Android terminal"', identity)
         self.assertIn('KlyroHomeRecentSessionCard(recentSession, recentDirectory, homeWorkspaceName)', HOME)
         self.assertNotIn('"ARM64"', identity)
         self.assertIn('val calmHomeReady =', HOME)

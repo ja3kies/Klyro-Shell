@@ -9,11 +9,13 @@ SHARED = (APP / "ui/KlyroUiComponents.kt").read_text(encoding="utf-8")
 PLUGINS = (APP / "ui/KlyroPluginsPage.kt").read_text(encoding="utf-8")
 
 class AccentHierarchyContract(unittest.TestCase):
-    def test_brand_metadata_is_neutral(self):
-        # Neutral metadata never competes with the resume card.
-        metadata = HOME.split('Text("Android terminal"', 1)[1][:160]
-        self.assertIn('Text("Android terminal", color = ui.muted', HOME)
-        self.assertNotIn('ui.accent', metadata)
+    def test_home_brand_and_destination_labels_are_neutral(self):
+        heading = HOME.split('"Klyro Shell",', 1)[1][:220]
+        self.assertIn("color = ui.foreground", heading)
+        self.assertNotIn("ui.accent", heading)
+        destinations = (APP / "ui/KlyroHomeDestinations.kt").read_text(encoding="utf-8")
+        self.assertIn("contentColor = ui.foreground", destinations)
+        self.assertNotIn("ui.accent", destinations)
 
     def test_menu_and_repeated_icons_do_not_mimic_primary_ctas(self):
         self.assertIn('tint = if (showToolsMenu) TerminalText else TerminalMuted', PANE)

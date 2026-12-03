@@ -3,14 +3,19 @@ package com.oryn.terminal.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.hasSetTextAction
+import com.oryn.terminal.LocalKlyroMotionEnabled
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import org.junit.Assert.*
 import org.junit.Rule
@@ -69,6 +74,46 @@ class KlyroWorkspaceProtectedActionsUiTest {
             assertEquals(1, deleteCalls)
             assertEquals(listOf(KlyroWorkspaceCatalog.GENERAL), entries.value.map { it.id })
         }
+    }
+
+    @Test fun longPressOpensTheSameEditorWithReducedMotionButGeneralCannotBeEdited() {
+        var selectCalls = 0
+        val hasLongClick = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        ui.setContent {
+            CompositionLocalProvider(
+                LocalKlyroColors provides KlyroColors.create(false, "lime"),
+                LocalKlyroMotionEnabled provides false
+            ) {
+                MaterialTheme {
+                    KlyroWorkspaceSheet(
+                        entries = listOf(
+                            KlyroWorkspaceCatalog.Entry(KlyroWorkspaceCatalog.GENERAL, "General"),
+                            KlyroWorkspaceCatalog.Entry("fixture", "Project")
+                        ),
+                        selectedId = KlyroWorkspaceCatalog.GENERAL,
+                        tabs = emptyList(),
+                        tabWorkspaces = emptyMap(),
+                        activeTabId = null,
+                        onSelectProject = { selectCalls++ },
+                        onCreateProject = { false },
+                        onRenameProject = { _, _ -> false },
+                        onDeleteProject = { false },
+                        onAssignCurrentTab = { _, _ -> false },
+                        onSwitchTab = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        ui.onNodeWithText("General").assert(!hasLongClick)
+        ui.onNodeWithText("Project").assert(hasLongClick)
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        ui.onNodeWithText("Rename workspace").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Cancel").performScrollTo().performClick()
+        ui.onNodeWithText("Rename workspace").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Edit Project").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithContentDescription("Delete Project").performScrollTo().assertIsDisplayed()
+        ui.runOnIdle { assertEquals(0, selectCalls) }
     }
 
     @Test fun movingUsesTheVisibleTabAndReportsRejectedRequests() {

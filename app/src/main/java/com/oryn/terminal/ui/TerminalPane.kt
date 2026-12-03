@@ -711,18 +711,6 @@ fun TerminalPane(
                         showToolsMenu = false
                         showCommandPalette = true
                     }
-                    KlyroMenuItem("Paste clipboard", R.drawable.hugeicons_clipboard_paste,
-                        enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null &&
-                            nativePasteRequest == null) {
-                        showToolsMenu = false
-                        pasteClipboard()
-                    }
-                    if (activeSession != null) {
-                        KlyroMenuItem("Manage active session", R.drawable.hugeicons_terminal) {
-                            showToolsMenu = false
-                            if (currentSessionId() == activeSession.first) openSessionSheet(activeSession.first)
-                        }
-                    }
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceXs, horizontal = KlyroUiMetrics.spaceLg),
                         color = ui.muted.copy(alpha = .24f)

@@ -45,19 +45,17 @@ class HomePatternContract(unittest.TestCase):
         self.assertIn(".74f to screenChrome.copy(alpha = .28f)", COVER)
         self.assertIn(".90f to screenChrome.copy(alpha = .76f)", COVER)
         self.assertIn("1f to screenChrome", COVER)
-        home = HOME.split("// The primary action, runtime and tools", 1)[1]
-        self.assertLess(home.index("Spacer(Modifier.fillMaxWidth().height(bannerSpace))"),
-                        home.index('Text("KLYRO"'))
-        self.assertLess(home.index('Text("KLYRO"'),
-                        home.index("if (homeAction != KlyroHomeAction.NONE)"))
-        self.assertLess(home.index("if (homeAction != KlyroHomeAction.NONE)"),
-                        home.index("stateLabel,"))
+        home = HOME.split("// One scrollable dashboard", 1)[1]
+        parts = [".padding(top = bannerSpace,", '"Klyro Shell"',
+                 "KlyroHomeRecentSessionCard(", "KlyroHomeDestinations("]
+        self.assertEqual(sorted(home.index(part) for part in parts),
+                         [home.index(part) for part in parts])
 
     def test_compact_screen_does_not_hide_primary_action(self):
         self.assertIn("screenHeightDp < 660", HOME)
-        self.assertIn("56.dp else 112.dp", HOME)
-        self.assertIn("112.dp else 176.dp", HOME)
-        self.assertIn(".verticalScroll(rememberScrollState())", HOME)
+        self.assertIn("bannerHeight - WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()", HOME)
+        self.assertIn("96.dp else 128.dp", HOME)
+        self.assertIn(".verticalScroll(homeScrollState)", HOME)
 
 
 if __name__ == "__main__":

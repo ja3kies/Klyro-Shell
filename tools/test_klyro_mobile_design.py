@@ -71,7 +71,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn("KlyroUiMetrics.workspaceRow", sheet)
         self.assertIn("KlyroUiMetrics.minTouch", sheet)
         self.assertIn("textAlign = TextAlign.Start", sheet)
-        self.assertIn("DropdownMenu(", sheet)
+        self.assertNotIn("DropdownMenu(", sheet)
         self.assertIn("hugeicons_folder_01", sheet)
         self.assertNotIn('Text("Create project")', sheet)
         self.assertIn("onDeleteProject", sheet)
@@ -143,8 +143,10 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         # Workspaces must be reachable from Home before a second workspace
         # exists; otherwise the only route to "New workspace" is the terminal.
         self.assertNotIn("if (workspaces.size > 1) {", home)
-        self.assertIn('onClickLabel = "Open workspaces"', home)
-        self.assertIn('Text("Workspaces", color = ui.foreground', home)
+        destinations = src(UI / "KlyroHomeDestinations.kt")
+        self.assertIn('onWorkspaces = { showHomeWorkspaces = true }', home)
+        self.assertIn('onClickLabel = "Open workspaces"', destinations)
+        self.assertIn('title = "Workspaces"', destinations)
 
         settings = src(UI / "KlyroSettingsSheet.kt")
         # System Back must walk the same one-level-up path as the visible
@@ -241,10 +243,11 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertNotIn("Slider(", picker.replace("KlyroThinSlider(", ""))
         self.assertIn("CornerRadius(track / 2f)", picker)
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
-        self.assertEqual(workspace.count("KlyroMenuItem("), 2)
+        self.assertNotIn("KlyroMenuItem(", workspace)
         self.assertIn('contentDescription = "Edit " + entry.name', workspace)
         self.assertIn('contentDescription = "Delete " + entry.name', workspace)
-        self.assertIn('"Session actions for "', workspace)
+        self.assertIn('contentDescription = "Edit session " + sessionName', workspace)
+        self.assertIn('contentDescription = "Close session " + sessionName', workspace)
         self.assertNotIn("editingSessions", workspace)
         self.assertNotIn("rememberInfiniteTransition", workspace)
         self.assertNotIn("Sessions · ", workspace)
@@ -376,7 +379,8 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         workspaces = src(UI / "KlyroWorkspaceSheet.kt")
         self.assertIn("R.drawable.hugeicons_pen_01", workspaces)
         self.assertIn("R.drawable.hugeicons_trash", workspaces)
-        self.assertIn("R.drawable.hugeicons_more_vertical", workspaces)
+        self.assertIn("R.drawable.hugeicons_pen_01", workspaces)
+        self.assertIn("R.drawable.hugeicons_trash", workspaces)
         self.assertNotIn('leadingIcon = { Text(', workspaces)
         self.assertNotIn('Text("+ New")', workspaces)
 
@@ -401,10 +405,10 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         # .clickable(role = Role.Tab) is the accessible equivalent.
         if ".clickable(" in switch:
             self.assertIn("role = Role.Tab", switch)
-        self.assertIn('KlyroMenuItem("Manage active session"', menu)
+        self.assertNotIn('KlyroMenuItem("Manage active session"', menu)
         self.assertIn("activeSession != null", menu)
-        self.assertIn('KlyroMenuItem("Paste clipboard", R.drawable.hugeicons_clipboard_paste,', menu)
-        self.assertIn('enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null', menu)
+        self.assertNotIn('KlyroMenuItem("Paste clipboard"', menu)
+        self.assertIn('enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null', pane)
         shared = src(UI / "KlyroUiComponents.kt")
         self.assertEqual(shared.count("DropdownMenuItem("), 1)
         self.assertIn("leadingIcon =", shared)

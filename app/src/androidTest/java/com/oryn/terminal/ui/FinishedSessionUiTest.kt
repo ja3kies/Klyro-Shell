@@ -74,8 +74,7 @@ class FinishedSessionUiTest {
         }
 
         ui.onNodeWithText("Sessions").assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
-        ui.onNodeWithContentDescription("Session actions for Build").performClick()
-        ui.onNodeWithText("Close session").performClick()
+        ui.onNodeWithContentDescription("Close session Build").performClick()
         ui.onNodeWithText(
             "The shell has already exited. Closing removes retained output. Other sessions remain open."
         ).assertExists()
@@ -95,11 +94,52 @@ class FinishedSessionUiTest {
             }
         }
 
-        ui.onNodeWithContentDescription("Session actions for Build").performClick()
-        ui.onNodeWithText("Close session").performClick()
+        ui.onNodeWithContentDescription("Close session Build").performClick()
         ui.onNodeWithText(
             "This stops its shell and any running child commands. Other sessions remain open."
         ).assertExists()
+    }
+
+    @Test fun generalSessionControlsTargetTheNamedSessionWithoutSwitchingOrBypassingConfirmation() {
+        var switched: Long? = null
+        var renamed: Pair<Long, String>? = null
+        val closed = mutableListOf<Long>()
+        ui.setContent {
+            MaterialTheme {
+                KlyroWorkspaceSheet(
+                    entries = listOf(KlyroWorkspaceCatalog.Entry(KlyroWorkspaceCatalog.GENERAL, "General")),
+                    selectedId = KlyroWorkspaceCatalog.GENERAL,
+                    tabs = listOf(7L to "Build", 8L to "Logs"),
+                    tabWorkspaces = emptyMap(), activeTabId = 7L,
+                    onSelectProject = {}, onCreateProject = { false },
+                    onRenameProject = { _, _ -> false }, onDeleteProject = { false },
+                    onAssignCurrentTab = { _, _ -> false }, onSwitchTab = { switched = it },
+                    onRenameTab = { id, name -> renamed = id to name },
+                    onCloseTab = { closed += it }, onDismiss = {}
+                )
+            }
+        }
+
+        ui.onNodeWithContentDescription("Edit session Build").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithContentDescription("Edit session Logs").performScrollTo().performClick()
+        ui.onNodeWithText("Rename terminal").assertIsDisplayed()
+        ui.onNode(hasSetTextAction()).performTextReplacement("Archived logs")
+        ui.onNodeWithText("Save").performClick()
+        ui.runOnIdle {
+            assertEquals(8L to "Archived logs", renamed)
+            assertEquals(null, switched)
+        }
+        ui.onNodeWithContentDescription("Close session Build").performScrollTo().performClick()
+        ui.onNodeWithText("Close Build?").assertIsDisplayed()
+        ui.onNodeWithText("Keep session").performClick()
+        ui.runOnIdle { assertEquals(emptyList<Long>(), closed) }
+        ui.onNodeWithContentDescription("Close session Logs").performScrollTo().performClick()
+        ui.onNodeWithText("Close Logs?").assertIsDisplayed()
+        ui.onNodeWithText("Close session").performClick()
+        ui.runOnIdle {
+            assertEquals(listOf(8L), closed)
+            assertEquals(null, switched)
+        }
     }
 
     @Test fun failedWorkspaceDeleteKeepsDialogOpenAndAnnouncesRetryGuidance() {
@@ -121,8 +161,7 @@ class FinishedSessionUiTest {
             }
         }
 
-        ui.onNodeWithContentDescription("Options for Project").performClick()
-        ui.onNodeWithText("Delete").performClick()
+        ui.onNodeWithContentDescription("Delete Project").performClick()
         ui.onNodeWithText("Delete", useUnmergedTree = true).performClick()
         val failure = ui.onNodeWithText(
             "Workspace update failed. Check it is still listed before retrying."

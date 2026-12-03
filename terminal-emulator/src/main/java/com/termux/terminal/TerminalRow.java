@@ -19,8 +19,9 @@ public final class TerminalRow {
     private short mSpaceUsed;
     /** If this row has been line wrapped due to text output at the end of line. */
     boolean mLineWrap;
-    /** The style bits of each cell in the row. See {@link TextStyle}. */
-    final long[] mStyle;
+    /** Ordinary history rows have one style; allocate per-cell styles only on a difference. */
+    private long uniformStyle;
+    private long[] cellStyles;
     /** If this row might contain chars with width != 1, used for deactivating fast path */
     boolean mHasNonOneWidthOrSurrogateChars;
 
@@ -28,7 +29,6 @@ public final class TerminalRow {
     public TerminalRow(int columns, long style) {
         mColumns = columns;
         mText = new char[(int) (SPARE_CAPACITY_FACTOR * columns)];
-        mStyle = new long[columns];
         clear(style);
     }
 
@@ -117,14 +117,16 @@ public final class TerminalRow {
 
     public void clear(long style) {
         Arrays.fill(mText, ' ');
-        Arrays.fill(mStyle, style);
+        uniformStyle = style;
+        cellStyles = null;
+        mLineWrap = false;
         mSpaceUsed = (short) mColumns;
         mHasNonOneWidthOrSurrogateChars = false;
     }
 
     // https://github.com/steven676/Android-Terminal-Emulator/commit/9a47042620bec87617f0b4f5d50568535668fe26
     public void setChar(int columnToSet, int codePoint, long style) {
-        mStyle[columnToSet] = style;
+        setStyle(columnToSet, style);
 
         final int newCodePointDisplayWidth = WcWidth.width(codePoint);
 
@@ -248,8 +250,17 @@ public final class TerminalRow {
         return true;
     }
 
+    void setStyle(int column, long style) {
+        if (cellStyles == null) {
+            if (style == uniformStyle) return;
+            cellStyles = new long[mColumns];
+            Arrays.fill(cellStyles, uniformStyle);
+        }
+        cellStyles[column] = style;
+    }
+
     public final long getStyle(int column) {
-        return mStyle[column];
+        return cellStyles == null ? uniformStyle : cellStyles[column];
     }
 
 }

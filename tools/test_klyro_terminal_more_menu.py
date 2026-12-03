@@ -9,7 +9,7 @@ MENU = PANE.split("val toolsMenu:", 1)[1].split("val tabStripScroll", 1)[0]
 
 class TerminalMoreMenuTest(unittest.TestCase):
     def test_terminal_actions_precede_navigation(self):
-        actions = ["Command Palette", "Paste clipboard", "Manage active session"]
+        actions = ["Command Palette"]
         destinations = ["Workspaces", "Settings", "Home"]
         separator = MENU.index("HorizontalDivider")
         before = [MENU.index(f'KlyroMenuItem("{label}"') for label in actions]
@@ -23,7 +23,7 @@ class TerminalMoreMenuTest(unittest.TestCase):
         self.assertIn("tabWorkspaces[activeSession.first]", MENU)
         self.assertIn("Text(activeSession.second", MENU)
         self.assertIn("activeSession.first in finishedTabIds", MENU)
-        self.assertIn("currentSessionId() == activeSession.first", MENU)
+        self.assertNotIn("openSessionSheet(", MENU)
 
     def test_popup_preserves_native_dismissal_and_bounds(self):
         self.assertIn("DropdownMenu(", MENU)
@@ -33,9 +33,7 @@ class TerminalMoreMenuTest(unittest.TestCase):
         self.assertIn("maxHeight -", MENU)
         self.assertNotIn("hideKeyboard", MENU)
 
-    def test_clipboard_cannot_overlap_native_clipboard_review(self):
-        row = MENU.split('KlyroMenuItem("Paste clipboard"', 1)[1].split(
-            'KlyroMenuItem("Manage active session"', 1)[0]
-        self.assertIn("nativePasteRequest == null", row)
-        self.assertIn("pendingMultilinePaste == null", row)
-        self.assertIn("pasteClipboard()", row)
+    def test_more_menu_does_not_duplicate_clipboard_or_tab_controls(self):
+        self.assertNotIn('KlyroMenuItem("Paste clipboard"', MENU)
+        self.assertNotIn('KlyroMenuItem("Manage active session"', MENU)
+        self.assertNotIn("pasteClipboard()", MENU)
