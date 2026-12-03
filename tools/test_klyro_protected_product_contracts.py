@@ -21,6 +21,16 @@ class ProtectedProductContracts(unittest.TestCase):
         self.assertIn("renameSessionId = id", S)
         self.assertIn("closeSessionId = id", S)
 
+    def test_session_edit_mode_and_motion_are_protected(self):
+        self.assertIn('Text(if (editingSessions) "Done" else "Edit")', S)
+        self.assertIn("var editingSessions by rememberSaveable", S)
+        self.assertIn("enabled = !current && !editingSessions", S)
+        self.assertIn("if (editingSessions)", S)
+        self.assertIn("projectTabs.isNotEmpty() && editingSessions && motionEnabled", S)
+        self.assertIn("closeSessionId == null && editorId == null && deletingId == null", S)
+        self.assertIn("KlyroCloseSessionDialog(", S)
+        self.assertIn("Session Edit/Done", POLICY)
+
     def test_cumulative_publication_is_head_and_ancestry_checked(self):
         self.assertIn("Non-negotiable product contracts", POLICY)
         self.assertIn("Cumulative APK delivery", POLICY)
