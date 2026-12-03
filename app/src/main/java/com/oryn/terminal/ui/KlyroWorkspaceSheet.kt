@@ -14,6 +14,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material3.IconButton
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -59,6 +62,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
@@ -153,6 +169,12 @@ internal fun KlyroWorkspaceSheet(
         draftOrder.asIterable().mapNotNull { id -> projectTabsById[id]?.let { id to it } }
     } else projectTabs
     val selectedToClose = projectTabIds.filter { it in closeSelection }
+    var drag by remember(selected.id) { mutableStateOf<WorkspaceSessionDrag?>(null) }
+    var scrollBounds by remember { mutableStateOf(Rect.Zero) }
+    val density = LocalDensity.current
+    val sessionGapPx = with(density) { KlyroUiMetrics.spaceMd.toPx() }
+    val edgeZonePx = with(density) { 44.dp.toPx() }
+    val haptics = LocalHapticFeedback.current
     fun clearSessionMode() {
         sessionMode = WorkspaceSessionMode.Browse
         sessionModeWorkspace = null
@@ -162,16 +184,25 @@ internal fun KlyroWorkspaceSheet(
         closeReview = null
         renameSessionId = null
         sessionError = null
+        drag = null
     }
-    fun moveSession(index: Int, delta: Int) {
-        if (orderChangedExternally || index !in draftOrder.indices ||
-            index + delta !in draftOrder.indices) return
-        val order = draftOrder.copyOf()
-        val adjacent = order[index + delta]
-        order[index + delta] = order[index]
-        order[index] = adjacent
-        draftOrder = order
+    fun moveSession(id: Long, target: Int): Boolean {
+        if (orderChangedExternally) return false
+        val newOrder = KlyroWorkspaceOrder.move(draftOrder, id, target)
+        if (newOrder === draftOrder) return false
+        draftOrder = newOrder
         sessionError = null
+        return true
+    }
+    fun moveDraggedSession(pointerDelta: Float, scrollDelta: Float = 0f) {
+        val active = drag ?: return
+        val distance = (active.distance + pointerDelta + scrollDelta).coerceIn(
+            -(active.startIndex + .5f) * active.pitch,
+            (draftOrder.lastIndex - active.startIndex + .5f) * active.pitch
+        )
+        drag = active.copy(distance = distance, pointerY = active.pointerY + pointerDelta)
+        moveSession(active.id, KlyroWorkspaceOrder.dragTarget(active.startIndex, distance,
+            active.pitch, draftOrder.size))
     }
     val motionEnabled = rememberHomeMotionEnabled()
     // Restore the staggered launcher-style card motion from 1b4cca2c, not the
@@ -187,6 +218,24 @@ internal fun KlyroWorkspaceSheet(
     } else null
     // Measured overflow, not row count, controls scrolling.
     val workspaceScroll = rememberScrollState()
+    LaunchedEffect(drag?.id, orderChangedExternally) {
+        if (orderChangedExternally) {
+            drag = null
+            return@LaunchedEffect
+        }
+        while (drag != null) {
+            withFrameNanos { }
+            val active = drag ?: break
+            if (scrollBounds.height <= edgeZonePx * 2f) continue
+            val top = (scrollBounds.top + edgeZonePx - active.pointerY).coerceIn(0f, edgeZonePx)
+            val bottom = (active.pointerY - scrollBounds.bottom + edgeZonePx).coerceIn(0f, edgeZonePx)
+            val speed = (bottom - top) * .17f
+            if (speed != 0f) {
+                val consumed = workspaceScroll.scrollBy(speed)
+                if (drag?.id == active.id && consumed != 0f) moveDraggedSession(0f, consumed)
+            }
+        }
+    }
     val editorFocus = remember { FocusRequester() }
     val editorBringIntoView = remember { BringIntoViewRequester() }
     val sessionCounts = remember(tabs, tabWorkspaces) {
@@ -249,6 +298,7 @@ internal fun KlyroWorkspaceSheet(
                 Column(
                     modifier = Modifier.fillMaxWidth()
                         .weight(1f, fill = false)
+                        .onGloballyPositioned { scrollBounds = it.boundsInRoot() }
                         .verticalScroll(workspaceScroll),
                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
                 ) {
@@ -477,7 +527,7 @@ internal fun KlyroWorkspaceSheet(
                 if (isEditingSessions && orderChangedExternally) {
                     KlyroInlineNotice("The session list changed. Cancel and reopen Edit to start again.", isError = true)
                 } else if (isEditingSessions) {
-                    Text("Use the arrows to reorder. Done saves the order.", color = c.muted,
+                    Text("Hold a handle, then drag to reorder. Done saves the order.", color = c.muted,
                         style = MaterialTheme.typography.bodySmall)
                 }
                 if (isSelectingToClose && projectTabIds.isNotEmpty()) {
@@ -504,6 +554,10 @@ internal fun KlyroWorkspaceSheet(
                             val current = id == activeTabId
                             val sessionName = name.ifBlank { "Session" }
                             val checked = id in selectedToClose
+                            val dragging = drag?.id == id
+                            var rowHeightPx by remember { mutableStateOf(0) }
+                            var handleTopPx by remember { mutableStateOf(0f) }
+                            val canDrag = !orderChangedExternally && orderedTabs.size > 1
                             val rowAction = when {
                                 isSelectingToClose -> Modifier.toggleable(
                                     value = checked, role = Role.Checkbox,
@@ -522,9 +576,15 @@ internal fun KlyroWorkspaceSheet(
                             }
                             Surface(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+                                    .onSizeChanged { rowHeightPx = it.height }
+                                    .zIndex(if (dragging) 1f else 0f)
                                     .graphicsLayer {
+                                        val active = drag?.takeIf { it.id == id }
                                         val phase = editPhase?.value
-                                        if (phase == null) {
+                                        if (active != null) {
+                                            rotationZ = 0f
+                                            translationY = active.distance - (index - active.startIndex) * active.pitch
+                                        } else if (phase == null) {
                                             rotationZ = 0f
                                             translationY = 0f
                                         } else {
@@ -533,7 +593,9 @@ internal fun KlyroWorkspaceSheet(
                                             translationY = (sin(2 * Math.PI * (phase * 7 + offset * 2))).toFloat().dp.toPx()
                                         }
                                     },
-                                color = c.tile, shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                                color = if (dragging) c.sheet else c.tile,
+                                border = if (dragging) BorderStroke(1.dp, c.accent.copy(alpha = .52f)) else null,
+                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                             ) {
                                 Row(
                                     modifier = rowAction.padding(start = KlyroUiMetrics.spaceMd, end = 4.dp),
@@ -565,22 +627,54 @@ internal fun KlyroWorkspaceSheet(
                                                 contentDescription = "Edit session " + sessionName,
                                                 modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
                                         }
-                                        IconButton(
-                                            onClick = { moveSession(index, -1) },
-                                            enabled = !orderChangedExternally && index > 0,
+                                        Box(
                                             modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                                                .onGloballyPositioned { handleTopPx = it.positionInRoot().y }
+                                                .then(if (canDrag) Modifier.pointerInput(id, selected.id, sessionGapPx) {
+                                                    detectDragGesturesAfterLongPress(
+                                                        onDragStart = { touch ->
+                                                            val from = draftOrder.indexOf(id)
+                                                            if (from >= 0 && rowHeightPx > 0) {
+                                                                drag = WorkspaceSessionDrag(id, from,
+                                                                    rowHeightPx + sessionGapPx,
+                                                                    handleTopPx + touch.y, draftOrder)
+                                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            }
+                                                        },
+                                                        onDragEnd = { if (drag?.id == id) drag = null },
+                                                        onDragCancel = {
+                                                            val active = drag
+                                                            if (active?.id == id) {
+                                                                if (active.initialOrder.size == draftOrder.size)
+                                                                    draftOrder = active.initialOrder
+                                                                drag = null
+                                                            }
+                                                        },
+                                                        onDrag = { change, amount ->
+                                                            if (drag?.id == id) {
+                                                                change.consume()
+                                                                moveDraggedSession(amount.y)
+                                                            }
+                                                        }
+                                                    )
+                                                } else Modifier)
+                                                .focusable(enabled = canDrag)
+                                                .semantics {
+                                                    contentDescription = "Reorder " + sessionName
+                                                    customActions = if (!canDrag) emptyList() else buildList {
+                                                        if (index > 0) add(CustomAccessibilityAction("Move up") {
+                                                            moveSession(id, draftOrder.indexOf(id) - 1)
+                                                        })
+                                                        if (index < orderedTabs.lastIndex) add(CustomAccessibilityAction("Move down") {
+                                                            moveSession(id, draftOrder.indexOf(id) + 1)
+                                                        })
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(painterResource(R.drawable.hugeicons_arrow_up_02),
-                                                contentDescription = "Move " + sessionName + " up",
-                                                modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
-                                        }
-                                        IconButton(
-                                            onClick = { moveSession(index, 1) },
-                                            enabled = !orderChangedExternally && index < orderedTabs.lastIndex,
-                                            modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                                        ) {
-                                            Icon(painterResource(R.drawable.hugeicons_arrow_down_02),
-                                                contentDescription = "Move " + sessionName + " down",
+                                            Icon(painterResource(R.drawable.hugeicons_drag_drop_vertical),
+                                                contentDescription = null,
+                                                tint = if (dragging) c.accent else c.muted.copy(alpha = if (canDrag) 1f else .45f),
                                                 modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
                                         }
                                     }
@@ -722,5 +816,14 @@ internal fun KlyroWorkspaceSheet(
         }
     }
 }
+
+private data class WorkspaceSessionDrag(
+    val id: Long,
+    val startIndex: Int,
+    val pitch: Float,
+    val pointerY: Float,
+    val initialOrder: LongArray,
+    val distance: Float = 0f
+)
 
 private enum class WorkspaceSessionMode { Browse, Reorder, Close }

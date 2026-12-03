@@ -62,12 +62,25 @@ class TerminalSessionManagementRouteUiTest {
         ui.onNodeWithText("Home").performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun twoSessionsShareTheHeaderAndTheThirdStartsTheNextRow() =
-        withTerminal(tabCount = 3, minWidthDp = 360f) {
+    @Test fun theFirstTwoSessionsShareTheHeaderBeforeOverflow() =
+        withTerminal(tabCount = 2, minWidthDp = 360f) {
             fun sessionTop(id: Int) = ui.onNodeWithContentDescription("Terminal $id, workspace General")
                 .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
             assertEquals(sessionTop(1), sessionTop(2), 1f)
-            assertTrue(sessionTop(3) > sessionTop(2))
+            val addTop = ui.onNodeWithContentDescription("New terminal")
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+            assertEquals(addTop, sessionTop(1), 5f)
+        }
+
+    @Test fun thirdSessionMovesAllSessionsToOneRailBelowPlus() =
+        withTerminal(tabCount = 3, minWidthDp = 360f) {
+            fun sessionTop(id: Int) = ui.onNodeWithContentDescription("Terminal $id, workspace General")
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot.top
+            val add = ui.onNodeWithContentDescription("New terminal").assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            assertEquals(sessionTop(1), sessionTop(2), 1f)
+            assertEquals(sessionTop(2), sessionTop(3), 1f)
+            assertTrue(sessionTop(1) >= add.bottom)
         }
 
     @Test

@@ -33,7 +33,8 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         self.assertLess(MAIN.index("KlyroHomeDestinations("), MAIN.index("val recheckAction:"))
         for label in ('"Workspaces"', '"Open Klyro plugins"', '"Open Klyro settings"'):
             self.assertIn(label, destinations)
-        self.assertIn("LocalDensity.current.fontScale >= 1.3f", destinations)
+        self.assertIn("LocalDensity.current.fontScale", destinations)
+        self.assertIn("KlyroHomeLayoutPolicy.stackDestinations(", destinations)
         self.assertIn("KlyroUiMetrics.minTouch", destinations)
 
 if __name__ == "__main__":

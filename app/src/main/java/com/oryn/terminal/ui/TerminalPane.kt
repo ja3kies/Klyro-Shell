@@ -5,11 +5,10 @@ import android.graphics.drawable.GradientDrawable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import android.content.Intent
@@ -910,15 +909,18 @@ fun TerminalPane(
                 }
             }
 
-            // The first two pills and the plus stay put when the overflow rail opens.
+            // With more than two sessions, use a single rail for every tab.
+            // Plus and the overflow menu remain in the header.
             AnimatedVisibility(
                 visible = overflowTabs.isNotEmpty(),
-                enter = if (headerMotion) expandVertically(
-                    expandFrom = Alignment.Top, animationSpec = tween(220)
-                ) + fadeIn(tween(160)) else EnterTransition.None,
-                exit = if (headerMotion) shrinkVertically(
-                    shrinkTowards = Alignment.Top, animationSpec = tween(180)
-                ) + fadeOut(tween(120)) else ExitTransition.None
+                // Animate the drawing, not the height: don't ask the PTY to
+                // reflow its rows over multiple animation frames.
+                enter = if (headerMotion) {
+                    val settle = tween<IntOffset>(160, easing = LinearOutSlowInEasing)
+                    fadeIn(tween(145), initialAlpha = .76f) +
+                        slideInVertically(settle) { fullHeight -> -fullHeight / 13 }
+                } else EnterTransition.None,
+                exit = ExitTransition.None
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceSm),
@@ -929,8 +931,7 @@ fun TerminalPane(
                         modifier = Modifier.weight(1f)
                             .sessionOverflowIndicator(tabStripScroll, TerminalAccent)
                             .horizontalScroll(tabStripScroll)
-                            .selectableGroup()
-                            .padding(vertical = KlyroUiMetrics.spaceXs),
+                            .selectableGroup(),
                         horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

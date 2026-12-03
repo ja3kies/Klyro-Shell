@@ -92,6 +92,7 @@ import com.oryn.terminal.ui.KlyroUiMetrics
 import com.oryn.terminal.ui.KlyroSettingsSheet
 import com.oryn.terminal.ui.KlyroWorkspaceSheet
 import com.oryn.terminal.ui.KlyroTerminalFonts
+import com.oryn.terminal.ui.KlyroHomeLayoutPolicy
 import com.oryn.terminal.ui.KlyroHomeRecentSessionCard
 import com.oryn.terminal.ui.KlyroHomeDestinations
 import com.oryn.terminal.ui.KlyroBrandChoice
@@ -1436,12 +1437,13 @@ private fun OrynTerminalApp(
     val homePatternVisibility = remember { HomePatternVisibility() }
     val homeVisible = !showPlugins &&
         !(session != null && sessionClient != null && viewClient != null)
-    // Scale the artwork with the window rather than leaving a fixed strip and
-    // an empty section below the dashboard on tall phones.
-    val bannerHeight = (LocalConfiguration.current.screenHeightDp * .28f)
-        .coerceIn(144f, 256f).dp
+    val bannerHeight = KlyroHomeLayoutPolicy.coverHeightDp(
+        LocalConfiguration.current.screenHeightDp
+    ).dp
+    // Place the heading within the illustration's fade, not in a second band
+    // beneath it. The launch/resume action follows the heading directly.
     val bannerSpace = (bannerHeight - WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() -
-        KlyroUiMetrics.minTouch).coerceAtLeast(0.dp)
+        KlyroUiMetrics.minTouch - KlyroUiMetrics.spaceSm).coerceAtLeast(0.dp)
 
     Box(Modifier.fillMaxSize().background(screenChrome)) {
         if (homeVisible) {
@@ -1515,7 +1517,7 @@ private fun OrynTerminalApp(
                         .verticalScroll(homeScrollState)
                         .padding(horizontal = KlyroUiMetrics.sheetGutter)
                         .padding(top = bannerSpace, bottom = KlyroUiMetrics.spaceLg),
-                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
+                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

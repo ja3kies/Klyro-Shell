@@ -1,6 +1,5 @@
 package com.oryn.terminal.ui
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -16,9 +15,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -65,10 +64,6 @@ internal fun KlyroTerminalKeyRow(
     }
 }
 
-/**
- * Glass-like tonal surface, not a live backdrop blur: never capture terminal
- * pixels or add a per-frame GPU blur over private shell output.
- */
 @Composable
 internal fun KlyroTerminalKeyDock(
     expanded: Boolean,
@@ -84,11 +79,6 @@ internal fun KlyroTerminalKeyDock(
 ) {
     val colors = LocalKlyroColors.current
     val shape = RoundedCornerShape(12.dp)
-    val progress by animateFloatAsState(
-        targetValue = if (!glassEnabled) 1f else if (expanded) .90f else .80f,
-        animationSpec = if (motionEnabled) tween(180) else snap(),
-        label = "terminalDockTone"
-    )
     // Retain the mounted page for the exit animation, but commit PTY geometry
     // only once per completed transition. A reversal continues from its current value.
     var pagesMounted by remember { mutableStateOf(expanded) }
@@ -115,7 +105,7 @@ internal fun KlyroTerminalKeyDock(
                 .padding(vertical = 2.dp)
                 .testTag("terminal-key-dock"),
             shape = shape,
-            color = colors.chrome.copy(alpha = progress),
+            color = if (glassEnabled) Color.Transparent else colors.chrome,
             border = null
         ) {
             val collapseControl: @Composable () -> Unit = {
@@ -156,27 +146,30 @@ internal fun KlyroTerminalKeyDock(
                 }
                 }
             }
-            if (pagesMounted && sideRail) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)
-                    .testTag("terminal-dock-side-rail"),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(verticalArrangement = Arrangement.Center) {
-                        collapseControl()
-                        pageControl()
+            val finish = if (glassEnabled) Modifier.klyroDockFrost(colors) else Modifier
+            Box(Modifier.fillMaxWidth().then(finish)) {
+                if (pagesMounted && sideRail) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)
+                        .testTag("terminal-dock-side-rail"),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(verticalArrangement = Arrangement.Center) {
+                            collapseControl()
+                            pageControl()
+                        }
+                        Box(Modifier.weight(1f)) { pages() }
                     }
-                    Box(Modifier.weight(1f)) { pages() }
-                }
-            } else {
-                // Narrow screens and large fonts retain full-sized controls.
-                Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        collapseControl()
-                        Spacer(Modifier.weight(1f))
-                        pageControl()
-                        Spacer(Modifier.weight(1f))
-                        Spacer(Modifier.size(KlyroUiMetrics.minTouch))
+                } else {
+                    // Narrow screens and large fonts retain full-sized controls.
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            collapseControl()
+                            Spacer(Modifier.weight(1f))
+                            pageControl()
+                            Spacer(Modifier.weight(1f))
+                            Spacer(Modifier.size(KlyroUiMetrics.minTouch))
+                        }
+                        if (pagesMounted) pages()
                     }
-                    if (pagesMounted) pages()
                 }
             }
         }

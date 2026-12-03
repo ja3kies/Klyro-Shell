@@ -11,10 +11,10 @@ class PreviewFollowupTest(unittest.TestCase):
         self.assertNotIn(".verticalScrollbarThumbDrawable as?", PANE)
         self.assertIn("applyKlyroSelectionScrollbar", PANE)
 
-    def test_standard_header_keeps_first_two_sessions_when_overflow_appears(self):
+    def test_standard_header_uses_one_rail_when_overflow_appears(self):
         self.assertIn("tabs.take(inlineSessionCount)", PANE)
         self.assertIn("tabs.drop(inlineSessionCount)", PANE)
-        self.assertIn("expandVertically", PANE)
+        self.assertIn("fadeIn(tween(145)", PANE)
 
     def test_home_draws_against_active_chrome_instead_of_always_black(self):
         cover = (ROOT / "KlyroHomePixelCover.kt").read_text()

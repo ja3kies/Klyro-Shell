@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KlyroTerminalLayoutPolicyTest {
-    @Test fun firstTwoStayInTheHeaderWhenAThirdSessionOpens() {
+    @Test fun thirdSessionMovesEveryTabOutOfTheHeader() {
         val standard = KlyroTerminalLayoutPolicy.resolve(320, 420f, 1f)
         fun inline(tabs: Int, width: Float = 393f, scale: Float = 1f,
                    layout: KlyroTerminalLayout = standard) =
@@ -15,8 +15,8 @@ class KlyroTerminalLayoutPolicyTest {
         assertEquals(0, inline(0))
         assertEquals(1, inline(1))
         assertEquals(2, inline(2))
-        assertEquals(2, inline(3))
-        assertEquals(2, inline(8))
+        assertEquals(0, inline(3))
+        assertEquals(0, inline(8))
         assertEquals(0, inline(2, width = 359f))
         assertEquals(0, inline(2, scale = 1.3f))
         assertEquals(0, inline(2, layout = standard.copy(sessionDrawerEnabled = true)))

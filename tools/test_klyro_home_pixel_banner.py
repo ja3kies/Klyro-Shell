@@ -52,9 +52,8 @@ class HomePatternContract(unittest.TestCase):
                          [home.index(part) for part in parts])
 
     def test_compact_screen_does_not_hide_primary_action(self):
-        self.assertIn("screenHeightDp * .28f", HOME)
+        self.assertIn("KlyroHomeLayoutPolicy.coverHeightDp(", HOME)
         self.assertIn("bannerHeight - WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()", HOME)
-        self.assertIn(".coerceIn(144f, 256f).dp", HOME)
         self.assertIn(".verticalScroll(homeScrollState)", HOME)
 
 

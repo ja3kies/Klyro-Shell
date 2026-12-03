@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -56,7 +57,9 @@ internal fun KlyroHomeDestinations(
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 // Let labels wrap onto their own row before accessibility font
                 // sizes or split-screen widths can make the controls unreadable.
-                if (maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.3f) {
+                if (KlyroHomeLayoutPolicy.stackDestinations(
+                        maxWidth.value, LocalConfiguration.current.screenHeightDp, LocalDensity.current.fontScale
+                    )) {
                     Column {
                         HomeDestination("Plugins", R.drawable.hugeicons_puzzle,
                             "Open Klyro plugins", onPlugins, Modifier.fillMaxWidth())

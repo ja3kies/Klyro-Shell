@@ -146,15 +146,21 @@ class FinishedSessionUiTest {
         }
 
         ui.onNodeWithText("Edit").performScrollTo().performClick()
-        ui.onNodeWithContentDescription("Move Logs up").performScrollTo().performClick()
-        ui.onNodeWithContentDescription("Move Logs up").assertIsNotEnabled()
+        ui.onNodeWithContentDescription("Reorder Logs").performScrollTo().performSemanticsAction(
+            SemanticsActions.CustomActions
+        ) { actions -> actions.single { it.label == "Move up" }.action() }
         ui.runOnIdle { assertEquals(emptyList<Pair<String, List<Long>>>(), reorder) }
         ui.onNodeWithText("Cancel").performScrollTo().performClick()
         ui.onNodeWithText("Edit").performScrollTo().performClick()
-        ui.onNodeWithContentDescription("Move Logs up").performScrollTo().assertIsEnabled().performClick()
+        ui.onNodeWithContentDescription("Reorder Logs").performScrollTo().performTouchInput {
+            down(center)
+            advanceEventTime(700)
+            moveTo(center - Offset(0f, height * .92f), delayMillis = 64)
+            up()
+        }
         ui.onNodeWithText("Done").performScrollTo().performClick()
         ui.runOnIdle { assertEquals(listOf(KlyroWorkspaceCatalog.GENERAL to listOf(8L, 7L)), reorder) }
-        ui.onNodeWithContentDescription("Move Logs up").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Reorder Logs").assertDoesNotExist()
     }
 
     @Test fun failedWorkspaceDeleteKeepsDialogOpenAndAnnouncesRetryGuidance() {
