@@ -28,8 +28,11 @@ class TerminalMoreMenuTest(unittest.TestCase):
     def test_popup_preserves_native_dismissal_and_bounds(self):
         self.assertIn("KlyroAnchoredMenu(", MENU)
         self.assertIn("onDismissRequest = { showToolsMenu = false }", MENU)
-        self.assertIn("maxWidth = maxWidth -", MENU)
-        self.assertIn("maxHeight = maxHeight -", MENU)
+        scope = PANE.split("val toolsMenu:", 1)[0]
+        self.assertIn("val toolsMenuMaxWidth = maxWidth - KlyroUiMetrics.spaceXl", scope)
+        self.assertIn("val toolsMenuMaxHeight = maxHeight - KlyroUiMetrics.minTouch", scope)
+        self.assertIn("maxWidth = toolsMenuMaxWidth", MENU)
+        self.assertIn("maxHeight = toolsMenuMaxHeight", MENU)
         self.assertNotIn("hideKeyboard", MENU)
 
     def test_more_menu_does_not_duplicate_clipboard_or_tab_controls(self):
