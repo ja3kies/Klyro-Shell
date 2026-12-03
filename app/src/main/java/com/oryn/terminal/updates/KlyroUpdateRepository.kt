@@ -10,6 +10,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.Executors
 import java.util.zip.ZipInputStream
 
 internal data class KlyroUpdateCandidate(
@@ -70,6 +71,9 @@ internal fun previewUserNotes(notes: String?, legacyBody: String): String {
 /** Public GitHub API client. All methods are blocking and must run on Dispatchers.IO. */
 internal class KlyroUpdateRepository(private val context: Context) {
     private val api = "https://api.github.com/repos/ja3kies/Klyro-Shell"
+    private companion object {
+        val manifests = VerifiedManifestCache()
+    }
 
     fun check(channel: UpdateChannel, installed: KlyroVersion): UpdateLookup =
         when (channel) {
@@ -77,8 +81,11 @@ internal class KlyroUpdateRepository(private val context: Context) {
             UpdateChannel.PREVIEW -> checkPreview(installed)
         }
 
-    private fun checkStable(installed: KlyroVersion): UpdateLookup =
-        checkRelease("$api/releases/latest", UpdateChannel.STABLE, installed)
+    private fun checkStable(installed: KlyroVersion): UpdateLookup = parallelLookup(
+        { checkRelease("$api/releases/latest", UpdateChannel.STABLE, installed) },
+        { checkRelease("$api/releases/tags/stable-latest", UpdateChannel.STABLE, installed,
+            branch = "main", expectedPrerelease = true) }
+    )
 
     private fun checkPreview(installed: KlyroVersion): UpdateLookup {
         val safeBranch = KlyroUpdatePolicy.CONSOLIDATED_PREVIEW_BRANCH
@@ -89,23 +96,34 @@ internal class KlyroUpdateRepository(private val context: Context) {
         // The branch-scoped publication also protects against old workflow revisions
         // that can still overwrite the legacy global tag.
         // A temporary publication race or failed endpoint must not hide a valid peer.
-        val local = runCatching { checkRelease("$api/releases/tags/preview-$branchHash",
-            UpdateChannel.PREVIEW, installed, safeBranch) }
-        val latest = runCatching { checkRelease("$api/releases/tags/preview-latest",
-            UpdateChannel.PREVIEW, installed, safeBranch, ignoreOtherBranch = true) }
-        val best = newestPreview(latest.getOrDefault(UpdateLookup.NonePublished),
-            local.getOrDefault(UpdateLookup.NonePublished))
-        if (best == UpdateLookup.NonePublished) {
-            local.exceptionOrNull()?.let { throw it }
-            latest.exceptionOrNull()?.let { throw it }
+        return parallelLookup(
+            { checkRelease("$api/releases/tags/preview-$branchHash",
+                UpdateChannel.PREVIEW, installed, safeBranch) },
+            { checkRelease("$api/releases/tags/preview-latest",
+                UpdateChannel.PREVIEW, installed, safeBranch, ignoreOtherBranch = true) }
+        )
+    }
+
+    /** Independent endpoints run concurrently; both results are considered before
+     * declaring the installation current. No persistent executor or stale cache. */
+    private fun parallelLookup(first: () -> UpdateLookup, second: () -> UpdateLookup): UpdateLookup {
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            val a = executor.submit<Result<UpdateLookup>> { runCatching(first) }
+            val b = executor.submit<Result<UpdateLookup>> { runCatching(second) }
+            val local = a.get()
+            val latest = b.get()
+            val best = newestPreview(latest.getOrDefault(UpdateLookup.NonePublished),
+                local.getOrDefault(UpdateLookup.NonePublished))
+            if (best !is UpdateLookup.Available) {
+                local.exceptionOrNull()?.let { throw it }
+                latest.exceptionOrNull()?.let { throw it }
+            }
+            return if (best is UpdateLookup.Available && (local.isFailure || latest.isFailure))
+                best.copy(candidate = best.candidate.copy(partialCheck = true)) else best
+        } finally {
+            executor.shutdownNow()
         }
-        // Do not announce that the device is current if one source failed.
-        if (best is UpdateLookup.Current || best is UpdateLookup.AheadOfChannel) {
-            local.exceptionOrNull()?.let { throw it }
-            latest.exceptionOrNull()?.let { throw it }
-        }
-        return if (best is UpdateLookup.Available && (local.isFailure || latest.isFailure))
-            best.copy(candidate = best.candidate.copy(partialCheck = true)) else best
     }
 
     private fun checkRelease(
@@ -113,7 +131,22 @@ internal class KlyroUpdateRepository(private val context: Context) {
         channel: UpdateChannel,
         installed: KlyroVersion,
         branch: String? = null,
-        ignoreOtherBranch: Boolean = false
+        ignoreOtherBranch: Boolean = false,
+        expectedPrerelease: Boolean = channel == UpdateChannel.PREVIEW
+    ): UpdateLookup {
+        // A release may be replaced between its API response and asset retrieval.
+        // Re-read the complete snapshot once, never mix inconsistent metadata.
+        return try {
+            checkReleaseOnce(url, channel, installed, branch, ignoreOtherBranch, expectedPrerelease)
+        } catch (failure: UpdateException) {
+            if (!failure.stalePreview) throw failure
+            checkReleaseOnce(url, channel, installed, branch, ignoreOtherBranch, expectedPrerelease)
+        }
+    }
+
+    private fun checkReleaseOnce(
+        url: String, channel: UpdateChannel, installed: KlyroVersion,
+        branch: String?, ignoreOtherBranch: Boolean, expectedPrerelease: Boolean
     ): UpdateLookup {
         val release = try {
             getJson(url)
@@ -122,7 +155,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
             throw failure
         }
         if (release.optBoolean("draft", true) ||
-            release.optBoolean("prerelease") != (channel == UpdateChannel.PREVIEW)) {
+            release.optBoolean("prerelease") != expectedPrerelease) {
             return UpdateLookup.NonePublished
         }
         val assets = release.optJSONArray("assets")
@@ -131,7 +164,15 @@ internal class KlyroUpdateRepository(private val context: Context) {
             ?: throw UpdateException("Release is missing the signed APK")
         val manifestAsset = assets.findByName("klyro-update.json")
             ?: throw UpdateException("Release is missing update metadata")
-        val manifest = getJson(manifestAsset.optString("browser_download_url"))
+        val manifest = getJson(manifestAsset.optString("browser_download_url"),
+            manifestAsset.optString("digest").takeIf(String::isNotBlank))
+        val publishedApkDigest = apk.optString("digest").takeIf(String::isNotBlank)?.let {
+            KlyroUpdatePolicy.normalizeDigest(it) ?: throw UpdateException("Invalid published APK digest")
+        }
+        if (publishedApkDigest != null && publishedApkDigest !=
+            KlyroUpdatePolicy.normalizeDigest(manifest.optString("apkSha256"))) {
+            throw UpdateException("Update publication changed. Refresh and retry.", stalePreview = true)
+        }
         if (branch != null && manifest.optString("branch") != branch) {
             if (ignoreOtherBranch) return UpdateLookup.NonePublished
             throw UpdateException("Preview metadata does not match the installed branch")
@@ -143,7 +184,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
         }
         val candidate = manifest.toCandidate(
             channel = channel,
-            notes = if (channel == UpdateChannel.PREVIEW)
+            notes = if (expectedPrerelease)
                 previewUserNotes(manifest.optString("releaseNotes"), release.optString("body"))
             else release.optString("body").take(8_000),
             downloadUrl = apk.optString("browser_download_url"),
@@ -180,27 +221,22 @@ internal class KlyroUpdateRepository(private val context: Context) {
         val source = File.createTempFile("update-${candidate.version.code}-",
             if (candidate.isArchive) ".zip" else ".apk", updatesDir)
         try {
-            transfer(candidate.downloadUrl, source,
-                candidate.artifactSize.takeIf { it > 0 } ?: KlyroUpdatePolicy.MAX_PREVIEW_ZIP_BYTES,
+            val expected = candidate.expectedDigest?.let {
+                KlyroUpdatePolicy.normalizeDigest(it) ?: throw UpdateException("Invalid SHA-256 digest")
+            }
+            if (!candidate.isArchive && expected == null) throw UpdateException("Missing APK SHA-256 digest")
+            val actual = transfer(candidate.downloadUrl, source,
+                candidate.artifactSize.takeIf { it > 0 } ?:
+                    if (candidate.isArchive) KlyroUpdatePolicy.MAX_PREVIEW_ZIP_BYTES else KlyroUpdatePolicy.MAX_APK_BYTES,
                 candidate.channel == UpdateChannel.PREVIEW, onProgress)
-        } catch (failure: Throwable) {
-            source.delete()
-            throw failure
-        }
-        try {
             if (candidate.artifactSize > 0 && source.length() != candidate.artifactSize) {
                 throw UpdateException("APK size differs from the published build. Refresh and retry.",
-                    stalePreview = candidate.channel == UpdateChannel.PREVIEW)
+                    stalePreview = true)
             }
-        candidate.expectedDigest?.let { expected ->
-            val normalized = KlyroUpdatePolicy.normalizeDigest(expected)
-                ?: throw UpdateException("GitHub returned an invalid SHA-256 digest")
-            if (sha256(source) != normalized) {
-                source.delete()
+            if (expected != null && actual != expected) {
                 throw UpdateException("Downloaded file failed SHA-256 verification. Check again for the current build.",
-                    stalePreview = candidate.channel == UpdateChannel.PREVIEW)
+                    stalePreview = true)
             }
-        }
         } catch (failure: Throwable) {
             source.delete()
             throw failure
@@ -272,10 +308,16 @@ internal class KlyroUpdateRepository(private val context: Context) {
     private fun JSONArray.findByName(name: String): JSONObject? =
         (0 until length()).mapNotNull { optJSONObject(it) }.firstOrNull { it.optString("name") == name }
 
-    private fun getJson(url: String): JSONObject {
+    private fun getJson(url: String, assetDigest: String? = null): JSONObject {
         if (!url.startsWith("https://api.github.com/") && !url.startsWith("https://github.com/")) {
             throw UpdateException("Unexpected update metadata URL")
         }
+        val key = assetDigest?.let {
+            KlyroUpdatePolicy.normalizeDigest(it) ?: throw UpdateException("Invalid metadata asset digest")
+        }
+        // Always retrieve a fresh release snapshot; reuse only content-addressed,
+        // previously verified manifest bytes. No TTL-based update staleness.
+        key?.let { manifests.get(it) }?.let { return JSONObject(it) }
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 12_000
@@ -299,14 +341,17 @@ internal class KlyroUpdateRepository(private val context: Context) {
                 }
                 output.toByteArray()
             }
-            return JSONObject(bytes.toString(Charsets.UTF_8))
+            val body = bytes.toString(Charsets.UTF_8)
+            val json = JSONObject(body)
+            if (key != null) manifests.verifyAndStore(key, bytes)
+            return json
         } finally { connection.disconnect() }
     }
 
     private fun transfer(
         url: String, destination: File, maxBytes: Long, isPreview: Boolean,
         onProgress: (Long, Long) -> Unit
-    ) {
+    ): String {
         if (!url.startsWith("https://api.github.com/") && !url.startsWith("https://github.com/")) {
             throw UpdateException("Unexpected download URL")
         }
@@ -331,18 +376,13 @@ internal class KlyroUpdateRepository(private val context: Context) {
             }
             val declared = connection.contentLengthLong
             if (declared > maxBytes) throw UpdateException("Download exceeds the size limit")
-            connection.inputStream.use { input -> FileOutputStream(destination).use { output ->
-                val buffer = ByteArray(32 * 1024)
-                var total = 0L
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    if (total > maxBytes) throw UpdateException("Download exceeds the size limit")
-                    output.write(buffer, 0, count)
+            return connection.inputStream.use { input -> FileOutputStream(destination).use { output ->
+                val result = copyAndHashUpdate(input, output, maxBytes) { total ->
                     onProgress(total, declared.takeIf { it > 0 } ?: maxBytes)
                 }
-                if (declared > 0 && total != declared) throw UpdateException("Download was incomplete. Retry the update.")
+                if (declared > 0 && result.size != declared)
+                    throw UpdateException("Download was incomplete. Retry the update.")
+                result.sha256
             } }
         } catch (failure: Throwable) {
             destination.delete()

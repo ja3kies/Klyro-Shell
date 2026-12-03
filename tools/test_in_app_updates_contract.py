@@ -27,6 +27,10 @@ class InAppUpdateContractTest(unittest.TestCase):
 
     def test_stable_source_selects_latest_release_and_named_apk(self):
         self.assertIn('"$api/releases/latest"', REPO)
+        self.assertIn('"$api/releases/tags/stable-latest"', REPO)
+        self.assertIn('tag="stable-latest"', WORKFLOW)
+        self.assertIn("expectedPrerelease = true", REPO)
+        self.assertIn("Executors.newFixedThreadPool(2)", REPO)
         self.assertIn('findByName("klyro-shell.apk")', REPO)
         self.assertIn('findByName("klyro-update.json")', REPO)
 
@@ -44,7 +48,7 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn("github.event_name == 'push'", preview)
         self.assertIn("github.event_name == 'workflow_dispatch'", preview)
         self.assertIn("needs: debug-apk", preview)
-        self.assertIn("scope: [branch, global]", preview)
+        self.assertIn("scope: [branch, global, stable]", preview)
         self.assertIn('tag="preview-latest"', preview)
         self.assertIn('CONSOLIDATED_BRANCH="integration/senior-release-20261121"', preview)
         self.assertIn('"$PREVIEW_SCOPE" == global && "$GITHUB_REF_NAME" != "$CONSOLIDATED_BRANCH"', preview)
@@ -91,15 +95,20 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('updateChannel != channel && !isUpdateBusy()', SETTINGS)
 
     def test_invalid_and_replaced_apks_are_removed_from_cache(self):
-        self.assertIn('if (sha256(source) != normalized) {\n                source.delete()', REPO)
+        self.assertIn('if (expected != null && actual != expected)', REPO)
+        self.assertIn('source.delete()', REPO)
         self.assertIn('unverifiedDownload?.delete()', SETTINGS)
         self.assertIn('downloadedUpdate?.delete()', SETTINGS)
 
     def test_asset_downloads_are_bounded_and_digest_checked(self):
         self.assertIn('MAX_APK_BYTES = 250L * 1024L * 1024L', POLICY)
         self.assertIn('MAX_PREVIEW_ZIP_BYTES = 300L * 1024L * 1024L', POLICY)
-        self.assertIn('sha256(source) != normalized', REPO)
-        self.assertIn('total > maxBytes', REPO)
+        self.assertIn('actual != expected', REPO)
+        self.assertIn('copyAndHashUpdate(input, output, maxBytes)', REPO)
+        self.assertIn('sha256(file) != digest', INSTALLER)
+        transfer = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdateTransfer.kt").read_text()
+        self.assertIn('total > maxBytes', transfer)
+        self.assertIn('digest.update(buffer, 0, count)', transfer)
 
     def test_installer_checks_package_version_and_same_signer(self):
         self.assertIn('candidateInfo.packageName != KlyroUpdatePolicy.PACKAGE_NAME', INSTALLER)
