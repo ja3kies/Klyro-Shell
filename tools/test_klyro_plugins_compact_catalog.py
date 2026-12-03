@@ -9,7 +9,10 @@ COMPONENTS = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroUiComponents.k
 
 class PluginCompactCatalogTest(unittest.TestCase):
     def test_header_does_not_repeat_screen_type(self):
-        self.assertIn('Text("Plugins", fontSize = 24.sp', CODE)
+        self.assertIn('Text(title, fontSize = 24.sp', CODE)
+        entry = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroInstallablePluginsPage.kt").read_text()
+        self.assertIn('Text("Plugins", style = MaterialTheme.typography.headlineMedium)', entry)
+        self.assertIn('title = "Shortcuts"', entry)
         self.assertNotIn('"LOCAL EXTENSIONS"', CODE)
         self.assertIn(
             'Offline packs · commands run only when you choose.',

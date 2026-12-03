@@ -91,7 +91,10 @@ class KlyroThreePassAdversarialAudit(unittest.TestCase):
         self.assertNotIn('Color.White', previews)
         self.assertNotIn('Text("9 sp"', settings)
         self.assertNotIn('Text("24 sp"', settings)
-        self.assertIn("KlyroPluginsPage(onBack =", home)
+        self.assertIn("KlyroInstallablePluginsPage(", home)
+        catalog = READ(UI / "KlyroInstallablePluginsPage.kt")
+        self.assertIn("BackHandler { if (!busy) onBack() }", catalog)
+        self.assertIn('title = "Shortcuts"', catalog)
         self.assertIn("ic_klyro_brand_b", home)
         self.assertIn('"Klyro Shell"', home)
         fg = ROOT / "app/src/main/res/drawable/ic_klyro_launcher_foreground.xml"

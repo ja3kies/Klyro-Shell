@@ -130,7 +130,8 @@ import android.os.Looper
 import com.oryn.terminal.ui.KlyroTerminalPalette
 import com.oryn.terminal.ui.OrynTerminalViewClient
 import com.oryn.terminal.ui.TerminalPane
-import com.oryn.terminal.ui.KlyroPluginsPage
+import com.oryn.terminal.ui.KlyroInstallablePluginsPage
+import com.oryn.terminal.ui.KlyroWorkspaceReport
 import com.termux.terminal.TerminalSession
 import java.io.IOException
 
@@ -1458,7 +1459,14 @@ private fun OrynTerminalApp(
             color = if (homeVisible) Color.Transparent else screenChrome
         ) {
         if (showPlugins) {
-            KlyroPluginsPage(onBack = { showPlugins = false })
+            val workspaceSessions = tabs.filter { (id, _) ->
+                (tabWorkspaces[id] ?: KlyroWorkspaceCatalog.GENERAL) == selectedWorkspaceId
+            }
+            KlyroInstallablePluginsPage(
+                report = KlyroWorkspaceReport(homeWorkspaceName, workspaceSessions.size,
+                    workspaceSessions.count { (id, _) -> id in finishedTabIds }),
+                onBack = { showPlugins = false }
+            )
         } else if (session != null && sessionClient != null && viewClient != null) {
             TerminalPane(
                 session = session,

@@ -299,6 +299,15 @@ public final class TerminalSessionManager {
         return Collections.unmodifiableMap(environment);
     }
 
+    /** Builds a headless package-manager process for the catalog; never writes into a PTY. */
+    public ProcessBuilder newCatalogPackageProcess(String installId) throws IOException {
+        ProcessBuilder builder = new ProcessBuilder(bootstrap.buildPackageCommand(installId));
+        builder.directory(paths.getRoot());
+        builder.environment().clear();
+        builder.environment().putAll(buildHostEnvironment(paths));
+        return builder.redirectErrorStream(true);
+    }
+
     public OrynPaths getPaths() {
         return paths;
     }

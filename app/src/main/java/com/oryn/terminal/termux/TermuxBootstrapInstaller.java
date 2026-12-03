@@ -249,6 +249,24 @@ public final class TermuxBootstrapInstaller {
         return buildCommand(marker);
     }
 
+    /** Reuses the isolated Termux environment without sourcing a user's shell startup files. */
+    public String[] buildPackageCommand(String installId) throws IOException {
+        java.util.List<String> login = java.util.Arrays.asList(buildLoginCommand());
+        java.util.ArrayList<String> command = new java.util.ArrayList<>(
+                login.subList(0, login.size() - 2)); // trailing Bash and --login
+        String bin = OrynPaths.TERMUX_VIRTUAL_PREFIX + "/bin/";
+        if (installId == null) {
+            command.add(bin + "dpkg-query");
+            command.add("-W");
+            command.add("-f=${binary:Package}\\t${db:Status-Status}\\t${Version}\\n");
+        } else {
+            command.add("DEBIAN_FRONTEND=noninteractive");
+            command.add(bin + "pkg");
+            command.addAll(com.oryn.terminal.plugins.KlyroInstallablePolicy.packageInstall(installId));
+        }
+        return command.toArray(new String[0]);
+    }
+
     private String[] buildCommand(String verificationMarker) throws IOException {
         if (!isInstalled()) throw new IOException("Klyro bootstrap is not installed.");
         if (!paths.isProotInstalled()) {

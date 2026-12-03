@@ -94,7 +94,7 @@ import kotlinx.coroutines.withContext
 
 /** Acode-inspired Installed / Explore manager, intentionally no remote code execution. */
 @Composable
-internal fun KlyroPluginsPage(onBack: () -> Unit) {
+internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins") {
     val colors = LocalKlyroColors.current
     val context = LocalContext.current
     val manager = remember(context) { KlyroPluginManager(context) }
@@ -320,7 +320,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit) {
                     contentDescription = null, modifier = Modifier.size(20.dp))
                 if (searching) Text("Back") else Text("Home")
             }
-            Text("Plugins", fontSize = 24.sp, fontWeight = FontWeight.Bold,
+            Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 color = colors.foreground,
                 modifier = Modifier.weight(1f).semantics { heading() })
             IconButton(onClick = {
