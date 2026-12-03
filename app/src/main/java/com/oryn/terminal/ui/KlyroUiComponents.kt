@@ -312,12 +312,14 @@ internal fun KlyroMenuItem(
     icon: Int,
     destructive: Boolean = false,
     enabled: Boolean = true,
+    emphasized: Boolean = false,
     onClick: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
     val ink = if (!enabled) colors.muted else if (destructive) colors.danger else colors.foreground
     DropdownMenuItem(
-        text = { Text(label, color = ink) },
+        text = { Text(label, color = ink,
+            fontWeight = if (emphasized) FontWeight.SemiBold else null) },
         leadingIcon = { Icon(painterResource(icon), contentDescription = null, tint = ink,
             modifier = Modifier.size(KlyroUiMetrics.glyphSmall)) },
         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)

@@ -2,6 +2,12 @@ package com.oryn.terminal.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -41,7 +47,18 @@ class TerminalSessionManagementRouteUiTest {
         ui.onNodeWithContentDescription("More actions").assertIsDisplayed()
     }
 
-    private fun withTerminal(checkRoute: () -> Unit) {
+    @Test fun menuNamesTheActiveContextAndDoesNotOfferInactivePaste() = withTerminal {
+        ui.onNodeWithContentDescription("More actions").performClick()
+        ui.onNodeWithTag("terminal-actions-context").assertIsDisplayed()
+        ui.onNodeWithText("Paste clipboard").assertIsNotEnabled()
+    }
+
+    @Test fun lastDestinationRemainsReachableWithLargeText() = withTerminal(fontScale = 1.8f) {
+        ui.onNodeWithContentDescription("More actions").performClick()
+        ui.onNodeWithText("Home").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun withTerminal(fontScale: Float = 1f, checkRoute: () -> Unit) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val client = OrynTerminalSessionClient(context, null)
         val viewClient = OrynTerminalViewClient(context)
@@ -51,7 +68,8 @@ class TerminalSessionManagementRouteUiTest {
             .apply { isAccessible = true }.set(session, emulator)
         try {
             ui.setContent {
-                MaterialTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                    MaterialTheme {
                     TerminalPane(
                         session = session, darkChrome = true, themeMode = "dark", accentId = "mint",
                         onAccentIdChange = {}, onThemeModeChange = {}, title = "Build",
@@ -72,6 +90,7 @@ class TerminalSessionManagementRouteUiTest {
                         sessionClient = client, viewClient = viewClient, sessionFailureMessage = null,
                         nativePasteRequest = null, onNativePasteConsumed = {}, onClose = {}
                     )
+                    }
                 }
             }
 

@@ -68,6 +68,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.res.painterResource
 import com.oryn.terminal.R
 import androidx.compose.material3.OutlinedTextField
@@ -107,6 +109,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.liveRegion
@@ -119,6 +123,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Popup
@@ -648,34 +653,77 @@ fun TerminalPane(
         }
     }
     val toolsMenu: @Composable () -> Unit = {
-            Box {
-                IconButton(
-                    onClick = { showToolsMenu = true },
-                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                ) {
-                    Icon(painterResource(R.drawable.hugeicons_more_vertical),
-                        contentDescription = "More actions", tint = TerminalMuted,
-                        modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
-                }
+        val width = minOf(KlyroUiMetrics.menuWidth, maxWidth - KlyroUiMetrics.spaceXl)
+            .coerceAtLeast(KlyroUiMetrics.minTouch)
+        val height = minOf(KlyroUiMetrics.paletteListMax, maxHeight - KlyroUiMetrics.minTouch)
+            .coerceAtLeast(KlyroUiMetrics.minTouch)
+        Box {
+            IconButton(
+                onClick = { showToolsMenu = !showToolsMenu },
+                modifier = Modifier.size(KlyroUiMetrics.minTouch).semantics {
+                    stateDescription = if (showToolsMenu) "Expanded" else "Collapsed"
+                },
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = if (showToolsMenu) ui.key else Color.Transparent
+                )
+            ) {
+                Icon(painterResource(R.drawable.hugeicons_more_vertical),
+                    contentDescription = "More actions",
+                    tint = if (showToolsMenu) TerminalText else TerminalMuted,
+                    modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
+            }
+            KlyroModalTheme {
                 DropdownMenu(
                     expanded = showToolsMenu,
                     onDismissRequest = { showToolsMenu = false },
-                    modifier = Modifier.width(KlyroUiMetrics.menuWidth),
+                    modifier = Modifier.width(width).heightIn(max = height)
+                        .testTag("terminal-actions-menu").semantics { paneTitle = "Terminal actions" },
+                    offset = DpOffset(0.dp, KlyroUiMetrics.spaceXs),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                        KlyroUiMetrics.controlCorner
+                        KlyroUiMetrics.selectedCorner
                     ),
                     containerColor = ui.sheet
                 ) {
                     if (activeSession != null) {
-                        KlyroMenuItem("Manage active session", R.drawable.hugeicons_terminal) {
-                            showToolsMenu = false
-                            openSessionSheet(activeSession.first)
+                        val workspaceId = tabWorkspaces[activeSession.first] ?: KlyroWorkspaceCatalog.GENERAL
+                        val workspace = workspaces.firstOrNull { it.id == workspaceId }?.name ?: "General"
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(ui.tile)
+                                .testTag("terminal-actions-context")
+                                .padding(horizontal = KlyroUiMetrics.spaceLg, vertical = KlyroUiMetrics.spaceSm),
+                            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+                        ) {
+                            Text(activeSession.second,
+                                modifier = Modifier.semantics { heading() },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold, color = ui.foreground,
+                                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(if (activeSession.first in finishedTabIds) "$workspace · Session ended" else workspace,
+                                style = MaterialTheme.typography.bodySmall, color = ui.muted,
+                                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
-                    KlyroMenuItem("Command Palette", R.drawable.hugeicons_search_01) {
+                    KlyroMenuItem("Command Palette", R.drawable.hugeicons_search_01, emphasized = true) {
                         showToolsMenu = false
                         showCommandPalette = true
                     }
+                    KlyroMenuItem("Paste clipboard", R.drawable.hugeicons_clipboard_paste,
+                        enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null &&
+                            nativePasteRequest == null) {
+                        showToolsMenu = false
+                        pasteClipboard()
+                    }
+                    if (activeSession != null) {
+                        KlyroMenuItem("Manage active session", R.drawable.hugeicons_terminal) {
+                            showToolsMenu = false
+                            if (currentSessionId() == activeSession.first) openSessionSheet(activeSession.first)
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceXs, horizontal = KlyroUiMetrics.spaceLg),
+                        color = ui.muted.copy(alpha = .24f)
+                    )
                     KlyroMenuItem("Workspaces", R.drawable.hugeicons_grid2x2) {
                         showToolsMenu = false
                         showWorkspaceSheet = true
@@ -685,17 +733,13 @@ fun TerminalPane(
                         initialSettingsSection = "home"
                         showTerminalSettings = true
                     }
-                    KlyroMenuItem("Paste clipboard", R.drawable.hugeicons_clipboard_paste,
-                         enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null) {
-                        showToolsMenu = false
-                        pasteClipboard()
-                    }
                     KlyroMenuItem("Home", R.drawable.hugeicons_home_03) {
                         showToolsMenu = false
                         onReturnHome()
                     }
                 }
             }
+        }
     }
     val tabStripScroll = rememberScrollState()
     val selectedTabRequester = remember { BringIntoViewRequester() }
