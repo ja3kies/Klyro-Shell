@@ -54,6 +54,14 @@ jobs:
           adb shell getprop ro.product.cpu.abilist | tee "$evidence/device-abis.txt"
           grep -qw arm64-v8a "$evidence/device-abis.txt"
           adb install -r "$app_apk"
+          adb shell wm size 720x1280
+          adb shell wm density 280
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell am force-stop com.google.android.apps.nexuslauncher
+          launcher=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.klyro.shell | tail -1 | tr -d '\r')
+          [[ "$launcher" == com.klyro.shell/* ]]
+          adb shell am start -W -n "$launcher"
           robot_status=0
           python3 tools/klyro_ui_robot.py --mode smoke --create-session --output "$evidence/robot" --source-root app/src/main/java || robot_status=$?
           if (( robot_status )); then
