@@ -29,7 +29,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.oryn.terminal.ui.motion.klyroPressScale
-import com.oryn.terminal.ui.motion.klyroStaggeredEntrance
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -38,7 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -95,7 +93,6 @@ import com.oryn.terminal.ui.KlyroTerminalFonts
 import com.oryn.terminal.ui.KlyroHomeLayoutPolicy
 import com.oryn.terminal.ui.KlyroHomeRecentSessionCard
 import com.oryn.terminal.ui.KlyroHomeDestinations
-import com.oryn.terminal.ui.KlyroBrandChoice
 import com.oryn.terminal.ui.LocalKlyroColors
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.Composable
@@ -1329,17 +1326,6 @@ private fun OrynTerminalApp(
     var showHomeWorkspaces by rememberSaveable { mutableStateOf(false) }
     // Keep the saveable position alive when Plugins or Terminal replaces Home.
     val homeScrollState = rememberScrollState()
-    var homeLauncherIcon by remember(context) {
-        mutableStateOf(KlyroBrandChoice.DEFAULT)
-    }
-    LaunchedEffect(showHomeSettings) {
-        if (!showHomeSettings) {
-            // PackageManager uses Binder; keep it off the UI thread and out of composition.
-            homeLauncherIcon = withContext(Dispatchers.IO) {
-                KlyroBrandChoice.selected(context)
-            }
-        }
-    }
     // Settings must remain available even before Bash can start.
     val homeFontPrefs = remember(context) {
         context.getSharedPreferences("klyro_terminal_preferences", android.content.Context.MODE_PRIVATE)
@@ -1450,11 +1436,11 @@ private fun OrynTerminalApp(
     val homePatternVisibility = remember { HomePatternVisibility() }
     val homeVisible = !showPlugins &&
         !(session != null && sessionClient != null && viewClient != null)
+    val mascotEnabled = rememberHomeMascotEnabled()
+    val greeting = rememberHomeGreeting(homeVisible && !showHomeSettings && !showHomeWorkspaces && !showRepairConfirmation, mascotEnabled)
     val bannerHeight = KlyroHomeLayoutPolicy.coverHeightDp(
         LocalConfiguration.current.screenHeightDp
     ).dp
-    // Place the heading within the illustration's fade, not in a second band
-    // beneath it. The launch/resume action follows the heading directly.
     val bannerSpace = (bannerHeight - WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() -
         KlyroUiMetrics.minTouch - KlyroUiMetrics.spaceSm).coerceAtLeast(0.dp)
 
@@ -1537,46 +1523,10 @@ private fun OrynTerminalApp(
                         .fillMaxWidth()
                         .verticalScroll(homeScrollState)
                         .padding(horizontal = KlyroUiMetrics.sheetGutter)
-                        .padding(top = bannerSpace, bottom = KlyroUiMetrics.spaceLg),
+                        .padding(bottom = KlyroUiMetrics.spaceLg),
                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .background(ui.sheet, RoundedCornerShape(KlyroUiMetrics.cardCorner))
-                            .padding(KlyroUiMetrics.spaceMd),
-                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
-                        ) {
-                            Box(
-                                modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                                    .klyroStaggeredEntrance(0, "home-brand")
-                                    .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
-                                    .background(ui.tile),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(
-                                        if (homeLauncherIcon == KlyroBrandChoice.ALTERNATIVE)
-                                            R.drawable.ic_klyro_brand_a else R.drawable.ic_klyro_brand_b
-                                    ),
-                                    contentDescription = null,
-                                    tint = Color.Unspecified,
-                                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                                )
-                            }
-                            Text(
-                                "Klyro Shell",
-                                color = ui.foreground,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.semantics { heading() }
-                            )
-                        }
-
+                    HomeSessionSurface(bannerSpace, mascotEnabled, greeting) {
                         // A live (or retained) PTY stays reachable even when new shells
                         // cannot start. Environment setup is a separate recovery path.
                         if (homeAction == KlyroHomeAction.RESUME_SESSION && recentSession != null) {

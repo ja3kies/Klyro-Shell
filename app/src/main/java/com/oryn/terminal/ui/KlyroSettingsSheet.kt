@@ -329,6 +329,16 @@ internal fun KlyroSettingsSheet(
                             KlyroSectionHeading("Preferences")
                             SettingsRowLink("Appearance", "Themes & type", R.drawable.hugeicons_palette) { section = "appearance" }
                             SettingsListDivider()
+                            val mascot = com.oryn.terminal.rememberHomeMascotEnabled()
+                            Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+                                .toggleable(mascot, role = Role.Switch) {
+                                    com.oryn.terminal.homeIllustrationPrefs(context).edit()
+                                        .putBoolean(com.oryn.terminal.HOME_MASCOT_ENABLED, it).apply()
+                                }, verticalAlignment = Alignment.CenterVertically) {
+                                Text(androidx.compose.ui.res.stringResource(R.string.home_mascot), Modifier.weight(1f))
+                                Switch(checked = mascot, onCheckedChange = null)
+                            }
+                            SettingsListDivider()
                             SettingsRowLink("Keyboard", "Keys & modifiers", R.drawable.hugeicons_keyboard) { section = "keyboard" }
                             SettingsListDivider()
                             SettingsRowLink("Storage", "Files & folders", R.drawable.hugeicons_folder_01) { section = "files" }

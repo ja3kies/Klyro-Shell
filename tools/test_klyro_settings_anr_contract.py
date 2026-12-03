@@ -45,12 +45,9 @@ class SettingsAnrContracts(unittest.TestCase):
         self.assertIn('withContext(Dispatchers.IO)', section)
         self.assertIn('KlyroBrandChoice.confirmedSelection(context)', section)
 
-    def test_home_launcher_identity_binder_lookup_runs_on_io(self):
-        section = MAIN.split('var homeLauncherIcon by remember(context)', 1)[1].split(
-            '// Settings must remain available', 1)[0]
-        self.assertIn('LaunchedEffect(showHomeSettings)', section)
-        self.assertIn('withContext(Dispatchers.IO)', section)
-        self.assertIn('KlyroBrandChoice.selected(context)', section)
+    def test_home_avatar_needs_no_launcher_identity_binder_lookup(self):
+        self.assertNotIn("KlyroBrandChoice.selected(context)", MAIN)
+        self.assertIn("HomeSessionSurface(", MAIN)
 
     def test_launcher_switch_package_manager_calls_run_on_io(self):
         section = SETTINGS.split('enabled = !brandUpdating && !brandChecking', 1)[1].split(
