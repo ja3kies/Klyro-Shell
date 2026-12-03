@@ -101,16 +101,11 @@ internal fun KlyroWorkspaceSheet(
     var editorText by rememberSaveable { mutableStateOf("") }
     var editorError by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var menuId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastAssignedWorkspaceId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(tabs) {
         if (renameSessionId != null && tabs.none { it.first == renameSessionId }) renameSessionId = null
         if (closeSessionId != null && tabs.none { it.first == closeSessionId }) closeSessionId = null
         if (sessionMenuId != null && tabs.none { it.first == sessionMenuId }) sessionMenuId = null
-    }
-    // Menus can outlive their backing workspace after a deletion.
-    LaunchedEffect(entries, menuId) {
-        if (menuId != null && entries.none { it.id == menuId }) menuId = null
     }
     // An explicit Save/Cancel ends editing; external dismissal cannot discard the draft.
     val selected = entries.firstOrNull { it.id == selectedId } ?: entries.firstOrNull()
@@ -155,12 +150,11 @@ internal fun KlyroWorkspaceSheet(
         editorId = id
         editorText = title
         editorError = null
-        menuId = null
     }
 
     KlyroModalTheme {
         KlyroSheet(onDismissRequest = onDismiss,
-            dismissEnabled = editorId == null && deletingId == null && menuId == null &&
+            dismissEnabled = editorId == null && deletingId == null &&
                 sessionMenuId == null && renameSessionId == null && closeSessionId == null) {
             Column(
                 Modifier.widthIn(max = KlyroUiMetrics.sheetContentWidth)
@@ -273,37 +267,28 @@ internal fun KlyroWorkspaceSheet(
                                     )
                                 }
                             }
-                            Box(
-                                modifier = Modifier.size(KlyroUiMetrics.minTouch),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (entry.id != KlyroWorkspaceCatalog.GENERAL) {
-                                    TextButton(onClick = { menuId = entry.id },
-                                        modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                                            .semantics {
-                                                contentDescription = "Options for " + entry.name
-                                            },
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                                    ) {
-                                        Icon(painterResource(R.drawable.hugeicons_more_vertical),
-                                            contentDescription = null, tint = c.foreground,
-                                            modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
-                                    }
-                                    DropdownMenu(
-                                        expanded = menuId == entry.id,
-                                        onDismissRequest = { menuId = null },
-                                        containerColor = c.sheet,
-                                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                                    ) {
-                                        KlyroMenuItem("Rename", R.drawable.hugeicons_pen_01) {
-                                            editProject(entry.id, entry.name)
-                                        }
-                                        KlyroMenuItem(
-                                            "Delete", R.drawable.hugeicons_trash,
-                                            onClick = { menuId = null; deletingId = entry.id },
-                                            destructive = true
-                                        )
-                                    }
+                            // Protected product behavior: direct Edit and Delete actions
+                            // for every custom workspace; General cannot be modified.
+                            if (entry.id != KlyroWorkspaceCatalog.GENERAL) {
+                                IconButton(
+                                    onClick = { editProject(entry.id, entry.name) },
+                                    enabled = editorId == null && deletingId == null,
+                                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                                ) {
+                                    Icon(painterResource(R.drawable.hugeicons_pen_01),
+                                        contentDescription = "Edit " + entry.name,
+                                        tint = c.foreground,
+                                        modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
+                                }
+                                IconButton(
+                                    onClick = { deletingId = entry.id },
+                                    enabled = editorId == null && deletingId == null,
+                                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                                ) {
+                                    Icon(painterResource(R.drawable.hugeicons_trash),
+                                        contentDescription = "Delete " + entry.name,
+                                        tint = c.danger,
+                                        modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
                                 }
                             }
                         }
