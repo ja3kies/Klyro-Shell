@@ -26,7 +26,8 @@ internal enum class HomeIllustration(val label: String, val description: String)
     CHECKERBOARD("Checkerboard", "Rotating pixel tiles"),
     MAYFLY("Concentric rings", "Expanding radial ripples"),
     GRADIENT("Animated gradient", "Flowing ambient light"),
-    WARM_LION("Warm Lion", "Flowing dotted light streams");
+    WARM_LION("Warm Lion", "Flowing dotted light streams"),
+    TILT_MAZE("Infinite maze", "Tilt the phone to guide the ball");
 
     val periodMs: Int
         get() = when (this) {
@@ -34,6 +35,7 @@ internal enum class HomeIllustration(val label: String, val description: String)
             MAYFLY -> 6_000
             GRADIENT -> 12_000
             WARM_LION -> WARM_LION_PERIOD_MS
+            TILT_MAZE -> HOME_PATTERN_PERIOD_MS
         }
 
     companion object {

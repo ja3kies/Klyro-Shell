@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_frame_current">Terminal backdrop: %1$s</string>
+    <string name="terminal_frame_solid">Solid</string>
+    <string name="terminal_frame_circles">Circles</string>
+    <string name="terminal_frame_snow">Snow</string>
+    <string name="terminal_frame_zigzags">Zigzags</string>
+    <string name="terminal_frame_maze">Maze</string>
+</resources>

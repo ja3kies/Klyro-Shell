@@ -1,0 +1,216 @@
+package com.oryn.terminal.ui
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.oryn.terminal.R
+import kotlinx.coroutines.delay
+import kotlin.math.floor
+import kotlin.math.sin
+
+private const val FRAME_MOTIF = "terminal_frame_motif"
+
+@Composable
+private fun rememberFramePrefs(): SharedPreferences {
+    val context = LocalContext.current
+    return remember(context) { context.getSharedPreferences("klyro_terminal_frame", Context.MODE_PRIVATE) }
+}
+
+@Composable
+internal fun rememberTerminalFrameMotif(): State<TerminalFrameMotif> {
+    val prefs = rememberFramePrefs()
+    fun read() = TerminalFrameMotif.fromStorage(prefs.getString(FRAME_MOTIF, null))
+    val motif = remember(prefs) { mutableStateOf(read()) }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == FRAME_MOTIF) motif.value = read()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        motif.value = read()
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return motif
+}
+
+private fun TerminalFrameMotif.labelRes() = when (this) {
+    TerminalFrameMotif.OFF -> R.string.terminal_frame_solid
+    TerminalFrameMotif.CIRCLES -> R.string.terminal_frame_circles
+    TerminalFrameMotif.SNOW -> R.string.terminal_frame_snow
+    TerminalFrameMotif.ZIGZAGS -> R.string.terminal_frame_zigzags
+    TerminalFrameMotif.MAZE -> R.string.terminal_frame_maze
+}
+
+@Composable
+internal fun TerminalFrameMotifPicker() {
+    val prefs = rememberFramePrefs()
+    val motif by rememberTerminalFrameMotif()
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(
+            onClick = { expanded = true },
+            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+        ) {
+            Text(stringResource(R.string.terminal_frame_current, stringResource(motif.labelRes())))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            TerminalFrameMotif.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(option.labelRes())) },
+                    leadingIcon = { RadioButton(selected = option == motif, onClick = null) },
+                    modifier = Modifier.semantics { selected = option == motif },
+                    onClick = {
+                        prefs.edit().putString(FRAME_MOTIF, option.id).apply()
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+/** Draw reads phase directly; changes never recompose TerminalPane or invalidate its AndroidView. */
+@Composable
+internal fun rememberTerminalFramePhase(running: Boolean): FloatState {
+    val phase = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(running) {
+        phase.floatValue = 0f
+        if (!running) return@LaunchedEffect
+        val start = withFrameNanos { it }
+        while (true) {
+            delay(40)
+            withFrameNanos { now ->
+                phase.floatValue = ((now - start) % 40_000_000_000L).toFloat() / 1_000_000_000f
+            }
+        }
+    }
+    return phase
+}
+
+/** Decorative draw layer, under existing opaque panels; no added layout or input nodes. */
+internal fun Modifier.terminalFrameBackdrop(
+    motif: TerminalFrameMotif,
+    phase: FloatState,
+    ink: Color,
+    opacity: Float = 0.28f
+): Modifier {
+    if (motif == TerminalFrameMotif.OFF) return this
+    return drawWithCache {
+        // A minimum tile size keeps the motif legible; widen tiles on tablets
+        // without making the number of columns grow with the display.
+        val tile = maxOf(38.dp.toPx(), size.width / 18f)
+        val line = 1.15.dp.toPx()
+        val pathStroke = Stroke(line)
+        val tint = ink.copy(alpha = opacity)
+        val tilePath = when (motif) {
+            TerminalFrameMotif.MAZE -> frameMazeTile(tile)
+            TerminalFrameMotif.ZIGZAGS -> Path().apply {
+                moveTo(0f, tile * .65f)
+                lineTo(tile / 2f, tile * .35f)
+                lineTo(tile, tile * .65f)
+            }
+            else -> null
+        }
+        val columns = (size.width / tile).toInt() + 2
+        val rows = (size.height / tile).toInt() + 2
+        onDrawBehind {
+            val time = phase.floatValue / 40f
+            clipRect {
+                for (col in -1..columns) {
+                    val sign = if (col % 2 == 0) 1f else -1f
+                    val travel = when (motif) {
+                        TerminalFrameMotif.SNOW -> time * 8f
+                        TerminalFrameMotif.CIRCLES -> time * 4f * sign
+                        TerminalFrameMotif.MAZE -> time * 2f
+                        else -> 0f
+                    }
+                    val whole = floor(travel).toInt()
+                    for (row in -1..rows) {
+                        val sway = when (motif) {
+                            TerminalFrameMotif.CIRCLES, TerminalFrameMotif.SNOW ->
+                                sin((time + (row - whole) * .5f + col * .23f) * 2f * Math.PI.toFloat())
+                            else -> 0f
+                        }
+                        val stagger = if (col % 2 == 0) .5f else 0f
+                        val y = (row + travel - whole + stagger) * tile
+                        val x = col * tile
+                        when (motif) {
+                            TerminalFrameMotif.CIRCLES -> drawCircle(
+                                tint, tile * (.09f + .035f * sway),
+                                Offset(x + tile * (.5f + sway * .23f), y + tile / 2)
+                            )
+                            TerminalFrameMotif.SNOW -> drawFrameSnowflake(
+                                tint, x + tile * (.5f + sway * .23f), y + tile / 2, tile * .14f, line
+                            )
+                            TerminalFrameMotif.ZIGZAGS -> {
+                                val shift = ((time * 4f + if (row % 2 == 0) 0f else .5f) % 1f) * tile
+                                translate(x + shift, row * tile) {
+                                    tilePath?.let { drawPath(it, tint, style = pathStroke) }
+                                }
+                            }
+                            TerminalFrameMotif.MAZE -> translate(x, y - stagger * tile) {
+                                tilePath?.let { drawPath(it, tint, style = pathStroke) }
+                            }
+                            TerminalFrameMotif.OFF -> Unit
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A seamless ornamental meander; the playable maze on Home is separate. */
+private fun frameMazeTile(tile: Float) = Path().apply {
+    val u = tile / 8f
+    moveTo(0f, 4 * u)
+    lineTo(2 * u, 4 * u)
+    lineTo(2 * u, 2 * u)
+    lineTo(6 * u, 2 * u)
+    lineTo(6 * u, 6 * u)
+    lineTo(4 * u, 6 * u)
+    lineTo(4 * u, 4 * u)
+    lineTo(tile, 4 * u)
+    moveTo(0f, 7 * u)
+    lineTo(3 * u, 7 * u)
+    lineTo(3 * u, 8 * u)
+    moveTo(3 * u, 0f)
+    lineTo(3 * u, u)
+}
+
+private fun DrawScope.drawFrameSnowflake(color: Color, x: Float, y: Float, radius: Float, stroke: Float) {
+    drawLine(color, Offset(x, y - radius), Offset(x, y + radius), stroke)
+    val cross = radius * 0.87f
+    drawLine(color, Offset(x - cross, y - radius / 2), Offset(x + cross, y + radius / 2), stroke)
+    drawLine(color, Offset(x - cross, y + radius / 2), Offset(x + cross, y - radius / 2), stroke)
+}

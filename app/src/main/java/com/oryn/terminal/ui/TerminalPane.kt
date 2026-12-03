@@ -759,6 +759,12 @@ fun TerminalPane(
     val overflowTabs = tabs.drop(inlineSessionCount)
     val lifecycleState = lifecycleOwner?.lifecycle?.currentStateFlow?.collectAsState()
     val headerMotion = keyboardMotionEnabled && lifecycleState?.value?.isAtLeast(Lifecycle.State.RESUMED) == true
+    val frameMotif by rememberTerminalFrameMotif()
+    val framePhase = rememberTerminalFramePhase(frameMotif.shouldAnimate(
+        started = lifecycleState?.value?.isAtLeast(Lifecycle.State.STARTED) == true,
+        paneVisible = true, // TerminalPane is removed when Home or Plugins is displayed.
+        motionEnabled = keyboardMotionEnabled
+    ))
     val rainline = rememberKlyroRainlinePhase(headerMotion && tabs.any { compactActivity(it.first) == "JOB" })
     LaunchedEffect(activeTabId, overflowTabs, compact) {
         if (activeTabId != null && overflowTabs.any { it.first == activeTabId }) {
@@ -841,8 +847,14 @@ fun TerminalPane(
         modifier = Modifier
             .fillMaxSize()
             .background(TerminalBackground)
+            .terminalFrameBackdrop(frameMotif, framePhase, ui.muted)
     ) {
-        Column(Modifier.fillMaxWidth().background(TerminalSurface)) {
+        // Keep the header's existing chrome fill; draw the same scene on top of it,
+        // under the buttons, where the base backdrop would otherwise be occluded.
+        Column(
+            Modifier.fillMaxWidth().background(TerminalSurface)
+                .terminalFrameBackdrop(frameMotif, framePhase, ui.muted, opacity = 0.19f)
+        ) {
             if (!compact) {
                 Row(
                     modifier = Modifier.fillMaxWidth()

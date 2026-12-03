@@ -86,11 +86,24 @@ internal fun KlyroHomePixelCover(
     screenChrome: Color,
     animate: Boolean = true,
     onBoundsChanged: ((Rect) -> Unit)? = null,
-    illustration: HomeIllustrationSettings = rememberHomeIllustrationSettings().value
+    illustration: HomeIllustrationSettings = rememberHomeIllustrationSettings().value,
+    mazeVisible: Boolean = animate,
+    maze: HomeTiltMaze? = null
 ) {
     val palette = LocalKlyroColors.current
     val accent = lerp(palette.accent, palette.foreground, .19f)
     val motionEnabled = rememberHomeMotionEnabled()
+    val coverModifier = Modifier.fillMaxWidth().height(height).clipToBounds()
+        .then(if (onBoundsChanged != null) Modifier.onGloballyPositioned { coordinates ->
+            coordinates.homePatternScreenBounds()?.let(onBoundsChanged)
+        } else Modifier)
+    if (illustration.kind == HomeIllustration.TILT_MAZE) {
+        val game = maze ?: rememberHomeTiltMaze()
+        Box(coverModifier) {
+            KlyroHomeTiltMaze(game, screenChrome, accent, palette.foreground, mazeVisible && rememberCoverStarted(Lifecycle.State.RESUMED))
+        }
+        return
+    }
     val started = rememberCoverStarted()
     val phase = if (animate && motionEnabled && started) key(illustration.kind, illustration.effectiveSpeed) {
         val transition = rememberInfiniteTransition(label = "home-pattern-pulse")
@@ -105,11 +118,7 @@ internal fun KlyroHomePixelCover(
         )
     } else null
 
-    Box(Modifier.fillMaxWidth().height(height).clipToBounds()
-        .then(if (onBoundsChanged != null) Modifier.onGloballyPositioned { coordinates ->
-            coordinates.homePatternScreenBounds()?.let(onBoundsChanged)
-        } else Modifier)
-        .clearAndSetSemantics { }) {
+    Box(coverModifier.clearAndSetSemantics { }) {
         Box(Modifier.fillMaxSize().drawWithCache {
             val cell = 4.dp.toPx()
             val columns = ceil(size.width / cell).toInt() + 16
@@ -141,7 +150,7 @@ internal fun KlyroHomePixelCover(
                         warmLionMask?.let { drawHomeWarmLion(accent, angle, it, screenChrome) }
                         return@onDrawBehind
                     }
-                    HomeIllustration.CHECKERBOARD -> Unit
+                    HomeIllustration.CHECKERBOARD, HomeIllustration.TILT_MAZE -> Unit
                 }
                 val offset = cell * homePatternOffsetCells(angle)
                 val radians = homePatternRotation(angle).toDouble() * Math.PI / 180.0
@@ -190,17 +199,17 @@ internal fun KlyroHomePixelCover(
 
 /** Stop decorative animation when the hosting screen is no longer started. */
 @Composable
-private fun rememberCoverStarted(): Boolean {
+private fun rememberCoverStarted(minimum: Lifecycle.State = Lifecycle.State.STARTED): Boolean {
     val lifecycle = LocalView.current.findViewTreeLifecycleOwner()?.lifecycle
-    var started by remember(lifecycle) {
-        mutableStateOf(lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: false)
+    var started by remember(lifecycle, minimum) {
+        mutableStateOf(lifecycle?.currentState?.isAtLeast(minimum) ?: false)
     }
-    DisposableEffect(lifecycle) {
+    DisposableEffect(lifecycle, minimum) {
         val observer = LifecycleEventObserver { owner, _ ->
-            started = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            started = owner.lifecycle.currentState.isAtLeast(minimum)
         }
         lifecycle?.addObserver(observer)
-        started = lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: false
+        started = lifecycle?.currentState?.isAtLeast(minimum) ?: false
         onDispose { lifecycle?.removeObserver(observer) }
     }
     return started

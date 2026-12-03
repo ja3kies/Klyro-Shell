@@ -43,6 +43,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SegmentedButton
@@ -510,6 +511,7 @@ internal fun KlyroSettingsSheet(
                                 KlyroAnimatedSwitchRow("Glass key bar", "Use translucent terminal controls.",
                                     checked = glassEnabled, motionEnabled = motionEnabled,
                                     onCheckedChange = dockPreferences::setGlassEnabled)
+                                TerminalFrameMotifPicker()
                             }
                             KlyroAppearanceGroup("Terminal text") {
                                 val displayedFontSize = KlyroTerminalFonts.normalizeSize(fontSizeSp)
@@ -697,9 +699,9 @@ internal fun KlyroSettingsSheet(
                                                 horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                                             ) {
                                                 Column(Modifier.weight(1f)) {
-                                                    Text(option.label, color = colors.foreground,
+                                                    Text(if (option == HomeIllustration.TILT_MAZE) stringResource(R.string.home_tilt_maze_title) else option.label, color = colors.foreground,
                                                         style = MaterialTheme.typography.bodyMedium)
-                                                    Text(option.description, color = colors.muted,
+                                                    Text(if (option == HomeIllustration.TILT_MAZE) stringResource(R.string.home_tilt_maze_description) else option.description, color = colors.muted,
                                                         style = MaterialTheme.typography.labelSmall)
                                                 }
                                                 if (active) Text("Selected", color = colors.accent,
@@ -708,34 +710,36 @@ internal fun KlyroSettingsSheet(
                                         }
                                     }
                                 }
-                                KlyroAnimatedSwitchRow("Advanced settings", "Customize animation behavior",
-                                    checked = illustration.advanced, motionEnabled = motionEnabled,
-                                    onCheckedChange = { enabled ->
-                                        illustrationPrefs.edit().putBoolean("advanced", enabled).apply()
-                                    })
-                                if (illustration.advanced) {
-                                    val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Animation speed", color = colors.muted, modifier = Modifier.weight(1f))
-                                        Text(speedLabel, color = colors.foreground)
-                                    }
-                                    KlyroThinSlider(
-                                        value = illustration.speed,
-                                        onValueChange = { illustrationPrefs.edit().putFloat("speed",
-                                            HomeIllustrationSettings.normalizeSpeed(it)).apply() },
-                                        valueRange = .5f..2f, steps = 5, valueLabel = speedLabel,
-                                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Home animation speed" }
-                                    )
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Slower", color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                                        Text("Faster", color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    if (illustration.speed != 1f) {
-                                        TextButton(onClick = {
-                                            illustrationPrefs.edit().putFloat("speed", 1f).apply()
-                                        }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                            .semantics { contentDescription = "Reset home animation speed" }) {
-                                            Text("Reset")
+                                if (illustration.kind != HomeIllustration.TILT_MAZE) {
+                                    KlyroAnimatedSwitchRow("Advanced settings", "Customize animation behavior",
+                                        checked = illustration.advanced, motionEnabled = motionEnabled,
+                                        onCheckedChange = { enabled ->
+                                            illustrationPrefs.edit().putBoolean("advanced", enabled).apply()
+                                        })
+                                    if (illustration.advanced) {
+                                        val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Animation speed", color = colors.muted, modifier = Modifier.weight(1f))
+                                            Text(speedLabel, color = colors.foreground)
+                                        }
+                                        KlyroThinSlider(
+                                            value = illustration.speed,
+                                            onValueChange = { illustrationPrefs.edit().putFloat("speed",
+                                                HomeIllustrationSettings.normalizeSpeed(it)).apply() },
+                                            valueRange = .5f..2f, steps = 5, valueLabel = speedLabel,
+                                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Home animation speed" }
+                                        )
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Slower", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                                            Text("Faster", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        if (illustration.speed != 1f) {
+                                            TextButton(onClick = {
+                                                illustrationPrefs.edit().putFloat("speed", 1f).apply()
+                                            }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                                .semantics { contentDescription = "Reset home animation speed" }) {
+                                                Text("Reset")
+                                            }
                                         }
                                     }
                                 }

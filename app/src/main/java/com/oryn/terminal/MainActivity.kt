@@ -1440,6 +1440,7 @@ private fun OrynTerminalApp(
     }
     val screenChrome = ui.chrome
     val homePatternVisibility = remember { HomePatternVisibility() }
+    val homeMaze = rememberHomeTiltMaze()
     val homeVisible = !showPlugins &&
         !(session != null && sessionClient != null && viewClient != null)
     val mascotEnabled = rememberHomeMascotEnabled()
@@ -1454,7 +1455,9 @@ private fun OrynTerminalApp(
         if (homeVisible) {
             KlyroHomePixelCover(bannerHeight, screenChrome,
                 animate = (!showHomeSettings && !showHomeWorkspaces) || homePatternVisibility.shouldAnimate,
-                onBoundsChanged = { homePatternVisibility.coverBounds = it })
+                onBoundsChanged = { homePatternVisibility.coverBounds = it },
+                mazeVisible = !showHomeSettings && !showHomeWorkspaces && !showRepairConfirmation,
+                maze = homeMaze)
         }
         Surface(
             modifier = Modifier.fillMaxSize()

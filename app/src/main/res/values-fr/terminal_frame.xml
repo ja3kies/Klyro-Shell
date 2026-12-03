@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_frame_current">Fond du terminal : %1$s</string>
+    <string name="terminal_frame_solid">Uni</string>
+    <string name="terminal_frame_circles">Cercles</string>
+    <string name="terminal_frame_snow">Neige</string>
+    <string name="terminal_frame_zigzags">Zigzags</string>
+    <string name="terminal_frame_maze">Labyrinthe</string>
+</resources>
