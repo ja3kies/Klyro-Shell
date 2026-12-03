@@ -54,11 +54,11 @@ jobs:
           adb shell getprop ro.product.cpu.abilist | tee "$evidence/device-abis.txt"
           grep -qw arm64-v8a "$evidence/device-abis.txt"
           adb install -r "$app_apk"
+          python3 tools/klyro_ui_robot.py --mode smoke --create-session --output "$evidence/robot" --source-root app/src/main/java
           adb install -r "$test_apk"
           adb shell am instrument -w com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$evidence/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$evidence/instrumentation.txt"
           grep -q 'OK (' "$evidence/instrumentation.txt"
-          python3 tools/klyro_ui_robot.py --mode smoke --output "$evidence/robot" --source-root app/src/main/java
           adb shell input keyevent KEYCODE_WAKEUP || true
           adb shell uiautomator dump /sdcard/klyro-window.xml
           adb pull /sdcard/klyro-window.xml "$evidence/klyro-window.xml"
