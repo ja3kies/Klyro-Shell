@@ -45,6 +45,19 @@ class KlyroWorkspaceStoreTransactionTest {
         assertEquals(seed.activeId(), prefs.getString("active", null))
     }
 
+    @Test fun delayedLaunchFallsBackWhenItsOriginalWorkspaceWasDeleted() {
+        val store = KlyroWorkspaceStore(MemoryPreferences())
+        val original = requireNotNull(store.create("Original"))
+        val other = requireNotNull(store.create("Other"))
+        assertEquals(other, store.activeId)
+        assertEquals(original, store.existingOrGeneral(original))
+
+        assertTrue(store.delete(original))
+        assertFalse(store.contains(original))
+        assertEquals(KlyroWorkspaceCatalog.GENERAL, store.existingOrGeneral(original))
+        assertEquals(other, store.existingOrGeneral(other))
+    }
+
     private class MemoryPreferences : SharedPreferences {
         private val values = mutableMapOf<String, Any?>()
         var failCommit = false

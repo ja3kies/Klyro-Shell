@@ -203,7 +203,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         # the Current badge and removed "Move current session here".
         self.assertNotIn("tabWorkspaces = tabWorkspaces, activeTabId = null,", home)
         self.assertIn("tabWorkspaces = tabWorkspaces, activeTabId = activeTabId,", home)
-        self.assertIn("onAssignCurrentTab = { workspace ->", home)
+        self.assertIn("onAssignCurrentTab = onAssignWorkspace,", home)
 
     def test_shared_sheet_menu_action_and_license_components_prevent_style_drift(self):
         shared = src(UI / "KlyroUiComponents.kt")

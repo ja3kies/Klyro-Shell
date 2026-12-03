@@ -84,12 +84,13 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
     val tabWorkspaceIds: Map<Long, String>
         get() = tabs.associate { it.id to it.workspaceId }
 
-    fun assignWorkspace(tabId: Long, workspaceId: String) {
-        com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.WORKSPACE, tabId)
+    fun assignWorkspace(tabId: Long, workspaceId: String): Boolean {
+        if (activeTabId != tabId) return false
         val index = tabs.indexOfFirst { it.id == tabId }
-        if (index >= 0 && workspaceId.isNotBlank() && tabs[index].workspaceId != workspaceId) {
-            tabs[index] = tabs[index].copy(workspaceId = workspaceId)
-        }
+        if (index < 0 || workspaceId.isBlank() || tabs[index].workspaceId == workspaceId) return false
+        tabs[index] = tabs[index].copy(workspaceId = workspaceId)
+        com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.WORKSPACE, tabId)
+        return true
     }
 
     fun resetWorkspace(workspaceId: String) {

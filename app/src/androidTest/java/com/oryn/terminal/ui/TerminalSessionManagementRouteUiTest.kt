@@ -65,7 +65,7 @@ class TerminalSessionManagementRouteUiTest {
                         jobSessions = mapOf(8L to session), lastOutputElapsedMs = emptyMap(),
                         onSelectWorkspace = {}, onCreateWorkspace = { true },
                         onRenameWorkspace = { _, _ -> true }, onDeleteWorkspace = { true },
-                        onAssignWorkspace = { _, _ -> }, diagnosticReport = "Fixture", onRecheck = {},
+                        onAssignWorkspace = { _, _ -> false }, diagnosticReport = "Fixture", onRecheck = {},
                         currentSessionId = { 8L }, onSelectTab = {}, onRenameTab = { _, _ -> },
                         onCloseTab = {}, onNewTab = {}, onReturnHome = {}, onImportFile = {},
                         onExportFile = {}, onSetupStorage = {}, onImportStorageFolder = {},

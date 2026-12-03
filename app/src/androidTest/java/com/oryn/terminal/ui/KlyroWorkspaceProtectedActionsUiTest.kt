@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.hasSetTextAction
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
@@ -46,7 +47,7 @@ class KlyroWorkspaceProtectedActionsUiTest {
                             entries.value = entries.value.filterNot { it.id == id }
                             true
                         },
-                        onAssignCurrentTab = {},
+                        onAssignCurrentTab = { _, _ -> false },
                         onSwitchTab = {},
                         onDismiss = {}
                     )
@@ -69,4 +70,36 @@ class KlyroWorkspaceProtectedActionsUiTest {
             assertEquals(listOf(KlyroWorkspaceCatalog.GENERAL), entries.value.map { it.id })
         }
     }
+
+    @Test fun movingUsesTheVisibleTabAndReportsRejectedRequests() {
+        var requested: Pair<Long, String>? = null
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroWorkspaceSheet(
+                        entries = listOf(KlyroWorkspaceCatalog.Entry("fixture", "Project")),
+                        selectedId = "fixture",
+                        tabs = listOf(7L to "Bash"),
+                        tabWorkspaces = mapOf(7L to KlyroWorkspaceCatalog.GENERAL),
+                        activeTabId = 7L,
+                        onSelectProject = {},
+                        onCreateProject = { false },
+                        onRenameProject = { _, _ -> false },
+                        onDeleteProject = { false },
+                        onAssignCurrentTab = { tabId, workspaceId ->
+                            requested = tabId to workspaceId
+                            false
+                        },
+                        onSwitchTab = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        ui.onNodeWithText("Move current session here").performScrollTo().performClick()
+        ui.onNodeWithText("Session or workspace changed. Try again.").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Current terminal moved to Project.").assertDoesNotExist()
+        ui.runOnIdle { assertEquals(7L to "fixture", requested) }
+    }
+
 }

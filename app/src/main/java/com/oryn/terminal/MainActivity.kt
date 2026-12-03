@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
     private var runtimeHasWarnings by mutableStateOf(false)
     private var bashStarted by mutableStateOf(false)
     private var bashLaunchInProgress by mutableStateOf(false)
+    private var diagnosticLaunchInProgress = false
     private var showWelcomeScreen by mutableStateOf(false)
     private var isVerifyingRuntime by mutableStateOf(false)
     private var observingPreviousInstall = false
@@ -641,9 +642,8 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onAssignWorkspace = { tabId, workspaceId ->
-                        if (workspaceStore.entries.any { it.id == workspaceId }) {
+                        workspaceStore.contains(workspaceId) &&
                             terminalState.assignWorkspace(tabId, workspaceId)
-                        }
                     },
                     currentSessionId = { terminalState.activeTabId },
                     onSelectTab = terminalState::selectTab,
@@ -940,10 +940,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun runtimeMutationInProgress(): Boolean =
+        isInstalling || TermuxBootstrapInstaller.isBusy() || ProotRuntimeInstaller.isBusy()
+
     private fun installEnvironment(forceBootstrapRepair: Boolean = false) {
         if (isInstalling || isVerifyingRuntime) return
-        if (forceBootstrapRepair && terminalState.hasLiveSessions()) {
-            Toast.makeText(this, "Close running sessions before repairing the bootstrap", Toast.LENGTH_LONG).show()
+        if (bashLaunchInProgress || diagnosticLaunchInProgress || terminalState.hasLiveSessions()) {
+            Toast.makeText(this, "Close running sessions and finish starting terminals before changing the runtime",
+                Toast.LENGTH_LONG).show()
             return
         }
         if (TermuxBootstrapInstaller.isBusy() || ProotRuntimeInstaller.isBusy()) {
@@ -1055,21 +1059,26 @@ class MainActivity : ComponentActivity() {
     /** Prepares a disposable diagnostic on IO; PTY initialization stays on the main thread. */
     suspend fun startDiagnosticStress(): DiagnosticStressResult {
         if (!BuildConfig.DEBUG) return DiagnosticStressResult(false, "Diagnostic build required.")
+        if (diagnosticLaunchInProgress) return DiagnosticStressResult(false, "A test is already starting.")
+        if (runtimeMutationInProgress()) return DiagnosticStressResult(false, "Wait for runtime setup to finish.")
         if (terminalState.sessions.size >= 8)
             return DiagnosticStressResult(false, "Maximum 8 sessions; test not started.")
 
         val id = terminalState.reserveTabId()
         var attached = false
+        val client = OrynTerminalSessionClient(applicationContext, terminalState.listenerFor(id))
+        diagnosticLaunchInProgress = true
         return try {
-            val client = OrynTerminalSessionClient(applicationContext, terminalState.listenerFor(id))
             // TerminalSessionManager creates private directory layout and resolves
             // PRoot/command paths. Never do this work inside a UI button callback.
             val session = withContext(Dispatchers.IO) {
                 val manager = TerminalSessionManager(applicationContext)
                 manager.startBash("Stability test", client)
             }
-            // Another button/Activity may have added a session while IO was busy.
-            if (terminalState.sessions.size >= 8) {
+            // State can change while preparation is on IO.
+            if (runtimeMutationInProgress()) {
+                DiagnosticStressResult(false, "Runtime setup started; test not started.")
+            } else if (terminalState.sessions.size >= 8) {
                 DiagnosticStressResult(false, "Maximum 8 sessions; test not started.")
             } else {
                 terminalState.attachSession(session, client, OrynTerminalViewClient(applicationContext), id)
@@ -1101,11 +1110,18 @@ class MainActivity : ComponentActivity() {
             }
             DiagnosticStressResult(false,
                 "Test not started (${e.javaClass.simpleName}); existing sessions preserved.")
+        } finally {
+            if (!attached) client.dispose()
+            diagnosticLaunchInProgress = false
         }
     }
 
     private fun launchBash() {
         if (bashLaunchInProgress) return
+        if (runtimeMutationInProgress()) {
+            Toast.makeText(this, "Wait for runtime setup to finish", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (terminalState.sessions.size >= 8) {
             Toast.makeText(this, "Maximum of 8 sessions. Close one to continue.",
                 Toast.LENGTH_SHORT).show()
@@ -1124,7 +1140,12 @@ class MainActivity : ComponentActivity() {
                     val manager = TerminalSessionManager(applicationContext)
                     manager.startBash("Bash", newSessionClient)
                 }
-                // Another entry point can fill the eighth slot while IO runs.
+                // Recheck because setup or another entry point can run while IO prepares Bash.
+                if (runtimeMutationInProgress()) {
+                    Toast.makeText(this@MainActivity, "Runtime setup started; session not opened",
+                        Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
                 if (terminalState.sessions.size >= 8) {
                     Toast.makeText(this@MainActivity,
                         "Maximum of 8 sessions. Close one to continue.", Toast.LENGTH_SHORT).show()
@@ -1133,7 +1154,7 @@ class MainActivity : ComponentActivity() {
                 KlyroTerminalPalette.apply(activePalette, terminalState.sessions.map { it.session })
                 val newViewClient = OrynTerminalViewClient(applicationContext)
                 terminalState.attachSession(newSession, newSessionClient, newViewClient,
-                    tabId, workspaceId = targetWorkspaceId)
+                    tabId, workspaceId = workspaceStore.existingOrGeneral(targetWorkspaceId))
                 attached = true
                 KlyroSessionService.ensureRunning(this@MainActivity)
                 showWelcomeScreen = false
@@ -1230,7 +1251,7 @@ private fun OrynTerminalApp(
     onCreateWorkspace: (String) -> Boolean,
     onRenameWorkspace: (String, String) -> Boolean,
     onDeleteWorkspace: (String) -> Boolean,
-    onAssignWorkspace: (Long, String) -> Unit,
+    onAssignWorkspace: (Long, String) -> Boolean,
     currentSessionId: () -> Long?,
     onSelectTab: (Long) -> Unit,
     onRenameTab: (Long, String) -> Unit,
@@ -1831,9 +1852,7 @@ private fun OrynTerminalApp(
                 tabWorkspaces = tabWorkspaces, activeTabId = activeTabId,
                 onSelectProject = onSelectWorkspace, onCreateProject = onCreateWorkspace,
                 onRenameProject = onRenameWorkspace, onDeleteProject = onDeleteWorkspace,
-                onAssignCurrentTab = { workspace ->
-                    activeTabId?.let { onAssignWorkspace(it, workspace) }
-                },
+                onAssignCurrentTab = onAssignWorkspace,
                 onSwitchTab = ::resumeHomeTab, onRenameTab = onRenameTab, onCloseTab = onCloseTab,
                 onDismiss = { showHomeWorkspaces = false }
             )

@@ -68,7 +68,7 @@ class FinishedSessionUiTest {
                     finishedTabIds = setOf(7L), tabWorkspaces = emptyMap(), activeTabId = 7L,
                     onSelectProject = {}, onCreateProject = { true },
                     onRenameProject = { _, _ -> true }, onDeleteProject = { true },
-                    onAssignCurrentTab = {}, onSwitchTab = {}, onCloseTab = {}, onDismiss = {}
+                    onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {}, onCloseTab = {}, onDismiss = {}
                 )
             }
         }
@@ -90,7 +90,7 @@ class FinishedSessionUiTest {
                     tabWorkspaces = emptyMap(), activeTabId = 7L,
                     onSelectProject = {}, onCreateProject = { true },
                     onRenameProject = { _, _ -> true }, onDeleteProject = { true },
-                    onAssignCurrentTab = {}, onSwitchTab = {}, onCloseTab = {}, onDismiss = {}
+                    onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {}, onCloseTab = {}, onDismiss = {}
                 )
             }
         }
@@ -116,7 +116,7 @@ class FinishedSessionUiTest {
                     activeTabId = null, onSelectProject = {}, onCreateProject = { true },
                     onRenameProject = { _, _ -> true },
                     onDeleteProject = { attempts++; deletionSucceeds },
-                    onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = {}
+                    onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {}, onDismiss = {}
                 )
             }
         }

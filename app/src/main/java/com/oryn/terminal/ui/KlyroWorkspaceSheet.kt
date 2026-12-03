@@ -87,7 +87,7 @@ internal fun KlyroWorkspaceSheet(
     onCreateProject: (String) -> Boolean,
     onRenameProject: (String, String) -> Boolean,
     onDeleteProject: (String) -> Boolean,
-    onAssignCurrentTab: (String) -> Unit,
+    onAssignCurrentTab: (Long, String) -> Boolean,
     onSwitchTab: (Long) -> Unit,
     onRenameTab: (Long, String) -> Unit = { _, _ -> },
     onCloseTab: (Long) -> Unit = {},
@@ -101,7 +101,7 @@ internal fun KlyroWorkspaceSheet(
     var editorText by rememberSaveable { mutableStateOf("") }
     var editorError by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var lastAssignedWorkspaceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var assignmentSucceeded by remember(selectedId, activeTabId) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(tabs) {
         if (renameSessionId != null && tabs.none { it.first == renameSessionId }) renameSessionId = null
         if (closeSessionId != null && tabs.none { it.first == closeSessionId }) closeSessionId = null
@@ -458,21 +458,20 @@ internal fun KlyroWorkspaceSheet(
                         }
                     }
                 }
-                if (lastAssignedWorkspaceId == selected.id) {
-                    if (activeTabId != null && tabWorkspaces[activeTabId] == selected.id) {
+                assignmentSucceeded?.let { succeeded ->
+                    if (succeeded) {
                         KlyroInlineNotice("Current terminal moved to ${selected.name}.")
                     } else {
-                        KlyroInlineNotice("The current terminal did not move. Try again.",
-                            isError = true)
+                        KlyroInlineNotice("Session or workspace changed. Try again.", isError = true)
                     }
                 }
-                if (activeTabId != null &&
-                    (tabWorkspaces[activeTabId] ?: KlyroWorkspaceCatalog.GENERAL) != selected.id
+                val expectedTabId = activeTabId
+                if (expectedTabId != null &&
+                    (tabWorkspaces[expectedTabId] ?: KlyroWorkspaceCatalog.GENERAL) != selected.id
                 ) {
                     TextButton(
                         onClick = {
-                            onAssignCurrentTab(selected.id)
-                            lastAssignedWorkspaceId = selected.id
+                            assignmentSucceeded = onAssignCurrentTab(expectedTabId, selected.id)
                         },
                         modifier = Modifier.fillMaxWidth()
                             .heightIn(min = KlyroUiMetrics.minTouch)

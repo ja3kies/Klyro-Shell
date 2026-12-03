@@ -59,7 +59,7 @@ class AsyncBashLaunchUX(unittest.TestCase):
     def test_workspace_context_is_captured_before_suspension(self):
         launch = self.launch()
         self.assertIn("val targetWorkspaceId = workspaceStore.activeId", launch)
-        self.assertIn("workspaceId = targetWorkspaceId", launch)
+        self.assertIn("workspaceId = workspaceStore.existingOrGeneral(targetWorkspaceId)", launch)
         self.assertLess(launch.index("val targetWorkspaceId"), launch.index("withContext(Dispatchers.IO)"))
 
     def test_cancellation_and_exception_only_clean_attempted_session(self):

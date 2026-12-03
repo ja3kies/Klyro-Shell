@@ -154,14 +154,14 @@ class ModalLifecycleUiTest {
         host { close -> KlyroWorkspaceSheet(entries = listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,
             onSelectProject = {}, onCreateProject = { true }, onRenameProject = { _,_ -> true },
-            onDeleteProject = { true }, onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = close) }
+            onDeleteProject = { true }, onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {}, onDismiss = close) }
         swipeAway(); assertRemovedAndTapUnderlying()
     }
     @Test fun workspaceDraftRejectsSwipeUntilExplicitCancel() {
         host { close -> KlyroWorkspaceSheet(entries = listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,
             onSelectProject = {}, onCreateProject = { true }, onRenameProject = { _,_ -> true },
-            onDeleteProject = { true }, onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = close) }
+            onDeleteProject = { true }, onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {}, onDismiss = close) }
         ui.onNodeWithText("New").performClick()
         ui.onNodeWithText("Workspace name").performTextInput("Unsaved draft")
         swipeAway()

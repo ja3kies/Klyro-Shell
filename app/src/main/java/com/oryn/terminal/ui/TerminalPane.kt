@@ -178,7 +178,7 @@ fun TerminalPane(
     onCreateWorkspace: (String) -> Boolean,
     onRenameWorkspace: (String, String) -> Boolean,
     onDeleteWorkspace: (String) -> Boolean,
-    onAssignWorkspace: (Long, String) -> Unit,
+    onAssignWorkspace: (Long, String) -> Boolean,
     diagnosticReport: String,
     onRecheck: () -> Unit,
     currentSessionId: () -> Long?,
@@ -1786,12 +1786,7 @@ fun TerminalPane(
             onCreateProject = onCreateWorkspace,
             onRenameProject = onRenameWorkspace,
             onDeleteProject = onDeleteWorkspace,
-            onAssignCurrentTab = { workspaceId ->
-                val expected = activeTabId
-                TerminalActionPolicy.runIfCurrent(expected, currentSessionId(), session.isRunning()) {
-                    expected?.let { onAssignWorkspace(it, workspaceId) }
-                }
-            },
+            onAssignCurrentTab = onAssignWorkspace,
             onSwitchTab = onSelectTab,
             onRenameTab = onRenameTab,
             onCloseTab = onCloseTab,
