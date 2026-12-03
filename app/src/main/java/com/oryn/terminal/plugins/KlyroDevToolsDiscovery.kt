@@ -47,8 +47,8 @@ object KlyroDevToolsDiscovery {
         if (configDev.isDirectory && canonical(configDev)?.toPath()?.startsWith(homeCanonical.toPath()) == true) {
             configDev.walkTopDown()
                 .onEnter { directory -> !Files.isSymbolicLink(directory.toPath()) }
-                .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) }
                 .take(MAX_SCAN_ENTRIES)
+                .filter { !Files.isSymbolicLink(it.toPath()) && it.isFile }
                 .forEach { profileFiles.add(it) }
         }
         val prefixes = mutableListOf<File>(homeCanonical)
@@ -104,8 +104,6 @@ object KlyroDevToolsDiscovery {
                 val walked = canonicalRoot.walkTopDown()
                     .onEnter { directory -> !Files.isSymbolicLink(directory.toPath()) }
                     .onFail { _, e -> warnings.add("Unable to read ${root.name}: ${e.message ?: "error"}") }
-                    .filter { it.isFile }
-                    .filter { !Files.isSymbolicLink(it.toPath()) }
                     .take(MAX_SCAN_ENTRIES + 1).toList()
                 if (walked.size > MAX_SCAN_ENTRIES) {
                     warnings.add("Scan root ${root.name} truncated at $MAX_SCAN_ENTRIES entries")
@@ -115,7 +113,9 @@ object KlyroDevToolsDiscovery {
                 warnings.add("Unable to scan ${root.name}: ${e.message ?: "error"}")
                 emptyList()
             }
-            for (child in children) acceptExecutable(child, canonicalRoot)
+            for (child in children) {
+                if (!Files.isSymbolicLink(child.toPath()) && child.isFile) acceptExecutable(child, canonicalRoot)
+            }
         }
 
         for (prefix in prefixCanonical) {

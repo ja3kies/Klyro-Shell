@@ -1771,7 +1771,8 @@ fun TerminalPane(
                 runCatching {
                     val discovery = KlyroDevToolsDiscovery.discoverKlyroPrivateHome(privateHome, privatePrefix)
                     val baseEntries = devToolStore.allEntries()
-                    val entries = baseEntries + discovery.commands.filter { d -> baseEntries.none { it.id == d.id } }
+                    val baseIds = baseEntries.mapTo(hashSetOf()) { it.id }
+                    val entries = baseEntries + discovery.commands.filter { it.id !in baseIds }
                     val prefixes = listOfNotNull(privatePrefix, privateHome)
                     val available = entries.filter { entry ->
                         KlyroDevToolsCatalog.isAvailable(entry, prefixes, discovery.availableCommandNames)
@@ -1783,8 +1784,10 @@ fun TerminalPane(
                 devToolEntries = entries
                 devToolAvailableIds = available
                 // Skipped paths are expected during safe discovery, not a catalog failure.
-                devToolError = devToolStore.lastError
-                if (warnings.isNotEmpty()) android.util.Log.d("KlyroDevTools", "Discovery skipped ${warnings.size} entries")
+                devToolError = devToolStore.lastError ?: warnings.firstOrNull {
+                    !it.startsWith("Ignored ") && !it.endsWith("availability not claimed")
+                }?.take(240)
+                if (warnings.isNotEmpty()) android.util.Log.d("KlyroDevTools", "Discovery notices: ${warnings.size}")
             }.onFailure { e ->
                 devToolEntries = devToolStore.allEntries()
                 devToolAvailableIds = emptySet()

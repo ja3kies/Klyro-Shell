@@ -337,7 +337,7 @@ object KlyroDevToolsCatalog {
     }
 
     fun isAvailable(entry: KlyroDevToolEntry, prefixes: List<File>, availableCommandNames: Set<String>): Boolean =
-        isAvailable(entry, prefixes) || executableName(entry.template) in availableCommandNames
+        executableName(entry.template) in availableCommandNames || isAvailable(entry, prefixes)
 
     private fun executableName(template: String): String? {
         val first = template.trim().split(Regex("\\s+"), 2).firstOrNull().orEmpty()
