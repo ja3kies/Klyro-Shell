@@ -433,7 +433,7 @@ internal fun KlyroSettingsSheet(
                                             horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
                                             verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
                                         ) {
-                                            KlyroColors.primary.forEach { preset ->
+                                            (KlyroColors.primary + KlyroColors.extended).forEach { preset ->
                                                 KlyroAccentSwatch(
                                                     accent = KlyroColors.create(true, preset.id).accent,
                                                     active = accentId == preset.id,

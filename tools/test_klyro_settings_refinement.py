@@ -29,7 +29,10 @@ class SettingsRefinement(unittest.TestCase):
 
     def test_accent_presets_are_exposed_as_one_radio_group(self):
         appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
-        swatches = appearance.split('KlyroColors.primary.forEach { preset ->', 1)[0]
+        presets = '(KlyroColors.primary + KlyroColors.extended).forEach { preset ->'
+        self.assertIn(presets, appearance)
+        self.assertIn('saved.forEach { favorite ->', appearance)
+        swatches = appearance.split(presets, 1)[0]
         self.assertIn('Modifier.selectableGroup()', swatches[-500:])
         self.assertIn('clickable(role = Role.RadioButton', appearance)
         self.assertIn('selected = active', appearance)
