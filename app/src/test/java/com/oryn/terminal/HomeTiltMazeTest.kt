@@ -49,6 +49,56 @@ class HomeTiltMazeTest {
         assertEquals(3f to 2f, homeMazeScreenTilt(2f, 3f, 3))
     }
 
+    @Test fun slightTiltMovesQuicklyAndStrongTiltAcceleratesProgressively() {
+        val game = HomeTiltMaze(Random(54))
+        val next = route(game.board)[1]
+        val drive = HomeTiltDrive()
+        val axisX = (next.first - 1) * .19f
+        val axisY = (next.second - 1) * .19f
+        fun sample(time: Long, x: Float, y: Float) = drive.sample(time, x, y, game::advanceTilt)
+        repeat(13) { sample(it * 20_000_000L + 1L, axisX, axisY) }
+        assertTrue(kotlin.math.abs(game.x - 1.5f) + kotlin.math.abs(game.y - 1.5f) > .10f)
+
+        val slow = homeMazeTiltSpeed(.19f)
+        val medium = homeMazeTiltSpeed(1f)
+        val strong = homeMazeTiltSpeed(2.6f)
+        assertTrue(slow > .6f)
+        assertTrue(medium > slow && strong > medium * 2f)
+        assertTrue(strong > 8f)
+        assertEquals(-strong, homeMazeTiltSpeed(-2.6f))
+    }
+
+    @Test fun stationarySensorNoiseAndLongGapsDoNotMoveTheBall() {
+        val game = HomeTiltMaze(Random(54))
+        val drive = HomeTiltDrive()
+        repeat(200) { sample ->
+            val jitter = if (sample % 3 == 0) .09f else -.09f
+            drive.sample(sample * 20_000_000L + 1L, jitter, -jitter, game::advanceTilt)
+        }
+        drive.sample(15_000_000_000L, 10f, 10f, game::advanceTilt)
+        assertEquals(1.5f, game.x)
+        assertEquals(1.5f, game.y)
+    }
+
+    @Test fun strongTiltCannotCrossWallsAndMotionIsConsistentAcrossCadences() {
+        val game = HomeTiltMaze(Random(54))
+        val drive = HomeTiltDrive()
+        repeat(30) { drive.sample(it * 20_000_000L + 1L, -10f, -10f, game::advanceTilt) }
+        assertTrue(game.x in (1f + HomeTiltMaze.RADIUS)..1.5f)
+        assertTrue(game.y in (1f + HomeTiltMaze.RADIUS)..1.5f)
+        assertTrue(game.x < 1.3f && game.y < 1.3f)
+        fun distance(stepMs: Int): Float {
+            val filter = HomeTiltDrive()
+            var result = 0f
+            for (time in 0..4000 step stepMs) {
+                filter.sample(time * 1_000_000L + 1L, 1.5f, 0f) { x, _, dt -> result += x * dt }
+            }
+            return result
+        }
+        assertEquals(distance(20), distance(10), .12f)
+        assertEquals(distance(20), distance(50), .20f)
+    }
+
     @Test fun invalidInputsDoNotCorruptGame() {
         val game = HomeTiltMaze(Random(1))
         game.advance(Float.NaN, 1f, .04f)

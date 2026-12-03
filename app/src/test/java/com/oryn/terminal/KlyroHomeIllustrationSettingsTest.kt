@@ -13,6 +13,11 @@ class KlyroHomeIllustrationSettingsTest {
         }
     }
 
+    @Test fun legacyGradientOpensTheReplacementWave() {
+        assertEquals(HomeIllustration.LINE_WAVE, HomeIllustration.fromStored("GRADIENT"))
+        assertEquals(HomeIllustration.LINE_WAVE, HomeIllustration.fromStored("LINE_WAVE"))
+    }
+
     @Test fun warmLionKeepsTheSourceTimingAndSeamlessWrap() {
         assertEquals(150_000, HomeIllustration.WARM_LION.periodMs)
         assertEquals(20_000, HomeIllustration.CHECKERBOARD.periodMs)

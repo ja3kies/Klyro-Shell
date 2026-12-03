@@ -118,6 +118,11 @@ internal fun KlyroHomePixelCover(
         )
     } else null
 
+    if (illustration.kind == HomeIllustration.LINE_WAVE) {
+        Box(coverModifier.clearAndSetSemantics { }.homeLineWave(screenChrome, accent, palette.muted, phase))
+        return
+    }
+
     Box(coverModifier.clearAndSetSemantics { }) {
         Box(Modifier.fillMaxSize().drawWithCache {
             val cell = 4.dp.toPx()
@@ -142,15 +147,11 @@ internal fun KlyroHomePixelCover(
                         drawHomeMayfly(accent, angle, screenChrome)
                         return@onDrawBehind
                     }
-                    HomeIllustration.GRADIENT -> {
-                        drawHomeGradient(accent, angle)
-                        return@onDrawBehind
-                    }
                     HomeIllustration.WARM_LION -> {
                         warmLionMask?.let { drawHomeWarmLion(accent, angle, it, screenChrome) }
                         return@onDrawBehind
                     }
-                    HomeIllustration.CHECKERBOARD, HomeIllustration.TILT_MAZE -> Unit
+                    HomeIllustration.CHECKERBOARD, HomeIllustration.TILT_MAZE, HomeIllustration.LINE_WAVE -> Unit
                 }
                 val offset = cell * homePatternOffsetCells(angle)
                 val radians = homePatternRotation(angle).toDouble() * Math.PI / 180.0

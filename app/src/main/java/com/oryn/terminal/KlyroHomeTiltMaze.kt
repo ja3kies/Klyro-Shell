@@ -6,7 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.view.Surface
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -17,10 +17,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -32,7 +34,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
 import kotlin.math.min
 
 private val homeTiltMazeSaver = Saver<HomeTiltMaze, FloatArray>(
@@ -55,8 +56,7 @@ internal fun KlyroHomeTiltMaze(
     val view = LocalView.current
     var ball by remember(game) { mutableStateOf(Offset(game.x, game.y)) }
     var board by remember(game) { mutableStateOf(game.board) }
-    fun advance(horizontal: Float, vertical: Float, dt: Float) {
-        game.advance(horizontal, vertical, dt)
+    fun refreshBall() {
         ball = Offset(game.x, game.y)
         if (board !== game.board) board = game.board
     }
@@ -66,25 +66,14 @@ internal fun KlyroHomeTiltMaze(
         val sensor = manager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val listener = object : SensorEventListener {
-            private var last = 0L
-            private var tilt = Offset.Zero
+            private val drive = HomeTiltDrive()
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
             override fun onSensorChanged(event: SensorEvent) {
-                val now = event.timestamp
-                val elapsed = (now - last) / 1_000_000_000f
-                if (last == 0L || elapsed > .25f) {
-                    tilt = Offset.Zero
-                    last = now
-                    return
-                }
-                if (elapsed < .032f) return
-                last = now
                 val (x, y) = homeMazeScreenTilt(event.values[0], event.values[1], view.display?.rotation ?: Surface.ROTATION_0)
-                tilt += (Offset(x, y) - tilt) * .32f
-                fun axis(value: Float): Float = if (abs(value) < .24f) 0f else value / 4f
-                val horizontal = axis(tilt.x)
-                val vertical = axis(tilt.y)
-                if (horizontal != 0f || vertical != 0f) advance(horizontal, vertical, elapsed)
+                drive.sample(event.timestamp, x, y) { vx, vy, dt ->
+                    game.advanceTilt(vx, vy, dt)
+                    refreshBall()
+                }
             }
         }
         if (sensor != null) manager?.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
@@ -101,13 +90,14 @@ internal fun KlyroHomeTiltMaze(
         val before = game.board
         repeat(4) {
             if (game.board !== before) return true
-            advance(x, y, .05f)
+            game.advance(x, y, .05f)
+            refreshBall()
         }
         return true
     }
-    val track = remember(background, accent) { lerp(background, accent, .07f) }
-    val wall = remember(track, foreground) { homeMazeWall(track, foreground) }
-    Canvas(Modifier.fillMaxSize().then(if (active) Modifier.semantics {
+    val corridor = remember(background, foreground) { lerp(background, foreground, .045f) }
+    val wall = remember(background, corridor, foreground) { homeMazeWall(background, corridor, foreground) }
+    Box(Modifier.fillMaxSize().then(if (active) Modifier.semantics {
         contentDescription = description
         customActions = listOf(
             CustomAccessibilityAction(left) { nudge(-1f, 0f) },
@@ -115,40 +105,65 @@ internal fun KlyroHomeTiltMaze(
             CustomAccessibilityAction(up) { nudge(0f, -1f) },
             CustomAccessibilityAction(down) { nudge(0f, 1f) }
         )
-    } else Modifier)) {
-        drawRect(background)
+    } else Modifier).drawWithCache {
         val cell = min((size.width - 32.dp.toPx()).coerceAtLeast(0f) / HomeTiltMaze.WIDTH,
-            size.height * .52f / HomeTiltMaze.HEIGHT)
-        if (cell <= 0f) return@Canvas
+            size.height * .56f / HomeTiltMaze.HEIGHT)
         val width = cell * HomeTiltMaze.WIDTH
         val height = cell * HomeTiltMaze.HEIGHT
         val origin = Offset((size.width - width) / 2f, (size.height - height) * .54f)
-        val round = CornerRadius(cell * .18f)
-        drawRoundRect(wall, origin, Size(width, height), round)
+        val wallStroke = Stroke((cell * .075f).coerceIn(.9.dp.toPx(), 1.65.dp.toPx()), cap = StrokeCap.Square)
+        val lines = Path()
+        val open = Path()
+        val layout = board
         for (row in 0 until HomeTiltMaze.HEIGHT) {
-            var col = 0
-            while (col < HomeTiltMaze.WIDTH) {
-                if (!board.isOpen(col, row)) { col++; continue }
-                val start = col++
-                while (col < HomeTiltMaze.WIDTH && board.isOpen(col, row)) col++
-                drawRect(track, origin + Offset(start * cell, row * cell), Size((col - start) * cell, cell))
+            for (col in 0 until HomeTiltMaze.WIDTH) {
+                if (!layout.isOpen(col, row)) continue
+                val x0 = origin.x + col * cell
+                val y0 = origin.y + row * cell
+                val x1 = x0 + cell
+                val y1 = y0 + cell
+                open.addRect(Rect(x0, y0, x1, y1))
+                if (!layout.isOpen(col, row - 1)) {
+                    lines.moveTo(x0, y0)
+                    lines.lineTo(x1, y0)
+                }
+                if (!layout.isOpen(col, row + 1)) {
+                    lines.moveTo(x0, y1)
+                    lines.lineTo(x1, y1)
+                }
+                if (!layout.isOpen(col - 1, row)) {
+                    lines.moveTo(x0, y0)
+                    lines.lineTo(x0, y1)
+                }
+                if (col < HomeTiltMaze.WIDTH - 1 && !layout.isOpen(col + 1, row)) {
+                    lines.moveTo(x1, y0)
+                    lines.lineTo(x1, y1)
+                }
             }
         }
-        val goal = origin + Offset((board.exit.first + .5f) * cell, (board.exit.second + .5f) * cell)
-        drawCircle(foreground, cell * .32f, goal, style = Stroke(cell * .10f))
-        val center = origin + ball * cell
-        drawCircle(foreground, cell * .27f, center)
-        drawCircle(accent, cell * .17f, center)
-    }
+        val goal = origin + Offset((layout.exit.first + .5f) * cell, (layout.exit.second + .5f) * cell)
+        onDrawBehind {
+            drawRect(background)
+            if (cell <= 0f) return@onDrawBehind
+            // The maze is drawn on the cover itself, with no solid panel behind the walls.
+            drawPath(open, corridor)
+            drawPath(lines, wall, style = wallStroke)
+            drawCircle(wall, cell * .28f, goal, style = Stroke(wallStroke.width))
+            val center = origin + ball * cell
+            drawCircle(wall, cell * .26f, center)
+            drawCircle(accent, cell * .17f, center)
+        }
+    })
 }
 
-
 /** Wall boundaries remain legible even when the selected accent is close to the track. */
-private fun homeMazeWall(track: Color, foreground: Color): Color {
-    val backgroundLight = track.luminance() + .05f
+private fun homeMazeWall(background: Color, track: Color, foreground: Color): Color {
+    val surface = background.luminance() + .05f
+    val corridor = track.luminance() + .05f
     fun contrast(color: Color): Float {
         val light = color.luminance() + .05f
-        return maxOf(light, backgroundLight) / minOf(light, backgroundLight)
+        return minOf(maxOf(light, surface) / minOf(light, surface),
+            maxOf(light, corridor) / minOf(light, corridor))
     }
 
     val ink = if (contrast(foreground) >= 3f) foreground else

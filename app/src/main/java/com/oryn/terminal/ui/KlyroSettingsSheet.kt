@@ -699,9 +699,19 @@ internal fun KlyroSettingsSheet(
                                                 horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                                             ) {
                                                 Column(Modifier.weight(1f)) {
-                                                    Text(if (option == HomeIllustration.TILT_MAZE) stringResource(R.string.home_tilt_maze_title) else option.label, color = colors.foreground,
+                                                    val label = when (option) {
+                                                        HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_title)
+                                                        HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_title)
+                                                        else -> option.label
+                                                    }
+                                                    val description = when (option) {
+                                                        HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_description)
+                                                        HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_description)
+                                                        else -> option.description
+                                                    }
+                                                    Text(label, color = colors.foreground,
                                                         style = MaterialTheme.typography.bodyMedium)
-                                                    Text(if (option == HomeIllustration.TILT_MAZE) stringResource(R.string.home_tilt_maze_description) else option.description, color = colors.muted,
+                                                    Text(description, color = colors.muted,
                                                         style = MaterialTheme.typography.labelSmall)
                                                 }
                                                 if (active) Text("Selected", color = colors.accent,

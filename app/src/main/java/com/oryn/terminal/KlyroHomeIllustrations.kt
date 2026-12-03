@@ -20,12 +20,11 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 internal enum class HomeIllustration(val label: String, val description: String) {
     CHECKERBOARD("Checkerboard", "Rotating pixel tiles"),
     MAYFLY("Concentric rings", "Expanding radial ripples"),
-    GRADIENT("Animated gradient", "Flowing ambient light"),
+    LINE_WAVE("Line wave", "A slowly undulating field of fine lines"),
     WARM_LION("Warm Lion", "Flowing dotted light streams"),
     TILT_MAZE("Infinite maze", "Tilt the phone to guide the ball");
 
@@ -33,13 +32,16 @@ internal enum class HomeIllustration(val label: String, val description: String)
         get() = when (this) {
             CHECKERBOARD -> HOME_PATTERN_PERIOD_MS
             MAYFLY -> 6_000
-            GRADIENT -> 12_000
+            LINE_WAVE -> 18_000
             WARM_LION -> WARM_LION_PERIOD_MS
             TILT_MAZE -> HOME_PATTERN_PERIOD_MS
         }
 
     companion object {
-        fun fromStored(value: String?) = entries.firstOrNull { it.name == value } ?: CHECKERBOARD
+        fun fromStored(value: String?): HomeIllustration {
+            if (value == "GRADIENT") return LINE_WAVE
+            return entries.firstOrNull { it.name == value } ?: CHECKERBOARD
+        }
     }
 }
 
@@ -125,25 +127,4 @@ internal fun DrawScope.drawHomeMayfly(accent: Color, degrees: Float, background:
             }
         }
     }
-}
-
-/** Original Klyro ambient gradient. Two orbiting light fields use only the active accent. */
-internal fun DrawScope.drawHomeGradient(accent: Color, degrees: Float) {
-    val angle = degrees * PI / 180.0
-    val w = size.width
-    val h = size.height
-    val radius = maxOf(w, h) * .8f
-    if (radius <= 0f) return
-    val first = Offset(w * (.5f + .28f * cos(angle).toFloat()),
-        h * (.45f + .25f * sin(angle).toFloat()))
-    val second = Offset(w * (.5f - .32f * cos(angle).toFloat()),
-        h * (.42f - .28f * sin(angle).toFloat()))
-    drawRect(Brush.radialGradient(
-        listOf(accent.copy(alpha = .46f), accent.copy(alpha = .13f), Color.Transparent),
-        center = first, radius = radius
-    ))
-    drawRect(Brush.radialGradient(
-        listOf(accent.copy(alpha = .24f), Color.Transparent),
-        center = second, radius = radius * .7f
-    ))
 }
