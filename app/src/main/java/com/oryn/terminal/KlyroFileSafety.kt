@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 
@@ -12,6 +13,8 @@ import java.nio.file.LinkOption
 internal object KlyroFileSafety {
     const val MAX_FILE_BYTES = 32L * 1024 * 1024
     const val MAX_COLLISIONS = 1000
+    const val MAX_BATCH_ROWS = 500
+    const val MAX_BATCH_BYTES = 128L * 1024 * 1024
     private val unsafeChars = Regex("""[\p{C}/\\:*?"<>|]""")
 
     fun safeName(raw: String?, fallback: String = "imported-file"): String =
@@ -41,13 +44,18 @@ internal object KlyroFileSafety {
 
     fun verifyExportSource(home: File, source: File) {
         val root = home.canonicalFile.toPath()
-        val parent = source.parentFile ?: throw IOException("Export must be inside HOME")
-        val normalized = source.toPath().toAbsolutePath().normalize()
-        if (!normalized.startsWith(root)
-            || Files.isSymbolicLink(source.toPath())
-            || Files.isSymbolicLink(parent.toPath())
+        val absolute = source.toPath().toAbsolutePath()
+        val normalized = absolute.normalize()
+        if (absolute.any { it.toString() == ".." } || !normalized.startsWith(root)
             || !source.canonicalFile.toPath().startsWith(root)) {
             throw IOException("Export must be a regular Klyro-private file")
+        }
+        var component = root
+        for (name in root.relativize(normalized)) {
+            component = component.resolve(name)
+            if (Files.isSymbolicLink(component)) {
+                throw IOException("Export must be a regular Klyro-private file, without symbolic links")
+            }
         }
         if (!source.isFile) throw IOException("Choose an existing regular file inside HOME")
         if (source.length() > MAX_FILE_BYTES) throw IOException("Export limited to 32 MiB")
@@ -72,12 +80,26 @@ internal object KlyroFileSafety {
             !Files.isRegularFile(temporary.toPath(), LinkOption.NOFOLLOW_LINKS)) {
             throw IOException("Import temporary file must belong to its destination")
         }
-        val target = availableName(directory, name)
-        Files.move(temporary.toPath(), target.toPath())
-        return target
+        val safe = safeName(name)
+        for (index in 0 until MAX_COLLISIONS) {
+            val target = File(directory, if (index == 0) safe else "${index}_${safe}")
+            try {
+                // Both files live on the private app volume. Publishing a hard
+                // link reserves the name atomically, without replacing an old file.
+                Files.createLink(target.toPath(), temporary.toPath())
+                return target // caller owns and removes the staging name in finally
+            } catch (_: FileAlreadyExistsException) {
+                continue
+            }
+        }
+        throw IOException("Too many files with this name; rename the source file")
     }
 
-    fun copyLimited(input: InputStream, output: OutputStream, checkCancelled: () -> Unit = {}): Long {
+    fun copyLimited(
+        input: InputStream, output: OutputStream, maxBytes: Long = MAX_FILE_BYTES,
+        onWritten: (Long) -> Unit = {}, checkCancelled: () -> Unit = {}
+    ): Long {
+        val limit = maxBytes.coerceIn(0, MAX_FILE_BYTES)
         val buffer = ByteArray(8192)
         var bytes = 0L
         while (true) {
@@ -88,8 +110,12 @@ internal object KlyroFileSafety {
             if (count < 0) break
             if (count == 0) throw IOException("Input stream made no progress")
             bytes += count
-            if (bytes > MAX_FILE_BYTES) throw IOException("File exceeds 32 MiB limit")
+            if (bytes > limit) {
+                throw IOException(if (limit == MAX_FILE_BYTES) "File exceeds 32 MiB limit"
+                    else "Storage import reached its batch size limit")
+            }
             output.write(buffer, 0, count)
+            onWritten(count.toLong())
         }
         return bytes
     }

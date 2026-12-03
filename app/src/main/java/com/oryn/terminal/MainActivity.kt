@@ -257,7 +257,10 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    private var authorizedImportInProgress = false
+
     private fun importFromAuthorizedFolder() {
+        if (authorizedImportInProgress) return
         val preferences = getSharedPreferences("klyro_storage", MODE_PRIVATE)
         val folders = (preferences.getStringSet("tree_uris", emptySet()).orEmpty() +
             listOfNotNull(preferences.getString("tree_uri", null))).distinct()
@@ -266,84 +269,100 @@ class MainActivity : ComponentActivity() {
             chooseStorageFolder()
             return
         }
+        authorizedImportInProgress = true
         lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                val transferContext = currentCoroutineContext()
-                runCatching {
-                    val paths = OrynPaths(applicationContext.filesDir,
-                        File(applicationContext.applicationInfo.nativeLibraryDir))
-                    val destination = File(paths.home, "storage-imports")
-                    KlyroFileSafety.verifyDestination(destination)
-                    val grants = contentResolver.persistedUriPermissions
-                        .filter { it.isReadPermission }.map { it.uri }.toSet()
-                    var imported = 0
-                    var skippedFolders = 0
-                    var readableFolders = 0
-                    for (raw in folders) {
-                        transferContext.ensureActive()
-                        // The limit applies across ALL granted folders, not per folder.
-                        if (imported >= 30) break
-                        val tree = Uri.parse(raw)
-                        if (tree !in grants) {
-                            skippedFolders++
-                            continue
-                        }
-                        try {
-                            val documentId = DocumentsContract.getTreeDocumentId(tree)
-                            val children = DocumentsContract.buildChildDocumentsUriUsingTree(
-                                tree, documentId)
-                            val projection = arrayOf(
-                                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                                DocumentsContract.Document.COLUMN_MIME_TYPE,
-                                DocumentsContract.Document.COLUMN_SIZE
-                            )
-                            contentResolver.query(children, projection, null, null, null)?.use { cursor ->
-                                readableFolders++
-                                while (imported < 30 && cursor.moveToNext()) {
-                                    transferContext.ensureActive()
-                                    val mime = cursor.getString(2) ?: continue
-                                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) continue
-                                    val size = if (cursor.isNull(3)) -1L else cursor.getLong(3)
-                                    if (size > KlyroFileSafety.MAX_FILE_BYTES) continue
-                                    val name = KlyroFileSafety.safeName(cursor.getString(1), "file")
-                                    val item = DocumentsContract.buildDocumentUriUsingTree(
-                                        tree, cursor.getString(0))
-                                    val temporary = File.createTempFile(".klyro-", ".tmp", destination)
-                                    try {
-                                        contentResolver.openInputStream(item)?.use { input ->
-                                            FileOutputStream(temporary).use { output ->
-                                                KlyroFileSafety.copyLimited(input, output) { transferContext.ensureActive() }
-                                            }
-                                        } ?: continue
-                                        transferContext.ensureActive()
-                                        KlyroFileSafety.commitImport(temporary, destination, name)
-                                        imported++
-                                    } finally {
-                                        if (temporary.exists()) temporary.delete()
-                                    }
-                                }
-                            } ?: throw IOException("Cannot read authorized folder")
-                        } catch (_: Exception) {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val transferContext = currentCoroutineContext()
+                    runCatching {
+                        val paths = OrynPaths(applicationContext.filesDir,
+                            File(applicationContext.applicationInfo.nativeLibraryDir))
+                        val destination = File(paths.home, "storage-imports")
+                        KlyroFileSafety.verifyDestination(destination)
+                        val grants = contentResolver.persistedUriPermissions
+                            .filter { it.isReadPermission }.map { it.uri }.toSet()
+                        var imported = 0
+                        var scanned = 0
+                        var downloadedBytes = 0L
+                        var skippedFolders = 0
+                        var readableFolders = 0
+                        for (raw in folders) {
                             transferContext.ensureActive()
-                            // A revoked or broken provider must not block other grants.
-                            skippedFolders++
+                            // The limit applies across ALL granted folders, not per folder.
+                            if (imported >= 30 || scanned >= KlyroFileSafety.MAX_BATCH_ROWS ||
+                                downloadedBytes >= KlyroFileSafety.MAX_BATCH_BYTES) break
+                            val tree = Uri.parse(raw)
+                            if (tree !in grants) {
+                                skippedFolders++
+                                continue
+                            }
+                            try {
+                                val documentId = DocumentsContract.getTreeDocumentId(tree)
+                                val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+                                    tree, documentId)
+                                val projection = arrayOf(
+                                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                                    DocumentsContract.Document.COLUMN_SIZE
+                                )
+                                contentResolver.query(children, projection, null, null, null)?.use { cursor ->
+                                    readableFolders++
+                                    while (imported < 30 && scanned < KlyroFileSafety.MAX_BATCH_ROWS &&
+                                        downloadedBytes < KlyroFileSafety.MAX_BATCH_BYTES && cursor.moveToNext()) {
+                                        scanned++
+                                        transferContext.ensureActive()
+                                        val mime = cursor.getString(2) ?: continue
+                                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) continue
+                                        val size = if (cursor.isNull(3)) -1L else cursor.getLong(3)
+                                        if (size > KlyroFileSafety.MAX_FILE_BYTES ||
+                                            size > KlyroFileSafety.MAX_BATCH_BYTES - downloadedBytes) continue
+                                        val name = KlyroFileSafety.safeName(cursor.getString(1), "file")
+                                        val item = DocumentsContract.buildDocumentUriUsingTree(
+                                            tree, cursor.getString(0))
+                                        val temporary = File.createTempFile(".klyro-", ".tmp", destination)
+                                        try {
+                                            contentResolver.openInputStream(item)?.use { input ->
+                                                FileOutputStream(temporary).use { output ->
+                                                    KlyroFileSafety.copyLimited(input, output,
+                                                        maxBytes = KlyroFileSafety.MAX_BATCH_BYTES - downloadedBytes,
+                                                        onWritten = { downloadedBytes += it },
+                                                        checkCancelled = { transferContext.ensureActive() })
+                                                }
+                                            } ?: continue
+                                            transferContext.ensureActive()
+                                            KlyroFileSafety.commitImport(temporary, destination, name)
+                                            imported++
+                                        } finally {
+                                            if (temporary.exists()) temporary.delete()
+                                        }
+                                    }
+                                } ?: throw IOException("Cannot read authorized folder")
+                            } catch (_: Exception) {
+                                transferContext.ensureActive()
+                                // A revoked or broken provider must not block other grants.
+                                skippedFolders++
+                            }
                         }
+                        if (readableFolders == 0) {
+                            throw IOException("No readable authorized folders; reconnect a folder")
+                        }
+                        Triple(imported, skippedFolders, imported >= 30 || scanned >= KlyroFileSafety.MAX_BATCH_ROWS ||
+                            downloadedBytes >= KlyroFileSafety.MAX_BATCH_BYTES)
                     }
-                    if (readableFolders == 0) {
-                        throw IOException("No readable authorized folders; reconnect a folder")
-                    }
-                    Pair(imported, skippedFolders)
                 }
+                val message = result.fold(
+                    onSuccess = { (count, skipped, limited) ->
+                        "Imported ${KlyroCounts.of(count, "file")} to ~/storage-imports" +
+                            (if (skipped > 0) " (${KlyroCounts.of(skipped, "folder")} unavailable; reconnect and retry)" else "") +
+                            if (limited) ". Batch limit reached." else ""
+                    },
+                    onFailure = { "Storage import failed: " + KlyroDiagnostics.storageFailure(it) }
+                )
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+            } finally {
+                authorizedImportInProgress = false
             }
-            val message = result.fold(
-                onSuccess = { (count, skipped) ->
-                    "Imported ${KlyroCounts.of(count, "file")} to ~/storage-imports" +
-                        if (skipped > 0) " (${KlyroCounts.of(skipped, "folder")} unavailable; reconnect and retry)" else ""
-                },
-                onFailure = { "Storage import failed: " + KlyroDiagnostics.storageFailure(it) }
-            )
-            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
         }
     }
 

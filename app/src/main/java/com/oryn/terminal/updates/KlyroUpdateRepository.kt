@@ -8,7 +8,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.zip.ZipInputStream
@@ -226,8 +226,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
             }
             if (!candidate.isArchive && expected == null) throw UpdateException("Missing APK SHA-256 digest")
             val actual = transfer(candidate.downloadUrl, source,
-                candidate.artifactSize.takeIf { it > 0 } ?:
-                    if (candidate.isArchive) KlyroUpdatePolicy.MAX_PREVIEW_ZIP_BYTES else KlyroUpdatePolicy.MAX_APK_BYTES,
+                UpdateRoutePolicy.limit(candidate.artifactSize, if (candidate.isArchive)
+                    KlyroUpdatePolicy.MAX_PREVIEW_ZIP_BYTES else KlyroUpdatePolicy.MAX_APK_BYTES),
                 candidate.channel == UpdateChannel.PREVIEW, onProgress)
             if (candidate.artifactSize > 0 && source.length() != candidate.artifactSize) {
                 throw UpdateException("APK size differs from the published build. Refresh and retry.",
@@ -305,11 +305,43 @@ internal class KlyroUpdateRepository(private val context: Context) {
             downloadUrl, if (archive) digest else "sha256:$apkDigest", archive, size)
     }
 
-    private fun JSONArray.findByName(name: String): JSONObject? =
-        (0 until length()).mapNotNull { optJSONObject(it) }.firstOrNull { it.optString("name") == name }
+    private fun JSONArray.findByName(name: String): JSONObject? {
+        var match: JSONObject? = null
+        for (index in 0 until length()) {
+            val item = optJSONObject(index) ?: continue
+            if (item.optString("name") != name) continue
+            if (match != null) throw UpdateException("Release contains duplicate update assets")
+            match = item
+        }
+        return match
+    }
+
+    private fun openUpdateConnection(url: String, timeout: Int, json: Boolean): HttpURLConnection {
+        var address = URI.create(url)
+        var followed = 0
+        while (true) {
+            val connection = address.toURL().openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = if (json) 12_000 else 15_000
+                connection.readTimeout = timeout
+                connection.useCaches = false
+                connection.setRequestProperty("Cache-Control", "no-cache")
+                connection.setRequestProperty("User-Agent", "Klyro-Shell-Updater")
+                if (json) connection.setRequestProperty("Accept", "application/vnd.github+json")
+                if (connection.responseCode !in setOf(301, 302, 303, 307, 308)) return connection
+                address = UpdateRoutePolicy.redirect(address, connection.getHeaderField("Location"), followed++)
+                    ?: throw UpdateException("Unexpected update redirect")
+            } catch (failure: Throwable) {
+                connection.disconnect()
+                throw failure
+            }
+            connection.disconnect()
+        }
+    }
 
     private fun getJson(url: String, assetDigest: String? = null): JSONObject {
-        if (!url.startsWith("https://api.github.com/") && !url.startsWith("https://github.com/")) {
+        if (!UpdateRoutePolicy.metadata(url)) {
             throw UpdateException("Unexpected update metadata URL")
         }
         val key = assetDigest?.let {
@@ -318,15 +350,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
         // Always retrieve a fresh release snapshot; reuse only content-addressed,
         // previously verified manifest bytes. No TTL-based update staleness.
         key?.let { manifests.get(it) }?.let { return JSONObject(it) }
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val connection = openUpdateConnection(url, 20_000, json = true)
         try {
-            connection.connectTimeout = 12_000
-            connection.readTimeout = 20_000
-            connection.useCaches = false
-            connection.setRequestProperty("Cache-Control", "no-cache")
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
-            connection.setRequestProperty("User-Agent", "Klyro-Shell-Updater")
-            connection.connect()
             if (connection.responseCode !in 200..299) throw UpdateException("GitHub returned HTTP ${connection.responseCode}")
             val bytes = connection.inputStream.use { input ->
                 val output = ByteArrayOutputStream()
@@ -352,17 +377,11 @@ internal class KlyroUpdateRepository(private val context: Context) {
         url: String, destination: File, maxBytes: Long, isPreview: Boolean,
         onProgress: (Long, Long) -> Unit
     ): String {
-        if (!url.startsWith("https://api.github.com/") && !url.startsWith("https://github.com/")) {
+        if (!UpdateRoutePolicy.download(url)) {
             throw UpdateException("Unexpected download URL")
         }
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val connection = openUpdateConnection(url, 30_000, json = false)
         try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            connection.useCaches = false
-            connection.setRequestProperty("Cache-Control", "no-cache")
-            connection.setRequestProperty("User-Agent", "Klyro-Shell-Updater")
-            connection.connect()
             if (connection.responseCode !in 200..299) {
                 if (isPreview && connection.responseCode in setOf(404, 410)) {
                     throw UpdateException("This Preview build has expired. Check again to find the latest build.",

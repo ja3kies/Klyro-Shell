@@ -262,7 +262,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
 
         # One inaccessible provider may not abort remaining SAF grants.
-        self.assertIn("if (imported >= 30) break", activity)
+        self.assertIn("if (imported >= 30 || scanned >= KlyroFileSafety.MAX_BATCH_ROWS", activity)
         self.assertIn("readableFolders == 0", activity)
         self.assertIn("skippedFolders++", activity)
         self.assertIn('KlyroCounts.of(skipped, "folder")} unavailable; reconnect and retry', activity)

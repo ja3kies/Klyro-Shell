@@ -94,6 +94,37 @@ class KlyroFileSafetyTest {
         } finally { source.delete(); project.delete(); home.delete() }
     }
 
+    @Test fun privateExportRejectsDisguisedTraversalWithinHome() {
+        val root = Files.createTempDirectory("klyro-root-")
+        try {
+            Files.createDirectory(root.resolve("project"))
+            Files.writeString(root.resolve("chosen.txt"), "valid")
+            assertThrows(IOException::class.java) {
+                KlyroFileSafety.exportFile(root.toFile(), "project/../chosen.txt")
+            }
+        } finally { root.toFile().deleteRecursively() }
+    }
+
+    @Test fun privateExportRejectsLinksInAnyPathComponent() {
+        val root = Files.createTempDirectory("klyro-root-")
+        try {
+            Files.createDirectories(root.resolve("real/sub"))
+            Files.writeString(root.resolve("real/sub/chosen.txt"), "valid")
+            Files.createSymbolicLink(root.resolve("alias"), root.resolve("real"))
+            assertThrows(IOException::class.java) {
+                KlyroFileSafety.exportFile(root.toFile(), "alias/sub/chosen.txt")
+            }
+        } finally { root.toFile().deleteRecursively() }
+    }
+
+    @Test fun exhaustedBatchBudgetCannotWriteAnOversizedChunk() {
+        val output = ByteArrayOutputStream()
+        assertThrows(IOException::class.java) {
+            KlyroFileSafety.copyLimited(ByteArrayInputStream(ByteArray(17)), output, maxBytes = 16)
+        }
+        assertEquals(0, output.size())
+    }
+
     @Test fun streamingCopyPreservesDataAndCapsSize() {
         val data = "é\n".toByteArray(Charsets.UTF_8)
         val output = ByteArrayOutputStream()
