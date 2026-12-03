@@ -209,8 +209,11 @@ internal class KlyroUpdateRepository(private val context: Context) {
     }
 
     fun download(candidate: KlyroUpdateCandidate, onProgress: (Long, Long) -> Unit): File {
-        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-        if (!updatesDir.isDirectory) throw UpdateException("Update cache is unavailable")
+        val updatesDir = try {
+            UpdateCachePolicy.prepare(context.cacheDir)
+        } catch (_: java.io.IOException) {
+            throw UpdateException("Update cache is unavailable")
+        }
         // Keep recently handed-off APKs available to Android; remove abandoned old transfers.
         val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
         updatesDir.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { it.delete() }

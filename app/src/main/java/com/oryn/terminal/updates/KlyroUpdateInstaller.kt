@@ -25,7 +25,7 @@ internal object KlyroUpdateInstaller {
             Uri.parse("package:${context.packageName}")))
     }
 
-    fun openInstaller(context: Context, file: File) {
+    private fun openInstaller(context: Context, file: File) {
         val uri = FileProvider.getUriForFile(context,
             "${context.packageName}.updates", file)
         context.startActivity(Intent(Intent.ACTION_VIEW).apply {
@@ -48,7 +48,8 @@ internal object KlyroUpdateInstaller {
 
     @Suppress("DEPRECATION")
     fun validate(context: Context, file: File, candidate: KlyroUpdateCandidate) {
-        if (!file.isFile || file.length() !in 1..KlyroUpdatePolicy.MAX_APK_BYTES) {
+        if (!UpdateCachePolicy.isPrivateApk(context.cacheDir, file) ||
+            file.length() !in 1..KlyroUpdatePolicy.MAX_APK_BYTES) {
             throw UpdateException("Downloaded APK is missing or outside the size limit")
         }
         candidate.expectedDigest?.takeIf { !candidate.isArchive }?.let { expected ->
