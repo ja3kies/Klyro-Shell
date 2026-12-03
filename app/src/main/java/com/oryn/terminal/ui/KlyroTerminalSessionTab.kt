@@ -8,12 +8,10 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
@@ -57,12 +55,15 @@ internal fun KlyroTerminalSessionTab(
     showUnreadOutput: Boolean,
     modifier: Modifier = Modifier,
     motionEnabled: Boolean = false,
+    rainlinePhase: State<Float>? = null,
     onSelect: () -> Unit,
     onManage: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
     val safeTitle = title.ifBlank { "Session" }
     val contentInk = colors.foreground
+    val pill = RoundedCornerShape(24.dp)
+    val showRainline = active || activityTag == "JOB" || activityTag == "DONE"
     val interactions = remember { MutableInteractionSource() }
     val focused = interactions.collectIsFocusedAsState()
     val pressed by interactions.collectIsPressedAsState()
@@ -73,7 +74,7 @@ internal fun KlyroTerminalSessionTab(
         modifier = modifier
             .heightIn(min = 48.dp)
             .widthIn(min = KlyroUiMetrics.minTouch)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(pill)
             .combinedClickable(
                 interactionSource = interactions,
                 indication = null,
@@ -85,7 +86,7 @@ internal fun KlyroTerminalSessionTab(
             .semantics {
                 role = Role.Tab
                 selected = active
-                contentDescription = "$safeTitle, project $workspaceName"
+                contentDescription = "$safeTitle, workspace $workspaceName"
                 stateDescription = buildString {
                     append(if (active) "Selected terminal" else "Open terminal")
                     append(", ")
@@ -102,20 +103,21 @@ internal fun KlyroTerminalSessionTab(
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 98.dp, max = 156.dp)
+            modifier = Modifier.heightIn(min = 40.dp).widthIn(min = 96.dp, max = 164.dp)
                 .graphicsLayer { scaleX = scale; scaleY = scale },
             color = if (active) colors.accent.copy(alpha = .14f) else colors.chrome,
             contentColor = contentInk,
-            border = if (focused.value) BorderStroke(2.dp, colors.foreground) else null,
-            shape = RoundedCornerShape(14.dp)
+            border = when {
+                focused.value -> BorderStroke(2.dp, colors.foreground)
+                active -> BorderStroke(1.dp, colors.accent.copy(alpha = .46f))
+                else -> null
+            },
+            shape = pill
         ) {
             Row(
-                modifier = Modifier.drawBehind {
-                    if (active) drawLine(colors.accent, Offset(12.dp.toPx(), size.height - 2.dp.toPx()),
-                        Offset(size.width - 12.dp.toPx(), size.height - 2.dp.toPx()),
-                        strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                }.padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = KlyroUiMetrics.spaceMd,
+                    vertical = KlyroUiMetrics.spaceSm),
+                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (showUnreadOutput && !active) {
@@ -123,51 +125,52 @@ internal fun KlyroTerminalSessionTab(
                         Modifier.size(7.dp).background(colors.accent, CircleShape)
                     )
                 }
-                Column(Modifier.weight(1f, fill = false)) {
-                    Text(safeTitle, fontSize = 12.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(when (activityTag) {
-                        "JOB" -> "Running"
-                        "DONE" -> "Ended"
-                        "OUT" -> "Output"
-                        else -> when (activityAnnouncement) {
-                            "Shell foreground" -> "Ready"
-                            "Checking" -> "Checking"
-                            else -> "Unknown"
-                        }
-                    }, fontSize = 10.sp, color = colors.muted, maxLines = 1)
+                Text(
+                    safeTitle, modifier = Modifier.weight(1f, fill = false),
+                    fontSize = 13.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                if (showRainline) {
+                    KlyroRainlineActivity(activityTag, if (activityTag == "JOB") rainlinePhase else null)
                 }
-                KlyroRainlineActivity(activityTag, motionEnabled)
             }
         }
     }
 }
 
-/** Real process/output state, not a decorative or invented progress meter. */
+/** One draw-phase clock for all tabs. No frame work without a sampled foreground job. */
 @Composable
-internal fun KlyroRainlineActivity(activityTag: String?, motionEnabled: Boolean, modifier: Modifier = Modifier) {
+internal fun rememberKlyroRainlinePhase(enabled: Boolean): State<Float>? {
+    if (!enabled) return null
+    val transition = rememberInfiniteTransition(label = "rainline")
+    return transition.animateFloat(0f, 1f,
+        infiniteRepeatable(tween(1180, easing = LinearEasing), RepeatMode.Restart),
+        label = "rainlinePhase")
+}
+
+@Composable
+private fun KlyroRainlineActivity(activityTag: String?, phase: State<Float>?) {
     val colors = LocalKlyroColors.current
-    val phase = if (activityTag == "JOB" && motionEnabled) {
-        val transition = rememberInfiniteTransition(label = "rainline")
-        transition.animateFloat(0f, 1f,
-            infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "rainlinePhase")
-    } else null
-    Canvas(modifier.size(width = 18.dp, height = 22.dp)) {
-        repeat(3) { index ->
-            val t = ((phase?.value ?: 0f) + index / 3f) % 1f
-            val wave = if (activityTag == "JOB" && motionEnabled) 1f - kotlin.math.abs(2f * t - 1f) else 0f
-            val length = (if (activityTag == "JOB") 8f + 6f * wave else if (activityTag == "DONE") 5f else 4f).dp.toPx()
-            val x = size.width * (index + 1) / 4f
-            val center = size.height / 2f + if (activityTag == "JOB" && motionEnabled) (t - .5f) * 5.dp.toPx() else 0f
-            val ink = when (activityTag) {
-                "JOB" -> colors.accent
-                "DONE" -> colors.muted
-                "OUT" -> colors.readyInk
-                else -> colors.muted.copy(alpha = .65f)
-            }
+    Canvas(Modifier.size(width = 23.dp, height = 16.dp)) {
+        val cycle = phase?.value
+        val ink = when (activityTag) {
+            "JOB" -> colors.accent
+            "OUT" -> colors.readyInk
+            else -> colors.muted
+        }
+        repeat(KlyroRainlineWave.barCount) { index ->
+            val length = when (activityTag) {
+                "JOB" -> if (cycle == null) KlyroRainlineWave.staticRunningHeight(index)
+                         else KlyroRainlineWave.runningHeight(cycle, index)
+                "OUT" -> if (index == 2) 6f else 3f
+                "DONE" -> 3f
+                else -> 2f
+            }.dp.toPx()
+            val x = size.width * (index + 1) / (KlyroRainlineWave.barCount + 1)
+            val center = size.height / 2f
             drawLine(ink, Offset(x, center - length / 2f), Offset(x, center + length / 2f),
-                strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
         }
     }
 }

@@ -13,11 +13,20 @@ internal fun homeRecentSession(
         tab.first in finished)
 }
 
-internal fun homeDisplayDirectory(path: String?, home: String): String? {
+internal fun homeDisplayDirectory(path: String?, home: String, runtimeRoot: String? = null): String? {
     val value = path?.takeIf { it.isNotBlank() } ?: return null
+    val hostPath = normalizedAppDataPath(value)
+    val hostHome = normalizedAppDataPath(home)
+    val hostRoot = runtimeRoot?.let(::normalizedAppDataPath)
     return when {
-        value == home -> "~"
-        value.startsWith("$home/") -> "~" + value.removePrefix(home)
+        hostPath == hostHome -> "~"
+        hostPath.startsWith("$hostHome/") -> "~" + hostPath.removePrefix(hostHome)
+        hostRoot != null && hostPath == hostRoot -> "/"
+        hostRoot != null && hostPath.startsWith("$hostRoot/") -> hostPath.removePrefix(hostRoot)
         else -> value
     }
 }
+
+// Either spelling can be returned by Android/proc for the app's primary-user directory.
+private fun normalizedAppDataPath(path: String): String =
+    if (path.startsWith("/data/data/")) "/data/user/0/" + path.removePrefix("/data/data/") else path

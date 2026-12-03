@@ -12,7 +12,6 @@ class TouchAndNarrationUX(unittest.TestCase):
  def test_session_pills_maintain_48dp_width_and_height(self):
   self.assertIn('.heightIn(min = 48.dp)',TAB)
   self.assertIn('.widthIn(min = KlyroUiMetrics.minTouch)',TAB)
-  self.assertIn('Modifier.heightIn(min = 44.dp)',TAB)
   self.assertNotIn('.height(48.dp)',TAB)
   self.assertIn('role = Role.Tab',TAB)
   self.assertIn('selected = active',TAB)

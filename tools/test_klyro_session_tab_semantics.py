@@ -49,12 +49,29 @@ class SessionTabActionContract(unittest.TestCase):
         tab = TAB_PATH.read_text()
         for contract in (
             "colors.accent", "colors.chrome", "KlyroUiMetrics.minTouch",
-            "heightIn(min = 48.dp)", "widthIn(min = 98.dp, max = 156.dp)", "activityTag",
-            "showUnreadOutput", "horizontalArrangement = Arrangement.spacedBy(6.dp)",
+            "heightIn(min = 48.dp)", "widthIn(min = 96.dp, max = 164.dp)", "activityTag",
+            "showUnreadOutput", "horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)",
             "TextOverflow.Ellipsis",
         ):
             with self.subTest(contract=contract):
                 self.assertIn(contract, tab)
+
+    def test_rail_draws_overflow_from_scroll_state_and_respects_layout_direction(self):
+        self.assertIn('.sessionOverflowIndicator(tabStripScroll, TerminalAccent)', PANE)
+        indicator = PANE.split('private fun Modifier.sessionOverflowIndicator', 1)[1]
+        self.assertIn('maxValue in 1 until Int.MAX_VALUE', indicator)
+        self.assertIn('scroll.value', indicator)
+        self.assertIn('LayoutDirection.Rtl', indicator)
+        self.assertNotIn('pointerInput', indicator)
+
+    def test_rainline_stays_static_without_a_real_foreground_job_or_motion(self):
+        tab = TAB_PATH.read_text()
+        self.assertIn('rememberKlyroRainlinePhase(headerMotion && tabs.any', PANE)
+        self.assertIn('compactActivity(it.first) == "JOB"', PANE)
+        self.assertIn('Lifecycle.State.RESUMED', PANE)
+        self.assertIn('if (!enabled) return null', tab)
+        self.assertIn('if (activityTag == "JOB") rainlinePhase else null', tab)
+        self.assertIn('append(activityAnnouncement)', tab)
 
     def test_terminal_menu_and_keyboard_contract_are_not_replaced(self):
         self.assertIn('KlyroMenuItem("Paste clipboard"', PANE)

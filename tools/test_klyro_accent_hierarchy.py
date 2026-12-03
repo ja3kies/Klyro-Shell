@@ -9,10 +9,10 @@ SHARED = (APP / "ui/KlyroUiComponents.kt").read_text(encoding="utf-8")
 PLUGINS = (APP / "ui/KlyroPluginsPage.kt").read_text(encoding="utf-8")
 
 class AccentHierarchyContract(unittest.TestCase):
-    def test_workspace_context_is_neutral(self):
-        # Workspace context stays quiet beside the brand.
-        metadata = HOME.split('Text("SHELL · $homeWorkspaceName"', 1)[1][:160]
-        self.assertIn('Text("SHELL · $homeWorkspaceName", color = ui.muted', HOME)
+    def test_brand_metadata_is_neutral(self):
+        # Neutral metadata never competes with the resume card.
+        metadata = HOME.split('Text("Android terminal"', 1)[1][:160]
+        self.assertIn('Text("Android terminal", color = ui.muted', HOME)
         self.assertNotIn('ui.accent', metadata)
 
     def test_menu_and_repeated_icons_do_not_mimic_primary_ctas(self):

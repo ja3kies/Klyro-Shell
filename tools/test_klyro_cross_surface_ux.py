@@ -14,7 +14,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         home = READ(APP / "MainActivity.kt")
         plugins = READ(UI / "KlyroPluginsPage.kt")
         self.assertIn('ic_klyro_brand_b', home)
-        self.assertIn('Text("SHELL · $homeWorkspaceName"', home)
+        self.assertIn('Text("Android terminal"', home)
         self.assertIn('hugeicons_puzzle', home)
         self.assertIn('rememberSaveable { mutableStateOf(false) }', home)
         self.assertIn("KlyroPluginsPage(onBack =", home)
@@ -90,7 +90,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
     def test_terminal_toolbar_and_shortcuts_share_identity_and_states(self):
         pane = READ(UI / "TerminalPane.kt")
         self.assertNotIn("R.drawable.ic_klyro_brand_b", pane)
-        self.assertIn('Text(\n                    "TERMINAL",', pane)
+        self.assertIn('onClickLabel = "Choose workspace"', pane)
         self.assertIn("ShortcutState { ACTIVE, HOLD, INACTIVE, DEFAULT }", pane)
         self.assertIn("collectIsPressedAsState()", pane)
         self.assertIn("stateDescription = spokenState", pane)

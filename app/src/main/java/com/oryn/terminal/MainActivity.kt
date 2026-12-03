@@ -1325,9 +1325,9 @@ private fun OrynTerminalApp(
         if (session == null && !showPlugins && recentPty != null) {
             recentDirectory = withContext(Dispatchers.IO) {
                 runCatching {
-                    val home = OrynPaths(context.filesDir,
-                        File(context.applicationInfo.nativeLibraryDir)).home.absolutePath
-                    homeDisplayDirectory(recentPty.cwd, home)
+                    val paths = OrynPaths(context.filesDir,
+                        File(context.applicationInfo.nativeLibraryDir))
+                    homeDisplayDirectory(recentPty.cwd, paths.home.absolutePath, paths.root.absolutePath)
                 }.getOrNull()
             }
         }
@@ -1386,8 +1386,8 @@ private fun OrynTerminalApp(
     val homeVisible = !showPlugins &&
         !(session != null && sessionClient != null && viewClient != null)
     val compactHomeHeight = LocalConfiguration.current.screenHeightDp < 660
-    val bannerHeight = if (compactHomeHeight) 148.dp else 256.dp
-    val bannerSpace = if (compactHomeHeight) 80.dp else 194.dp
+    val bannerHeight = if (compactHomeHeight) 112.dp else 176.dp
+    val bannerSpace = if (compactHomeHeight) 56.dp else 112.dp
     // The cover is dark in every theme, so its status-bar icons must stay light.
     // Restore normal light-theme icons when navigating away from Home.
     LaunchedEffect(homeVisible, darkChrome, screenChrome) {
@@ -1499,7 +1499,7 @@ private fun OrynTerminalApp(
                         Text("KLYRO", color = ui.foreground, fontSize = 23.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
                             modifier = Modifier.semantics { heading() })
-                        Text("SHELL · $homeWorkspaceName", color = ui.muted,
+                        Text("Android terminal", color = ui.muted,
                             fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
@@ -1513,7 +1513,7 @@ private fun OrynTerminalApp(
                     // An existing PTY remains reachable while runtime checks fail or run.
                     if (homeAction != KlyroHomeAction.NONE) {
                         if (homeAction == KlyroHomeAction.RESUME_SESSION && recentSession != null) {
-                            KlyroHomeRecentSessionCard(recentSession, recentDirectory) {
+                            KlyroHomeRecentSessionCard(recentSession, recentDirectory, homeWorkspaceName) {
                                 resumeHomeTab(recentSession.id)
                             }
                         } else {
@@ -1597,8 +1597,8 @@ private fun OrynTerminalApp(
                     Icon(painterResource(R.drawable.hugeicons_folder_01), null, tint = ui.muted,
                         modifier = Modifier.size(22.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Workspaces", color = ui.muted, style = MaterialTheme.typography.labelSmall)
-                        Text(homeWorkspaceName, color = ui.foreground, style = MaterialTheme.typography.titleSmall,
+                        Text("Workspaces", color = ui.foreground, style = MaterialTheme.typography.titleSmall)
+                        Text(homeWorkspaceName, color = ui.muted, style = MaterialTheme.typography.bodySmall,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = ui.muted,
@@ -1627,7 +1627,7 @@ private fun OrynTerminalApp(
                                         if (verifyingRuntime) stateDescription = "Checking environment"
                                         else if (installing) stateDescription = "Unavailable during installation"
                                     },
-                                accentAction = true,
+                                accentAction = !calmHomeReady,
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Text(
@@ -1675,7 +1675,7 @@ private fun OrynTerminalApp(
                                     fontWeight = FontWeight.SemiBold,
                                     lineHeight = 20.sp
                                 )
-                                Text(
+                                if (!calmHomeReady) Text(
                                     if (badge.severity == KlyroRuntimeBadgeSeverity.READY)
                                         homeStatus.runtimeMessage.substringAfter(
                                             " · ", homeStatus.runtimeMessage)
@@ -1958,17 +1958,16 @@ private fun KlyroHomeUtilityBar(
     Surface(
         modifier = Modifier.fillMaxWidth()
             .klyroStaggeredEntrance(2, "home-utility-bar"),
-        color = ui.tile,
-        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+        color = ui.sheet,
+        shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.spaceXs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             KlyroHomeUtilityAction(
                 title = "Plugins",
                 iconRes = R.drawable.hugeicons_puzzle,
-                accented = true,
                 pressed = pluginsPressed,
                 modifier = Modifier.weight(1f)
                     .clickable(interactionSource = pluginsSource, indication = LocalIndication.current,
@@ -1979,7 +1978,6 @@ private fun KlyroHomeUtilityBar(
             KlyroHomeUtilityAction(
                 title = "Settings",
                 iconRes = R.drawable.hugeicons_settings_01,
-                accented = false,
                 pressed = settingsPressed,
                 modifier = Modifier.weight(1f)
                     .clickable(
@@ -1998,27 +1996,25 @@ private fun KlyroHomeUtilityBar(
 private fun KlyroHomeUtilityAction(
     title: String,
     iconRes: Int,
-    accented: Boolean,
     pressed: Boolean,
     modifier: Modifier = Modifier
 ) {
     val ui = LocalKlyroColors.current
-    Row(
+    Column(
         modifier = modifier
             .heightIn(min = KlyroUiMetrics.minTouch)
             .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
             .klyroPressScale(pressed)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+            .padding(horizontal = KlyroUiMetrics.spaceXs, vertical = KlyroUiMetrics.spaceSm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs, Alignment.CenterVertically)
     ) {
         Icon(
             painterResource(iconRes),
             contentDescription = null,
-            tint = if (accented) ui.accent else ui.muted,
-            modifier = Modifier.size(20.dp)
+            tint = ui.foreground,
+            modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
         )
-        Spacer(Modifier.width(8.dp))
         Text(
             title,
             color = ui.foreground,

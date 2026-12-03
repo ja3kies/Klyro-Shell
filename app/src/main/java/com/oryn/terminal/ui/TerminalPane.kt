@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
@@ -64,6 +65,7 @@ import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.res.painterResource
 import com.oryn.terminal.R
 import androidx.compose.material3.OutlinedTextField
@@ -73,6 +75,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,7 +88,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -111,6 +116,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.sp
@@ -623,7 +629,7 @@ fun TerminalPane(
     }
     val toolsMenu: @Composable () -> Unit = {
             Box {
-                TextButton(
+                IconButton(
                     onClick = { showToolsMenu = true },
                     modifier = Modifier.size(KlyroUiMetrics.minTouch)
                 ) {
@@ -673,11 +679,87 @@ fun TerminalPane(
     }
     val tabStripScroll = rememberScrollState()
     val selectedTabRequester = remember { BringIntoViewRequester() }
-    LaunchedEffect(activeTabId, tabs, compact) {
-        // Real tab widths vary with titles, activity badges and accessibility font scaling.
-        if (activeTabId != null && tabs.any { it.first == activeTabId }) {
+    val inlineSession = KlyroTerminalLayoutPolicy.inlineSingleSession(
+        tabs.size, maxWidth.value, density.fontScale, terminalLayout
+    )
+    val lifecycleState = lifecycleOwner?.lifecycle?.currentStateFlow?.collectAsState()
+    val headerMotion = keyboardMotionEnabled && lifecycleState?.value?.isAtLeast(Lifecycle.State.RESUMED) == true
+    val rainline = rememberKlyroRainlinePhase(headerMotion && tabs.any { compactActivity(it.first) == "JOB" })
+    LaunchedEffect(activeTabId, tabs, compact, inlineSession) {
+        if (!inlineSession && activeTabId != null && tabs.any { it.first == activeTabId }) {
             withFrameNanos { }
             selectedTabRequester.bringIntoView()
+        }
+    }
+    val sessionTab: @Composable (Pair<Long, String>, Modifier) -> Unit = { (id, tabTitle), tabModifier ->
+        KlyroTerminalSessionTab(
+            title = tabTitle,
+            workspaceName = workspaces.firstOrNull {
+                it.id == (tabWorkspaces[id] ?: KlyroWorkspaceCatalog.GENERAL)
+            }?.name ?: "General",
+            active = id == activeTabId,
+            activityTag = compactActivity(id),
+            activityAnnouncement = activitySpeech(id),
+            showUnreadOutput = id in tabsWithUnreadOutput,
+            modifier = tabModifier,
+            motionEnabled = headerMotion,
+            rainlinePhase = rainline,
+            onSelect = { onSelectTab(id) },
+            onManage = { openSessionSheet(id) }
+        )
+    }
+    val newSession: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clickable(
+                    enabled = tabs.size < 8 && !launchingBash,
+                    role = Role.Button,
+                    onClickLabel = if (launchingBash) "Starting Bash…"
+                        else if (tabs.size < 8) "New terminal" else
+                        "Maximum 8 terminal sessions",
+                    onClick = onNewTab
+                )
+                .semantics {
+                    contentDescription = if (launchingBash) "Starting Bash…"
+                        else if (tabs.size < 8) "New terminal" else
+                        "Maximum 8 terminal sessions"
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                modifier = Modifier.size(38.dp),
+                // A translucent affordance, distinct from the active tab.
+                color = if (tabs.size < 8 && !launchingBash) TerminalAccent.copy(alpha = 0.14f) else inactiveTabSurface,
+                contentColor = if (tabs.size < 8 && !launchingBash) TerminalAccent else TerminalMuted,
+                shape = androidx.compose.foundation.shape.CircleShape,
+                border = null
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (launchingBash) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp), strokeWidth = 2.dp,
+                            color = TerminalAccent)
+                    } else if (tabs.size < 8) {
+                        Icon(painterResource(R.drawable.hugeicons_plus_sign),
+                            contentDescription = null,
+                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                    } else {
+                        Text("8/8", fontSize = 10.sp, color = TerminalMuted,
+                            fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+    }
+    val drawerButton: @Composable () -> Unit = {
+        if (terminalLayout.sessionDrawerEnabled) {
+            Box(
+                modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                    .clickable(role = Role.Button, onClickLabel = "Open session drawer") { showSessionDrawer = true }
+                    .semantics { contentDescription = "Open session drawer" },
+                contentAlignment = Alignment.Center
+            ) { Icon(painterResource(R.drawable.hugeicons_terminal), null, modifier = Modifier.size(20.dp)) }
         }
     }
     Column(
@@ -685,155 +767,98 @@ fun TerminalPane(
             .fillMaxSize()
             .background(TerminalBackground)
     ) {
-        if (!compact) {
-            Box(
-                modifier = Modifier.fillMaxWidth()
-                    .background(TerminalSurface)
-                    .heightIn(min = 52.dp)
-                    .padding(horizontal = 10.dp)
-            ) {
-                Text(
-                    "TERMINAL",
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    color = TerminalMuted,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.sp
-                )
-                Surface(
-                    modifier = Modifier.align(Alignment.Center)
-                        .widthIn(max = 160.dp)
-                        .heightIn(min = KlyroUiMetrics.minTouch)
-                        .clickable(
-                            onClickLabel = "Choose workspace",
-                            role = Role.Button,
-                            onClick = { showWorkspaceSheet = true }
-                        )
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = "Workspace: $currentProject"
-                        },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                        KlyroUiMetrics.controlCorner
-                    ),
-                    color = inactiveTabSurface
+        Column(Modifier.fillMaxWidth().background(TerminalSurface)) {
+            if (!compact) {
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(min = KlyroUiMetrics.compactRow)
+                        .padding(horizontal = KlyroUiMetrics.spaceSm),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            currentProject,
-                            modifier = Modifier.weight(1f, fill = false).widthIn(max = 118.dp),
-                            color = TerminalText,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                        Icon(
-                            painter = painterResource(R.drawable.hugeicons_chevron_right),
-                            contentDescription = null,
-                            modifier = Modifier.rotate(90f).size(16.dp),
-                            tint = TerminalMuted
-                        )
+                    Box(Modifier.weight(1f)) {
+                        Surface(
+                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                .clickable(
+                                    onClickLabel = "Choose workspace",
+                                    role = Role.Button,
+                                    onClick = { showWorkspaceSheet = true }
+                                )
+                                .semantics(mergeDescendants = true) {
+                                    contentDescription = "Workspace: $currentProject"
+                                },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                                KlyroUiMetrics.controlCorner
+                            ),
+                            color = Color.Transparent
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = KlyroUiMetrics.spaceMd,
+                                    vertical = KlyroUiMetrics.spaceXs
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (!inlineSession) Icon(
+                                    painterResource(R.drawable.hugeicons_grid2x2),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall),
+                                    tint = TerminalMuted
+                                )
+                                Text(
+                                    currentProject,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    color = TerminalText,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                Icon(
+                                    painter = painterResource(R.drawable.hugeicons_chevron_right),
+                                    contentDescription = null,
+                                    modifier = Modifier.rotate(90f).size(KlyroUiMetrics.spaceLg),
+                                    tint = TerminalMuted
+                                )
+                            }
+                        }
                     }
-                }
-                Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                    if (inlineSession) sessionTab(tabs.single(), Modifier.weight(1f))
+                    drawerButton()
+                    newSession()
                     toolsMenu()
                 }
             }
-        }
 
-        // The new-session action remains reachable even with 8 horizontally scrolling tabs.
-        Row(
-            modifier = Modifier.fillMaxWidth().background(TerminalSurface),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Pin the menu beside the tab scroller so the active tab can never
-            // scroll the only visible route to session management off-screen.
-            if (compact) toolsMenu()
-            Row(
-                modifier = Modifier.weight(1f)
-                    .horizontalScroll(tabStripScroll)
-                    .selectableGroup()
-                    .padding(start = 10.dp, top = 2.dp, bottom = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                tabs.forEach { (id, tabTitle) ->
-                val active = id == activeTabId
-                val activityTag = compactActivity(id)
-                KlyroTerminalSessionTab(
-                    title = tabTitle,
-                    workspaceName = workspaces.firstOrNull {
-                        it.id == (tabWorkspaces[id] ?: KlyroWorkspaceCatalog.GENERAL)
-                    }?.name ?: "General",
-                    active = active,
-                    motionEnabled = keyboardMotionEnabled && lifecycleOwner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true,
-                    activityTag = activityTag,
-                    activityAnnouncement = activitySpeech(id),
-                    showUnreadOutput = id in tabsWithUnreadOutput,
-                    modifier = if (active) Modifier.bringIntoViewRequester(selectedTabRequester)
-                        else Modifier,
-                    onSelect = { onSelectTab(id) },
-                    onManage = { openSessionSheet(id) }
-                )
-            }
-            }
-            if (terminalLayout.sessionDrawerEnabled) {
-                Box(
-                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                        .clickable(role = Role.Button, onClickLabel = "Open session drawer") { showSessionDrawer = true }
-                        .semantics { contentDescription = "Open session drawer" },
-                    contentAlignment = Alignment.Center
-                ) { Icon(painterResource(R.drawable.hugeicons_terminal), null, modifier = Modifier.size(20.dp)) }
-            }
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clickable(
-                        enabled = tabs.size < 8 && !launchingBash,
-                        role = Role.Button,
-                        onClickLabel = if (launchingBash) "Starting Bash…"
-                            else if (tabs.size < 8) "New terminal" else
-                            "Maximum 8 terminal sessions",
-                        onClick = onNewTab
-                    )
-                    .semantics {
-                        contentDescription = if (launchingBash) "Starting Bash…"
-                            else if (tabs.size < 8) "New terminal" else
-                            "Maximum 8 terminal sessions"
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    modifier = Modifier.size(38.dp),
-                    // A translucent affordance, distinct from the active tab.
-                    color = if (tabs.size < 8 && !launchingBash) TerminalAccent.copy(alpha = 0.14f) else inactiveTabSurface,
-                    contentColor = if (tabs.size < 8 && !launchingBash) TerminalAccent else TerminalMuted,
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    border = if (tabs.size < 8 && !launchingBash) androidx.compose.foundation.BorderStroke(
-                        1.dp, TerminalAccent.copy(alpha = 0.25f)
-                    ) else null
+            // The new-session action remains fixed outside the scroller in both layouts.
+            if (!inlineSession) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceSm),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (launchingBash) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp), strokeWidth = 2.dp,
-                                color = TerminalAccent)
-                        } else if (tabs.size < 8) {
-                            Icon(painterResource(R.drawable.hugeicons_plus_sign),
-                                contentDescription = null,
-                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                        } else {
-                            Text("8/8", fontSize = 10.sp, color = TerminalMuted,
-                                fontWeight = FontWeight.Medium)
+                    if (compact) toolsMenu()
+                    Row(
+                        modifier = Modifier.weight(1f)
+                            .sessionOverflowIndicator(tabStripScroll, TerminalAccent)
+                            .horizontalScroll(tabStripScroll)
+                            .selectableGroup()
+                            .padding(vertical = KlyroUiMetrics.spaceXs),
+                        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        tabs.forEach { (id, tabTitle) ->
+                            key(id) {
+                                sessionTab(id to tabTitle, if (id == activeTabId)
+                                    Modifier.bringIntoViewRequester(selectedTabRequester) else Modifier)
+                            }
                         }
+                    }
+                    if (compact) {
+                        drawerButton()
+                        newSession()
                     }
                 }
             }
-
         }
 
         val finishedMessage = sessionFailureMessage ?: if (activeTabId in finishedTabIds)
@@ -2255,4 +2280,21 @@ private fun writeToRunningSession(session: TerminalSession, value: String) {
 private fun sendCodePointToRunningSession(session: TerminalSession, codePoint: Int) {
     if (!session.isRunning() || session.emulator == null) return
     session.writeCodePoint(false, codePoint)
+}
+
+// This ornament neither consumes gestures nor changes terminal geometry while scrolling.
+private fun Modifier.sessionOverflowIndicator(scroll: ScrollState, ink: Color): Modifier = drawBehind {
+    val maxValue = scroll.maxValue
+    val inset = KlyroUiMetrics.spaceSm.toPx()
+    val track = size.width - 2 * inset
+    if (maxValue in 1 until Int.MAX_VALUE && track > 0f) {
+        val thumb = (track * size.width / (size.width + maxValue))
+            .coerceIn(minOf(KlyroUiMetrics.spaceXl.toPx(), track), track)
+        val fraction = (scroll.value.toFloat() / maxValue).coerceIn(0f, 1f)
+        val position = if (layoutDirection == LayoutDirection.Rtl) 1f - fraction else fraction
+        val y = size.height - 1.5.dp.toPx()
+        val left = inset + (track - thumb) * position
+        drawLine(ink.copy(alpha = 0.62f), Offset(left, y), Offset(left + thumb, y),
+            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+    }
 }
