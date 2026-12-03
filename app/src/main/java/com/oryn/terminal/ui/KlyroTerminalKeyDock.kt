@@ -93,7 +93,10 @@ internal fun KlyroTerminalKeyDock(
         } else reveal.snapTo(target)
         if (!expanded) pagesMounted = false
     }
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().terminalDockBackdrop(frameScene, glassEnabled),
+        contentAlignment = Alignment.Center
+    ) {
         val keyWidth = KlyroUiMetrics.minTouch.value * maxOf(1f, LocalDensity.current.fontScale / 1.15f)
         val requiredKeys = ((if (wideRow) 14 else 7) * keyWidth +
             (if (compact) 0 else if (wideRow) 39 else 18)).dp

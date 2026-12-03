@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -147,7 +149,20 @@ internal class TerminalFrameScene(
     }
 }
 
-/** Draw the shell scene, or an exact crop of it for the dock's isolated blur target. */
+/**
+ * Anchor the sharp scene at the dock and reserve a narrow continuation below it.
+ * The opaque dock covers its part; the remaining band shows the same frame.
+ */
+internal fun Modifier.terminalDockBackdrop(scene: TerminalFrameScene?, glassEnabled: Boolean): Modifier {
+    if (scene == null || scene.motif == TerminalFrameMotif.OFF) return this
+    return then(if (scene.motif.useDockBlur(glassEnabled, android.os.Build.VERSION.SDK_INT)) {
+        Modifier.onGloballyPositioned(scene::onPositioned)
+    } else Modifier)
+        .terminalFrameBackdrop(scene)
+        .padding(bottom = 8.dp)
+}
+
+/** Draw the dock scene, or an exact crop of it for the dock's isolated blur target. */
 internal fun Modifier.terminalFrameBackdrop(
     scene: TerminalFrameScene,
     sampleAt: State<Offset?>? = null
@@ -163,12 +178,11 @@ internal fun Modifier.terminalFrameBackdrop(
         val origin = if (sceneBounds != null && sample != null) sample - sceneBounds.topLeft else Offset.Zero
         val sceneWidth = sceneBounds?.width ?: size.width
         val pitch = motif.pitchDp(sceneWidth / density).dp.toPx()
-        // Align one lane with each edge: the same broad shapes pass through the
-        // narrow existing gutters instead of leaving them empty for long periods.
+        // Keep the scale and origins identical in the sharp and blurred layers.
         val tile = maxOf(pitch, sceneWidth / (sceneWidth / pitch).toInt().coerceAtLeast(1))
         val line = if (motif == TerminalFrameMotif.SNOW) 2.5.dp.toPx() else 3.2.dp.toPx()
         val pathStroke = Stroke(line)
-        val tint = scene.ink.copy(alpha = .46f)
+        val tint = scene.ink.copy(alpha = .24f)
         val tilePath = when (motif) {
             TerminalFrameMotif.MAZE -> frameMazeTile(tile)
             TerminalFrameMotif.ZIGZAGS -> Path().apply {

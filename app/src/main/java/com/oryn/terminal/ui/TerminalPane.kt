@@ -101,7 +101,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -228,9 +227,6 @@ fun TerminalPane(
     val TerminalText = ui.foreground
     val TerminalMuted = ui.muted
     val frameMotif by rememberTerminalFrameMotif()
-    val frameHeader = if (frameMotif == TerminalFrameMotif.OFF) TerminalSurface else Color.Transparent
-    val frameControlPlate = if (frameMotif == TerminalFrameMotif.OFF) Color.Transparent else TerminalSurface
-    val frameButtonPlate = Modifier.background(frameControlPlate, androidx.compose.foundation.shape.CircleShape)
     val inactiveTabSurface = ui.key
     fun write(target: TerminalSession, value: String) {
         TerminalActionPolicy.runIfCurrent(activeTabId, currentSessionId(), target.isRunning()) {
@@ -682,7 +678,7 @@ fun TerminalPane(
                     stateDescription = if (showToolsMenu) "Expanded" else "Collapsed"
                 },
                 colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = if (showToolsMenu) ui.key else frameControlPlate
+                    containerColor = if (showToolsMenu) ui.key else Color.Transparent
                 )
             ) {
                 Icon(painterResource(R.drawable.hugeicons_more_vertical),
@@ -778,8 +774,7 @@ fun TerminalPane(
             activityTag = compactActivity(id),
             activityAnnouncement = activitySpeech(id),
             showUnreadOutput = id in tabsWithUnreadOutput,
-            modifier = tabModifier.background(frameControlPlate,
-                androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
+            modifier = tabModifier,
             motionEnabled = headerMotion,
             rainlinePhase = rainline,
             onSelect = { onSelectTab(id) },
@@ -790,7 +785,6 @@ fun TerminalPane(
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .then(frameButtonPlate)
                 .clickable(
                     enabled = tabs.size < 8 && !launchingBash,
                     role = Role.Button,
@@ -835,7 +829,6 @@ fun TerminalPane(
         if (terminalLayout.sessionDrawerEnabled) {
             Box(
                 modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                    .then(frameButtonPlate)
                     .clickable(role = Role.Button, onClickLabel = "Open session drawer") { showSessionDrawer = true }
                     .semantics { contentDescription = "Open session drawer" },
                 contentAlignment = Alignment.Center
@@ -846,13 +839,9 @@ fun TerminalPane(
         modifier = Modifier
             .fillMaxSize()
             .background(TerminalBackground)
-            .then(if (frameMotif != TerminalFrameMotif.OFF && keyboardDockGlass) {
-                Modifier.onGloballyPositioned(frameScene::onPositioned)
-            } else Modifier)
-            .terminalFrameBackdrop(frameScene)
     ) {
-        // One scene continues through the header gaps. Each control covers its own label.
-        Column(Modifier.fillMaxWidth().background(frameHeader)) {
+        // Header chrome remains distinct from the terminal output and dock.
+        Column(Modifier.fillMaxWidth().background(TerminalSurface)) {
             if (!compact) {
                 Row(
                     modifier = Modifier.fillMaxWidth()
@@ -874,7 +863,7 @@ fun TerminalPane(
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(
                                 KlyroUiMetrics.controlCorner
                             ),
-                            color = frameControlPlate
+                            color = Color.Transparent
                         ) {
                             Row(
                                 modifier = Modifier.padding(

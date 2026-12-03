@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -40,7 +40,7 @@ class KlyroGlassDockUiTest {
             CompositionLocalProvider(LocalKlyroColors provides colors) {
                 Box(
                     Modifier.width(320.dp).height(160.dp).background(colors.background)
-                        .onGloballyPositioned(scene::onPositioned).terminalFrameBackdrop(scene),
+                        .testTag("terminal-dock-fixture"),
                     contentAlignment = Alignment.BottomCenter
                 ) {
                     KlyroTerminalKeyDock(
@@ -61,8 +61,21 @@ class KlyroGlassDockUiTest {
                     if (a[x, y] != b[x, y]) changed++
             return changed
         }
+        fun captureFixture() = ui.onNodeWithTag("terminal-dock-fixture").captureToImage().toPixelMap()
         val opaque = capture()
-        ui.runOnIdle { phase.floatValue = 5f }
+        val start = captureFixture()
+        var bandChanges = 0
+        for (frame in 1..6) {
+            ui.runOnIdle { phase.floatValue = frame * 2f }
+            val moved = captureFixture()
+            for (y in 0 until start.height / 2 step 2)
+                for (x in 0 until start.width step 2)
+                    assertEquals("No animated drawing above the dock", start[x, y], moved[x, y])
+            for (y in (start.height * 19 / 20) until start.height)
+                for (x in 0 until start.width)
+                    if (start[x, y] != moved[x, y]) bandChanges++
+        }
+        assertTrue("The sharp band remains visible beneath an opaque dock", bandChanges > 10)
         assertEquals(0, differingPixels(opaque, capture()))
         ui.runOnIdle { glass.value = true; phase.floatValue = 0f }
         val frosted = capture()
