@@ -178,6 +178,8 @@ internal class KlyroCatalogRuntime(context: Context) {
     private fun runPackage(operation: Operation, value: String? = null, version: String? = null): String {
         val process = manager.newCatalogPackageProcess(operation, value, version).start()
         val captured = ByteArrayOutputStream()
+        val tail = ByteArray(16 * 1024)
+        var tailSize = 0L
         var readFailure: IOException? = null
         var tooMuchOutput = false
         val reader = thread(start = false, isDaemon = true, name = "klyro-package-output") {
@@ -190,6 +192,13 @@ internal class KlyroCatalogRuntime(context: Context) {
                         val available = (256 * 1024 - captured.size()).coerceAtLeast(0)
                         if (count > available) tooMuchOutput = true
                         captured.write(buffer, 0, minOf(count, available))
+                        if (operation == Operation.INSTALL || operation == Operation.REFRESH) {
+                            val start = (tailSize % tail.size).toInt()
+                            val first = minOf(count, tail.size - start)
+                            buffer.copyInto(tail, start, 0, first)
+                            if (first < count) buffer.copyInto(tail, 0, first, count)
+                            tailSize += count
+                        }
                     }
                 }
             } catch (error: IOException) {
@@ -205,15 +214,19 @@ internal class KlyroCatalogRuntime(context: Context) {
                 else -> 12L
             }
             if (!process.waitFor(timeout, TimeUnit.SECONDS)) {
-                throw IOException("The Termux package operation timed out. Refresh the catalog before retrying.")
+                throw KlyroPackageFailure(operation, KlyroPackageFailure.Reason.TIMEOUT)
             }
             reader.join(2_000)
             if (reader.isAlive) throw IOException("The package manager did not finish producing a result.")
             readFailure?.let { throw it }
-            if (process.exitValue() != 0) {
-                throw IOException("Termux could not finish this operation. Check your connection and any active pkg operation.")
-            }
             val output = captured.toString(Charsets.UTF_8.name())
+            if (process.exitValue() != 0) {
+                val tailStart = (tailSize % tail.size).toInt()
+                val diagnostic = if (tooMuchOutput && tailSize > tail.size)
+                    String(tail, tailStart, tail.size - tailStart, Charsets.UTF_8) +
+                        String(tail, 0, tailStart, Charsets.UTF_8) else output
+                throw KlyroPackageFailure(operation, KlyroPackageFailure.classify(diagnostic), process.exitValue())
+            }
             if (!tooMuchOutput || operation == Operation.INSTALL || operation == Operation.REFRESH) return output
             if (operation == Operation.SEARCH) return output.substringBeforeLast('\n', "")
             throw IOException("The Termux response is too large to verify.")

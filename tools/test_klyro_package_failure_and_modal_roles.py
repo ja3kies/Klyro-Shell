@@ -1,0 +1,27 @@
+from pathlib import Path
+import unittest
+from xml.etree import ElementTree
+
+APP = Path(__file__).resolve().parents[1] / "app/src/main"
+UI = APP / "java/com/oryn/terminal/ui"
+
+
+class PackageFailureAndModalRoles(unittest.TestCase):
+    def test_modal_theme_roles_are_not_accent_aliases(self):
+        theme = (UI / "KlyroDesign.kt").read_text()
+        for role in ("primary = colors.accent", "secondary = colors.foreground",
+                     "tertiary = colors.muted", "surfaceTint = Color.Transparent"):
+            self.assertIn(role, theme)
+        for role in ("secondary = colors.accent", "tertiary = colors.accent"):
+            self.assertNotIn(role, theme)
+
+    def test_failures_show_a_localized_reason_not_process_output(self):
+        screen = (UI / "KlyroInstallablePluginsPage.kt").read_text()
+        failure = screen.split("packageFailure?.let { failure ->", 1)[1].split("selectedReference?.let", 1)[0]
+        self.assertIn("stringResource(reason)", failure)
+        self.assertIn("failure.exitCode", failure)
+        self.assertNotIn("failure.message", failure)
+        resources = [APP / "res" / locale / "plugin_package_status.xml"
+                     for locale in ("values", "values-fr")]
+        keys = [{el.attrib["name"] for el in ElementTree.parse(path).getroot()} for path in resources]
+        self.assertEqual(keys[0], keys[1])

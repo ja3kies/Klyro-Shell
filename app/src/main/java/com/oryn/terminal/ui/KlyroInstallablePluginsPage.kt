@@ -65,6 +65,7 @@ import com.oryn.terminal.plugins.KlyroCatalogRuntime
 import com.oryn.terminal.plugins.KlyroInstallable
 import com.oryn.terminal.plugins.KlyroInstallableCatalog
 import com.oryn.terminal.plugins.KlyroInstallablePolicy
+import com.oryn.terminal.plugins.KlyroPackageFailure
 import com.oryn.terminal.plugins.KlyroPackageIndexPolicy
 import com.oryn.terminal.plugins.KlyroPackageSnapshot
 import com.oryn.terminal.plugins.KlyroTerminalPackState
@@ -150,6 +151,7 @@ internal fun KlyroInstallablePluginsPage(
     var revision by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var packageFailure by remember { mutableStateOf<KlyroPackageFailure?>(null) }
     var showReport by rememberSaveable { mutableStateOf(false) }
     val packages = category == InstallableKind.PACKAGE.name
     val activeQuery = query.trim()
@@ -212,11 +214,14 @@ internal fun KlyroInstallablePluginsPage(
         selected = null
         busy = true
         notice = null
+        packageFailure = null
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 notice = withContext(Dispatchers.IO + NonCancellable) { action() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (failure: KlyroPackageFailure) {
+                packageFailure = failure
             } catch (error: Exception) {
                 notice = error.message?.take(220) ?: "The operation didn’t complete."
             } finally {
@@ -434,6 +439,47 @@ internal fun KlyroInstallablePluginsPage(
         }
     }
 
+    packageFailure?.let { failure ->
+        val reason = when (failure.reason) {
+            KlyroPackageFailure.Reason.STORAGE -> R.string.plugin_failure_storage
+            KlyroPackageFailure.Reason.LOCKED -> R.string.plugin_failure_locked
+            KlyroPackageFailure.Reason.INTERRUPTED -> R.string.plugin_failure_interrupted
+            KlyroPackageFailure.Reason.TRUST -> R.string.plugin_failure_trust
+            KlyroPackageFailure.Reason.INDEX -> R.string.plugin_failure_index
+            KlyroPackageFailure.Reason.NETWORK -> R.string.plugin_failure_network
+            KlyroPackageFailure.Reason.DEPENDENCIES -> R.string.plugin_failure_dependencies
+            KlyroPackageFailure.Reason.CONFIGURATION -> R.string.plugin_failure_configuration
+            KlyroPackageFailure.Reason.TIMEOUT -> R.string.plugin_failure_timeout
+            KlyroPackageFailure.Reason.UNKNOWN -> R.string.plugin_failure_unknown
+        }
+        AlertDialog(
+            onDismissRequest = { packageFailure = null },
+            containerColor = colors.sheet,
+            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+            titleContentColor = colors.foreground,
+            title = { Text(stringResource(when (failure.operation) {
+                KlyroPackageIndexPolicy.Operation.INSTALL -> R.string.plugin_failure_install
+                KlyroPackageIndexPolicy.Operation.REFRESH -> R.string.plugin_failure_refresh
+                else -> R.string.plugin_failure_check
+            }), modifier = Modifier.semantics { heading() }) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                    Text(stringResource(reason), style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
+                    failure.exitCode?.let {
+                        Text(stringResource(R.string.plugin_failure_exit, it),
+                            style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { packageFailure = null },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    Text(stringResource(R.string.terminal_theme_close), color = colors.foreground)
+                }
+            }
+        )
+    }
+
     selectedReference?.let { reference ->
         val close = { selectedReference = null }
         val linkError = stringResource(R.string.plugin_ai_documentation_error)
@@ -447,11 +493,15 @@ internal fun KlyroInstallablePluginsPage(
             shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             titleContentColor = colors.foreground,
             textContentColor = colors.foreground,
-            title = { Text(reference.label) },
-            text = { Text(stringResource(if (reference.provider) R.string.plugin_ai_provider_setup else reference.description)) },
+            title = { Text(reference.label, modifier = Modifier.semantics { heading() }) },
+            text = { Text(stringResource(if (reference.provider) R.string.plugin_ai_provider_setup else reference.description),
+                color = colors.muted, style = MaterialTheme.typography.bodyMedium) },
             dismissButton = {
-                if (reference.provider) TextButton(onClick = openDocs) { Text(stringResource(R.string.plugin_ai_documentation)) }
-                else TextButton(onClick = close) { Text(stringResource(R.string.terminal_theme_close)) }
+                val secondary = if (reference.provider) R.string.plugin_ai_documentation else R.string.terminal_theme_close
+                TextButton(onClick = if (reference.provider) openDocs else close,
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    Text(stringResource(secondary), color = colors.foreground)
+                }
             },
             confirmButton = {
                 if (reference.provider) CatalogButton(stringResource(R.string.plugin_ai_view_aichat)) {
@@ -476,26 +526,37 @@ internal fun KlyroInstallablePluginsPage(
             shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             titleContentColor = colors.foreground,
             textContentColor = colors.foreground,
-            title = { Text(entry.name) },
+            title = { Text(entry.name, modifier = Modifier.semantics { heading() }) },
             text = {
                 Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                    if (packKind != TerminalPackKind.THEME && entry.description.isNotBlank()) Text(entry.description)
+                    if (packKind != TerminalPackKind.THEME && entry.description.isNotBlank()) {
+                        Text(entry.description, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                    }
                     when {
                         entry.kind == InstallableKind.PACKAGE -> {
-                            Text("Scope: Private Termux", color = colors.muted)
+                            Text(stringResource(R.string.plugin_package_verification),
+                                modifier = Modifier.semantics { heading() },
+                                color = colors.foreground, style = MaterialTheme.typography.titleSmall)
                             val packageDetails = readyCandidate?.let { "Available v${it.version} · ${it.source}" }
                                 ?: if (index?.searchable == true && !candidateReady) "Checking the available version…"
                                 else "Not verified in the active package index."
-                            Text(packageDetails, color = colors.muted)
+                            Text(packageDetails,
+                                color = if (readyCandidate == null && candidateReady) colors.warningInk else colors.foreground,
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.plugin_package_private_scope),
+                                color = colors.muted, style = MaterialTheme.typography.bodySmall)
                             installed?.let { Text("Installed v$it", color = colors.foreground) }
                             when (entry.id) {
                                 "llama-cpp" -> Text(stringResource(R.string.plugin_package_local_model, "llama-cli"), color = colors.muted)
                                 "ollama" -> Text(stringResource(R.string.plugin_package_local_model, "ollama"), color = colors.muted)
                                 "codex", "aichat" -> Text(stringResource(R.string.plugin_packages_ai_cli_provider, entry.id), color = colors.muted)
                             }
+                            if (entry.id == "openjdk-17") Text(
+                                stringResource(R.string.plugin_package_jdk_headless),
+                                color = colors.muted, style = MaterialTheme.typography.bodySmall)
                             if (packageCanInstall) Text("May download dependencies. Existing packages will not be removed.",
-                                color = colors.muted)
+                                color = colors.muted, style = MaterialTheme.typography.bodySmall)
                         }
                         packKind == TerminalPackKind.THEME -> {
                             KlyroTerminalThemeDetails(entry.id, entry.description, entry.id in packs.installed, active)
@@ -512,7 +573,12 @@ internal fun KlyroInstallablePluginsPage(
                     }
                 }
             },
-            dismissButton = { TextButton(onClick = { selected = null }) { Text("Close", color = colors.accent) } },
+            dismissButton = {
+                TextButton(onClick = { selected = null },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    Text(stringResource(R.string.terminal_theme_close), color = colors.foreground)
+                }
+            },
             confirmButton = {
                 when {
                     packageCanInstall && readyCandidate != null -> CatalogButton("Install") {
@@ -535,7 +601,7 @@ internal fun KlyroInstallablePluginsPage(
                     }
                     entry.id == "workspace-report" && reportEnabled -> {
                         TextButton(onClick = { perform { runtime.setExtensionEnabled(false); "Workspace report disabled." } }) {
-                            Text("Disable", color = colors.accent)
+                            Text("Disable", color = colors.foreground)
                         }
                         CatalogButton("Open report") { selected = null; showReport = true }
                     }

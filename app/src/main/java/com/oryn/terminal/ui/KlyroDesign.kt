@@ -227,14 +227,18 @@ fun klyroColorScheme(colors: KlyroColors, dark: Boolean): androidx.compose.mater
     val base = if (dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()
     return base.copy(
         primary = colors.accent, onPrimary = colors.onAccent,
-        secondary = colors.accent, onSecondary = colors.onAccent,
-        tertiary = colors.accent, onTertiary = colors.onAccent,
+        primaryContainer = colors.tile, onPrimaryContainer = colors.foreground,
+        // Explicit neutral roles keep secondary actions and supporting elements from competing.
+        secondary = colors.foreground, onSecondary = colors.sheet,
+        secondaryContainer = colors.tile, onSecondaryContainer = colors.foreground,
+        tertiary = colors.muted, onTertiary = colors.sheet,
+        tertiaryContainer = colors.tile, onTertiaryContainer = colors.muted,
         background = colors.sheet, onBackground = colors.foreground,
         surface = colors.sheet, onSurface = colors.foreground,
         surfaceVariant = colors.tile, onSurfaceVariant = colors.muted,
         surfaceContainer = colors.tile, surfaceContainerLow = colors.sheet, surfaceContainerHigh = colors.tile,
         surfaceContainerLowest = colors.sheet, surfaceContainerHighest = colors.tile,
-        surfaceDim = colors.sheet, surfaceBright = colors.tile, surfaceTint = colors.accent,
+        surfaceDim = colors.sheet, surfaceBright = colors.tile, surfaceTint = Color.Transparent,
         error = colors.danger, onError = colors.sheet,
         errorContainer = colors.dangerContainer, onErrorContainer = colors.danger,
         outline = colors.muted, outlineVariant = colors.muted.copy(alpha = .35f),

@@ -27,6 +27,13 @@ public final class KlyroPackageIndexPolicyTest {
             KlyroPackageIndexPolicy.installArguments("nodejs", "24.0-1"));
     }
 
+    @Test public void gradleJdkKeepsExactVersionWithoutOptionalGuiPackages() {
+        assertEquals(Arrays.asList("install", "-y", "--no-install-recommends", "openjdk-17=17.0.21.1"),
+            KlyroPackageIndexPolicy.installArguments("openjdk-17", "17.0.21.1"));
+        assertEquals(Arrays.asList("install", "-y", "openjdk-17-x=17.0.21.1"),
+            KlyroPackageIndexPolicy.installArguments("openjdk-17-x", "17.0.21.1"));
+    }
+
     @Test public void searchResultsAreDeduplicatedAndBounded() {
         var result = KlyroPackageIndexPolicy.searchResults(
             "W: warning\nfoo - First\nfoo - Duplicate\ninvalid;id - Untrusted\nfoobar - Second\nfooextra - Third\n", 2);

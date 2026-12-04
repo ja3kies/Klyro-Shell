@@ -48,7 +48,12 @@ public final class KlyroPackageIndexPolicy {
         if (version == null || !VERSION.matcher(version).matches()) {
             throw new IllegalArgumentException("Invalid package version.");
         }
-        return Arrays.asList("install", "-y", packageId(id) + "=" + version);
+        String name = packageId(id);
+        // Klyro offers JDK 17 for headless Gradle; GUI/X11 add-ons are a separate package.
+        if (name.equals("openjdk-17")) {
+            return Arrays.asList("install", "-y", "--no-install-recommends", name + "=" + version);
+        }
+        return Arrays.asList("install", "-y", name + "=" + version);
     }
 
     public static List<Entry> searchResults(String output, int maxItems) {
