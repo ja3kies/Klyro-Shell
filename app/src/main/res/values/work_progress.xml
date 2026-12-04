@@ -1,5 +1,4 @@
 <resources>
-    <string name="work_progress_active">In progress</string>
     <string name="work_package_title">Installing %1$s</string>
     <string name="work_package_check">Checking the package and dependencies…</string>
     <string name="work_package_download">Downloading packages…</string>

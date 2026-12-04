@@ -30,9 +30,20 @@ class ContextualProgressTests(unittest.TestCase):
 
     def test_phase_is_announced_not_every_fraction_and_static_motion_is_supported(self):
         ui = (SRC / "ui/KlyroWorkProgress.kt").read_text()
-        self.assertIn("Text(phase, Modifier.semantics { liveRegion = LiveRegionMode.Polite }", ui)
+        self.assertIn("liveRegion = LiveRegionMode.Polite", ui)
         self.assertIn("rememberHomeMotionEnabled()", ui)
         self.assertIn("ProgressBarRangeInfo.Indeterminate", ui)
         ids = [{el.attrib["name"] for el in ElementTree.parse(APP / "res" / locale / "work_progress.xml").getroot()}
                for locale in ("values", "values-fr")]
         self.assertEqual(ids[0], ids[1])
+
+    def test_wait_animation_is_delayed_draw_only_and_not_a_second_progress_bar(self):
+        ui = (SRC / "ui/KlyroWorkProgress.kt").read_text()
+        self.assertIn("LaunchedEffect(Unit)", ui)
+        self.assertIn("delay(1_000)", ui)
+        self.assertLess(ui.index("delay(1_000)"), ui.index("showActivity.value = true"))
+        self.assertIn("if (showActivity.value) WorkActivityDots(colors.muted, motion)", ui)
+        self.assertIn("val cycle = if (animate)", ui)
+        self.assertIn("cycle?.value", ui.split("Canvas(Modifier", 1)[1])
+        self.assertEqual(ui.count("LinearProgressIndicator("), 1)
+        self.assertIn("LinearProgressIndicator(progress = { known }", ui)
