@@ -64,13 +64,13 @@ jobs:
           arch: x86_64
           script: |
             adb install previous/klyro-shell.apk
-            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.klyro.shell
+            adb shell am start -W -n "$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.klyro.shell | tail -1 | tr -d '\r')"
             python3 "$RUNNER_TEMP/workspace.py" create
             adb shell dumpsys package com.klyro.shell | grep -m1 firstInstallTime > before.txt
             adb install -r candidate/klyro-shell.apk
             adb shell dumpsys package com.klyro.shell | grep -m1 firstInstallTime > after.txt
             diff before.txt after.txt
-            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.klyro.shell
+            adb shell am start -W -n "$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.klyro.shell | tail -1 | tr -d '\r')"
             python3 "$RUNNER_TEMP/workspace.py" verify
             adb shell dumpsys package com.klyro.shell | grep -m1 versionCode
   emulator:
