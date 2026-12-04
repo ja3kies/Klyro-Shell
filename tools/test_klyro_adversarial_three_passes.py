@@ -57,7 +57,7 @@ class KlyroThreePassAdversarialAudit(unittest.TestCase):
         self.assertIn("collectIsPressedAsState()", terminal)
         self.assertIn("color = stateBackground", terminal)
         self.assertIn("enabled = enabled", terminal.split("internal fun TerminalExtraKey(", 1)[1])
-        self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, keyState)", terminal)
+        self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, restingKeyState)", terminal)
         self.assertIn("stateDescription = spokenState", terminal)
         self.assertIn('ShortcutState.INACTIVE -> "Unavailable"', terminal)
         self.assertIn("TerminalDisplayActions.clearSafely(", terminal)

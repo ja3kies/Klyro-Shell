@@ -104,6 +104,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -2282,6 +2283,14 @@ internal fun TerminalExtraKey(
         delay(150)
         recentPress = false
     }
+    var holdHint by remember { mutableStateOf(false) }
+    LaunchedEffect(held, enabled) {
+        holdHint = false
+        if (held && enabled) {
+            delay(400)
+            holdHint = true
+        }
+    }
     val engaged = held || recentPress
     val keyState = when {
         !enabled -> ShortcutState.INACTIVE
@@ -2300,10 +2309,16 @@ internal fun TerminalExtraKey(
         }
     }
     // Only persistent modifier states receive accent; actions remain neutral.
-    val visuals = KlyroShortcutTonePolicy.resolve(colors, tone, keyState)
+    val restingKeyState = when {
+        !enabled -> ShortcutState.INACTIVE
+        active -> ShortcutState.ACTIVE
+        else -> ShortcutState.DEFAULT
+    }
+    val visuals = KlyroShortcutTonePolicy.resolve(colors, tone, restingKeyState)
     val flat = LocalTerminalDockFlat.current
     val motion = LocalTerminalDockMotion.current
-    val cautionHeld = cautionOnPress && ((held && enabled) || recentPress)
+    val baseKeyBackground = if (flat && (!enabled || !active)) Color.Transparent else visuals.background
+    val cautionHeld = cautionOnPress && held && holdHint && enabled
     val stateInk by androidx.compose.animation.animateColorAsState(
         targetValue = when {
             cautionHeld -> colors.warningInk
@@ -2316,13 +2331,14 @@ internal fun TerminalExtraKey(
     )
     val stateBackground by androidx.compose.animation.animateColorAsState(
         targetValue = if (cautionHeld) colors.warningContainer
-            else if (enabled && engaged) androidx.compose.ui.graphics.lerp(colors.key, colors.foreground, .19f)
-            else if (flat && (!enabled || !active)) Color.Transparent else visuals.background,
+            else if (enabled && engaged) colors.foreground.copy(alpha = KLYRO_TOUCH_PRESS_ALPHA)
+                .compositeOver(baseKeyBackground)
+            else baseKeyBackground,
         animationSpec = if (motion && !cautionHeld) androidx.compose.animation.core.tween(140) else androidx.compose.animation.core.snap(),
         label = "keyTone"
     )
     val keyScale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (held && enabled) .88f else 1f,
+        targetValue = if (held && enabled) .98f else 1f,
         animationSpec = if (motion) androidx.compose.animation.core.spring(dampingRatio = .82f, stiffness = 750f)
             else androidx.compose.animation.core.snap(), label = "keyPress"
     )
@@ -2399,7 +2415,7 @@ internal fun TerminalExtraKey(
         }
     // A brief, visible action hint helps sighted users discover shortcuts.
     // Non-focusable popup does not interrupt the held touch gesture or PTY.
-    if (held && enabled) {
+    if (held && enabled && holdHint) {
         Popup(
             alignment = Alignment.TopCenter,
             offset = IntOffset(0, tooltipOffset),

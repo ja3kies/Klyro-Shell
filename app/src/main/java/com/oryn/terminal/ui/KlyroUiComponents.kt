@@ -99,6 +99,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.oryn.terminal.R
 
+internal const val KLYRO_TOUCH_PRESS_ALPHA = .02f
+
 /**
  * Consistent, low-noise touch feedback for the entire Klyro Compose surface.
  *
@@ -113,9 +115,9 @@ import com.oryn.terminal.R
 internal fun KlyroTransparentTouchFeedback(content: @Composable () -> Unit) {
     val focusAccent = LocalKlyroColors.current.accent
     val quietAlpha = RippleAlpha(
-        pressedAlpha = .08f,
-        draggedAlpha = .06f,
-        hoveredAlpha = .04f,
+        pressedAlpha = KLYRO_TOUCH_PRESS_ALPHA,
+        draggedAlpha = KLYRO_TOUCH_PRESS_ALPHA,
+        hoveredAlpha = KLYRO_TOUCH_PRESS_ALPHA,
         focusedAlpha = .14f
     )
     CompositionLocalProvider(
@@ -549,7 +551,6 @@ internal fun KlyroSecondaryButton(
     val focused by interaction.collectIsFocusedAsState()
     val base = if (accentAction) lerp(colors.key, colors.accent, .10f) else colors.key
     val container = when {
-        pressed && enabled -> lerp(base, colors.foreground, .17f)
         focused && enabled -> lerp(base, colors.accent, .18f)
         else -> base
     }

@@ -29,6 +29,10 @@ class ToolbeltStatePolishTest(unittest.TestCase):
         self.assertIn("cautionOnPress = true", clear)
         key = pane.split("internal fun TerminalExtraKey(", 1)[1]
         self.assertIn("held || recentPress", key)
+        self.assertIn("copy(alpha = KLYRO_TOUCH_PRESS_ALPHA)", key)
+        self.assertIn(".compositeOver(baseKeyBackground)", key)
+        self.assertIn("if (held && enabled && holdHint)", key)
+        self.assertIn("delay(400)", key)
         self.assertIn("!enabled -> ShortcutState.INACTIVE", key)
         self.assertIn("cautionHeld -> colors.warningInk", key)
         self.assertIn("if (cautionHeld) colors.warningContainer", key)

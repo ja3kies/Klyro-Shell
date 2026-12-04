@@ -43,7 +43,7 @@ class CycleThreeUX(unittest.TestCase):
         paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
         self.assertNotIn("tone =", paste)
         self.assertNotIn("active =", paste)
-        self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, keyState)", self.pane)
+        self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, restingKeyState)", self.pane)
         self.assertNotIn("pasteTone", self.pane)
 
     def test_distinct_action_behavior_is_preserved(self):

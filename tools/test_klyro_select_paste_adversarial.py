@@ -98,7 +98,7 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
         paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
         self.assertNotIn("tone =", paste)
         self.assertNotIn("active =", paste)
-        self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, keyState)", self.pane)
+        self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, restingKeyState)", self.pane)
         self.assertNotIn("pasteTone", self.pane)
         self.assertNotIn("colors.warningContainer else colors.key", self.pane)
 
