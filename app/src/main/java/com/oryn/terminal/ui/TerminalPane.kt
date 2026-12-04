@@ -1021,7 +1021,7 @@ fun TerminalPane(
             modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
             factory = { context ->
                 TerminalView(context, null).apply {
-                    // TerminalView (JitPack 0.118.0) is final. The upstream
+                    // TerminalView is final. The upstream
                     // floating ActionMode's More calls showContextMenu().
                     // Register a real Android context-menu item; do not
                     // subclass the terminal or replace its selection engine.

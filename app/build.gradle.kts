@@ -124,11 +124,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-process:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
-    implementation("com.termux.termux-app:terminal-view:0.118.0") {
-        // JitPack publishes this transitive artifact under the repository group.
-        exclude(group = "com.termux.termux-app", module = "terminal-emulator")
-        exclude(group = "com.termux", module = "terminal-emulator")
-    }
+    implementation(project(":terminal-view"))
     implementation(project(":terminal-emulator"))
 
     debugImplementation("androidx.compose.ui:ui-tooling")

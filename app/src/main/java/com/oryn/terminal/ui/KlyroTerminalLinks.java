@@ -2,6 +2,7 @@ package com.oryn.terminal.ui;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -14,10 +15,34 @@ final class KlyroTerminalLinks {
     private KlyroTerminalLinks() {}
 
     static String at(String line, int offset) {
-        if (line == null || line.length() > MAX_LINE || offset < 0 || offset >= line.length()) return null;
+        if (line == null || offset < 0 || offset >= line.length()) return null;
+        return scan(line, offset, null);
+    }
+
+    /** Sorted, end-exclusive UTF-16 ranges, using the same acceptance rules as taps. */
+    static int[] ranges(String line) {
+        LinkRanges result = new LinkRanges();
+        scan(line, -1, result);
+        return result.used == 0 ? null : Arrays.copyOf(result.bounds, result.used);
+    }
+
+    private static final class LinkRanges {
+        int[] bounds;
+        int used;
+
+        void add(int start, int end) {
+            if (bounds == null) bounds = new int[4];
+            if (used == bounds.length) bounds = Arrays.copyOf(bounds, used * 2);
+            bounds[used++] = start;
+            bounds[used++] = end;
+        }
+    }
+
+    private static String scan(String line, int offset, LinkRanges ranges) {
+        if (line.length() > MAX_LINE) return null;
         Matcher matcher = SCHEME.matcher(line);
         int searchFrom = 0;
-        while (matcher.find(searchFrom) && matcher.start() <= offset) {
+        while (matcher.find(searchFrom) && (ranges != null || matcher.start() <= offset)) {
             int start = matcher.start();
             searchFrom = matcher.end();
             if (start > 0) {
@@ -30,11 +55,14 @@ final class KlyroTerminalLinks {
             while (end < line.length() && !isDelimiter(line.charAt(end))) end++;
             // A nested URL in a query parameter or an invalid URL isn't a separate link.
             searchFrom = end;
-            if (offset >= end) continue;
+            if (ranges == null && offset >= end) continue;
 
             int trimmedEnd = trimSentencePunctuation(line, start, end);
-            if (offset >= trimmedEnd || trimmedEnd - start > MAX_URL) return null;
-            return safeHttpUrl(line.substring(start, trimmedEnd));
+            if (offset >= trimmedEnd || trimmedEnd - start > MAX_URL) continue;
+            String safe = safeHttpUrl(line.substring(start, trimmedEnd));
+            if (safe == null) continue;
+            if (ranges == null) return safe;
+            ranges.add(start, trimmedEnd);
         }
         return null;
     }

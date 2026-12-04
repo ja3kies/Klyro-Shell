@@ -2,6 +2,7 @@ package com.oryn.terminal.ui;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
@@ -37,6 +38,23 @@ public class KlyroTerminalLinksTest {
     @Test public void aQueryDestinationIsNotAnIndependentLink() {
         String displayed = "https://first.example/?next=https://second.example/a";
         assertEquals(displayed, KlyroTerminalLinks.at(displayed, displayed.indexOf("second")));
+    }
+
+    @Test public void decoratedCharactersExactlyMatchTheTapTargets() {
+        String first = "https://a.example/café";
+        String second = "http://b.example/?next=https://c.example";
+        String line = "🚀 (" + first + "), https://al@hidden.example " + second + "!";
+        int startFirst = line.indexOf(first);
+        int startSecond = line.indexOf(second);
+        int[] ranges = KlyroTerminalLinks.ranges(line);
+        assertArrayEquals(new int[] {
+            startFirst, startFirst + first.length(), startSecond, startSecond + second.length()
+        }, ranges);
+        for (int i = 0; i < line.length(); i++) {
+            boolean decorated = (i >= ranges[0] && i < ranges[1]) || (i >= ranges[2] && i < ranges[3]);
+            assertEquals("Character " + i, decorated, KlyroTerminalLinks.at(line, i) != null);
+        }
+        assertNull(KlyroTerminalLinks.ranges("just plain text"));
     }
 
     @Test public void refusesOversizeLinksAndTruncatedLines() {

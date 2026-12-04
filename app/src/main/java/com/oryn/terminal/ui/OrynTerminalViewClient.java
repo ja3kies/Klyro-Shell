@@ -138,6 +138,10 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
         return true;
     }
 
+    @Override public int[] getWebLinkRanges(String logicalLine) {
+        return KlyroTerminalLinks.ranges(logicalLine);
+    }
+
     @Override public boolean shouldBackButtonBeMappedToEscape() { return false; }
     @Override public boolean shouldEnforceCharBasedInput() { return false; }
     @Override public boolean shouldUseCtrlSpaceWorkaround() { return false; }
