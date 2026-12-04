@@ -5,7 +5,9 @@ import com.oryn.terminal.ui.KlyroFavoriteColors.Favorite
 /** The displayed palette and personal library are two independently resettable lists. */
 internal data class KlyroAccentPalette(
     val visible: List<Swatch>,
-    val favorites: List<Favorite>
+    val favorites: List<Favorite>,
+    val archived: List<Swatch> = emptyList(),
+    val recent: List<String> = emptyList()
 ) {
     data class Swatch(val id: String, val hex: String, val label: String) {
         companion object {
@@ -20,18 +22,47 @@ internal data class KlyroAccentPalette(
         return copy(favorites = updated).show(favorite)
     }
 
-    fun show(favorite: Favorite): KlyroAccentPalette {
-        val swatch = Swatch.personal(favorite)
-        return copy(visible = if (visible.any { it.id == swatch.id }) {
-            visible.map { if (it.id == swatch.id) swatch else it }
-        } else visible + swatch)
+    val hidden: List<Swatch>
+        get() = (archived + favorites.map(Swatch::personal)).distinctBy(Swatch::id)
+            .filterNot { item -> visible.any { it.id == item.id } }
+
+    fun use(id: String): KlyroAccentPalette =
+        if (visible.none { it.id == id } || recent.firstOrNull() == id) this
+        else copy(recent = listOf(id) + recent.filterNot { it == id })
+
+    fun show(favorite: Favorite): KlyroAccentPalette = show(Swatch.personal(favorite))
+
+    fun show(swatch: Swatch): KlyroAccentPalette {
+        val remainingArchive = archived.filterNot { it.id == swatch.id }
+        if (visible.any { it.id == swatch.id }) {
+            return copy(visible = visible.map { if (it.id == swatch.id) swatch else it },
+                archived = remainingArchive)
+        }
+        if (visible.size < MAX_VISIBLE) return copy(visible = visible + swatch, archived = remainingArchive)
+
+        // `recent` starts with the latest real application, not the most recently saved.
+        // Never-used colors are oldest; ties favor the first slot in the displayed order.
+        val displaced = visible.maxBy { recent.indexOf(it.id).let { index ->
+            if (index < 0) Int.MAX_VALUE else index
+        } }
+        return copy(
+            visible = visible.map { if (it.id == displaced.id) swatch else it },
+            archived = archive(remainingArchive, listOf(displaced)),
+            recent = recent.filterNot { it == displaced.id }
+        )
     }
 
+    private fun archive(existing: List<Swatch>, displaced: List<Swatch>): List<Swatch> =
+        (existing + displaced.filterNot { item -> favorites.any { "custom:${it.hex}" == item.id } })
+            .distinctBy(Swatch::id)
+
     fun remove(id: String): KlyroAccentPalette =
-        if (visible.size == 1) this else copy(visible = visible.filterNot { it.id == id })
+        if (visible.size == 1) this else copy(visible = visible.filterNot { it.id == id },
+            recent = recent.filterNot { it == id })
 
     fun removeFavorite(hex: String): KlyroAccentPalette =
-        remove("custom:$hex").copy(favorites = favorites.filterNot { it.hex == hex })
+        remove("custom:$hex").copy(favorites = favorites.filterNot { it.hex == hex },
+            archived = archived.filterNot { it.id == "custom:$hex" })
 
     fun canEditColor(id: String, hex: String): Boolean {
         val candidate = "custom:$hex"
@@ -58,7 +89,8 @@ internal data class KlyroAccentPalette(
         }
         return copy(
             visible = visible.map { if (it.id == id) after else it },
-            favorites = updatedFavorites
+            favorites = updatedFavorites,
+            recent = recent.map { if (it == id) after.id else it }
         )
     }
 
@@ -71,7 +103,8 @@ internal data class KlyroAccentPalette(
         val after = Swatch.personal(value)
         val updated = replaceFavorite(oldHex, value)
         return if (visible.any { it.id == id }) {
-            copy(favorites = updated, visible = visible.map { if (it.id == id) after else it })
+            copy(favorites = updated, visible = visible.map { if (it.id == id) after else it },
+                recent = recent.map { if (it == id) after.id else it })
         } else copy(favorites = updated, visible = visible.map {
             if (it.id == after.id) after else it
         })
@@ -88,18 +121,57 @@ internal data class KlyroAccentPalette(
             else -> Favorite(hex, currentLabel)
         }
 
-    fun resetVisible(defaults: List<Swatch>) = copy(visible = defaults)
-    fun resetAll(defaults: List<Swatch>) = KlyroAccentPalette(defaults, emptyList())
+    fun resetVisible(defaults: List<Swatch>) = copy(
+        visible = defaults,
+        archived = archive(archived, visible.filterNot { item -> defaults.any { it.id == item.id } })
+            .filterNot { item -> defaults.any { it.id == item.id } },
+        recent = recent.filter { id -> defaults.any { it.id == id } }
+    )
+    fun resetAll(defaults: List<Swatch>, otherBuiltIns: List<Swatch> = emptyList()) =
+        KlyroAccentPalette(defaults, emptyList(), archived = otherBuiltIns)
 
     fun resolvedAccent(activeId: String): String =
         activeId.takeIf { candidate -> visible.any { it.id == candidate } } ?: visible.first().id
 
     companion object {
-        // Keep the record shape bounded even if external preferences contain arbitrary data.
-        fun decode(defaults: List<Swatch>, rawVisible: String?, rawFavorites: String?): KlyroAccentPalette {
+        const val MAX_VISIBLE = 5
+        val DEFAULT_IDS = listOf("lime", "cyan", "coral", "citron", "berry")
+
+        fun decode(
+            defaults: List<Swatch>,
+            rawVisible: String?,
+            rawFavorites: String?,
+            rawArchive: String? = null,
+            rawRecent: String? = null,
+            activeId: String? = null,
+            knownSwatches: List<Swatch> = defaults
+        ): KlyroAccentPalette {
             val favorites = KlyroFavoriteColors.decode(rawFavorites)
-            val known = defaults.associateBy { it.id }
-            val visible = rawVisible?.lineSequence()?.take(64)?.mapNotNull { line ->
+            val known = knownSwatches.associateBy { it.id }
+            val decoded = decodeSwatches(rawVisible, known)
+            val candidates = if (decoded.isNotEmpty()) decoded else {
+                // The rail has five positions, but original off-rail colors remain
+                // accessible on a fresh install and on the first legacy migration.
+                (if (rawVisible == null) knownSwatches else defaults) + favorites.map(Swatch::personal)
+            }
+            val oldRecent = rawRecent.orEmpty().split(',').take(64).distinct()
+            val defaultPriority = listOf("citron", "berry") + defaults.map(Swatch::id)
+            val idsToKeep = (oldRecent + listOfNotNull(activeId) + defaultPriority + candidates.map(Swatch::id))
+                .distinct().filter { id -> candidates.any { it.id == id } }.take(MAX_VISIBLE)
+            val visible = if (candidates.size <= MAX_VISIBLE) candidates
+                else candidates.filter { it.id in idsToKeep }
+            val recent = ((if (rawRecent == null) listOfNotNull(activeId) else oldRecent))
+                .filter { id -> visible.any { it.id == id } }
+            val favoriteIds = favorites.mapNotNull(KlyroFavoriteColors::selectableAccentId)
+            val displaced = candidates.filterNot { it in visible || it.id in favoriteIds }
+            val archive = (decodeSwatches(rawArchive, known) + displaced)
+                .distinctBy(Swatch::id)
+                .filterNot { row -> visible.any { it.id == row.id } || row.id in favoriteIds }
+            return KlyroAccentPalette(visible, favorites, archive, recent)
+        }
+
+        private fun decodeSwatches(raw: String?, known: Map<String, Swatch>): List<Swatch> =
+            raw.orEmpty().lineSequence().take(64).mapNotNull { line ->
                 val pieces = line.split('|', limit = 2)
                 val id = pieces[0]
                 val hex = known[id]?.hex ?: id.takeIf { it.startsWith("custom:") }
@@ -109,13 +181,7 @@ internal data class KlyroAccentPalette(
                     ?.let(KlyroFavoriteColors::normalizeLabel)
                     ?: known[id]?.label ?: KlyroFavoriteColors.automatic(hex).label
                 Swatch(known[id]?.id ?: "custom:$hex", hex, label)
-            }?.distinctBy { it.id }?.toList()
-            return KlyroAccentPalette(
-                visible = if (rawVisible == null) defaults + favorites.map(Swatch::personal)
-                    else visible.orEmpty().ifEmpty { defaults },
-                favorites = favorites
-            )
-        }
+            }.distinctBy { it.id }.toList()
 
         fun encodeVisible(swatches: List<Swatch>) =
             swatches.joinToString("\n") { "${it.id}|${KlyroFavoriteColors.normalizeLabel(it.label)}" }

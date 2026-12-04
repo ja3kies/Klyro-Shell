@@ -39,7 +39,10 @@ internal class KlyroAccentRotationPreferences(context: Context) {
             .putString(MODE, next.cadence.name)
             .putString("accent_rotation_remaining", next.remaining.joinToString(","))
             .putLong("accent_rotation_next", next.nextAt)
-            .also { editor -> accent?.let { editor.putString("accent_id", it) } }
+            .also { editor -> accent?.let {
+                editor.putString("accent_id", it)
+                KlyroAccentPalettePreferences.trackAutomaticUse(prefs, editor, it)
+            } }
             .apply()
     }
 

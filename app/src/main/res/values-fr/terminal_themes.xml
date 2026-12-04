@@ -3,11 +3,8 @@
     <string name="terminal_theme_choose">Choisir le thème du terminal</string>
     <string name="terminal_theme_default">Suivre le thème de l’application</string>
     <string name="terminal_theme_default_help">Utilise le thème actuel de l’application dans le terminal.</string>
-    <string name="terminal_theme_browse">Parcourir les thèmes du terminal</string>
-    <string name="terminal_theme_catalog_title">Catalogue de thèmes du terminal</string>
     <string name="terminal_theme_catalog_introduction">Prévisualisez et installez un thème ici. Appliquez-le dans Apparence du terminal.</string>
-    <string name="terminal_theme_catalog_close">Fermer</string>
-    <string name="terminal_theme_catalog_back">Retour aux thèmes</string>
+    <string name="terminal_theme_close">Fermer</string>
     <string name="terminal_theme_install">Installer</string>
     <string name="terminal_theme_installed">Installé</string>
     <string name="terminal_theme_applied">En cours d’utilisation</string>
@@ -15,7 +12,7 @@
     <string name="terminal_theme_applied_hint">C’est le thème actuel du terminal. Modifiez-le dans Apparence du terminal.</string>
     <string name="terminal_theme_restore">Rétablir le thème précédent</string>
     <string name="terminal_theme_install_notice">%1$s installé. Sélectionnez-le dans Apparence du terminal.</string>
-    <string name="terminal_theme_no_installed">Aucun thème supplémentaire installé. Parcourez le catalogue ci-dessous.</string>
+    <string name="terminal_theme_no_installed">Aucun thème supplémentaire installé. Retrouvez-les dans Plugins → Extensions → Thèmes.</string>
     <string name="terminal_theme_save_error">Impossible d’enregistrer la modification du thème du terminal. Réessayez.</string>
     <string name="terminal_theme_family_dark">Sombre</string>
     <string name="terminal_theme_family_light">Clair</string>

@@ -31,7 +31,8 @@ class KlyroSavedAccentUiTest {
     private val prefs get() = ui.activity.getSharedPreferences("klyro_ui_theme", Context.MODE_PRIVATE)
 
     @After fun cleanup() {
-        prefs.edit().remove("custom_favorites").remove("visible_accents").commit()
+        prefs.edit().remove("custom_favorites").remove("visible_accents")
+            .remove("archived_accents").remove("recent_visible_accents").remove("accent_id").commit()
     }
 
     @Composable private fun SettingsFixture(accentId: String, onChange: (String) -> Unit) {
@@ -93,6 +94,30 @@ class KlyroSavedAccentUiTest {
         saved.assertDoesNotExist()
         openLibrary()
         ui.onNodeWithTag("saved-color-use-#FFFFBCD9").assertDoesNotExist()
+    }
+
+    @Test fun aDisplacedSwatchInCustomAppliesAndReturnsToTheFiveSlots() {
+        val known = KlyroAccentPalettePreferences(ui.activity)
+        prefs.edit()
+            .putString("visible_accents", KlyroAccentPalette.encodeVisible(known.defaults))
+            .putString("recent_visible_accents", "lime,cyan,coral,citron,berry")
+            .putString("archived_accents", "")
+            .putString("custom_favorites", "").commit()
+        val current = mutableStateOf("custom:#FFFFBCD9")
+        ui.setContent { SettingsFixture(current.value) { current.value = it } }
+        openLibrary()
+        ui.onNodeWithText("Save current color").performScrollTo().performClick()
+        ui.onNodeWithText("Done").performClick()
+        ui.onNodeWithTag("archived-color-use-berry").performClick()
+        scrollToSwatch("Berry accent")
+        ui.onNodeWithContentDescription("Berry accent").assertIsSelected()
+        ui.runOnIdle {
+            assertEquals("berry", current.value)
+            val state = KlyroAccentPalettePreferences(ui.activity).state
+            assertEquals(5, state.visible.size)
+            assertEquals("berry", state.recent.first())
+            assertEquals("custom:#FFFFBCD9", state.hidden.single().id)
+        }
     }
 
     @Test fun defaultSwatchRenamesWithoutChangingHexThenRemovesWithFallback() {

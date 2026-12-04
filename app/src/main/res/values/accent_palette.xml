@@ -21,4 +21,5 @@
     <string name="appearance_accent_title">Accent</string>
     <string name="appearance_named_accent">%1$s accent</string>
     <string name="appearance_custom_accent">Choose custom accent</string>
+    <string name="accent_library">Saved colors</string>
 </resources>

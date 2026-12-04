@@ -3,6 +3,7 @@ package com.oryn.terminal.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.graphics.lerp
 import org.junit.Test
 
@@ -11,6 +12,13 @@ class KlyroAccentGlyphTest {
         val first = a.luminance()
         val second = b.luminance()
         return (maxOf(first, second) + .05f) / (minOf(first, second) + .05f)
+    }
+
+    @Test fun jiggleUsesOppositePhasesAndNothingMovesWhenDisabled() {
+        assertEquals(0f, accentEditTilt(null, false), 0f)
+        assertEquals(0f, accentEditTilt(null, true), 0f)
+        assertEquals(3f, accentEditTilt(.05f, false), .001f)
+        assertEquals(-3f, accentEditTilt(.05f, true), .001f)
     }
 
     @Test fun selectionBorderStaysDistinguishableOnPresetsAndDarkCustomColors() {

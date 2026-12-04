@@ -84,11 +84,11 @@ class KlyroLauncherIdentityTest(unittest.TestCase):
         source = ET.parse(ROOT / "design/klyro-brand-mark.svg").getroot()
         self.assertEqual(source.attrib["viewBox"], "0 0 108 108")
 
-    def test_compact_picker_preset_position_and_menu_order(self):
+    def test_compact_picker_saved_color_position_and_menu_order(self):
         ui = ROOT / "app/src/main/java/com/oryn/terminal/ui"
         picker = (ui / "KlyroColorPickerDialog.kt").read_text()
         terminal = (ui / "TerminalPane.kt").read_text()
-        self.assertLess(picker.index('Text("Hue ·'), picker.index('Text("Presets"'))
+        self.assertLess(picker.index('Text("Hue ·'), picker.index('Text(stringResource(R.string.accent_library)'))
         self.assertNotIn('Text("Saturation ·', picker)
         self.assertNotIn('Text("Brightness ·', picker)
         self.assertNotIn('Text("Paste", color = MaterialTheme.colorScheme.onSurface)', terminal)

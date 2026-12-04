@@ -82,10 +82,84 @@ class KlyroAccentPaletteTest {
         assertEquals(base, renamed.removeFavorite("#FFFFBCD8").removeFavorite("#80FFBCD7"))
     }
 
+    private val five = listOf(
+        Swatch("lime", "#FFBDCC64", "Lime"),
+        Swatch("cyan", "#FF00F0FF", "Cyan"),
+        Swatch("coral", "#FFF57C41", "Coral"),
+        *defaults.toTypedArray()
+    )
+
+    @Test fun fullPaletteUsesActualUseOrderNotSaveOrderAndDoesNotEvictAUsedColorFirst() {
+        val state = KlyroAccentPalette(five, emptyList())
+            .use("lime").use("coral").use("berry").use("citron").use("cyan")
+        val saved = state.save("#80FFBCD9", "")
+        assertEquals(5, saved.visible.size)
+        assertEquals("custom:#80FFBCD9", saved.visible.first().id)
+        assertEquals(five.first(), saved.hidden.single())
+        assertFalse(saved.recent.contains("custom:#80FFBCD9"))
+        val used = saved.use("custom:#80FFBCD9")
+        val restored = KlyroAccentPalette.decode(
+            five, KlyroAccentPalette.encodeVisible(used.visible), KlyroFavoriteColors.encode(used.favorites),
+            KlyroAccentPalette.encodeVisible(used.archived), used.recent.joinToString(","), "custom:#80FFBCD9"
+        )
+        assertEquals(used, restored)
+        val again = restored.show(restored.hidden.single()).use("lime")
+        assertEquals("lime", again.recent.first())
+        assertEquals(5, again.visible.size)
+        assertEquals("Coral", again.hidden.single().label)
+    }
+
+    @Test fun migrationOfSevenRetainsAllLabelsAndOpacityWithoutInventingUseHistory() {
+        val orchid = Swatch("orchid", "#FFCA5DEC", "My Orchid")
+        val older = five + orchid + Swatch("wine", "#FF8D0826", "My Wine")
+        val personal = KlyroFavoriteColors.Favorite("#80FFBCD9", "Personal")
+        val state = KlyroAccentPalette.decode(
+            five, KlyroAccentPalette.encodeVisible(older + Swatch.personal(personal)),
+            KlyroFavoriteColors.encode(listOf(personal)), activeId = "custom:#80FFBCD9",
+            knownSwatches = older
+        )
+        assertEquals(5, state.visible.size)
+        assertEquals(listOf("custom:#80FFBCD9"), state.recent)
+        assertEquals(personal, state.favorites.single())
+        assertEquals(older.map { it.label }.toSet() + "Personal",
+            (state.visible + state.hidden).map { it.label }.toSet())
+    }
+
+    @Test fun rotationDoesNotPromoteHiddenColorsAndDefaultResetDoesNotEraseThem() {
+        val saved = KlyroAccentPalette(five, emptyList()).save("#80FFBCD9", "Pink")
+        val restored = saved.resetVisible(five)
+        assertEquals(restored, restored.use("custom:#80FFBCD9"))
+        assertEquals("Pink", restored.hidden.single().label)
+        val useVisible = restored.use("berry")
+        assertEquals(listOf("berry"), useVisible.recent)
+        assertEquals(restored.visible, useVisible.visible)
+        assertEquals(restored.hidden, useVisible.hidden)
+        assertEquals(KlyroAccentPalette(five, emptyList()), useVisible.resetAll(five))
+        assertEquals(listOf("lime", "cyan", "coral", "citron", "berry"), KlyroAccentPalette.DEFAULT_IDS)
+    }
+
     @Test fun hexEntryPreservesOpacityUnlessAlphaIsExplicitlyChanged() {
         assertEquals("#80FFBCD8", editedPaletteHex("#ffbcd8", "#80FFBCD9"))
         assertEquals("#00FFBCD8", editedPaletteHex("00ffbcd8", "#80FFBCD9"))
         assertNull(editedPaletteHex("#ffbd", "#80FFBCD9"))
         assertNull(editedPaletteHex("#ffzzxx", "#80FFBCD9"))
     }
+    @Test fun offRailBuiltInsStayAvailableOnFreshInstallAndFullReset() {
+        val known = listOf(
+            Swatch("lime", "#FFBDCC64", "Lime"), Swatch("cyan", "#FF00F0FF", "Cyan"),
+            Swatch("coral", "#FFF57C41", "Coral"), Swatch("orchid", "#FFCA5DEC", "Orchid"),
+            Swatch("wine", "#FF8D0826", "Wine")
+        ) + defaults
+        val firstFive = known.filter { it.id in KlyroAccentPalette.DEFAULT_IDS }
+        val extra = known.filterNot { it.id in KlyroAccentPalette.DEFAULT_IDS }
+        val fresh = KlyroAccentPalette.decode(firstFive, null, null, knownSwatches = known)
+        assertEquals(firstFive, fresh.visible)
+        assertEquals(extra, fresh.hidden)
+        val saved = fresh.save("#FFFFBCD9", "")
+        val reset = saved.resetAll(firstFive, extra)
+        assertEquals(firstFive, reset.visible)
+        assertEquals(extra, reset.hidden)
+        assertTrue(reset.favorites.isEmpty())
+    }
+
 }

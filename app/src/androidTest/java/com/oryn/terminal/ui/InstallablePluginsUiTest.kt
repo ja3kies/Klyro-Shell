@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsDisplayed
@@ -131,25 +132,18 @@ class InstallablePluginsUiTest {
         org.junit.Assert.assertEquals(appTheme, context.getSharedPreferences("klyro_ui_theme", 0).all)
     }
 
-    @Test fun settingsShortcutBrowsesOnlyThemesAndNeverAppliesOnInstall() = withFreshPacks { prefs ->
+    @Test fun settingsOnlyShowsInstalledThemesAndAnInformationalPluginsHint() = withFreshPacks { prefs ->
         ui.setContent { MaterialTheme { KlyroTerminalThemeSettings() } }
+        ui.onNodeWithTag("terminal-theme-browse").assertDoesNotExist()
+        ui.onNodeWithText("Browse terminal themes").assertDoesNotExist()
         ui.onNodeWithTag("terminal-theme-picker").performClick()
         ui.onNodeWithTag("terminal-theme-default").assertIsSelected()
         ui.onNodeWithTag("terminal-theme-choice-blue-hour").assertDoesNotExist()
-        ui.onNodeWithText("Close").performClick()
-        ui.onNodeWithTag("terminal-theme-browse").performClick()
-        ui.onNodeWithTag("terminal-theme-catalog").performScrollToNode(hasText("Pitch Cyan"))
-        assertInlineCanvas("pitch-cyan", "#000000")
-        ui.onNodeWithTag("terminal-theme-catalog-pitch-cyan").performClick()
-        ui.onNodeWithTag("terminal-theme-install-pitch-cyan").assertIsDisplayed().performClick()
-        ui.waitUntil(10_000) { prefs.getString("installed", "")?.contains("pitch-cyan") == true }
-        org.junit.Assert.assertNull(prefs.getString("theme", null))
-        ui.onNodeWithText("Apply").assertDoesNotExist()
-        ui.onNodeWithText("Back to themes").performClick()
-        ui.onNodeWithTag("terminal-theme-catalog").assertIsDisplayed()
-        ui.onNodeWithText("Close").performClick()
-        ui.onNodeWithTag("terminal-theme-picker").performClick()
-        ui.onNodeWithTag("terminal-theme-choice-pitch-cyan").assertIsDisplayed()
+        ui.onNodeWithText("No additional themes installed. Find them in Plugins → Extensions → Themes.")
+            .assertIsDisplayed()
+            .assertHasNoClickAction()
+        ui.onNodeWithText("Install").assertDoesNotExist()
+        org.junit.Assert.assertNull(prefs.getString("installed", null))
     }
 
     private fun withFreshPacks(test: (android.content.SharedPreferences) -> Unit) {

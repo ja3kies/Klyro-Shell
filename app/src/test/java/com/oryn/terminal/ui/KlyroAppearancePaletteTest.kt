@@ -10,8 +10,8 @@ class KlyroAppearancePaletteTest {
         for (dark in listOf(false, true)) {
             val first = KlyroColors.create(dark, "cyan")
             val second = KlyroColors.create(dark, "berry")
-            val left = first.neutralAppearance()
-            val right = second.neutralAppearance()
+            val left = first
+            val right = second
             val chrome = listOf(left.background, left.chrome, left.sheet, left.tile, left.key,
                 left.foreground, left.muted)
             assertEquals(chrome, listOf(right.background, right.chrome, right.sheet, right.tile,
@@ -22,10 +22,11 @@ class KlyroAppearancePaletteTest {
         }
     }
 
-    @Test fun monochromeModeRemainsExact() {
-        for (mode in listOf("mono-paper", "mono-black", "mono-contrast")) {
-            val colors = KlyroColors.monochrome(mode)
-            assertEquals(colors, colors.neutralAppearance())
+    @Test fun chromeAndTerminalRemainDistinctInBothBaseThemes() {
+        for (dark in listOf(false, true)) {
+            val colors = KlyroColors.create(dark, "lime")
+            assertTrue(colors.chrome != colors.terminal)
+            assertTrue(colors.sheet != colors.tile)
         }
     }
 

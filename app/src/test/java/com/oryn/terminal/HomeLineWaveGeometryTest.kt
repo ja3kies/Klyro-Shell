@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeLineWaveGeometryTest {
+    @Test fun crestCrossesTheBannerInsteadOfRockingInPlace() {
+        for ((phase, position) in listOf(0f to .22f, 90f to .47f, 180f to .72f, 270f to .97f)) {
+            assertEquals(.685f, homeLineWaveCenter(position, phase), .00001f)
+            if (phase != 0f) assertTrue(homeLineWaveCenter(position, 0f) < .64f)
+        }
+    }
+
+    @Test fun strandsBendCoherentlyAndStayAnchoredAtTheEdges() {
+        assertEquals(0f, homeLineWaveBend(0f, 90f), .00001f)
+        assertEquals(0f, homeLineWaveBend(1f, 90f), .00001f)
+        assertEquals(0f, homeLineWaveBend(.47f, 90f), .00001f)
+        assertEquals(-1f, homeLineWaveBend(.47f, 180f), .00001f)
+        assertEquals(homeLineWaveBend(.62f, 0f), homeLineWaveBend(.62f, 360f), .00001f)
+        assertTrue(kotlin.math.abs(homeLineWaveBend(.6f, 90f) - homeLineWaveBend(.61f, 90f)) < .07f)
+    }
+
     @Test fun staticFrameKeepsTheLeftValleyAndRightCrest() {
         assertTrue(homeLineWaveCenter(.22f, 0f) - homeLineWaveCenter(.72f, 0f) > .34f)
     }

@@ -161,7 +161,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn('density.fontScale > 1.15f', picker)
         self.assertIn('stateDescription =', picker)
         self.assertIn("WindowInsets.ime.getBottom(density) > 0", picker)
-        self.assertIn("pendingPreset = null", picker)
+        self.assertIn("applyLibraryColor(saved)", picker)
         self.assertIn("KlyroHexInput.isComplete(hexInput)", picker)
 
     def test_diagnostics_privacy_and_about_show_truthful_actions(self):

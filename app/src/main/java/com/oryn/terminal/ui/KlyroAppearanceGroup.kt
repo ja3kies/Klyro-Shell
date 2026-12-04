@@ -22,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -48,20 +47,6 @@ internal fun KlyroAppearanceGroup(title: String, content: @Composable ColumnScop
     }
 }
 
-
-/** Appearance chrome is independent of the selected accent; previews keep their own true palettes. */
-internal fun KlyroColors.neutralAppearance(): KlyroColors {
-    if (accentId.startsWith("mono-")) return this
-    return if (dark) copy(
-        background = Color(0xFF101010), chrome = Color(0xFF151515), sheet = Color(0xFF171717),
-        tile = Color(0xFF222222), key = Color(0xFF303030),
-        foreground = Color(0xFFF6F6F6), muted = Color(0xFFB8B8B8)
-    ) else copy(
-        background = Color(0xFFF4F4F4), chrome = Color.White, sheet = Color.White,
-        tile = Color(0xFFF3F3F3), key = Color(0xFFE7E7E7),
-        foreground = Color(0xFF151515), muted = Color(0xFF565656)
-    )
-}
 
 @Composable
 internal fun KlyroAppearanceDisclosure(

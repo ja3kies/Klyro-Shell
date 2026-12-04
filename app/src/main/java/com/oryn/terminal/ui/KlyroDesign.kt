@@ -16,9 +16,8 @@ import androidx.compose.ui.unit.sp
  * Klyro-only visual tokens. One source of truth for the status/navigation bars,
  * session pills, shortcuts, settings, search and rename dialogs.
  *
- * Light mode follows the Soft Mint vision; the dark palette is independent.
- * Accents are selected for contrast on each surface, never reused unchanged
- * across light and dark backgrounds.
+ * Base surfaces are neutral and independent from the selected accent.
+ * Accent and semantic colors communicate actions and states without tinting chrome.
  */
 data class KlyroColors(
     val dark: Boolean,
@@ -58,20 +57,19 @@ data class KlyroColors(
             val label: String,
             val darkHex: String,
             val lightHex: String,
-            val seedHex: String,
             val sourceHex: String = darkHex
         )
 
         val primary = listOf(
-            AccentOption("lime", "Lime", "#BDCC64", "#56620C", "#919B25"),
-            AccentOption("cyan", "Cyan", "#00F0FF", "#006779", "#007C98"),
-            AccentOption("coral", "Coral", "#F57C41", "#A33C11", "#B75A30"),
-            AccentOption("orchid", "Orchid", "#CA5DEC", "#77349B", "#8745AD")
+            AccentOption("lime", "Lime", "#BDCC64", "#56620C"),
+            AccentOption("cyan", "Cyan", "#00F0FF", "#006779"),
+            AccentOption("coral", "Coral", "#F57C41", "#A33C11"),
+            AccentOption("orchid", "Orchid", "#CA5DEC", "#77349B")
         )
         val extended = listOf(
-            AccentOption("wine", "Wine", "#FF7894", "#8D0826", "#8D0826", "#8D0826"),
-            AccentOption("citron", "Citron", "#EBEF7E", "#626900", "#939B31"),
-            AccentOption("berry", "Berry", "#FF73B1", "#A40052", "#B50B65", "#DB0A71")
+            AccentOption("wine", "Wine", "#FF7894", "#8D0826", "#8D0826"),
+            AccentOption("citron", "Citron", "#EBEF7E", "#626900"),
+            AccentOption("berry", "Berry", "#FF73B1", "#A40052", "#DB0A71")
         )
         val accents: List<String> = primary.map { it.id } + extended.map { it.id }
         private val all = primary + extended
@@ -111,12 +109,12 @@ data class KlyroColors(
             return (lighter + .05) / (darker + .05)
         }
         /** Retains hue as much as possible while ensuring AA label contrast. */
-        private fun accessibleAccent(input: Color, dark: Boolean): Color {
+        private fun accessibleAccent(input: Color, dark: Boolean, controlSurface: Color): Color {
             val ink = if (dark) Color(0xFF101719) else Color.White
             var result = input.copy(alpha = 1f)
             val target = if (dark) Color.White else Color.Black
             var steps = 0
-            while (contrast(result, ink) < 4.5 && steps++ < 50) {
+            while (minOf(contrast(result, ink), contrast(result, controlSurface)) < 4.5 && steps++ < 50) {
                 result = lerp(result, target, .055f)
             }
             return result
@@ -146,36 +144,36 @@ data class KlyroColors(
         fun create(dark: Boolean, accentId: String?): KlyroColors {
             val id = normalizedAccent(accentId)
             val option = all.firstOrNull { it.id == id }
-            val canvas = if (dark) Color(0xFF11191D) else Color(0xFFF2F7F5)
+            val canvas = if (dark) Color(0xFF101010) else Color(0xFFFAFAFA)
+            val keySurface = if (dark) Color(0xFF313131) else Color(0xFFE7E7E7)
             val raw = if (option != null) hex(if (dark) option.darkHex else option.lightHex)
                 else Color(id.removePrefix("custom:#").toLong(16).toInt())
             // Alpha is supported in custom picker values. Flatten it against
             // the current theme to avoid invisible ink in native TerminalView.
             val opaque = lerp(canvas, raw.copy(alpha = 1f), raw.alpha)
-            val accent = accessibleAccent(opaque, dark)
-            val seed = if (option != null) hex(option.seedHex) else opaque
+            val accent = accessibleAccent(opaque, dark, keySurface)
             return if (dark) KlyroColors(
                 dark = true, accentId = id,
-                background = lerp(Color(0xFF11191D), seed, .15f),
-                chrome = lerp(Color(0xFF192327), seed, .12f),
-                terminal = lerp(Color(0xFF121A1E), seed, .12f),
-                key = lerp(Color(0xFF29383C), seed, .18f),
-                sheet = lerp(Color(0xFF202A2F), seed, .12f),
-                tile = lerp(Color(0xFF2B393D), seed, .18f),
-                foreground = Color(0xFFE9F1F2),
-                muted = Color(0xFFB4C4C7),
+                background = Color(0xFF131313),
+                chrome = Color(0xFF1E1E1E),
+                terminal = canvas,
+                key = keySurface,
+                sheet = Color(0xFF191919),
+                tile = Color(0xFF252525),
+                foreground = Color(0xFFF3F3F3),
+                muted = Color(0xFFB8B8B8),
                 accent = accent, onAccent = Color(0xFF101719),
                 danger = Color(0xFFFFB5BA)
             ) else KlyroColors(
                 dark = false, accentId = id,
-                background = lerp(Color(0xFFF2F7F5), seed, .12f),
-                chrome = lerp(Color(0xFFFDFEFC), seed, .055f),
-                terminal = lerp(Color(0xFFF1F7F4), seed, .115f),
-                key = lerp(Color(0xFFE6EFEB), seed, .19f),
-                sheet = lerp(Color(0xFFFDFEFC), seed, .065f),
-                tile = lerp(Color(0xFFECF3EF), seed, .18f),
-                foreground = Color(0xFF1B2B31),
-                muted = Color(0xFF455962),
+                background = Color(0xFFF5F5F5),
+                chrome = Color(0xFFEFEFEF),
+                terminal = canvas,
+                key = keySurface,
+                sheet = Color.White,
+                tile = Color(0xFFF3F3F3),
+                foreground = Color(0xFF151515),
+                muted = Color(0xFF565656),
                 accent = accent, onAccent = Color.White,
                 danger = Color(0xFF90343B)
             )

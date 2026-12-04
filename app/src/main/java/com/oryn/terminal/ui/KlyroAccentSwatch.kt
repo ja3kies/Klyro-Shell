@@ -1,6 +1,10 @@
 package com.oryn.terminal.ui
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -8,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +42,20 @@ internal fun accentSelectionBorder(accent: Color): Color {
     return if (luminance / .05f >= 1.05f / luminance) Color.Black else Color.White
 }
 
+/** Same shared-clock and alternating tilt mechanism as Workspace session editing. */
+@Composable
+internal fun rememberAccentEditPhase(enabled: Boolean): State<Float>? =
+    if (enabled && rememberHomeMotionEnabled()) {
+        rememberInfiniteTransition(label = "Accent editing").animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+            label = "Accent edit phase"
+        )
+    } else null
+
+internal fun accentEditTilt(phase: Float?, alternate: Boolean): Float =
+    if (phase == null) 0f else (3.0 * sin(2 * Math.PI * phase * 5 + if (alternate) Math.PI else 0.0)).toFloat()
+
 /**
  * Independent Compose adaptation of Calcula's palette-swatch interaction:
  * a rounded diamond settles into a rounded square, with a 2 dp contrast outline.
@@ -48,6 +67,8 @@ internal fun KlyroAccentSwatch(
     active: Boolean,
     description: String,
     editing: Boolean = false,
+    editPhase: State<Float>? = null,
+    alternateEditPhase: Boolean = false,
     onClick: () -> Unit
 ) {
     val motion = rememberHomeMotionEnabled()
@@ -68,7 +89,10 @@ internal fun KlyroAccentSwatch(
     ) {
         Box(
             modifier = Modifier.size(KlyroUiMetrics.accentSwatch)
-                .graphicsLayer { rotationZ = 45f * (1f - selection) }
+                .graphicsLayer {
+                    rotationZ = 45f * (1f - selection) +
+                        accentEditTilt(editPhase?.value?.takeIf { motion && editing }, alternateEditPhase)
+                }
                 .drawWithCache {
                     val p = selection.coerceIn(0f, 1f)
                     val radius = size.minDimension * (.5f - .2f * p)

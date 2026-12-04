@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -158,6 +158,7 @@ internal fun KlyroSettingsSheet(
     val accentRotation = remember(context) { KlyroAccentRotationPreferences(context) }
     fun selectManualAccent(id: String) {
         accentRotation.setCadence(AccentRotationCadence.OFF)
+        accentPalette.update(accentPalette.state.use(id), activeId = id)
         onAccentIdChange(id)
     }
     var editingAccentPalette by rememberSaveable { mutableStateOf(false) }
@@ -196,8 +197,7 @@ internal fun KlyroSettingsSheet(
     var brandRevision by remember { mutableStateOf(0) }
     var brandUpdating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val appColors = LocalKlyroColors.current
-    val colors = if (section == "appearance") appColors.neutralAppearance() else appColors
+    val colors = LocalKlyroColors.current
     val motionEnabled = rememberHomeMotionEnabled()
     var authorizedFolderCount by remember { mutableStateOf(-1) }
     var folderRevision by remember { mutableStateOf(0) }
@@ -465,12 +465,15 @@ internal fun KlyroSettingsSheet(
                                     Column {
                                         val accents = accentPalette.state.visible
                                         val railState = rememberLazyListState()
-                                        var colorCount by remember { mutableStateOf(accents.size) }
-                                        LaunchedEffect(accents.size, showColorPicker) {
-                                            if (showColorPicker && accents.size > colorCount) {
-                                                railState.scrollToItem(accents.lastIndex)
-                                            }
-                                            colorCount = accents.size
+                                        val editPhase = rememberAccentEditPhase(
+                                            editingAccentPalette && editingAccentId == null && !showColorPicker
+                                        )
+                                        var previousSwatches by remember { mutableStateOf(accents.map { it.id }) }
+                                        val currentSwatches = accents.map { it.id }
+                                        LaunchedEffect(currentSwatches, showColorPicker) {
+                                            val newSlot = currentSwatches.indexOfFirst { it !in previousSwatches }
+                                            if (newSlot >= 0) railState.scrollToItem(newSlot)
+                                            previousSwatches = currentSwatches
                                         }
                                         Row(
                                             Modifier.fillMaxWidth(),
@@ -495,7 +498,7 @@ internal fun KlyroSettingsSheet(
                                                     .weight(1f).testTag("appearance-accent-rail"),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                items(accents, key = { it.id }) { swatch ->
+                                                itemsIndexed(accents, key = { _, swatch -> swatch.id }) { index, swatch ->
                                                     val argb = AndroidColor.parseColor(swatch.hex)
                                                     val custom = swatch.id.startsWith("custom:")
                                                     val hexLabel = KlyroColorNames.hexLabel(argb)
@@ -512,6 +515,8 @@ internal fun KlyroSettingsSheet(
                                                         active = accentId == swatch.id,
                                                         description = accessible,
                                                         editing = editingAccentPalette,
+                                                        editPhase = editPhase,
+                                                        alternateEditPhase = index % 2 == 1,
                                                         onClick = {
                                                             if (editingAccentPalette) editingAccentId = swatch.id
                                                             else selectManualAccent(swatch.id)
@@ -835,8 +840,7 @@ internal fun KlyroSettingsSheet(
                         }
                     }
                     "keyboard" -> {
-                        Text("Modifier status", color = colors.muted,
-                            style = MaterialTheme.typography.labelMedium)
+                        KlyroSectionHeading(stringResource(R.string.settings_modifiers_heading))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
@@ -878,7 +882,8 @@ internal fun KlyroSettingsSheet(
                         }
                         Text("Hold a direction key for its extended action.",
                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                        KlyroSectionHeading("Terminal layout", "Optional; defaults preserve current layout")
+                        KlyroSectionHeading(stringResource(R.string.settings_layout_heading),
+                            stringResource(R.string.settings_layout_help))
                         val terminalPrefs = remember(context) {
                             context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, Context.MODE_PRIVATE)
                         }
@@ -909,6 +914,7 @@ internal fun KlyroSettingsSheet(
                     }
                     "files" -> {
                         val authorized = authorizedFolderCount > 0
+                        KlyroSectionHeading(stringResource(R.string.settings_access_heading))
                         KlyroFolderAccessSummary(authorizedFolderCount)
                         if (authorizedFolderCount == -2) {
                             TextButton(onClick = { folderRevision += 1 },
@@ -927,6 +933,7 @@ internal fun KlyroSettingsSheet(
                         ) { Text(if (authorized) "Allow access to another folder" else "Allow folder access") }
                         Text("For Downloads, import a file directly. Android does not grant access to the whole Downloads folder.",
                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        KlyroSectionHeading(stringResource(R.string.settings_transfers_heading))
                         SettingsRowLink("Copy from allowed folders",
                             if (authorized) "Copy up to 30 files into ~/storage-imports."
                             else "Allow folder access first, then copy files into Klyro.",
@@ -948,6 +955,7 @@ internal fun KlyroSettingsSheet(
                         }
                     }
                     "privacy" -> {
+                        KlyroSectionHeading(stringResource(R.string.settings_local_data_heading))
                         Text("Terminal output may contain secrets. Swipe the key bar left and use Select output to copy it. Multiline pastes require confirmation; diagnostics exclude transcripts.",
                             style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
                         Surface(color = colors.tile,
@@ -966,6 +974,7 @@ internal fun KlyroSettingsSheet(
                                     style = MaterialTheme.typography.bodyMedium)
                             }
                         }
+                        KlyroSectionHeading(stringResource(R.string.settings_permissions_heading))
                         SettingsRowLink("Android permissions",
                             "Review app access in Android system settings.",
                             R.drawable.hugeicons_settings_01) {
@@ -992,6 +1001,7 @@ internal fun KlyroSettingsSheet(
                     "freeze" -> FreezeReportsPane(onStabilityTestStarted = onDismiss, showHeading = false)
                     "diagnostics" -> {
                         var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
+                        KlyroSectionHeading(stringResource(R.string.settings_environment_heading))
                         KlyroEnvironmentVerdict(diagnosticReport, verifyingRuntime)
                         Button(
                             onClick = onRecheckEnvironment,
@@ -1005,6 +1015,7 @@ internal fun KlyroSettingsSheet(
                         ) {
                             Text("Recheck environment")
                         }
+                        KlyroSectionHeading(stringResource(R.string.settings_reports_heading))
                         SettingsRowLink("Freeze reports", "Inspect saved reports and stability checks",
                             R.drawable.hugeicons_pulse_rectangle_01) { section = "freeze" }
                         TextButton(onClick = { showDiagnosticReport = !showDiagnosticReport },
@@ -1056,6 +1067,7 @@ internal fun KlyroSettingsSheet(
                         }
                     }
                     "about" -> {
+                        KlyroSectionHeading(stringResource(R.string.settings_build_heading))
                         Surface(shape = RoundedCornerShape(KlyroUiMetrics.cardCorner), color = colors.tile) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
@@ -1077,6 +1089,7 @@ internal fun KlyroSettingsSheet(
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }
+                        KlyroSectionHeading(stringResource(R.string.settings_credits_heading))
                         SettingsRowLink(
                             "JetBrains Mono licence",
                             "SIL Open Font License 1.1 · included in this APK",
@@ -1097,6 +1110,7 @@ internal fun KlyroSettingsSheet(
                         ) { showIllustrationLicense = true }
                     }
                     "updates" -> {
+                        KlyroSectionHeading(stringResource(R.string.settings_release_channel_heading))
                         KlyroUpdateCenter(
                             installedVersion = version,
                             channel = updateChannel,

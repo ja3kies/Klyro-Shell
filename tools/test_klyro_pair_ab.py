@@ -9,11 +9,11 @@ UI = ROOT / "app/src/main/java/com/oryn/terminal/ui"
 class KlyroPairABTest(unittest.TestCase):
     def test_color_is_staged_until_apply(self):
         picker = (UI/"KlyroColorPickerDialog.kt").read_text()
-        self.assertIn("var pendingPreset by rememberSaveable(initialArgb)", picker)
-        self.assertIn("onValueChange = { alpha = it; pendingPreset = null }", picker)
-        self.assertIn("pendingPreset = preset.id", picker)
-        self.assertIn('onApply(pendingPreset ?: KlyroColors.customId(argb()))', picker)
-        self.assertIn('pendingPreset = null', picker)
+        self.assertIn("var alpha by rememberSaveable(initialArgb)", picker)
+        self.assertIn("onValueChange = { alpha = it }", picker)
+        self.assertNotIn("pendingPreset", picker)
+        self.assertIn('onApply(KlyroColors.customId(argb()))', picker)
+        self.assertIn('applyLibraryColor(saved)', picker)
         self.assertNotIn('onApply(preset.id)', picker)
         # Preview was a duplicate of Edit; editing still stages until Apply.
         self.assertIn('Text("Edit")', picker)

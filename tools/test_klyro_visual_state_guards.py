@@ -14,11 +14,10 @@ class VisualStateGuards(unittest.TestCase):
         source = (UI / "KlyroWorkspaceSheet.kt").read_text()
         self.assertIn('if (motionEnabled) tween(200) else snap(), label = "workspace-selection"', source)
 
-    def test_incomplete_hex_and_pending_presets_cannot_be_dismissed_as_clean(self):
+    def test_incomplete_hex_cannot_be_dismissed_as_clean(self):
         source = (UI / "KlyroColorPickerDialog.kt").read_text()
         draft = source.split("val hasUnsavedColor =", 1)[1].split("KlyroModalTheme", 1)[0]
         self.assertIn("argb() != initialArgb", draft)
-        self.assertIn("pendingPreset != null", draft)
         self.assertIn('hexInput != "#%06X".format(initialArgb and 0xFFFFFF)', draft)
         self.assertIn("dismissOnBackPress = !hasUnsavedColor", source)
         self.assertIn("dismissOnClickOutside = !hasUnsavedColor", source)

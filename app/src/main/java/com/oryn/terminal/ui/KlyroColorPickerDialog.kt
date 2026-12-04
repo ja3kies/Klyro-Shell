@@ -17,6 +17,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.verticalScroll
@@ -71,7 +72,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 /**
@@ -103,6 +103,11 @@ internal fun KlyroColorPickerDialog(
         paletteStore.update(next, activeId = selected)
         selected?.let(onPaletteAccentChanged)
     }
+    fun applyLibraryColor(swatch: KlyroAccentPalette.Swatch) {
+        val next = paletteStore.state.show(swatch).use(swatch.id)
+        paletteStore.update(next, activeId = swatch.id)
+        onApply(swatch.id)
+    }
     val initialHsv = remember(initialArgb) {
         FloatArray(3).also { AndroidColor.colorToHSV(initialArgb or -0x1000000, it) }
     }
@@ -113,8 +118,6 @@ internal fun KlyroColorPickerDialog(
         mutableFloatStateOf((initialArgb ushr 24) / 255f)
     }
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
-    // Preset buttons preview an intent. Only Apply changes the app theme.
-    var pendingPreset by rememberSaveable(initialArgb) { mutableStateOf<String?>(null) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val smallWindow = LocalConfiguration.current.screenHeightDp < 700 ||
         density.fontScale > 1.15f || WindowInsets.ime.getBottom(density) > 0
@@ -128,15 +131,14 @@ internal fun KlyroColorPickerDialog(
         return ((alpha * 255f).roundToInt().coerceIn(0, 255) shl 24) or (hexRgb ?: (rgb() and 0xFFFFFF))
     }
     fun position(x: Float, y: Float, w: Int, h: Int) {
-        pendingPreset = null
         if (w <= 0 || h <= 0) return
         saturation = (x / w).coerceIn(0f, 1f)
         brightness = (1f - y / h).coerceIn(0f, 1f)
         hexInput = "#%06X".format(rgb() and 0xFFFFFF)
     }
 
-    // Partial HEX input and a pending preset are drafts too, even when HSV is unchanged.
-    val hasUnsavedColor = argb() != initialArgb || pendingPreset != null ||
+    // Partial HEX input is a draft too, even when HSV is unchanged.
+    val hasUnsavedColor = argb() != initialArgb ||
         hexInput != "#%06X".format(initialArgb and 0xFFFFFF)
     KlyroModalTheme {
         if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset) AlertDialog(
@@ -176,7 +178,6 @@ internal fun KlyroColorPickerDialog(
                                 BasicTextField(
                                     value = hexInput,
                                     onValueChange = { input ->
-                                        pendingPreset = null
                                         hexInput = KlyroHexInput.sanitize(input)
                                         if (KlyroHexInput.isComplete(hexInput)) {
                                             val hsv = FloatArray(3)
@@ -234,25 +235,21 @@ internal fun KlyroColorPickerDialog(
                                 // Two-dimensional picker also works with TalkBack without touch dragging.
                                 customActions = listOf(
                                     CustomAccessibilityAction("Increase saturation") {
-                                        pendingPreset = null
                                         saturation = (saturation + .05f).coerceIn(0f, 1f)
                                         hexInput = "#%06X".format(rgb() and 0xFFFFFF)
                                         true
                                     },
                                     CustomAccessibilityAction("Decrease saturation") {
-                                        pendingPreset = null
                                         saturation = (saturation - .05f).coerceIn(0f, 1f)
                                         hexInput = "#%06X".format(rgb() and 0xFFFFFF)
                                         true
                                     },
                                     CustomAccessibilityAction("Increase brightness") {
-                                        pendingPreset = null
                                         brightness = (brightness + .05f).coerceIn(0f, 1f)
                                         hexInput = "#%06X".format(rgb() and 0xFFFFFF)
                                         true
                                     },
                                     CustomAccessibilityAction("Decrease brightness") {
-                                        pendingPreset = null
                                         brightness = (brightness - .05f).coerceIn(0f, 1f)
                                         hexInput = "#%06X".format(rgb() and 0xFFFFFF)
                                         true
@@ -333,7 +330,6 @@ internal fun KlyroColorPickerDialog(
                         KlyroThinSlider(
                             value = hue,
                             onValueChange = {
-                                pendingPreset = null
                                 hue = it
                                 hexInput = "#%06X".format(rgb() and 0xFFFFFF)
                             },
@@ -343,47 +339,21 @@ internal fun KlyroColorPickerDialog(
                             modifier = Modifier.semantics { contentDescription = "Hue in degrees" }
                         )
                     }
-                    val visiblePresets = KlyroColors.extended.filter { option ->
-                        paletteStore.state.visible.any { it.id == option.id }
-                    }
-                    if (visiblePresets.isNotEmpty()) {
-                        Text("Presets", style = MaterialTheme.typography.labelMedium)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            visiblePresets.forEach { preset ->
-                                val name = paletteStore.state.visible.first { it.id == preset.id }.label
-                                val swatch = KlyroColors.create(colors.dark, preset.id)
+                    val hiddenColors = paletteStore.state.hidden
+                    if (hiddenColors.isNotEmpty()) {
+                        Text(stringResource(R.string.accent_library), style = MaterialTheme.typography.labelMedium)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
+                            items(hiddenColors, key = { it.id }) { saved ->
+                                val swatch = KlyroColors.create(colors.dark, saved.id)
                                 Button(
-                                    onClick = {
-                                        val hsv = FloatArray(3)
-                                        val source = AndroidColor.parseColor(preset.sourceHex)
-                                        AndroidColor.colorToHSV(source or -0x1000000, hsv)
-                                        hue = hsv[0]
-                                        saturation = hsv[1]
-                                        brightness = hsv[2]
-                                        alpha = 1f
-                                        hexInput = "#%06X".format(source and 0xFFFFFF)
-                                        pendingPreset = preset.id
-                                    },
-                                    modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)
-                                        .semantics {
-                                            selected = pendingPreset == preset.id
-                                            contentDescription = "Preview $name preset"
-                                        },
+                                    onClick = { applyLibraryColor(saved) },
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                        .testTag("archived-color-use-${saved.id}"),
                                     shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                    border = if (pendingPreset == preset.id)
-                                        androidx.compose.foundation.BorderStroke(2.dp, colors.foreground)
-                                    else null,
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(3.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = swatch.accent,
-                                        contentColor = swatch.onAccent
+                                        containerColor = swatch.accent, contentColor = swatch.onAccent
                                     )
-                                ) {
-                                    Text(name, fontSize = 12.sp, maxLines = 1)
-                                }
+                                ) { Text(saved.label) }
                             }
                         }
                     }
@@ -395,8 +365,8 @@ internal fun KlyroColorPickerDialog(
             },
             confirmButton = {
                 Button(
-                    enabled = pendingPreset != null || KlyroHexInput.isComplete(hexInput),
-                    onClick = { onApply(pendingPreset ?: KlyroColors.customId(argb())) },
+                    enabled = KlyroHexInput.isComplete(hexInput),
+                    onClick = { onApply(KlyroColors.customId(argb())) },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                     shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                 ) { Text("Apply") }
@@ -422,7 +392,7 @@ internal fun KlyroColorPickerDialog(
                             style = MaterialTheme.typography.labelMedium)
                         KlyroThinSlider(
                             value = alpha,
-                            onValueChange = { alpha = it; pendingPreset = null },
+                            onValueChange = { alpha = it },
                             valueRange = 0f..1f,
                             valueLabel = "${(alpha * 100f).roundToInt()}%",
                             modifier = Modifier.fillMaxWidth().semantics {
@@ -457,7 +427,11 @@ internal fun KlyroColorPickerDialog(
                         }
                         Button(
                             onClick = {
-                                paletteStore.update(paletteStore.state.save(currentFavoriteHex, favoriteName))
+                                val previous = paletteStore.state
+                                val next = previous.save(currentFavoriteHex, favoriteName)
+                                if (previous.visible.any { it.id == colors.accentId } &&
+                                    next.visible.none { it.id == colors.accentId }) commitPalette(next)
+                                else paletteStore.update(next)
                                 favoriteName = ""
                             },
                             enabled = KlyroHexInput.isComplete(hexInput) && hasFavoriteSpace,
@@ -485,9 +459,8 @@ internal fun KlyroColorPickerDialog(
                                             onClickLabel = if (reusableId != null)
                                                 "Use saved color ${favorite.label}" else null
                                         ) {
-                                            reusableId?.let {
-                                                paletteStore.update(paletteStore.state.show(favorite), activeId = it)
-                                                onApply(it)
+                                            if (reusableId != null) {
+                                                applyLibraryColor(KlyroAccentPalette.Swatch.personal(favorite))
                                             }
                                         }
                                         .semantics {
@@ -587,7 +560,7 @@ internal fun KlyroColorPickerDialog(
                     TextButton(
                         onClick = {
                             KlyroAccentRotationPreferences(context).setCadence(AccentRotationCadence.OFF)
-                            commitPalette(paletteStore.state.resetAll(paletteStore.defaults))
+                            commitPalette(paletteStore.fullReset())
                             showFullReset = false
                             onDismiss()
                         },
