@@ -32,7 +32,9 @@ internal object KlyroInstallableCatalog {
 
     val aiCli = listOf(
         pkg("codex", "Codex CLI", "Coding agent for the terminal."),
-        pkg("aichat", "AIChat", "Chat with several AI providers from the terminal.")
+        pkg("aichat", "AIChat", "Chat with several AI providers from the terminal."),
+        pkg("llama-cpp", "llama.cpp", "Run compatible GGUF models locally."),
+        pkg("ollama", "Ollama", "Run compatible models locally.")
     )
 
     val featured = listOf(

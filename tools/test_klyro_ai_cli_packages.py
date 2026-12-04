@@ -20,3 +20,15 @@ class AICliCatalogContractTest(unittest.TestCase):
         self.assertIn('filtered.partition', source)
         self.assertIn('plugin_packages_ai_cli', source)
         self.assertEqual(source.count('runtime.installPackage(readyCandidate)'), 1)
+
+    def test_reference_cards_do_not_enter_signed_install_metadata(self):
+        source = PAGE.read_text()
+        catalog = CATALOG.read_text()
+        for name in ("Antigravity CLI", "Claude Code", "DeepSeek", "OpenRouter", "OpenCode"):
+            self.assertIn(name, source)
+            self.assertNotIn(name, catalog)
+        self.assertIn('pkg("llama-cpp", "llama.cpp"', catalog)
+        self.assertIn('pkg("ollama", "Ollama"', catalog)
+        details = source.split('selectedReference?.let', 1)[1].split('selected?.let', 1)[0]
+        self.assertIn('uriHandler.openUri(reference.url)', details)
+        self.assertNotIn('installPackage', details)

@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -89,6 +90,17 @@ private data class PackageSearch(
     val failed: Boolean = false
 )
 
+private enum class AiReference(val label: String, val url: String, val description: Int, val provider: Boolean = false) {
+    ANTIGRAVITY("Antigravity CLI", "https://antigravity.google/docs/cli/getting-started?app=antigravity",
+        R.string.plugin_cli_antigravity),
+    CLAUDE("Claude Code", "https://code.claude.com/docs/en/setup", R.string.plugin_cli_claude),
+    OPENCODE("OpenCode", "https://opencode.ai/docs", R.string.plugin_cli_opencode),
+    ORI("OpenRouter Ori", "https://learn.openrouter.ai/courses/get-started-with-ori/connect-your-agent",
+        R.string.plugin_cli_ori),
+    DEEPSEEK("DeepSeek", "https://api-docs.deepseek.com/", R.string.plugin_provider_deepseek, true),
+    OPENROUTER("OpenRouter", "https://openrouter.ai/docs/quickstart", R.string.plugin_provider_openrouter, true)
+}
+
 private enum class ExtensionSection(val title: Int, val filterLabel: Int) {
     THEMES(R.string.plugin_extensions_terminal_themes, R.string.plugin_extensions_filter_themes),
     KEYS(R.string.plugin_extensions_key_profiles, R.string.plugin_extensions_filter_keys),
@@ -112,6 +124,7 @@ internal fun KlyroInstallablePluginsPage(
 ) {
     val colors = LocalKlyroColors.current
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val runtime = remember(context) { KlyroCatalogRuntime(context) }
     val packPreferences = remember(context) { KlyroTerminalPackPreferences(context) }
     val packs = rememberTerminalPackState()
@@ -127,6 +140,7 @@ internal fun KlyroInstallablePluginsPage(
     var candidateReady by remember { mutableStateOf(false) }
     var reportEnabled by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<KlyroInstallable?>(null) }
+    var selectedReference by rememberSaveable { mutableStateOf<AiReference?>(null) }
     var revision by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -230,8 +244,9 @@ internal fun KlyroInstallablePluginsPage(
         filtered.partition { entry -> KlyroInstallableCatalog.aiCli.any { it.id == entry.id } }
     } else emptyList<KlyroInstallable>() to emptyList()
 
-    val codexDescription = stringResource(R.string.plugin_package_codex_description)
-    val aichatDescription = stringResource(R.string.plugin_package_aichat_description)
+    val (providers, guides) = if (packages && !installedOnly) {
+        AiReference.entries.filter { it.label.contains(activeQuery, ignoreCase = true) }.partition { it.provider }
+    } else emptyList<AiReference>() to emptyList()
 
     fun showEntry(entry: KlyroInstallable) {
         candidateReady = false
@@ -324,7 +339,7 @@ internal fun KlyroInstallablePluginsPage(
         notice?.let { value -> item {
             Text(value, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.foreground)
         } }
-        if (filtered.isEmpty() && !busy) item {
+        if (filtered.isEmpty() && providers.isEmpty() && guides.isEmpty() && !busy) item {
             val text = when {
                 !packages && installedOnly && (extensionFilter != null || activeQuery.isNotEmpty()) ->
                     stringResource(R.string.plugin_extensions_no_matching_installed)
@@ -339,7 +354,7 @@ internal fun KlyroInstallablePluginsPage(
             text?.let { Text(it, color = colors.muted) }
         }
         if (packages) {
-            if (aiPackages.isNotEmpty()) {
+            if (aiPackages.isNotEmpty() || guides.isNotEmpty()) {
                 item("ai-cli-heading") {
                     Text(stringResource(R.string.plugin_packages_ai_cli),
                         Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall,
@@ -348,11 +363,28 @@ internal fun KlyroInstallablePluginsPage(
                 items(aiPackages, key = { "${it.kind}:${it.id}" }) { entry ->
                     val status = snapshot?.installed?.get(entry.id)?.let { "Installed · $it" }
                     val display = entry.copy(description = when (entry.id) {
-                        "codex" -> codexDescription
-                        "aichat" -> aichatDescription
+                        "codex" -> stringResource(R.string.plugin_package_codex_description)
+                        "aichat" -> stringResource(R.string.plugin_package_aichat_description)
+                        "llama-cpp" -> stringResource(R.string.plugin_package_llama_description)
+                        "ollama" -> stringResource(R.string.plugin_package_ollama_description)
                         else -> entry.description
                     })
                     CatalogRow(display, status, !busy) { showEntry(display) }
+                }
+                items(guides, key = { "ai-guide-${it.name}" }) { guide ->
+                    CatalogRow(guide.label, stringResource(guide.description), R.drawable.hugeicons_terminal,
+                        null, !busy) { selectedReference = guide }
+                }
+            }
+            if (providers.isNotEmpty()) {
+                item("ai-providers-heading") {
+                    Text(stringResource(R.string.plugin_ai_providers),
+                        Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall,
+                        color = colors.foreground)
+                }
+                items(providers, key = { "ai-provider-${it.name}" }) { provider ->
+                    CatalogRow(provider.label, stringResource(provider.description),
+                        R.drawable.hugeicons_terminal, null, !busy) { selectedReference = provider }
                 }
             }
             if (generalPackages.isNotEmpty() && !installedOnly &&
@@ -396,6 +428,35 @@ internal fun KlyroInstallablePluginsPage(
         }
     }
 
+    selectedReference?.let { reference ->
+        val close = { selectedReference = null }
+        val linkError = stringResource(R.string.plugin_ai_documentation_error)
+        val openDocs = {
+            close()
+            if (runCatching { uriHandler.openUri(reference.url) }.isFailure) notice = linkError
+        }
+        AlertDialog(
+            onDismissRequest = close,
+            containerColor = colors.sheet,
+            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+            titleContentColor = colors.foreground,
+            textContentColor = colors.foreground,
+            title = { Text(reference.label) },
+            text = { Text(stringResource(if (reference.provider) R.string.plugin_ai_provider_setup else reference.description)) },
+            dismissButton = {
+                if (reference.provider) TextButton(onClick = openDocs) { Text(stringResource(R.string.plugin_ai_documentation)) }
+                else TextButton(onClick = close) { Text(stringResource(R.string.terminal_theme_close)) }
+            },
+            confirmButton = {
+                if (reference.provider) CatalogButton(stringResource(R.string.plugin_ai_view_aichat)) {
+                    close()
+                    showEntry(KlyroInstallableCatalog.aiCli.first { it.id == "aichat" }.copy(
+                        description = context.getString(R.string.plugin_package_aichat_description)))
+                } else CatalogButton(stringResource(R.string.plugin_ai_documentation), onClick = openDocs)
+            }
+        )
+    }
+
     selected?.let { entry ->
         val packKind = KlyroTerminalPacks.kind(entry.id)
         val active = entry.id == packs.theme || entry.id == packs.keys
@@ -422,8 +483,10 @@ internal fun KlyroInstallablePluginsPage(
                                 else "Not verified in the active package index."
                             Text(packageDetails, color = colors.muted)
                             installed?.let { Text("Installed v$it", color = colors.foreground) }
-                            if (KlyroInstallableCatalog.aiCli.any { it.id == entry.id }) {
-                                Text(stringResource(R.string.plugin_packages_ai_cli_provider, entry.id), color = colors.muted)
+                            when (entry.id) {
+                                "llama-cpp" -> Text(stringResource(R.string.plugin_package_local_model, "llama-cli"), color = colors.muted)
+                                "ollama" -> Text(stringResource(R.string.plugin_package_local_model, "ollama"), color = colors.muted)
+                                "codex", "aichat" -> Text(stringResource(R.string.plugin_packages_ai_cli_provider, entry.id), color = colors.muted)
                             }
                             if (packageCanInstall) Text("May download dependencies. Existing packages will not be removed.",
                                 color = colors.muted)
@@ -544,17 +607,22 @@ private fun KlyroTerminalThemeCarousel(
 }
 
 @Composable
-private fun CatalogRow(entry: KlyroInstallable, status: String?, enabled: Boolean, onClick: () -> Unit) {
+private fun CatalogRow(entry: KlyroInstallable, status: String?, enabled: Boolean, onClick: () -> Unit) =
+    CatalogRow(entry.name, entry.description,
+        if (entry.kind == InstallableKind.PACKAGE) R.drawable.hugeicons_terminal else R.drawable.hugeicons_puzzle,
+        status, enabled, onClick)
+
+@Composable
+private fun CatalogRow(name: String, description: String, icon: Int, status: String?, enabled: Boolean, onClick: () -> Unit) {
     val colors = LocalKlyroColors.current
     Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner), color = colors.sheet, contentColor = colors.foreground) {
         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(if (entry.kind == InstallableKind.PACKAGE) R.drawable.hugeicons_terminal
-                else R.drawable.hugeicons_puzzle), null, tint = colors.accent, modifier = Modifier.size(20.dp))
+            Icon(painterResource(icon), null, tint = colors.accent, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f)) {
-                Text(entry.name, style = MaterialTheme.typography.titleMedium, color = colors.foreground)
-                if (entry.description.isNotBlank()) Text(entry.description, color = colors.muted,
+                Text(name, style = MaterialTheme.typography.titleMedium, color = colors.foreground)
+                if (description.isNotBlank()) Text(description, color = colors.muted,
                     style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 status?.let { Text(it, color = colors.accent, style = MaterialTheme.typography.labelMedium) }
             }

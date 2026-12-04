@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugin_ai_providers">Fournisseurs IA</string>
+    <string name="plugin_provider_deepseek">Accède à l’API DeepSeek via AIChat.</string>
+    <string name="plugin_provider_openrouter">Accède aux modèles de plusieurs fournisseurs via AIChat.</string>
+    <string name="plugin_ai_provider_setup">Installe AIChat, puis configure le fournisseur et le modèle dans AIChat. Une clé API du fournisseur est requise. Le catalogue Klyro ne demande pas cette clé.</string>
+    <string name="plugin_ai_documentation">Guide officiel</string>
+    <string name="plugin_ai_documentation_error">Impossible d’ouvrir le guide officiel.</string>
+    <string name="plugin_ai_view_aichat">Voir AIChat</string>
+    <string name="plugin_package_llama_description">Exécute des modèles GGUF compatibles en local.</string>
+    <string name="plugin_package_ollama_description">Exécute des modèles compatibles en local.</string>
+    <string name="plugin_package_local_model">Commande du terminal : %1$s. Aucun modèle n’est téléchargé à l’installation ; les modèles peuvent demander beaucoup de stockage et de mémoire.</string>
+    <string name="plugin_cli_antigravity">Version officielle Android/Termux disponible. Pas encore testée dans Klyro.</string>
+    <string name="plugin_cli_claude">Consulte les systèmes pris en charge et le guide Anthropic. Pas encore testé dans Klyro.</string>
+    <string name="plugin_cli_opencode">Agent de programmation open source. Installation non vérifiée dans Klyro.</string>
+    <string name="plugin_cli_ori">CLI officiel d’OpenRouter pour connecter des agents existants. Installation non vérifiée dans Klyro.</string>
+</resources>

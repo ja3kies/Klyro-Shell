@@ -112,6 +112,23 @@ class InstallablePluginsUiTest {
         ui.onNodeWithText("Python").assertIsDisplayed()
     }
 
+    @Test fun aiGuidesAndProvidersNeverOfferAFalseInstall() {
+        ui.setContent { MaterialTheme { KlyroInstallablePluginsPage(KlyroWorkspaceReport("Example", 0, 0)) {} } }
+        ui.onNodeWithText("Packages").performClick()
+        val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
+        catalog.performScrollToNode(hasText("Antigravity CLI"))
+        ui.onNodeWithText("Antigravity CLI").performClick()
+        ui.onNodeWithText("Official docs").assertIsDisplayed()
+        ui.onNodeWithText("Install").assertDoesNotExist()
+        ui.onNodeWithText("Close").performClick()
+        catalog.performScrollToNode(hasText("OpenRouter"))
+        ui.onNodeWithText("OpenRouter").performClick()
+        ui.onNodeWithText("Official docs").assertIsDisplayed()
+        ui.onNodeWithText("Install").assertDoesNotExist()
+        ui.onNodeWithText("View AIChat").performClick()
+        ui.onNodeWithText("Scope: Private Termux").assertIsDisplayed()
+    }
+
     @Test fun installedAndSearchFiltersKeepOnlyMatchingThemePreviews() = withFreshPacks { prefs ->
         prefs.edit().putString("installed", "blue-hour,navigation").commit()
         ui.setContent { MaterialTheme { KlyroInstallablePluginsPage(KlyroWorkspaceReport("Example", 0, 0)) {} } }
