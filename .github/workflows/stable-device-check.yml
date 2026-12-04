@@ -18,7 +18,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download 47255507690 -n klyro-shell-stable-candidate -D previous
-          gh run download 47293198308 -n klyro-shell-stable-candidate -D candidate
+          gh run download 47324015867 -n klyro-shell-stable-candidate -D candidate
           for dir in previous candidate; do
             test "$(sha256sum "$dir/klyro-shell.apk" | cut -d' ' -f1)" = "$(jq -r .apkSha256 "$dir/klyro-update.json")"
           done
@@ -79,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 79aeb7a62f3a2e70ff4f6b692a1c9fd254104f4a
+          ref: 686456879aea71bb98001af31de1a9a2028d374e
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -92,7 +92,7 @@ jobs:
       - name: Download signed app and instrumentation artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: '47293198308'
+          RUN_ID: '47324015867'
         shell: bash
         run: |
           set -euo pipefail
@@ -105,7 +105,7 @@ jobs:
           import hashlib, json, os, pathlib
           folder = pathlib.Path(os.environ["RUNNER_TEMP"]) / "klyro-app"
           meta = json.loads((folder / "klyro-update.json").read_text())
-          assert meta["commitSha"] == "79aeb7a62f3a2e70ff4f6b692a1c9fd254104f4a"
+          assert meta["commitSha"] == "686456879aea71bb98001af31de1a9a2028d374e"
           assert hashlib.sha256((folder / "klyro-shell.apk").read_bytes()).hexdigest() == meta["apkSha256"]
           (folder.parent / "klyro-evidence" / "candidate.json").write_text(json.dumps(meta))
           PY
