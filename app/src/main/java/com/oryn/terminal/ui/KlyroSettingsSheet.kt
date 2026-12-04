@@ -940,8 +940,8 @@ internal fun KlyroSettingsSheet(
                             onDismiss()
                             onImportStorageFolder()
                         }
-                        SettingsRowLink("Import a file",
-                            "Copy one Android document into Klyro.",
+                        SettingsRowLink(stringResource(R.string.klyro_import_label),
+                            stringResource(R.string.klyro_import_description),
                             R.drawable.hugeicons_download_01) {
                             onDismiss()
                             onImportFile()

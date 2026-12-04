@@ -125,6 +125,59 @@ class KlyroFileSafetyTest {
         assertEquals(0, output.size())
     }
 
+    @Test fun importKeepsExistingFileAndLinkAndCreatesFreshDirectory() {
+        val root = Files.createTempDirectory("import-root-").toFile()
+        try {
+            val dir = File(root, "imports")
+            val source = byteArrayOf(0, 1, 2, 0xff.toByte())
+            val first = KlyroFileSafety.importFile(dir, "bundle.zip", { ByteArrayInputStream(source) })!!
+            val link = File(dir, "1_bundle.zip")
+            Files.createSymbolicLink(link.toPath(), first.toPath())
+            val second = KlyroFileSafety.importFile(dir, "bundle.zip", { ByteArrayInputStream(byteArrayOf(5)) })!!
+            assertArrayEquals(source, first.readBytes())
+            assertEquals("2_bundle.zip", second.name)
+            assertTrue(Files.isSymbolicLink(link.toPath()))
+            assertEquals(setOf("bundle.zip", "1_bundle.zip", "2_bundle.zip"), dir.list()!!.toSet())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun providerFailureLeavesNoVisibleOrStagedFile() {
+        val dir = Files.createTempDirectory("imports-").toFile()
+        try {
+            assertThrows(IOException::class.java) {
+                KlyroFileSafety.importFile(dir, "bundle.zip", {
+                    object : java.io.InputStream() {
+                        private var first = true
+                        override fun read(): Int = error("Expected buffered copy")
+                        override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+                            if (!first) throw IOException("Provider disconnected")
+                            first = false
+                            bytes[offset] = 42
+                            return 1
+                        }
+                    }
+                })
+            }
+            assertNull(KlyroFileSafety.importFile(dir, "missing.zip", { null }))
+            assertEquals(emptyList<String>(), dir.list()!!.toList())
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun cancellationDuringPrivateCopyCleansItsReservedName() {
+        val dir = Files.createTempDirectory("imports-").toFile()
+        try {
+            val temp = File(dir, ".staged").apply { writeBytes(ByteArray(16_384)) }
+            var checks = 0
+            assertThrows(java.util.concurrent.CancellationException::class.java) {
+                KlyroFileSafety.commitImport(temp, dir, "bundle.zip") {
+                    if (++checks == 4) throw java.util.concurrent.CancellationException()
+                }
+            }
+            assertTrue(temp.isFile)
+            assertEquals(listOf(".staged"), dir.list()!!.toList())
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun streamingCopyPreservesDataAndCapsSize() {
         val data = "é\n".toByteArray(Charsets.UTF_8)
         val output = ByteArrayOutputStream()

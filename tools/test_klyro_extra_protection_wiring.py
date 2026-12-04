@@ -28,7 +28,11 @@ class ExtraProtectionWiring(unittest.TestCase):
         self.assertIn("maxBytes = KlyroFileSafety.MAX_BATCH_BYTES - downloadedBytes", block)
 
     def test_import_publishes_without_a_check_then_overwrite_window(self):
-        self.assertIn("Files.createLink(target.toPath(), temporary.toPath())", FILES)
+        self.assertIn("Files.newOutputStream(target, StandardOpenOption.CREATE_NEW", FILES)
+        self.assertIn("StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS", FILES)
+        self.assertNotIn("Files.createLink(", FILES)
+        self.assertNotIn("StandardOpenOption.TRUNCATE_EXISTING", FILES)
+        self.assertIn("Files.deleteIfExists(target)", FILES)
         self.assertIn("FileAlreadyExistsException", FILES)
 
 

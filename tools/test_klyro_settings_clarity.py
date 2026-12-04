@@ -31,7 +31,7 @@ class SettingsClarity(unittest.TestCase):
         self.assertIn('Copy from allowed folders', SHEET)
         pane = SHEET.split('"files" -> {', 1)[1].split('"privacy" -> {', 1)[0]
         self.assertIn('For Downloads, import a file directly.', pane)
-        self.assertLess(pane.index('For Downloads'), pane.index('SettingsRowLink("Import a file"'))
+        self.assertLess(pane.index('For Downloads'), pane.index("SettingsRowLink(stringResource(R.string.klyro_import_label)"))
         for callback in ('onSetupStorage()', 'onImportStorageFolder()', 'onImportFile()', 'onExportFile()'):
             self.assertIn(callback, SHEET)
 

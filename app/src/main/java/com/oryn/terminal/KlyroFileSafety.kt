@@ -7,6 +7,7 @@ import java.io.OutputStream
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.StandardOpenOption
 
 /** Shared, bounded SAF file-import rules. Never follow a shell-created
  * symbolic link into an external app or clobber an existing file. */
@@ -73,23 +74,62 @@ internal object KlyroFileSafety {
     fun openExport(home: File, relativePath: String): InputStream =
         Files.newInputStream(exportFile(home, relativePath).toPath(), LinkOption.NOFOLLOW_LINKS)
 
-    @Synchronized
-    fun commitImport(temporary: File, directory: File, name: String): File {
+    fun importFile(
+        directory: File, name: String, openInput: () -> InputStream?,
+        maxBytes: Long = MAX_FILE_BYTES,
+        onWritten: (Long) -> Unit = {}, checkCancelled: () -> Unit = {}
+    ): File? {
         verifyDestination(directory)
+        val temporary = File.createTempFile(".klyro-import-", ".tmp", directory)
+        try {
+            val input = openInput() ?: return null
+            input.use {
+                temporary.outputStream().use { output ->
+                    copyLimited(input, output, maxBytes, onWritten, checkCancelled)
+                }
+            }
+            return commitImport(temporary, directory, name, checkCancelled)
+        } finally {
+            temporary.delete()
+        }
+    }
+
+    @Synchronized
+    fun commitImport(
+        temporary: File, directory: File, name: String, checkCancelled: () -> Unit = {}
+    ): File {
+        verifyDestination(directory)
+        val source = temporary.toPath()
         if (temporary.parentFile?.canonicalFile != directory.canonicalFile ||
-            !Files.isRegularFile(temporary.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            !Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
             throw IOException("Import temporary file must belong to its destination")
         }
+        if (temporary.length() > MAX_FILE_BYTES) throw IOException("File exceeds 32 MiB limit")
         val safe = safeName(name)
         for (index in 0 until MAX_COLLISIONS) {
-            val target = File(directory, if (index == 0) safe else "${index}_${safe}")
-            try {
-                // Both files live on the private app volume. Publishing a hard
-                // link reserves the name atomically, without replacing an old file.
-                Files.createLink(target.toPath(), temporary.toPath())
-                return target // caller owns and removes the staging name in finally
+            checkCancelled()
+            val target = File(directory, if (index == 0) safe else "${index}_${safe}").toPath()
+            // Android blocks hard links. CREATE_NEW reserves the name without
+            // replacing any existing file or link, even if a shell races us.
+            val output = try {
+                Files.newOutputStream(target, StandardOpenOption.CREATE_NEW,
+                    StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)
             } catch (_: FileAlreadyExistsException) {
                 continue
+            }
+            try {
+                output.use {
+                    Files.newInputStream(source, LinkOption.NOFOLLOW_LINKS).use { input ->
+                        copyLimited(input, output, checkCancelled = checkCancelled)
+                    }
+                }
+                checkCancelled()
+                return target.toFile()
+            } catch (failure: Exception) {
+                try { Files.deleteIfExists(target) } catch (cleanup: IOException) {
+                    failure.addSuppressed(cleanup)
+                }
+                throw failure
             }
         }
         throw IOException("Too many files with this name; rename the source file")

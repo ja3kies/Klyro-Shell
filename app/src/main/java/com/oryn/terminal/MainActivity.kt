@@ -10,7 +10,7 @@ import android.provider.DocumentsContract
 import androidx.activity.result.contract.ActivityResultContracts
 import com.oryn.terminal.core.OrynPaths
 import java.io.File
-import java.io.FileOutputStream
+import java.io.FileNotFoundException
 import java.io.FileInputStream
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -322,22 +322,13 @@ class MainActivity : ComponentActivity() {
                                         val name = KlyroFileSafety.safeName(cursor.getString(1), "file")
                                         val item = DocumentsContract.buildDocumentUriUsingTree(
                                             tree, cursor.getString(0))
-                                        val temporary = File.createTempFile(".klyro-", ".tmp", destination)
-                                        try {
-                                            contentResolver.openInputStream(item)?.use { input ->
-                                                FileOutputStream(temporary).use { output ->
-                                                    KlyroFileSafety.copyLimited(input, output,
-                                                        maxBytes = KlyroFileSafety.MAX_BATCH_BYTES - downloadedBytes,
-                                                        onWritten = { downloadedBytes += it },
-                                                        checkCancelled = { transferContext.ensureActive() })
-                                                }
-                                            } ?: continue
-                                            transferContext.ensureActive()
-                                            KlyroFileSafety.commitImport(temporary, destination, name)
-                                            imported++
-                                        } finally {
-                                            if (temporary.exists()) temporary.delete()
-                                        }
+                                        KlyroFileSafety.importFile(destination, name,
+                                            openInput = { contentResolver.openInputStream(item) },
+                                            maxBytes = KlyroFileSafety.MAX_BATCH_BYTES - downloadedBytes,
+                                            onWritten = { downloadedBytes += it },
+                                            checkCancelled = { transferContext.ensureActive() }
+                                        ) ?: continue
+                                        imported++
                                     }
                                 } ?: throw IOException("Cannot read authorized folder")
                             } catch (_: Exception) {
@@ -372,49 +363,57 @@ class MainActivity : ComponentActivity() {
         storageFolderLauncher.launch(null)
     }
 
+    private var fileImportInProgress = false
+    private var fileImportError by mutableStateOf<String?>(null)
+
     private val importFileLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@registerForActivityResult
+            fileImportInProgress = true
             lifecycleScope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    val transferContext = currentCoroutineContext()
-                    runCatching {
-                        val paths = OrynPaths(
-                            applicationContext.filesDir,
-                            File(applicationContext.applicationInfo.nativeLibraryDir)
-                        )
-                        val destinationDir = File(paths.home, "imports")
-                        KlyroFileSafety.verifyDestination(destinationDir)
-                        var sourceName = "imported-file"
-                        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                            if (cursor.moveToFirst()) {
-                                sourceName = cursor.getString(0) ?: sourceName
-                            }
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        val transferContext = currentCoroutineContext()
+                        runCatching {
+                            val home = OrynPaths(filesDir, File(applicationInfo.nativeLibraryDir)).home
+                            KlyroFileSafety.importFile(File(home, "imports"), selectedImportName(uri),
+                                openInput = { contentResolver.openInputStream(uri) },
+                                checkCancelled = { transferContext.ensureActive() }
+                            ) ?: throw FileNotFoundException("Cannot open selected file")
                         }
-                        val safeName = KlyroFileSafety.safeName(sourceName)
-                        var importedName = safeName
-                        val temporary = File.createTempFile(".klyro-import-", ".tmp", destinationDir)
-                        try {
-                            contentResolver.openInputStream(uri)?.use { input ->
-                                FileOutputStream(temporary).use { output ->
-                                    KlyroFileSafety.copyLimited(input, output) { transferContext.ensureActive() }
-                                }
-                            } ?: throw IOException("Cannot open selected file")
-                            transferContext.ensureActive()
-                            importedName = KlyroFileSafety.commitImport(temporary, destinationDir, safeName).name
-                        } finally {
-                            if (temporary.exists()) temporary.delete()
-                        }
-                        importedName
                     }
-                }
-                result.onSuccess {
-                    Toast.makeText(this@MainActivity, "Imported: ~/imports/" + it, Toast.LENGTH_LONG).show()
-                }.onFailure {
-                    Toast.makeText(this@MainActivity, "Import failed: " + KlyroDiagnostics.storageFailure(it), Toast.LENGTH_LONG).show()
+                    currentCoroutineContext().ensureActive()
+                    result.onSuccess {
+                        Toast.makeText(this@MainActivity,
+                            getString(R.string.klyro_import_success, it.name), Toast.LENGTH_LONG).show()
+                    }.onFailure {
+                        fileImportError = getString(when {
+                            it is SecurityException -> R.string.klyro_import_access_denied
+                            it is FileNotFoundException -> R.string.klyro_import_file_unavailable
+                            it.message == "File exceeds 32 MiB limit" -> R.string.klyro_import_too_large
+                            it.message?.let { message -> "ENOSPC" in message || "No space left" in message } == true ->
+                                R.string.klyro_import_no_space
+                            else -> R.string.klyro_import_transfer_failed
+                        })
+                    }
+                } finally {
+                    fileImportInProgress = false
                 }
             }
         }
+
+    private fun selectedImportName(uri: Uri): String {
+        // The display name is optional; a provider can serve the bytes without it.
+        val displayName = try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                val column = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (column >= 0 && it.moveToFirst()) it.getString(column) else null
+            }
+        } catch (_: RuntimeException) {
+            null
+        }
+        return KlyroFileSafety.safeName(displayName)
+    }
 
     private val exportFileLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -457,7 +456,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun chooseFileToImport() {
-        importFileLauncher.launch(arrayOf("*/*"))
+        if (fileImportInProgress) return
+        fileImportError = null
+        try {
+            // The picker grants access to the chosen document only. No storage-wide permission.
+            importFileLauncher.launch(arrayOf("*/*"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            fileImportError = getString(R.string.klyro_import_picker_unavailable)
+        }
     }
 
     private var installer: TermuxBootstrapInstaller? = null
@@ -716,6 +722,29 @@ class MainActivity : ComponentActivity() {
                     onClose = ::closeBash,
                     onRecheck = ::verifyRuntime
                 )
+                fileImportError?.let { message ->
+                    KlyroModalTheme {
+                        AlertDialog(
+                            onDismissRequest = { fileImportError = null },
+                            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+                            containerColor = visualPalette.sheet,
+                            title = { Text(stringResource(R.string.klyro_import_failure_title)) },
+                            text = { Text(message) },
+                            confirmButton = {
+                                TextButton(onClick = ::chooseFileToImport,
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                                    Text(stringResource(R.string.klyro_import_retry))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { fileImportError = null },
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                                    Text(stringResource(android.R.string.cancel))
+                                }
+                            }
+                        )
+                    }
+                }
                 if (showExportPathDialog) {
                     KlyroModalTheme {
                         AlertDialog(
