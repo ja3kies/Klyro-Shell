@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 933f615907c63e417b539ed6666a0aa5e0dd7ca2
+          ref: fef1d63864b5a133015ec72985b1c61fc9a336be
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,7 @@ jobs:
       - name: Download signed app and instrumentation artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: '47065266239'
+          RUN_ID: '47161918878'
         shell: bash
         run: |
           set -euo pipefail
@@ -41,7 +41,7 @@ jobs:
           import hashlib, json, os, pathlib
           folder = pathlib.Path(os.environ["RUNNER_TEMP"]) / "klyro-app"
           meta = json.loads((folder / "klyro-update.json").read_text())
-          assert meta["commitSha"] == "933f615907c63e417b539ed6666a0aa5e0dd7ca2"
+          assert meta["commitSha"] == "fef1d63864b5a133015ec72985b1c61fc9a336be"
           assert hashlib.sha256((folder / "klyro-shell.apk").read_bytes()).hexdigest() == meta["apkSha256"]
           (folder.parent / "klyro-evidence" / "candidate.json").write_text(json.dumps(meta))
           PY
@@ -67,6 +67,29 @@ jobs:
           launcher=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.klyro.shell | tail -1 | tr -d '\r')
           [[ "$launcher" == com.klyro.shell/* ]]
           adb shell am start -W -n "$launcher"
+          python3 - <<'PY'
+          import re, subprocess, time, xml.etree.ElementTree as ET
+          def shell(*args):
+              return subprocess.check_output(["adb", "shell", *args], text=True)
+          tapped = set()
+          deadline = time.monotonic() + 300
+          while time.monotonic() < deadline:
+              shell("uiautomator", "dump", "/sdcard/setup.xml")
+              nodes = ET.fromstring(shell("cat", "/sdcard/setup.xml")).iter("node")
+              labels = {n.get("text"): n for n in nodes if n.get("text")}
+              if "Launch Bash" in labels:
+                  print("Private environment ready")
+                  break
+              for label in ("Install private environment", "Install PRoot runtime", "Verify environment"):
+                  if label in labels and label not in tapped:
+                      x, y, r, b = map(int, re.findall(r"\d+", labels[label].get("bounds")))
+                      shell("input", "tap", str((x+r)//2), str((y+b)//2))
+                      tapped.add(label)
+                      break
+              time.sleep(2)
+          else:
+              raise RuntimeError(f"Setup did not reach Launch Bash: {list(labels)}")
+          PY
           robot_status=0
           python3 qa-harness/tools/klyro_ui_robot.py --mode smoke --create-session --output "$evidence/robot" --source-root app/src/main/java || robot_status=$?
           if (( robot_status )); then
@@ -75,7 +98,7 @@ jobs:
             python3 -c 'import sys,xml.etree.ElementTree as E; print([(n.get("text"), n.get("content-desc")) for n in E.parse(sys.argv[1]).iter("node") if n.get("text") or n.get("content-desc")])' "$evidence/smoke-window.xml"
           fi
           adb install -r "$test_apk"
-          adb shell am instrument -w com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$evidence/instrumentation.txt"
+          adb shell am instrument -w -e klyroRuntimeAcceptance true com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$evidence/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$evidence/instrumentation.txt"
           grep -q 'OK (' "$evidence/instrumentation.txt"
           adb shell input keyevent KEYCODE_WAKEUP || true
