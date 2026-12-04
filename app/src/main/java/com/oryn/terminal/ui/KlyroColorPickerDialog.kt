@@ -586,6 +586,7 @@ internal fun KlyroColorPickerDialog(
                 confirmButton = {
                     TextButton(
                         onClick = {
+                            KlyroAccentRotationPreferences(context).setCadence(AccentRotationCadence.OFF)
                             commitPalette(paletteStore.state.resetAll(paletteStore.defaults))
                             showFullReset = false
                             onDismiss()

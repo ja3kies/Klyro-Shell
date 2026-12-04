@@ -155,6 +155,11 @@ internal fun KlyroSettingsSheet(
     var cannotOpenPermissions by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val accentPalette = remember(context) { KlyroAccentPalettePreferences(context) }
+    val accentRotation = remember(context) { KlyroAccentRotationPreferences(context) }
+    fun selectManualAccent(id: String) {
+        accentRotation.setCadence(AccentRotationCadence.OFF)
+        onAccentIdChange(id)
+    }
     var editingAccentPalette by rememberSaveable { mutableStateOf(false) }
     var editingAccentId by rememberSaveable { mutableStateOf<String?>(null) }
     fun updateAccentPalette(next: KlyroAccentPalette, preferred: String = accentId) {
@@ -509,7 +514,7 @@ internal fun KlyroSettingsSheet(
                                                         editing = editingAccentPalette,
                                                         onClick = {
                                                             if (editingAccentPalette) editingAccentId = swatch.id
-                                                            else onAccentIdChange(swatch.id)
+                                                            else selectManualAccent(swatch.id)
                                                         }
                                                     )
                                                 }
@@ -527,6 +532,9 @@ internal fun KlyroSettingsSheet(
                                                     modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
                                                 )
                                             }
+                                        }
+                                        if (!editingAccentPalette) {
+                                            KlyroAccentRotationSetting(accentRotation)
                                         }
                                         if (editingAccentPalette) {
                                             TextButton(
@@ -1232,7 +1240,7 @@ internal fun KlyroSettingsSheet(
                 initialArgb = initialColor,
                 palette = accentPalette,
                 onPaletteAccentChanged = onAccentIdChange,
-                onApply = { onAccentIdChange(it); showColorPicker = false },
+                onApply = { selectManualAccent(it); showColorPicker = false },
                 onDismiss = { showColorPicker = false }
             )
         }

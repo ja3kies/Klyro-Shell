@@ -21,4 +21,12 @@
     <string name="terminal_theme_family_light">Clair</string>
     <string name="terminal_theme_family_oled">OLED</string>
     <string name="terminal_theme_family_high_contrast">Contraste renforcé</string>
+    <string name="plugin_extensions_terminal_themes">Thèmes du terminal</string>
+    <string name="plugin_extensions_key_profiles">Profils de touches</string>
+    <string name="plugin_extensions_other">Autres extensions</string>
+    <string name="plugin_extensions_filter_all">Tout</string>
+    <string name="plugin_extensions_filter_themes">Thèmes</string>
+    <string name="plugin_extensions_filter_keys">Touches</string>
+    <string name="plugin_extensions_filter_other">Autres</string>
+    <string name="plugin_extensions_no_matching_installed">Aucune extension installée ne correspond.</string>
 </resources>

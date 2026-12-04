@@ -21,4 +21,12 @@
     <string name="terminal_theme_family_light">Light</string>
     <string name="terminal_theme_family_oled">OLED</string>
     <string name="terminal_theme_family_high_contrast">High contrast</string>
+    <string name="plugin_extensions_terminal_themes">Terminal themes</string>
+    <string name="plugin_extensions_key_profiles">Key profiles</string>
+    <string name="plugin_extensions_other">Other extensions</string>
+    <string name="plugin_extensions_filter_all">All</string>
+    <string name="plugin_extensions_filter_themes">Themes</string>
+    <string name="plugin_extensions_filter_keys">Keys</string>
+    <string name="plugin_extensions_filter_other">Other</string>
+    <string name="plugin_extensions_no_matching_installed">No matching installed extensions.</string>
 </resources>

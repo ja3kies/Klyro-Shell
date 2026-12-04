@@ -3,6 +3,8 @@ package com.oryn.terminal.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,6 +80,21 @@ private data class PackageSearch(
     val failed: Boolean = false
 )
 
+private enum class ExtensionSection(val title: Int, val filterLabel: Int) {
+    THEMES(R.string.plugin_extensions_terminal_themes, R.string.plugin_extensions_filter_themes),
+    KEYS(R.string.plugin_extensions_key_profiles, R.string.plugin_extensions_filter_keys),
+    OTHER(R.string.plugin_extensions_other, R.string.plugin_extensions_filter_other);
+
+    companion object {
+        fun forId(id: String): ExtensionSection = when (KlyroTerminalPacks.kind(id)) {
+            TerminalPackKind.THEME -> THEMES
+            TerminalPackKind.KEYS -> KEYS
+            null -> OTHER
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun KlyroInstallablePluginsPage(
     report: KlyroWorkspaceReport,
@@ -93,6 +110,7 @@ internal fun KlyroInstallablePluginsPage(
     var installedOnly by rememberSaveable { mutableStateOf(false) }
     var category by rememberSaveable { mutableStateOf(InstallableKind.EXTENSION.name) }
     var query by rememberSaveable { mutableStateOf("") }
+    var extensionFilter by rememberSaveable { mutableStateOf<ExtensionSection?>(null) }
     var snapshot by remember { mutableStateOf<KlyroPackageSnapshot?>(null) }
     var search by remember { mutableStateOf<PackageSearch?>(null) }
     var lookupFailed by remember { mutableStateOf(false) }
@@ -194,8 +212,16 @@ internal fun KlyroInstallablePluginsPage(
     val filtered = entries.filter { entry ->
         val localMatch = activeQuery.isEmpty() || "${entry.id} ${entry.name} ${entry.description}".contains(activeQuery, true)
         val searchMatch = packages && !installedOnly && index?.searchable == true && queryValid
-        (searchMatch || localMatch) && (!installedOnly || packages || entry.id in packs.installed ||
+        val categoryMatch = packages || extensionFilter == null || ExtensionSection.forId(entry.id) == extensionFilter
+        categoryMatch && (searchMatch || localMatch) && (!installedOnly || packages || entry.id in packs.installed ||
             (entry.id == "workspace-report" && reportEnabled))
+    }
+    val sections = if (packages) emptyMap() else filtered.groupBy { ExtensionSection.forId(it.id) }
+
+    fun showEntry(entry: KlyroInstallable) {
+        candidateReady = false
+        candidate = null
+        selected = entry
     }
 
     LazyColumn(
@@ -226,7 +252,7 @@ internal fun KlyroInstallablePluginsPage(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it.take(64) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("plugin-catalog-search"),
                 enabled = !busy,
                 shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -238,6 +264,18 @@ internal fun KlyroInstallablePluginsPage(
                 leadingIcon = { Icon(painterResource(R.drawable.hugeicons_search_01), null, tint = colors.muted) },
                 singleLine = true
             )
+            if (!packages) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
+                    CatalogFilter(stringResource(R.string.plugin_extensions_filter_all), extensionFilter == null, !busy) {
+                        extensionFilter = null
+                    }
+                    ExtensionSection.entries.forEach { section ->
+                        CatalogFilter(stringResource(section.filterLabel), extensionFilter == section, !busy) {
+                            extensionFilter = section
+                        }
+                    }
+                }
+            }
         }
         if (packages) item {
             val message = when {
@@ -273,6 +311,8 @@ internal fun KlyroInstallablePluginsPage(
         } }
         if (filtered.isEmpty() && !busy) item {
             val text = when {
+                !packages && installedOnly && (extensionFilter != null || activeQuery.isNotEmpty()) ->
+                    stringResource(R.string.plugin_extensions_no_matching_installed)
                 !packages && installedOnly -> "No extensions installed."
                 !packages -> "No matching extensions."
                 installedOnly && snapshot?.versionsVerified == true -> "No matching installed packages."
@@ -287,16 +327,40 @@ internal fun KlyroInstallablePluginsPage(
             Text("Featured", style = MaterialTheme.typography.titleSmall, color = colors.foreground,
                 modifier = Modifier.semantics { heading() })
         }
-        items(filtered, key = { "${it.kind}:${it.id}" }) { entry ->
-            val status = when {
-                entry.kind == InstallableKind.PACKAGE -> snapshot?.installed?.get(entry.id)?.let { "Installed · $it" }
-                entry.id == "workspace-report" -> if (reportEnabled) "Enabled" else null
-                KlyroTerminalPacks.kind(entry.id) == TerminalPackKind.THEME -> themeInstallStatus(entry.id, packs)
-                entry.id == packs.keys -> "Applied"
-                entry.id in packs.installed -> "Installed"
-                else -> null
+        if (packages) {
+            items(filtered, key = { "${it.kind}:${it.id}" }) { entry ->
+                val status = snapshot?.installed?.get(entry.id)?.let { "Installed · $it" }
+                CatalogRow(entry, status, !busy) { showEntry(entry) }
             }
-            CatalogRow(entry, status, !busy) { candidateReady = false; candidate = null; selected = entry }
+        } else {
+            ExtensionSection.entries.forEach { section ->
+                val group = sections[section].orEmpty()
+                if (group.isNotEmpty()) item("section-${section.name}") {
+                    Text(
+                        stringResource(section.title),
+                        Modifier.padding(top = KlyroUiMetrics.spaceSm).semantics { heading() },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.foreground
+                    )
+                }
+                items(group, key = { "${it.kind}:${it.id}" }) { entry ->
+                    if (section == ExtensionSection.THEMES) {
+                        KlyroTerminalThemeCard(
+                            entry.id, entry.name, themeInstallStatus(entry.id, packs),
+                            modifier = Modifier.testTag("terminal-theme-extension-${entry.id}"),
+                            enabled = !busy
+                        ) { showEntry(entry) }
+                    } else {
+                        val status = when {
+                            entry.id == "workspace-report" -> if (reportEnabled) "Enabled" else null
+                            entry.id == packs.keys -> "Applied"
+                            entry.id in packs.installed -> "Installed"
+                            else -> null
+                        }
+                        CatalogRow(entry, status, !busy) { showEntry(entry) }
+                    }
+                }
+            }
         }
     }
 

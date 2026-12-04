@@ -466,6 +466,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.oryn.terminal.ui.KlyroAccentRotationController.start(applicationContext)
         pendingStorageRequestToken =
             savedInstanceState?.getString("klyro_pending_storage_request")
         deferredStorageFolderPicker = savedInstanceState
@@ -526,6 +527,15 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(KlyroColors.normalizedAccent(
                     themePreferences.getString("accent_id", "mint")
                 ))
+            }
+            androidx.compose.runtime.DisposableEffect(themePreferences) {
+                val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
+                    if (key == "accent_id") {
+                        accentId = KlyroColors.normalizedAccent(preferences?.getString("accent_id", null))
+                    }
+                }
+                themePreferences.registerOnSharedPreferenceChangeListener(listener)
+                onDispose { themePreferences.unregisterOnSharedPreferenceChangeListener(listener) }
             }
             val darkTheme = themeMode == "dark" || themeMode == "mono-black" ||
                 (themeMode == "system" && isSystemInDarkTheme())

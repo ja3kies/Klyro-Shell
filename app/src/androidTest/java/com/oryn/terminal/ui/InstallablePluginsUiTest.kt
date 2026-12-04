@@ -1,8 +1,13 @@
 package com.oryn.terminal.ui
 
+import android.graphics.Color
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -47,6 +52,52 @@ class InstallablePluginsUiTest {
         ui.onNodeWithText("Finished sessions: 1").assertIsDisplayed()
     }
 
+    @Test fun extensionsUseClearSectionsAndExposeFaithfulInlinePreviews() = withFreshPacks { _ ->
+        ui.setContent { MaterialTheme { KlyroInstallablePluginsPage(KlyroWorkspaceReport("Example", 0, 0)) {} } }
+        val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
+        catalog.performScrollToNode(hasText("Terminal themes"))
+        ui.onNodeWithText("Terminal themes").assertIsDisplayed()
+        catalog.performScrollToNode(hasText("Blue Hour"))
+        assertInlineCanvas("blue-hour", "#101A2D")
+        catalog.performScrollToNode(hasText("Parchment"))
+        assertInlineCanvas("parchment", "#FFF4DB")
+        ui.onNodeWithText("Install").assertDoesNotExist()
+
+        catalog.performScrollToNode(hasText("Keys"))
+        ui.onNodeWithText("Keys").performClick()
+        catalog.performScrollToNode(hasText("Key profiles"))
+        ui.onNodeWithText("Key profiles").assertIsDisplayed()
+        catalog.performScrollToNode(hasText("Editing keys"))
+        ui.onNodeWithText("Editing keys").assertIsDisplayed()
+        ui.onNodeWithText("Blue Hour").assertDoesNotExist()
+
+        catalog.performScrollToNode(hasText("Other"))
+        ui.onNodeWithText("Other").performClick()
+        catalog.performScrollToNode(hasText("Other extensions"))
+        ui.onNodeWithText("Other extensions").assertIsDisplayed()
+        catalog.performScrollToNode(hasText("Workspace report"))
+        ui.onNodeWithText("Workspace report").assertIsDisplayed()
+    }
+
+    @Test fun installedAndSearchFiltersKeepOnlyMatchingThemePreviews() = withFreshPacks { prefs ->
+        prefs.edit().putString("installed", "blue-hour,navigation").commit()
+        ui.setContent { MaterialTheme { KlyroInstallablePluginsPage(KlyroWorkspaceReport("Example", 0, 0)) {} } }
+        ui.onNodeWithText("Installed").performClick()
+        val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
+        catalog.performScrollToNode(hasText("Find extensions"))
+        ui.onNodeWithTag("plugin-catalog-search").performTextReplacement("blue")
+        catalog.performScrollToNode(hasText("Blue Hour"))
+        assertInlineCanvas("blue-hour", "#101A2D")
+        ui.onNodeWithText("Key profiles").assertDoesNotExist()
+        ui.onNodeWithText("Campfire").assertDoesNotExist()
+    }
+
+    private fun assertInlineCanvas(id: String, background: String) {
+        val preview = ui.onNodeWithTag("terminal-theme-inline-$id", useUnmergedTree = true)
+        val pixels = preview.assertIsDisplayed().captureToImage().toPixelMap()
+        org.junit.Assert.assertEquals(Color.parseColor(background), pixels[pixels.width * 3 / 4, pixels.height / 2].toArgb())
+    }
+
     @Test fun catalogOnlyInstallsWhileTerminalAppearanceAppliesAndRestores() = withFreshPacks { prefs ->
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val appTheme = context.getSharedPreferences("klyro_ui_theme", 0).all
@@ -88,6 +139,7 @@ class InstallablePluginsUiTest {
         ui.onNodeWithText("Close").performClick()
         ui.onNodeWithTag("terminal-theme-browse").performClick()
         ui.onNodeWithTag("terminal-theme-catalog").performScrollToNode(hasText("Pitch Cyan"))
+        assertInlineCanvas("pitch-cyan", "#000000")
         ui.onNodeWithTag("terminal-theme-catalog-pitch-cyan").performClick()
         ui.onNodeWithTag("terminal-theme-install-pitch-cyan").assertIsDisplayed().performClick()
         ui.waitUntil(10_000) { prefs.getString("installed", "")?.contains("pitch-cyan") == true }

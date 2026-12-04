@@ -44,9 +44,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -229,7 +231,7 @@ private fun KlyroTerminalThemeCatalogDialog(
                             }
                             items(terminalThemes.filter { it.themeFamily == family }, key = { it.id }) { theme ->
                                 val status = themeInstallStatus(theme.id, packs)
-                                ThemeEntryRow(theme.name, status ?: theme.description,
+                                KlyroTerminalThemeCard(theme.id, theme.name, status,
                                     Modifier.testTag("terminal-theme-catalog-${theme.id}"), !saving) {
                                     onClearError()
                                     inspectedId = theme.id
@@ -287,30 +289,8 @@ private fun TerminalThemeFamily.labelResource(): Int = when (this) {
 @Composable
 internal fun KlyroTerminalThemeDetails(id: String, description: String, installed: Boolean, applied: Boolean) {
     val colors = LocalKlyroColors.current
-    val theme = KlyroTerminalPacks.theme(id) ?: return
-    fun color(hex: String) = Color(android.graphics.Color.parseColor(hex))
-    val foreground = color(theme.foreground)
-    val cursor = color(theme.cursor)
     if (description.isNotBlank()) Text(description)
-    Column(
-        Modifier.fillMaxWidth()
-            .background(color(theme.background), RoundedCornerShape(KlyroUiMetrics.controlCorner))
-            .padding(KlyroUiMetrics.spaceMd),
-        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("❯ ls", color = foreground, fontFamily = FontFamily.Monospace)
-            Box(Modifier.size(width = 4.dp, height = 14.dp).background(cursor))
-        }
-        Text("documents  projects", color = color(theme.ansi[4]), fontFamily = FontFamily.Monospace)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            for (slot in 1..6) {
-                Box(Modifier.weight(1f).heightIn(min = 5.dp).background(color(theme.ansi[slot]),
-                    RoundedCornerShape(3.dp)))
-            }
-        }
-    }
+    TerminalThemePreview(id, compact = false)
     val hint = when {
         applied -> R.string.terminal_theme_applied_hint
         installed -> R.string.terminal_theme_installed_hint
@@ -318,6 +298,84 @@ internal fun KlyroTerminalThemeDetails(id: String, description: String, installe
     }
     Text(stringResource(hint), color = colors.muted,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+/**
+ * A terminal theme is comparable before its detail dialog opens. The same
+ * preview component is used in the main catalog and the theme-only browser.
+ */
+@Composable
+internal fun KlyroTerminalThemeCard(
+    id: String,
+    name: String,
+    status: String?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = LocalKlyroColors.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+        color = colors.tile,
+        contentColor = colors.foreground
+    ) {
+        Column(
+            modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(KlyroUiMetrics.spaceSm),
+            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    if (status != null) {
+                        Text(status, style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                    }
+                }
+                Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = colors.muted,
+                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+            }
+            TerminalThemePreview(id, compact = true)
+        }
+    }
+}
+
+@Composable
+private fun TerminalThemePreview(id: String, compact: Boolean) {
+    val theme = KlyroTerminalPacks.theme(id) ?: return
+    fun color(hex: String) = Color(android.graphics.Color.parseColor(hex))
+    val previewSemantics = if (compact) {
+        // The example is decorative: announce the theme and its install state, not "ls" 14 times.
+        Modifier.clearAndSetSemantics { testTag = "terminal-theme-inline-$id" }
+    } else Modifier
+    Column(
+        previewSemantics.fillMaxWidth()
+            .background(color(theme.background), RoundedCornerShape(KlyroUiMetrics.controlCorner))
+            .padding(horizontal = KlyroUiMetrics.spaceMd,
+                vertical = if (compact) KlyroUiMetrics.spaceXs else KlyroUiMetrics.spaceMd),
+        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("❯ ls", color = color(theme.foreground), fontFamily = FontFamily.Monospace,
+                style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge)
+            Box(Modifier.size(width = 4.dp, height = 14.dp).background(color(theme.cursor)))
+        }
+        if (!compact) {
+            Text("documents  projects", color = color(theme.ansi[4]), fontFamily = FontFamily.Monospace)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (slot in 1..6) {
+                    Box(Modifier.weight(1f).heightIn(min = 5.dp).background(color(theme.ansi[slot]),
+                        RoundedCornerShape(3.dp)))
+                }
+            }
+        }
+    }
 }
 
 @Composable
