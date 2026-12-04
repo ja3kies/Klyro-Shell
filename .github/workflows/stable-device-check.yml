@@ -7,6 +7,36 @@ permissions:
   actions: read
 
 jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch both signed releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 47065266239 -n klyro-shell-stable-candidate -D previous
+          gh run download 47161918878 -n klyro-shell-stable-candidate -D candidate
+          for dir in previous candidate; do
+            test "$(sha256sum "$dir/klyro-shell.apk" | cut -d' ' -f1)" = "$(jq -r .apkSha256 "$dir/klyro-update.json")"
+          done
+          sudo chmod 666 /dev/kvm
+      - name: Upgrade in place on a disposable Android device
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install previous/klyro-shell.apk
+            adb shell monkey -p com.klyro.shell 1
+            adb shell dumpsys package com.klyro.shell | grep -m1 firstInstallTime > before.txt
+            adb install -r candidate/klyro-shell.apk
+            adb shell dumpsys package com.klyro.shell | grep -m1 firstInstallTime > after.txt
+            diff before.txt after.txt
+            adb shell dumpsys package com.klyro.shell | grep -m1 versionCode
   emulator:
     runs-on: macos-15
     timeout-minutes: 75
