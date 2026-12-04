@@ -18,7 +18,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download 47255507690 -n klyro-shell-stable-candidate -D previous
-          gh run download 47324015867 -n klyro-shell-stable-candidate -D candidate
+          gh run download 47332466936 -n klyro-shell-stable-candidate -D candidate
           for dir in previous candidate; do
             test "$(sha256sum "$dir/klyro-shell.apk" | cut -d' ' -f1)" = "$(jq -r .apkSha256 "$dir/klyro-update.json")"
           done
@@ -79,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 686456879aea71bb98001af31de1a9a2028d374e
+          ref: bfec92c695639512bf6b0a825ee3f8ca1217f350
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -92,7 +92,7 @@ jobs:
       - name: Download signed app and instrumentation artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: '47324015867'
+          RUN_ID: '47332466936'
         shell: bash
         run: |
           set -euo pipefail
@@ -105,7 +105,7 @@ jobs:
           import hashlib, json, os, pathlib
           folder = pathlib.Path(os.environ["RUNNER_TEMP"]) / "klyro-app"
           meta = json.loads((folder / "klyro-update.json").read_text())
-          assert meta["commitSha"] == "686456879aea71bb98001af31de1a9a2028d374e"
+          assert meta["commitSha"] == "bfec92c695639512bf6b0a825ee3f8ca1217f350"
           assert hashlib.sha256((folder / "klyro-shell.apk").read_bytes()).hexdigest() == meta["apkSha256"]
           (folder.parent / "klyro-evidence" / "candidate.json").write_text(json.dumps(meta))
           PY
@@ -179,10 +179,10 @@ jobs:
           api-level: 35
           target: google_apis
           arch: arm64-v8a
-          profile: pixel_6
+          profile: Nexus 4
           disable-animations: true
           emulator-boot-timeout: 2400
-          emulator-options: -no-window -accel off -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -verbose
+          emulator-options: -no-window -skin 480x800 -memory 2048 -cores 2 -accel auto -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -verbose
           script: bash "$RUNNER_TEMP/acceptance.sh"
       - name: Upload emulator evidence
         if: always()
