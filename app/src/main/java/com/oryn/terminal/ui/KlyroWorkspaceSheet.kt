@@ -80,6 +80,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -116,6 +117,7 @@ internal fun KlyroWorkspaceSheet(
     @Suppress("UNUSED_PARAMETER") onCloseTab: (Long) -> Unit = {},
     onReorderWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
     onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
+    onPrepareProject: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val c = LocalKlyroColors.current
@@ -491,6 +493,12 @@ internal fun KlyroWorkspaceSheet(
                     }
                 }
 
+                if (onPrepareProject != null && !sessionModeActive && canChangeSessionMode && renameSessionId == null) {
+                    TextButton(onClick = onPrepareProject,
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text(stringResource(R.string.project_check_title))
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Sessions", fontWeight = FontWeight.SemiBold,
                         color = c.foreground, style = MaterialTheme.typography.titleSmall,

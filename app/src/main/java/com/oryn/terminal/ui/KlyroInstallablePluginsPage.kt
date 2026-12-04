@@ -120,6 +120,7 @@ private enum class ExtensionSection(val title: Int, val filterLabel: Int) {
 internal fun KlyroInstallablePluginsPage(
     report: KlyroWorkspaceReport,
     runtimeChanging: Boolean = false,
+    entryPackage: String? = null,
     onBack: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -130,7 +131,12 @@ internal fun KlyroInstallablePluginsPage(
     val packs = rememberTerminalPackState()
     val scope = rememberCoroutineScope()
     var installedOnly by rememberSaveable { mutableStateOf(false) }
-    var category by rememberSaveable { mutableStateOf(InstallableKind.EXTENSION.name) }
+    val initialPackage = remember(entryPackage) {
+        KlyroInstallableCatalog.featured.firstOrNull { it.id == entryPackage }
+    }
+    var category by rememberSaveable {
+        mutableStateOf(if (initialPackage != null) InstallableKind.PACKAGE.name else InstallableKind.EXTENSION.name)
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var extensionFilter by rememberSaveable { mutableStateOf<ExtensionSection?>(null) }
     var snapshot by remember { mutableStateOf<KlyroPackageSnapshot?>(null) }
@@ -139,7 +145,7 @@ internal fun KlyroInstallablePluginsPage(
     var candidate by remember { mutableStateOf<KlyroPackageIndexPolicy.Candidate?>(null) }
     var candidateReady by remember { mutableStateOf(false) }
     var reportEnabled by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<KlyroInstallable?>(null) }
+    var selected by remember(initialPackage) { mutableStateOf(initialPackage) }
     var selectedReference by rememberSaveable { mutableStateOf<AiReference?>(null) }
     var revision by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }

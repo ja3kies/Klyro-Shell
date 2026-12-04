@@ -40,6 +40,7 @@ internal object KlyroInstallableCatalog {
     val featured = listOf(
         pkg("python", "Python", "Run Python programs in Private Termux."),
         pkg("gradle", "Gradle", "Build JVM projects. A compatible JDK is required; this does not set up the Android SDK."),
+        pkg("openjdk-17", "OpenJDK 17", "Java Development Kit; does not include the Android SDK."),
         pkg("git", "Git", "Work with local and remote Git repositories."),
         pkg("nodejs", "Node.js", "Run JavaScript build tools and programs."),
         pkg("ripgrep", "ripgrep", "Find text across a project with rg."),

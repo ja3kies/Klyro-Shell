@@ -88,6 +88,7 @@ import com.oryn.terminal.ui.KlyroModalTheme
 import com.oryn.terminal.ui.KlyroSecondaryButton
 import com.oryn.terminal.ui.KlyroUiMetrics
 import com.oryn.terminal.ui.KlyroSettingsSheet
+import com.oryn.terminal.ui.KlyroAndroidProjectDialog
 import com.oryn.terminal.ui.KlyroWorkspaceSheet
 import com.oryn.terminal.ui.KlyroTerminalFonts
 import com.oryn.terminal.ui.KlyroHomeLayoutPolicy
@@ -1341,6 +1342,9 @@ private fun OrynTerminalApp(
     var showPlugins by rememberSaveable { mutableStateOf(false) }
     var showHomeSettings by rememberSaveable { mutableStateOf(false) }
     var showHomeWorkspaces by rememberSaveable { mutableStateOf(false) }
+    var showProjectCheck by rememberSaveable { mutableStateOf(false) }
+    var projectFolder by rememberSaveable { mutableStateOf("") }
+    var projectPackage by rememberSaveable { mutableStateOf<String?>(null) }
     // Keep the saveable position alive when Plugins or Terminal replaces Home.
     val homeScrollState = rememberScrollState()
     // Settings must remain available even before Bash can start.
@@ -1455,7 +1459,7 @@ private fun OrynTerminalApp(
     val homeVisible = !showPlugins &&
         !(session != null && sessionClient != null && viewClient != null)
     val mascotEnabled = rememberHomeMascotEnabled()
-    val greeting = rememberHomeGreeting(homeVisible && !showHomeSettings && !showHomeWorkspaces && !showRepairConfirmation, mascotEnabled)
+    val greeting = rememberHomeGreeting(homeVisible && !showHomeSettings && !showHomeWorkspaces && !showProjectCheck && !showRepairConfirmation, mascotEnabled)
     val bannerHeight = KlyroHomeLayoutPolicy.coverHeightDp(
         LocalConfiguration.current.screenHeightDp
     ).dp
@@ -1467,7 +1471,7 @@ private fun OrynTerminalApp(
             KlyroHomePixelCover(bannerHeight, screenChrome,
                 animate = (!showHomeSettings && !showHomeWorkspaces) || homePatternVisibility.shouldAnimate,
                 onBoundsChanged = { homePatternVisibility.coverBounds = it },
-                mazeVisible = !showHomeSettings && !showHomeWorkspaces && !showRepairConfirmation,
+                mazeVisible = !showHomeSettings && !showHomeWorkspaces && !showProjectCheck && !showRepairConfirmation,
                 maze = homeMaze)
         }
         Surface(
@@ -1484,7 +1488,14 @@ private fun OrynTerminalApp(
                 report = KlyroWorkspaceReport(homeWorkspaceName, workspaceSessions.size,
                     workspaceSessions.count { (id, _) -> id in finishedTabIds }),
                 runtimeChanging = installing || verifyingRuntime,
-                onBack = { showPlugins = false }
+                entryPackage = projectPackage,
+                onBack = {
+                    showPlugins = false
+                    if (projectPackage != null) {
+                        projectPackage = null
+                        showProjectCheck = true
+                    }
+                }
             )
         } else if (session != null && sessionClient != null && viewClient != null) {
             TerminalPane(
@@ -1871,9 +1882,24 @@ private fun OrynTerminalApp(
                 onSwitchTab = ::resumeHomeTab, onRenameTab = onRenameTab, onCloseTab = onCloseTab,
                 onReorderWorkspaceSessions = onReorderWorkspaceSessions,
                 onCloseWorkspaceSessions = onCloseWorkspaceSessions,
+                onPrepareProject = {
+                    showHomeWorkspaces = false
+                    showProjectCheck = true
+                },
                 onDismiss = { showHomeWorkspaces = false }
             )
         }
+    }
+    if (showProjectCheck && homeVisible) {
+        KlyroAndroidProjectDialog(
+            folder = projectFolder, onFolderChange = { projectFolder = it },
+            onDismiss = { showProjectCheck = false; showHomeWorkspaces = true },
+            onPackage = { id ->
+                projectPackage = id
+                showProjectCheck = false
+                showPlugins = true
+            }
+        )
     }
     if (showHomeSettings) {
         CompositionLocalProvider(LocalHomePatternVisibility provides homePatternVisibility) {

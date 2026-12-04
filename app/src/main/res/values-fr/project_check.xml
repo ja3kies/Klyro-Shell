@@ -1,0 +1,19 @@
+<resources>
+    <string name="project_check_title">Préparer ce projet</string>
+    <string name="project_check_explain">Vérifie un dossier de projet dans Klyro sans exécuter son code.</string>
+    <string name="project_check_folder">Dossier relatif à ton accueil (~)</string>
+    <string name="project_check_busy">Vérification en cours…</string>
+    <string name="project_check_invalid">Indique un dossier dans ton espace Klyro. Les dossiers partagés et liens symboliques ne sont pas vérifiés.</string>
+    <string name="project_check_not_gradle">Aucun fichier Gradle de build ou de configuration trouvé à cet emplacement.</string>
+    <string name="project_check_wrapper">Gradle : fichiers du wrapper détectés. Pas besoin d’installer Gradle globalement pour utiliser ce wrapper.</string>
+    <string name="project_check_gradle">Gradle : exécutable détecté, wrapper absent ou incomplet. Vérifie la version requise par le projet.</string>
+    <string name="project_check_no_gradle">Gradle : aucun wrapper complet ni exécutable trouvé. Récupère de préférence le wrapper du projet.</string>
+    <string name="project_check_jdk">Java : java et javac détectés dans Klyro. La version requise reste à vérifier.</string>
+    <string name="project_check_no_jdk">Java : aucun JDK complet détecté. Vérifie la version requise par le projet.</string>
+    <string name="project_check_sdk_unknown">SDK Android : aucune valeur explicite et non ambiguë trouvée pour compileSdk.</string>
+    <string name="project_check_sdk_found">SDK Android : plateforme %1$d détectée.</string>
+    <string name="project_check_sdk_missing">SDK Android : plateforme %1$d introuvable dans l’emplacement déclaré ou les emplacements privés habituels.</string>
+    <string name="project_check_no_build">Seuls les fichiers sont vérifiés. Ni les outils de build ni leur exécution sur le téléphone ne sont validés.</string>
+    <string name="project_check_back">Retour</string>
+    <string name="project_check_run">Vérifier</string>
+</resources>
