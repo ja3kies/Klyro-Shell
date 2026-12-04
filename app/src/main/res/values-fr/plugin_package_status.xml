@@ -16,4 +16,6 @@
     <string name="plugin_package_verification">Version disponible</string>
     <string name="plugin_package_private_scope">Installation dans l’environnement Termux privé de Klyro.</string>
     <string name="plugin_package_jdk_headless">Pour Gradle et le terminal. Le module graphique X11 reste facultatif et séparé.</string>
+    <string name="plugin_refresh_index">Actualiser l’index</string>
+    <string name="plugin_index_refreshed">Index actualisé. Vérifie la version disponible avant d’installer.</string>
 </resources>

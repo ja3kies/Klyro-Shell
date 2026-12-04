@@ -25,3 +25,13 @@ class PackageFailureAndModalRoles(unittest.TestCase):
                      for locale in ("values", "values-fr")]
         keys = [{el.attrib["name"] for el in ElementTree.parse(path).getroot()} for path in resources]
         self.assertEqual(keys[0], keys[1])
+
+    def test_index_recovery_refreshes_metadata_but_does_not_install(self):
+        screen = (UI / "KlyroInstallablePluginsPage.kt").read_text()
+        recovery = screen.split("if (canRefresh) CatalogButton", 1)[1].split("selectedReference?.let", 1)[0]
+        self.assertIn("reopenAfterRefresh = retryEntry", recovery)
+        self.assertIn("runtime.refresh()", recovery)
+        self.assertNotIn("installPackage", recovery)
+        reopening = screen.split("if (reopenAfterRefresh != null)", 1)[1].split("} catch", 1)[0]
+        self.assertLess(reopening.index("snapshot = null"), reopening.index("selected = reopenAfterRefresh"))
+        self.assertEqual(screen.count("runtime.installPackage(readyCandidate)"), 1)

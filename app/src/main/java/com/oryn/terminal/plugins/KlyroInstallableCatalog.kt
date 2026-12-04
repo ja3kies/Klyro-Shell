@@ -145,17 +145,17 @@ internal class KlyroCatalogRuntime(context: Context) {
     }
 
     fun refresh() {
-        if (!online()) throw IOException("No network connection. The local package index was not refreshed.")
+        if (!online()) throw KlyroPackageFailure(Operation.REFRESH, KlyroPackageFailure.Reason.NETWORK)
         strictSourceOptions()
         runPackage(Operation.REFRESH)
-        if (signedIndexFiles().isEmpty()) throw IOException("APT did not produce an authenticated package index.")
+        if (signedIndexFiles().isEmpty()) throw KlyroPackageFailure(Operation.REFRESH, KlyroPackageFailure.Reason.TRUST)
     }
 
     fun installPackage(selected: KlyroPackageIndexPolicy.Candidate): String {
         if (!online()) throw IOException("No network connection. Nothing was installed.")
         val actual = candidate(selected.id)
         if (actual == null || actual.version != selected.version || actual.source != selected.source) {
-            throw IOException("The available package changed. Review its details again.")
+            throw KlyroPackageFailure(Operation.INSTALL, KlyroPackageFailure.Reason.INDEX)
         }
         val before = packageVersions()[selected.id]
         if (before == selected.version) return before

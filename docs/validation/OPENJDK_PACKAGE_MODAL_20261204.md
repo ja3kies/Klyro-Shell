@@ -8,3 +8,18 @@ The Pixel report shows that Oryn's wrapper and SDK 35 target were detected. Afte
 - The shared Material palette no longer maps every role to the accent. Secondary and tertiary have neutral roles; elevated sheets are not tinted by the accent. Project preparation splits results into Gradle, JDK and SDK and keeps its accent on the main action. Catalog dialogs make the title, version, notes and actions visually distinct.
 
 Device acceptance: install this Preview, open Prepare project for Oryn, then open the JDK card and install. On success, run `java -version` and `javac -version` in Klyro and repeat the project check. On failure, record the displayed reason and exit code. This is separate from checking the Android SDK or building Oryn.
+
+## Pixel follow-up: APT exit 100, package index mismatch
+
+The retry on Preview 2091.1 showed the package-index category and exit code
+100. That narrows the failure but does not identify which package URL or local
+index entry caused it. The default mirror and origin listed the same ARM64
+OpenJDK 17 version (17.0.21.1). On a clean bootstrap dependency plan, all 33
+archive URLs returned HTTP 200 on the default mirror at the time of the check.
+The device's installed package state and cached index were not available.
+
+The error now offers **Refresh index** if an installation hits this category.
+It uses the same authenticated refresh as the catalog. A failed refresh
+reports its own result, and a successful one reopens the package sheet with
+old data cleared. Installation still requires a separate press; refresh never
+installs the original or a replacement version.

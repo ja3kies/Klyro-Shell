@@ -152,6 +152,7 @@ internal fun KlyroInstallablePluginsPage(
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     var packageFailure by remember { mutableStateOf<KlyroPackageFailure?>(null) }
+    var failedPackage by remember { mutableStateOf<KlyroInstallable?>(null) }
     var showReport by rememberSaveable { mutableStateOf(false) }
     val packages = category == InstallableKind.PACKAGE.name
     val activeQuery = query.trim()
@@ -204,24 +205,37 @@ internal fun KlyroInstallablePluginsPage(
 
     BackHandler { if (!busy) { if (selected != null) selected = null else onBack() } }
 
-    fun perform(packageWrite: Boolean = false, action: () -> String) {
+    fun perform(
+        packageWrite: Boolean = false, reopenAfterRefresh: KlyroInstallable? = null, action: () -> String
+    ) {
         if (busy) return
         if (packageWrite && (runtimeChanging || TermuxBootstrapInstaller.isBusy() ||
                 ProotRuntimeInstaller.isBusy() || !KlyroInstallablePolicy.tryBeginPackageWrite())) {
             notice = "Wait for the current package or runtime operation to finish."
             return
         }
+        val attempted = selected
         selected = null
         busy = true
         notice = null
         packageFailure = null
+        failedPackage = null
+        if (packageWrite) {
+            candidate = null
+            candidateReady = false
+        }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 notice = withContext(Dispatchers.IO + NonCancellable) { action() }
+                if (reopenAfterRefresh != null) {
+                    snapshot = null
+                    selected = reopenAfterRefresh
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: KlyroPackageFailure) {
                 packageFailure = failure
+                if (failure.canRefreshIndex) failedPackage = attempted
             } catch (error: Exception) {
                 notice = error.message?.take(220) ?: "The operation didn’t complete."
             } finally {
@@ -334,8 +348,9 @@ internal fun KlyroInstallablePluginsPage(
             }
             message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
             if (index != PackageIndexStatus.RUNTIME_UNAVAILABLE && !runtimeChanging) {
-                TextButton(onClick = { perform(packageWrite = true) { runtime.refresh(); "Package index refreshed." } },
-                    enabled = !busy && index != PackageIndexStatus.OFFLINE_INDEX && index != PackageIndexStatus.OFFLINE_NO_INDEX) { Text("Refresh index", color = colors.accent) }
+                val refreshNotice = stringResource(R.string.plugin_index_refreshed)
+                TextButton(onClick = { perform(packageWrite = true) { runtime.refresh(); refreshNotice } },
+                    enabled = !busy && index != PackageIndexStatus.OFFLINE_INDEX && index != PackageIndexStatus.OFFLINE_NO_INDEX) { Text(stringResource(R.string.plugin_refresh_index), color = colors.accent) }
             }
             if (!installedOnly && activeQuery.isNotEmpty() && !queryValid) {
                 Text("Use at least two characters from a package name.", color = colors.muted)
@@ -440,6 +455,10 @@ internal fun KlyroInstallablePluginsPage(
     }
 
     packageFailure?.let { failure ->
+        val retryEntry = failedPackage
+        val canRefresh = failure.canRefreshIndex && retryEntry != null
+        val closeError = { packageFailure = null; failedPackage = null }
+        val refreshNotice = stringResource(R.string.plugin_index_refreshed)
         val reason = when (failure.reason) {
             KlyroPackageFailure.Reason.STORAGE -> R.string.plugin_failure_storage
             KlyroPackageFailure.Reason.LOCKED -> R.string.plugin_failure_locked
@@ -453,7 +472,7 @@ internal fun KlyroInstallablePluginsPage(
             KlyroPackageFailure.Reason.UNKNOWN -> R.string.plugin_failure_unknown
         }
         AlertDialog(
-            onDismissRequest = { packageFailure = null },
+            onDismissRequest = closeError,
             containerColor = colors.sheet,
             shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             titleContentColor = colors.foreground,
@@ -471,10 +490,17 @@ internal fun KlyroInstallablePluginsPage(
                     }
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { packageFailure = null },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+            dismissButton = {
+                TextButton(onClick = closeError, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text(stringResource(R.string.terminal_theme_close), color = colors.foreground)
+                }
+            },
+            confirmButton = {
+                if (canRefresh) CatalogButton(stringResource(R.string.plugin_refresh_index)) {
+                    perform(packageWrite = true, reopenAfterRefresh = retryEntry) {
+                        runtime.refresh()
+                        refreshNotice
+                    }
                 }
             }
         )
@@ -519,7 +545,8 @@ internal fun KlyroInstallablePluginsPage(
         val installed = if (packages) snapshot?.installed?.get(entry.id) else null
         val readyCandidate = candidate?.takeIf { it.id == entry.id }
         val packageCanInstall = entry.kind == InstallableKind.PACKAGE && readyCandidate != null &&
-            installed == null && snapshot?.versionsVerified == true && index != PackageIndexStatus.OFFLINE_INDEX && !runtimeChanging
+            installed == null && snapshot?.versionsVerified == true && index != PackageIndexStatus.OFFLINE_INDEX &&
+            !runtimeChanging && !busy
         AlertDialog(
             onDismissRequest = { selected = null },
             containerColor = colors.sheet,

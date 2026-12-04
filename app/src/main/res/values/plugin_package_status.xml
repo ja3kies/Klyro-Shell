@@ -16,4 +16,6 @@
     <string name="plugin_package_verification">Available version</string>
     <string name="plugin_package_private_scope">Installs in Klyro’s private Termux environment.</string>
     <string name="plugin_package_jdk_headless">For Gradle and the terminal. The optional X11 add-on is not installed with it.</string>
+    <string name="plugin_refresh_index">Refresh index</string>
+    <string name="plugin_index_refreshed">Package index refreshed. Review the available version before installing.</string>
 </resources>
