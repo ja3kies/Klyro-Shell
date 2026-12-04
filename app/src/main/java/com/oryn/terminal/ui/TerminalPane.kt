@@ -1,7 +1,6 @@
 package com.oryn.terminal.ui
 
 import android.content.ClipData
-import android.graphics.drawable.GradientDrawable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -131,6 +130,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -232,11 +232,13 @@ fun TerminalPane(
     fun write(target: TerminalSession, value: String) {
         TerminalActionPolicy.runIfCurrent(activeTabId, currentSessionId(), target.isRunning()) {
             writeToRunningSession(target, value)
+            viewClient.releaseModifiers()
         }
     }
     fun sendCodePointIfRunning(target: TerminalSession, codePoint: Int) {
         TerminalActionPolicy.runIfCurrent(activeTabId, currentSessionId(), target.isRunning()) {
             sendCodePointToRunningSession(target, codePoint)
+            viewClient.releaseModifiers()
         }
     }
     var showToolsMenu by remember(session) { mutableStateOf(false) }
@@ -583,10 +585,10 @@ fun TerminalPane(
             sessionSheetId = id
         }
     }
-    var controlActive by remember(viewClient) { mutableStateOf(viewClient.isControlDown()) }
-    var altActive by remember(viewClient) { mutableStateOf(viewClient.isAltDown()) }
-    var shiftActive by remember(viewClient) { mutableStateOf(viewClient.isShiftDown()) }
-    var fnActive by remember(viewClient) { mutableStateOf(viewClient.isFnDown()) }
+    val controlActive = viewClient.isControlDown()
+    val altActive = viewClient.isAltDown()
+    val shiftActive = viewClient.isShiftDown()
+    val fnActive = viewClient.isFnDown()
     var endSessionTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(tabs, endSessionTargetId) {
         if (endSessionTargetId != null && tabs.none { it.first == endSessionTargetId }) endSessionTargetId = null
@@ -662,12 +664,7 @@ fun TerminalPane(
     val canSendKeys = session.isRunning() && session.emulator != null && activeTabId !in finishedTabIds
     LaunchedEffect(canSendKeys, viewClient) {
         // Clear sticky modifiers when a PTY exits while a key is held.
-        if (!canSendKeys) {
-            controlActive = false; altActive = false
-            shiftActive = false; fnActive = false
-            viewClient.setControlDown(false); viewClient.setAltDown(false)
-            viewClient.setShiftDown(false); viewClient.setFnDown(false)
-        }
+        if (!canSendKeys) viewClient.releaseModifiers()
     }
     val toolsMenuMaxWidth = maxWidth - KlyroUiMetrics.spaceXl
     val toolsMenuMaxHeight = maxHeight - KlyroUiMetrics.minTouch
@@ -1082,8 +1079,8 @@ fun TerminalPane(
                 } ?: false
             }
         }
-        fun toggleDockShift() { shiftActive = !shiftActive; viewClient.setShiftDown(shiftActive) }
-        fun toggleDockFn() { fnActive = !fnActive; viewClient.setFnDown(fnActive) }
+        fun toggleDockShift() { viewClient.setShiftDown(!viewClient.isShiftDown()) }
+        fun toggleDockFn() { viewClient.setFnDown(!viewClient.isFnDown()) }
         fun findDockOutput() { searchIndex = 0; showTranscriptSearch = true }
         fun clearDockOutput() {
             keyboardPagerScope.launch {
@@ -1133,15 +1130,13 @@ fun TerminalPane(
         val ctrlKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("CTRL", active = controlActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
                 enabled = canSendKeys) {
-                controlActive = !controlActive
-                viewClient.setControlDown(controlActive)
+                viewClient.setControlDown(!viewClient.isControlDown())
             }
         }
         val altKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("ALT", active = altActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
                 enabled = canSendKeys) {
-                altActive = !altActive
-                viewClient.setAltDown(altActive)
+                viewClient.setAltDown(!viewClient.isAltDown())
             }
         }
         val shiftKey: @Composable RowScope.() -> Unit = {
@@ -1370,6 +1365,7 @@ fun TerminalPane(
     // accidentally sending selected content to the running Bash session.
     selectedOutput?.let { output ->
         val truncated = selectedOutputTruncated
+        val canCopySession = TerminalActionPolicy.canCopySession(output, truncated)
         val pages = remember(output) { TerminalActionPolicy.selectionPages(output) }
         val selectionPageIndex = selectedOutputPage.coerceIn(0, maxOf(0, pages.lastIndex))
         val visibleOutput = remember(output, selectionPageIndex) {
@@ -1385,6 +1381,18 @@ fun TerminalPane(
             selectedOutput = null
             selectedOutputTruncated = false
         }
+        fun copyOutput(value: String, @androidx.annotation.StringRes success: Int) {
+            val copied = runCatching {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                    as? ClipboardManager ?: error("Clipboard unavailable")
+                clipboard.setPrimaryClip(ClipData.newPlainText("Klyro terminal", value))
+            }.isSuccess
+            Toast.makeText(context,
+                context.getString(if (copied) success else R.string.terminal_selection_clipboard_unavailable),
+                Toast.LENGTH_SHORT
+            ).show()
+            if (copied) closeSelection()
+        }
         KlyroModalTheme {
         AlertDialog(
             shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
@@ -1396,6 +1404,12 @@ fun TerminalPane(
                     if (truncated) {
                         Text(
                             "Only the latest 2 million UTF-16 characters are selectable; older output is omitted for memory safety.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    if (!canCopySession && visibleOutput.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.terminal_selection_session_too_large),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -1418,31 +1432,20 @@ fun TerminalPane(
                             modifier = Modifier.fillMaxWidth().height(244.dp)
                                 .semantics { testTag = "terminal-selection-page" },
                             factory = { activityContext ->
-                                TextView(activityContext).apply {
-                                    setTextIsSelectable(true)
-                                    setText(visibleOutput, TextView.BufferType.SPANNABLE)
-                                    setHorizontallyScrolling(false)
-                                    isVerticalScrollBarEnabled = true
-                                    isScrollbarFadingEnabled = false
-                                    scrollBarStyle = android.view.View.SCROLLBARS_INSIDE_INSET
-                                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
-                                    // Selection preview shares the current terminal ink,
-                                    // including light mode; no isolated black subpanel.
-                                    setTextColor(ui.terminalInk.toArgb())
-                                    setBackgroundColor(ui.terminal.toArgb())
-                                    typeface = android.graphics.Typeface.MONOSPACE
-                                    setPadding(12, 8, 12, 8)
-                                    outputSelectionView = this
+                                KlyroSelectionPreview(activityContext).apply {
+                                    textView.setText(visibleOutput, TextView.BufferType.SPANNABLE)
+                                    textView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+                                    textView.typeface = android.graphics.Typeface.MONOSPACE
+                                    outputSelectionView = textView
                                 }
                             },
                             update = { view ->
-                                // React to theme changes without replacing selection or transcript.
-                                view.setTextColor(ui.terminalInk.toArgb())
-                                view.setBackgroundColor(ui.terminal.toArgb())
-                                applyKlyroSelectionScrollbar(view, ui.terminalInk.toArgb())
+                                // Theme changes do not replace the transcript or its selection.
+                                view.setInk(ui.terminalInk.toArgb())
+                                view.textView.setBackgroundColor(ui.terminal.toArgb())
                             },
                             onRelease = { view ->
-                                if (outputSelectionView === view) outputSelectionView = null
+                                if (outputSelectionView === view.textView) outputSelectionView = null
                             }
                         )
                         }
@@ -1450,36 +1453,37 @@ fun TerminalPane(
                 }
             },
             confirmButton = {
-                TextButton(
-                    enabled = visibleOutput.isNotEmpty(),
-                    onClick = {
-                        val view = outputSelectionView
-                        // The AndroidView may still be attaching on the first
-                        // frame of the dialog. In that case Copy must still
-                        // work, using the bounded transcript snapshot.
-                        val value = view?.text?.toString() ?: visibleOutput
-                        val start = (view?.selectionStart ?: 0).coerceIn(0, value.length)
-                        val end = (view?.selectionEnd ?: 0).coerceIn(0, value.length)
-                        val left = minOf(start, end)
-                        val right = maxOf(start, end)
-                        val hasSelection = left < right
-                        val selection = if (hasSelection) value.substring(left, right) else value
-                        val copied = runCatching {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
-                                as? ClipboardManager ?: error("Clipboard unavailable")
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Klyro terminal", selection))
-                        }.isSuccess
-                        Toast.makeText(
-                            context,
-                            if (copied) {
-                                if (hasSelection) "Selection copied" else "All visible output copied"
-                            } else "Clipboard unavailable",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        if (copied) closeSelection()
-                    },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                ) { Text(if (pages.size > 1) "Copy selection or page" else "Copy selection") }
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(
+                        enabled = canCopySession,
+                        onClick = {
+                            if (canCopySession) {
+                                copyOutput(output, R.string.terminal_selection_session_copied)
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                    ) { Text(stringResource(R.string.terminal_selection_copy_session)) }
+                    TextButton(
+                        enabled = visibleOutput.isNotEmpty(),
+                        onClick = {
+                            val view = outputSelectionView
+                            // If the native view is still attaching, Copy page
+                            // uses the current page rather than an older buffer.
+                            val value = view?.text?.toString() ?: visibleOutput
+                            val start = (view?.selectionStart ?: 0).coerceIn(0, value.length)
+                            val end = (view?.selectionEnd ?: 0).coerceIn(0, value.length)
+                            val left = minOf(start, end)
+                            val right = maxOf(start, end)
+                            val hasSelection = left < right
+                            copyOutput(
+                                if (hasSelection) value.substring(left, right) else value,
+                                if (hasSelection) R.string.terminal_selection_selection_copied
+                                    else R.string.terminal_selection_page_copied
+                            )
+                        },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                    ) { Text(stringResource(R.string.terminal_selection_copy_selection_or_page)) }
+                }
             },
             dismissButton = {
                 TextButton(onClick = { closeSelection() },
@@ -1507,16 +1511,7 @@ fun TerminalPane(
                 terminalFontSp = KlyroTerminalFonts.DEFAULT_SIZE
                 fontPreferences.edit().remove("font_size_sp").apply()
             },
-            onResetModifiers = {
-                controlActive = false
-                altActive = false
-                shiftActive = false
-                fnActive = false
-                viewClient.setControlDown(false)
-                viewClient.setAltDown(false)
-                viewClient.setShiftDown(false)
-                viewClient.setFnDown(false)
-            },
+            onResetModifiers = viewClient::releaseModifiers,
             activeModifiers = buildSet {
                 if (controlActive) add("Ctrl")
                 if (altActive) add("Alt")
@@ -2434,19 +2429,6 @@ internal fun TerminalExtraKey(
         }
     }
     }
-}
-
-internal fun applyKlyroSelectionScrollbar(view: TextView, ink: Int) {
-    if (android.os.Build.VERSION.SDK_INT < 29 || view.tag == ink) return
-    // A programmatically created TextView has no XML scrollbar drawable.
-    // The setter initializes it; calling the getter first can dereference null.
-    view.setVerticalScrollbarThumbDrawable(GradientDrawable().apply {
-        val scale = view.resources.displayMetrics.density
-        setSize((3 * scale).toInt().coerceAtLeast(1), (18 * scale).toInt().coerceAtLeast(1))
-        cornerRadius = 2 * scale
-        setColor(ink)
-    })
-    view.tag = ink
 }
 
 private fun Modifier.sessionAddCutout(surface: Color) = drawWithContent {

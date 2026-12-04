@@ -73,6 +73,22 @@ public class TerminalActionPolicyTest {
         assertEquals(output, reconstructed.toString());
     }
 
+    @Test public void copySessionAcceptsCompleteMultipageTextWithinClipboardBound() {
+        String output = ("klyro ~ $ 😀 é 界  A  B  C\n").repeat(9_000);
+        assertTrue(TerminalActionPolicy.selectionPages(output).size() > 1);
+        assertTrue(TerminalActionPolicy.canCopySession(output, false));
+        assertTrue(TerminalActionPolicy.canCopySession(
+                "x".repeat(TerminalActionPolicy.MAX_SESSION_CLIPBOARD_UTF16_UNITS), false));
+    }
+
+    @Test public void copySessionRejectsPartialOversizedAndEmptySnapshots() {
+        assertFalse(TerminalActionPolicy.canCopySession("latest output only", true));
+        assertFalse(TerminalActionPolicy.canCopySession("", false));
+        assertFalse(TerminalActionPolicy.canCopySession(null, false));
+        assertFalse(TerminalActionPolicy.canCopySession(
+                "x".repeat(TerminalActionPolicy.MAX_SESSION_CLIPBOARD_UTF16_UNITS + 1), false));
+    }
+
     @Test public void giantUnbrokenLineKeepsSurrogateBoundaryAndNewestSuffix() {
         String output = "x".repeat(22000) + "😀" + "z".repeat(
                 TerminalActionPolicy.MAX_SELECTION_PAGE_UTF16_UNITS - 1);

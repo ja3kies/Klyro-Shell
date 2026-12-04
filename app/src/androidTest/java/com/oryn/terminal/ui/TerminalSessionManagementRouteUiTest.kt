@@ -1,5 +1,7 @@
 package com.oryn.terminal.ui
 
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -99,6 +101,35 @@ class TerminalSessionManagementRouteUiTest {
         ui.onNodeWithText("Newer").assertIsDisplayed().performClick()
         ui.onNodeWithText("Close").performClick()
         openSelection()
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun copySessionCopiesAllRetainedPagesEvenWhenAnOlderPageIsOpen() = withTerminal(outputLines = 11_500) {
+        openSelection()
+        ui.onNodeWithText("Older").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Copy session").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("terminal-selection-page").assertDoesNotExist()
+        val clipboard = ui.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        ui.runOnIdle {
+            val copied = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+            assertTrue(copied.startsWith("KLYRO_1\n"))
+            assertTrue(copied.endsWith("KLYRO_11500"))
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun copyPageStillCopiesOnlyThePageWhenNothingIsSelected() = withTerminal(outputLines = 11_500) {
+        openSelection()
+        ui.onNodeWithText("Copy selection or page").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("terminal-selection-page").assertDoesNotExist()
+        val clipboard = ui.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        ui.runOnIdle {
+            val copied = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+            assertTrue(!copied.startsWith("KLYRO_1\n"))
+            assertTrue(copied.endsWith("KLYRO_11500"))
+        }
     }
 
     private fun openSelection() {

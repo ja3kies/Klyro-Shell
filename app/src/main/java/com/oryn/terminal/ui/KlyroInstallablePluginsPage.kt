@@ -1,7 +1,10 @@
 package com.oryn.terminal.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,8 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -58,6 +66,7 @@ import com.oryn.terminal.plugins.KlyroInstallableCatalog
 import com.oryn.terminal.plugins.KlyroInstallablePolicy
 import com.oryn.terminal.plugins.KlyroPackageIndexPolicy
 import com.oryn.terminal.plugins.KlyroPackageSnapshot
+import com.oryn.terminal.plugins.KlyroTerminalPackState
 import com.oryn.terminal.plugins.KlyroTerminalPacks
 import com.oryn.terminal.plugins.PackageIndexStatus
 import com.oryn.terminal.plugins.TerminalPackKind
@@ -343,14 +352,14 @@ internal fun KlyroInstallablePluginsPage(
                         color = colors.foreground
                     )
                 }
-                items(group, key = { "${it.kind}:${it.id}" }) { entry ->
-                    if (section == ExtensionSection.THEMES) {
-                        KlyroTerminalThemeCard(
-                            entry.id, entry.name, themeInstallStatus(entry.id, packs),
-                            modifier = Modifier.testTag("terminal-theme-extension-${entry.id}"),
-                            enabled = !busy
-                        ) { showEntry(entry) }
-                    } else {
+                if (section == ExtensionSection.THEMES) {
+                    if (group.isNotEmpty()) item("terminal-theme-carousel") {
+                        key(activeQuery, installedOnly, extensionFilter) {
+                            KlyroTerminalThemeCarousel(group, packs, !busy, ::showEntry)
+                        }
+                    }
+                } else {
+                    items(group, key = { "${it.kind}:${it.id}" }) { entry ->
                         val status = when {
                             entry.id == "workspace-report" -> if (reportEnabled) "Enabled" else null
                             entry.id == packs.keys -> "Applied"
@@ -474,6 +483,38 @@ private fun CatalogFilter(label: String, selected: Boolean, enabled: Boolean, on
             selectedContainerColor = colors.key, selectedLabelColor = colors.foreground
         )
     )
+}
+
+@Composable
+private fun KlyroTerminalThemeCarousel(
+    themes: List<KlyroInstallable>,
+    packs: KlyroTerminalPackState,
+    enabled: Boolean,
+    onOpen: (KlyroInstallable) -> Unit
+) {
+    val state = rememberLazyListState()
+    val gap = KlyroUiMetrics.spaceSm
+    val scaled = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = maxWidth
+        val half = (width - gap) / 2
+        // At large font sizes a single wide card is more readable than two clipped titles.
+        val cardWidth = if (half >= 120.dp * scaled) half.coerceAtMost(192.dp) else width
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().testTag("terminal-theme-carousel"),
+            state = state,
+            flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Start),
+            horizontalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            items(themes, key = { it.id }) { theme ->
+                KlyroTerminalThemeCard(
+                    theme.id, theme.name, themeInstallStatus(theme.id, packs),
+                    modifier = Modifier.width(cardWidth).testTag("terminal-theme-extension-${theme.id}"),
+                    enabled = enabled
+                ) { onOpen(theme) }
+            }
+        }
+    }
 }
 
 @Composable

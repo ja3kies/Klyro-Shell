@@ -1355,7 +1355,6 @@ private fun OrynTerminalApp(
             homeFontPrefs.getString("font_family", "system")
         ))
     }
-    var homeModifierRevision by remember { mutableIntStateOf(0) }
     LaunchedEffect(showHomeSettings) {
         if (showHomeSettings) {
             homeFontSize = KlyroTerminalFonts.normalizeSize(homeFontPrefs.getFloat("font_size_sp", KlyroTerminalFonts.DEFAULT_SIZE))
@@ -1363,13 +1362,11 @@ private fun OrynTerminalApp(
                 homeFontPrefs.getString("font_family", "system"))
         }
     }
-    val homeModifiers = remember(viewClient, homeModifierRevision) {
-        buildSet {
-            if (viewClient?.isControlDown() == true) add("Ctrl")
-            if (viewClient?.isAltDown() == true) add("Alt")
-            if (viewClient?.isShiftDown() == true) add("Shift")
-            if (viewClient?.isFnDown() == true) add("Fn")
-        }
+    val homeModifiers = buildSet {
+        if (viewClient?.isControlDown() == true) add("Ctrl")
+        if (viewClient?.isAltDown() == true) add("Alt")
+        if (viewClient?.isShiftDown() == true) add("Shift")
+        if (viewClient?.isFnDown() == true) add("Fn")
     }
     var showRepairConfirmation by rememberSaveable { mutableStateOf(false) }
     val warningLines = remember(technicalErrorDetails) {
@@ -1901,13 +1898,7 @@ private fun OrynTerminalApp(
                 homeFontSize = KlyroTerminalFonts.DEFAULT_SIZE
                 homeFontPrefs.edit().remove("font_size_sp").apply()
             },
-            onResetModifiers = {
-                viewClient?.setControlDown(false)
-                viewClient?.setAltDown(false)
-                viewClient?.setShiftDown(false)
-                viewClient?.setFnDown(false)
-                homeModifierRevision++
-            },
+            onResetModifiers = { viewClient?.releaseModifiers() },
             activeModifiers = homeModifiers,
             onSetupStorage = onSetupStorage,
             onImportStorageFolder = onImportStorageFolder,

@@ -14,7 +14,8 @@ class RaceSafeShortcutDispatch(unittest.TestCase):
   self.assertNotIn(") { session.writeCodePoint(false, 27) }",S)
  def test_exited_pty_releases_sticky_modifiers(self):
   self.assertIn("LaunchedEffect(canSendKeys, viewClient)",S)
-  self.assertIn("if (!canSendKeys) {",S)
-  for key in ("Control","Alt","Shift","Fn"):
-   self.assertIn(f"viewClient.set{key}Down(false)",S)
+  self.assertIn("if (!canSendKeys) viewClient.releaseModifiers()",S)
+ def test_dock_keys_release_only_after_current_session_dispatch(self):
+  for call in ("writeToRunningSession(target, value)", "sendCodePointToRunningSession(target, codePoint)"):
+   self.assertIn(f"{call}\n            viewClient.releaseModifiers()",S)
 if __name__=="__main__":unittest.main()

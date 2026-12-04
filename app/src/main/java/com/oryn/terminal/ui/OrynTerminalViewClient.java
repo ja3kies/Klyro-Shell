@@ -7,6 +7,9 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 
+import androidx.compose.runtime.MutableIntState;
+import androidx.compose.runtime.SnapshotIntStateKt;
+
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
@@ -15,10 +18,9 @@ import com.termux.view.TerminalViewClient;
 public final class OrynTerminalViewClient implements TerminalViewClient {
     private final Context context;
     private volatile View terminalView;
-    private volatile boolean controlDown;
-    private volatile boolean altDown;
-    private volatile boolean shiftDown;
-    private volatile boolean fnDown;
+    private static final int CTRL = 1, ALT = 2, SHIFT = 4, FN = 8;
+    // Termux reads these on the UI thread; the dock observes the same snapshot.
+    private final MutableIntState modifiers = SnapshotIntStateKt.mutableIntStateOf(0);
 
     public OrynTerminalViewClient(Context context) {
         this.context = context.getApplicationContext();
@@ -40,15 +42,23 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
         if (view != null) view.postInvalidate();
     }
 
-    public void setControlDown(boolean value) { controlDown = value; }
-    public void setAltDown(boolean value) { altDown = value; }
-    public void setShiftDown(boolean value) { shiftDown = value; }
-    public void setFnDown(boolean value) { fnDown = value; }
+    private void setModifier(int key, boolean down) {
+        final int current = modifiers.getIntValue();
+        modifiers.setIntValue(down ? current | key : current & ~key);
+    }
 
-    public boolean isControlDown() { return controlDown; }
-    public boolean isAltDown() { return altDown; }
-    public boolean isShiftDown() { return shiftDown; }
-    public boolean isFnDown() { return fnDown; }
+    private boolean hasModifier(int key) { return (modifiers.getIntValue() & key) != 0; }
+
+    public void setControlDown(boolean value) { setModifier(CTRL, value); }
+    public void setAltDown(boolean value) { setModifier(ALT, value); }
+    public void setShiftDown(boolean value) { setModifier(SHIFT, value); }
+    public void setFnDown(boolean value) { setModifier(FN, value); }
+    public void releaseModifiers() { modifiers.setIntValue(0); }
+
+    public boolean isControlDown() { return hasModifier(CTRL); }
+    public boolean isAltDown() { return hasModifier(ALT); }
+    public boolean isShiftDown() { return hasModifier(SHIFT); }
+    public boolean isFnDown() { return hasModifier(FN); }
 
     private int textSizePx = 0;
 
@@ -100,13 +110,16 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
     @Override public boolean onKeyDown(int keyCode, KeyEvent event, TerminalSession session) { return false; }
     @Override public boolean onKeyUp(int keyCode, KeyEvent event) { return false; }
     @Override public boolean onLongPress(MotionEvent event) { return false; }
-    @Override public boolean readControlKey() { return controlDown; }
-    @Override public boolean readAltKey() { return altDown; }
-    @Override public boolean readShiftKey() { return shiftDown; }
-    @Override public boolean readFnKey() { return fnDown; }
+    @Override public boolean readControlKey() { return isControlDown(); }
+    @Override public boolean readAltKey() { return isAltDown(); }
+    @Override public boolean readShiftKey() { return isShiftDown(); }
+    @Override public boolean readFnKey() { return isFnDown(); }
 
     @Override
     public boolean onCodePoint(int codePoint, boolean ctrlDown, TerminalSession session) {
+        // TerminalView has already captured Ctrl/Alt and resolved Shift/Fn for this
+        // key. Let it send the current chord (including Ctrl+C) exactly once.
+        releaseModifiers();
         return false;
     }
 

@@ -1,5 +1,6 @@
 package com.oryn.terminal.ui
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -51,6 +52,35 @@ class TerminalExtraKeyUiTest {
   node.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Ready"))
   ui.runOnIdle { assertEquals(1,taps) }
  }
+ @Test fun terminalInputDisarmsCtrlAndUpdatesDockSemantics() {
+  lateinit var bridge: OrynTerminalViewClient
+  ui.setContent {
+   val context = LocalContext.current
+   bridge = androidx.compose.runtime.remember(context) { OrynTerminalViewClient(context) }
+   MaterialTheme {
+    TerminalExtraKey(label="CTRL",description="Ctrl chord fixture",active=bridge.isControlDown(),
+      onClick={bridge.setControlDown(!bridge.isControlDown())})
+   }
+  }
+  val node=ui.onNodeWithContentDescription("Ctrl chord fixture")
+  node.performClick()
+  ui.waitForIdle()
+  node.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Active"))
+  ui.runOnIdle {
+   bridge.setAltDown(true)
+   bridge.setShiftDown(true)
+   bridge.setFnDown(true)
+   // Termux calculates effective modifiers before this callback; false lets it
+   // send the actual Ctrl+C instead of the bridge consuming it.
+   assertFalse(bridge.onCodePoint('c'.code, bridge.readControlKey(), null))
+   assertFalse(bridge.readControlKey())
+   assertFalse(bridge.readAltKey())
+   assertFalse(bridge.readShiftKey())
+   assertFalse(bridge.readFnKey())
+  }
+  node.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Ready"))
+ }
+
  @Test fun modifierReportsPersistentActiveStateAndDisabledTakesPrecedence() {
   val active=mutableStateOf(false)
   val available=mutableStateOf(true)

@@ -1,7 +1,10 @@
 package com.oryn.terminal.ui
 
 import android.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.runtime.mutableStateOf
@@ -12,11 +15,13 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Before
@@ -54,13 +59,22 @@ class InstallablePluginsUiTest {
     }
 
     @Test fun extensionsUseClearSectionsAndExposeFaithfulInlinePreviews() = withFreshPacks { _ ->
-        ui.setContent { MaterialTheme { KlyroInstallablePluginsPage(KlyroWorkspaceReport("Example", 0, 0)) {} } }
+        ui.setContent {
+            MaterialTheme {
+                Box(Modifier.width(360.dp)) {
+                    KlyroInstallablePluginsPage(KlyroWorkspaceReport("Example", 0, 0)) {}
+                }
+            }
+        }
         val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
         catalog.performScrollToNode(hasText("Terminal themes"))
         ui.onNodeWithText("Terminal themes").assertIsDisplayed()
-        catalog.performScrollToNode(hasText("Blue Hour"))
+        val rail = scrollToThemeRail()
+        val blue = ui.onNodeWithText("Blue Hour").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val campfire = ui.onNodeWithText("Campfire").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(blue.right <= campfire.left || campfire.right <= blue.left)
         assertInlineCanvas("blue-hour", "#101A2D")
-        catalog.performScrollToNode(hasText("Parchment"))
+        rail.performScrollToNode(hasText("Parchment"))
         assertInlineCanvas("parchment", "#FFF4DB")
         ui.onNodeWithText("Install").assertDoesNotExist()
 
@@ -87,10 +101,15 @@ class InstallablePluginsUiTest {
         val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
         catalog.performScrollToNode(hasText("Find extensions"))
         ui.onNodeWithTag("plugin-catalog-search").performTextReplacement("blue")
-        catalog.performScrollToNode(hasText("Blue Hour"))
+        scrollToThemeRail().performScrollToNode(hasText("Blue Hour"))
         assertInlineCanvas("blue-hour", "#101A2D")
         ui.onNodeWithText("Key profiles").assertDoesNotExist()
         ui.onNodeWithText("Campfire").assertDoesNotExist()
+    }
+
+    private fun scrollToThemeRail(): androidx.compose.ui.test.SemanticsNodeInteraction {
+        ui.onNodeWithTag("klyro_plugin_catalog").performScrollToNode(hasTestTag("terminal-theme-carousel"))
+        return ui.onNodeWithTag("terminal-theme-carousel").assertIsDisplayed()
     }
 
     private fun assertInlineCanvas(id: String, background: String) {
@@ -109,7 +128,7 @@ class InstallablePluginsUiTest {
                 else KlyroTerminalThemeSettings()
             }
         }
-        ui.onNodeWithTag("klyro_plugin_catalog").performScrollToNode(hasText("Blue Hour"))
+        scrollToThemeRail().performScrollToNode(hasText("Blue Hour"))
         ui.onNodeWithText("Blue Hour").performClick()
         ui.onNodeWithText("Install").performClick()
         ui.waitUntil(10_000) { prefs.getString("installed", "")?.contains("blue-hour") == true }

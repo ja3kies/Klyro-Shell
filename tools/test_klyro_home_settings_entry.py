@@ -33,6 +33,15 @@ class HomeSettingsUX(unittest.TestCase):
   self.assertIn('KlyroEnvironmentVerdict(diagnosticReport, verifyingRuntime)',S)
   self.assertIn('verifying -> "Checking the environment…"',S)
  def test_existing_terminal_modifier_release_preserved(self):
-  self.assertIn('onResetModifiers = {\n                controlActive = false',P)
-  self.assertIn('viewClient?.setFnDown(false)',M)
+  self.assertIn('onResetModifiers = viewClient::releaseModifiers',P)
+  self.assertIn('onResetModifiers = { viewClient?.releaseModifiers() }',M)
+  self.assertIn('val controlActive = viewClient.isControlDown()',P)
+
+ def test_native_input_releases_observable_modifiers(self):
+  bridge=(ROOT/'ui/OrynTerminalViewClient.java').read_text()
+  self.assertIn('SnapshotIntStateKt.mutableIntStateOf(0)',bridge)
+  self.assertIn('public boolean onCodePoint(int codePoint, boolean ctrlDown, TerminalSession session) {',bridge)
+  callback=bridge.split('public boolean onCodePoint(',1)[1].split('}',1)[0]
+  self.assertIn('releaseModifiers();',callback)
+  self.assertIn('return false;',callback)
 if __name__=="__main__":unittest.main()

@@ -28,7 +28,8 @@ class ViewportWiringTest(unittest.TestCase):
 
     def test_selection_has_a_visible_scrollbar_and_remains_read_only(self):
         select = PANE.split('title = { Text("Select terminal output") }', 1)[1].split("confirmButton", 1)[0]
-        self.assertIn("isVerticalScrollBarEnabled = true", select)
-        self.assertIn("isScrollbarFadingEnabled = false", select)
-        self.assertIn("TextView(activityContext)", select)
-        self.assertNotIn("selectAll()", select)
+        preview = (ROOT / "ui/KlyroSelectionPreview.java").read_text()
+        self.assertIn("KlyroSelectionPreview(activityContext)", select)
+        self.assertIn("class ScrollRail extends View", preview)
+        self.assertIn("setTextIsSelectable(true)", preview)
+        self.assertNotIn("selectAll()", select + preview)

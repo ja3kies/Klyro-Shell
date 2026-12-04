@@ -202,32 +202,22 @@ internal fun KlyroTerminalThemeCard(
 ) {
     val colors = LocalKlyroColors.current
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+        modifier = modifier,
+        shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
         color = colors.tile,
         contentColor = colors.foreground
     ) {
         Column(
-            modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+            Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .padding(KlyroUiMetrics.spaceSm),
             verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.titleSmall)
-                    if (status != null) {
-                        Text(status, style = MaterialTheme.typography.labelMedium, color = colors.accent)
-                    }
-                }
-                Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = colors.muted,
-                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-            }
             TerminalThemePreview(id, compact = true)
+            Text(name, style = MaterialTheme.typography.titleSmall)
+            if (status != null) {
+                Text(status, style = MaterialTheme.typography.labelMedium, color = colors.accent)
+            }
         }
     }
 }
@@ -243,7 +233,7 @@ private fun TerminalThemePreview(id: String, compact: Boolean) {
     Column(
         previewSemantics.fillMaxWidth()
             .background(color(theme.background), RoundedCornerShape(KlyroUiMetrics.controlCorner))
-            .padding(horizontal = KlyroUiMetrics.spaceMd,
+            .padding(horizontal = if (compact) KlyroUiMetrics.spaceSm else KlyroUiMetrics.spaceMd,
                 vertical = if (compact) KlyroUiMetrics.spaceXs else KlyroUiMetrics.spaceMd),
         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
     ) {

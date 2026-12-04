@@ -331,14 +331,25 @@ public final class TerminalEmulator {
         return mScreen;
     }
 
-    /** Clear previous output without sending input or modifying the parser. */
+    /** Move the current shell line to the top without feeding input or resetting the parser. */
     public void clearDisplayKeepingCursorLine() {
         if (isAlternateBufferActive()) return;
         int first = mCursorRow, last = mCursorRow;
         while (first > 0 && mScreen.getLineWrap(first - 1)) first--;
         while (last + 1 < mRows && mScreen.getLineWrap(last)) last++;
-        mScreen.blockSet(0, 0, mColumns, first, ' ', TextStyle.NORMAL);
-        mScreen.blockSet(0, last + 1, mColumns, mRows - last - 1, ' ', TextStyle.NORMAL);
+        final int lines = last - first + 1;
+        if (first > 0) {
+            // Copy upward in order so overlapping source rows and their wrap flags survive.
+            for (int row = 0; row < lines; row++) {
+                final boolean wrapped = mScreen.getLineWrap(first + row);
+                mScreen.blockCopy(0, first + row, mColumns, 1, 0, row);
+                if (wrapped) mScreen.setLineWrap(row);
+                else mScreen.clearLineWrap(row);
+            }
+            // Keep the relative cursor position and pending autowrap for the next key.
+            mCursorRow -= first;
+        }
+        mScreen.blockSet(0, lines, mColumns, mRows - lines, ' ', TextStyle.NORMAL);
         mScreen.clearTranscript();
     }
 

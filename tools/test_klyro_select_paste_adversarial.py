@@ -83,7 +83,14 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
         self.assertIn("val right = maxOf(start, end)", self.pane)
 
     def test_copy_feedback_explains_copy_all(self):
-        self.assertIn("All visible output copied", self.pane)
+        self.assertIn("R.string.terminal_selection_page_copied", self.pane)
+
+    def test_copy_session_is_direct_and_never_uses_a_truncated_snapshot(self):
+        dialog = self.pane.split('title = { Text("Select terminal output") }', 1)[1]
+        self.assertIn('TerminalActionPolicy.canCopySession(output, truncated)', self.pane)
+        self.assertIn('copyOutput(output, R.string.terminal_selection_session_copied)', dialog)
+        self.assertIn('terminal_selection_session_too_large', dialog)
+        self.assertIn('R.string.terminal_selection_page_copied', dialog)
 
     def test_multiline_paste_still_requires_confirmation(self):
         self.assertIn("ClipboardPastePolicy.requiresConfirmation(content)", self.pane)

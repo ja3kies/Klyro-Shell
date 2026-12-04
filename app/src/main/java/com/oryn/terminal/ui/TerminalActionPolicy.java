@@ -61,6 +61,16 @@ public final class TerminalActionPolicy {
     /** Bound Android text layout and clipboard transactions independently of the snapshot. */
     public static final int MAX_SELECTION_PAGE_UTF16_UNITS = 16 * 1024;
 
+    // Clipboard crosses Android Binder; UTF-16 text plus parcel metadata stays
+    // comfortably below the nominal 1 MiB shared transaction buffer.
+    public static final int MAX_SESSION_CLIPBOARD_UTF16_UNITS = 256 * 1024;
+
+    /** Do not label a truncated or otherwise partial snapshot "the session". */
+    public static boolean canCopySession(String output, boolean truncated) {
+        return !truncated && output != null && !output.isEmpty()
+                && output.length() <= MAX_SESSION_CLIPBOARD_UTF16_UNITS;
+    }
+
     public static final class SelectionPage {
         public final int start;
         public final int end;

@@ -9,7 +9,8 @@ PANE = (ROOT / "ui/TerminalPane.kt").read_text()
 class PreviewFollowupTest(unittest.TestCase):
     def test_select_does_not_read_an_uninitialized_native_scrollbar(self):
         self.assertNotIn(".verticalScrollbarThumbDrawable as?", PANE)
-        self.assertIn("applyKlyroSelectionScrollbar", PANE)
+        self.assertNotIn("applyKlyroSelectionScrollbar", PANE)
+        self.assertIn("KlyroSelectionPreview(activityContext)", PANE)
 
     def test_standard_header_uses_one_rail_when_overflow_appears(self):
         self.assertIn("tabs.take(inlineSessionCount)", PANE)
