@@ -418,15 +418,6 @@ internal class KlyroUpdateRepository(private val context: Context) {
             throw failure
         } finally { connection.disconnect() }
     }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(32 * 1024)
-            while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
 }
 
 internal class UpdateException(message: String, val stalePreview: Boolean = false) : Exception(message)

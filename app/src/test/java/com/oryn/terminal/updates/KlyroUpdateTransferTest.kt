@@ -1,12 +1,24 @@
 package com.oryn.terminal.updates
 
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 
 class KlyroUpdateTransferTest {
+    @get:Rule val files = TemporaryFolder()
+
+    @Test fun fileHashMatchesKnownEmptyAndMultiBufferDigests() {
+        val file = files.newFile("update.apk")
+        assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", sha256(file))
+        val bytes = ByteArray(100_003) { (it * 31).toByte() }
+        file.writeBytes(bytes)
+        assertEquals(hash(bytes), sha256(file))
+    }
+
     private fun hash(bytes: ByteArray) =
         MessageDigest.getInstance("SHA-256").digest(bytes).toHexDigest()
 

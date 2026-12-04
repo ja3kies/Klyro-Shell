@@ -1,5 +1,6 @@
 package com.oryn.terminal.updates
 
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
@@ -31,6 +32,20 @@ internal fun copyAndHashUpdate(
         onProgress(total)
     }
     return UpdateTransferResult(total, digest.digest().toHexDigest())
+}
+
+/** Verify an existing APK without loading it into memory. */
+internal fun sha256(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(32 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().toHexDigest()
 }
 
 internal fun ByteArray.toHexDigest(): String = joinToString("") { "%02x".format(it.toInt() and 0xff) }

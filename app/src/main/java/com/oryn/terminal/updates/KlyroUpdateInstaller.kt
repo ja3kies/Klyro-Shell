@@ -17,14 +17,6 @@ internal sealed interface InstallAction {
 
 /** Validates the APK locally before the Android package installer receives it. */
 internal object KlyroUpdateInstaller {
-    fun canInstallPackages(context: Context): Boolean =
-        Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
-
-    fun requestPackageInstallPermission(context: Context) {
-        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            Uri.parse("package:${context.packageName}")))
-    }
-
     private fun openInstaller(context: Context, file: File) {
         val uri = FileProvider.getUriForFile(context,
             "${context.packageName}.updates", file)
@@ -84,12 +76,4 @@ internal object KlyroUpdateInstaller {
 
     private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
         .digest(bytes).joinToString("") { "%02x".format(it) }
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(32 * 1024)
-            while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
 }

@@ -595,13 +595,6 @@ public final class TermuxBootstrapInstaller {
         }
     }
 
-    private static String diagnosticDetails(Exception error) {
-        java.io.StringWriter buffer = new java.io.StringWriter();
-        error.printStackTrace(new java.io.PrintWriter(buffer));
-        return buffer.toString();
-    }
-
-
     /** Theme-aware ANSI prompt: never hardcode neon truecolor on a light canvas. */
     private static final String THEMED_PROMPT =
             "export PS1='\\[\\e[36m\\]klyro\\[\\e[0m\\] \\w $ '";
