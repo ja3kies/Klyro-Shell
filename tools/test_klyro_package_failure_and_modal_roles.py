@@ -35,3 +35,13 @@ class PackageFailureAndModalRoles(unittest.TestCase):
         reopening = screen.split("if (reopenAfterRefresh != null)", 1)[1].split("} catch", 1)[0]
         self.assertLess(reopening.index("snapshot = null"), reopening.index("selected = reopenAfterRefresh"))
         self.assertEqual(screen.count("runtime.installPackage(readyCandidate)"), 1)
+
+    def test_receipt_is_after_verified_install_and_does_not_run_the_command(self):
+        screen = (UI / "KlyroInstallablePluginsPage.kt").read_text()
+        self.assertIn("action().also { value ->", screen)
+        self.assertIn("KlyroPackageProgress.recordInstall(KlyroPackageInstallReceipt", screen)
+        self.assertIn("packageInstalled?.takeUnless { busy }", screen)
+        dialog = (UI / "KlyroPackageInstalledDialog.kt").read_text()
+        self.assertIn("clipboard.setPrimaryClip(ClipData.newPlainText", dialog)
+        for side_effect in ("ProcessBuilder", "runCommand", "writeToPty", "ClipboardPastePolicy"):
+            self.assertNotIn(side_effect, dialog)

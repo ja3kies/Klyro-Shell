@@ -68,6 +68,7 @@ import com.oryn.terminal.plugins.KlyroInstallableCatalog
 import com.oryn.terminal.plugins.KlyroInstallablePolicy
 import com.oryn.terminal.plugins.KlyroPackageFailure
 import com.oryn.terminal.plugins.KlyroPackageIndexPolicy
+import com.oryn.terminal.plugins.KlyroPackageInstallReceipt
 import com.oryn.terminal.plugins.KlyroPackageSnapshot
 import com.oryn.terminal.plugins.KlyroPackageProgress
 import com.oryn.terminal.plugins.PackagePhase
@@ -157,6 +158,7 @@ internal fun KlyroInstallablePluginsPage(
     var progressMinimized by remember { mutableStateOf(false) }
     val busy = localBusy || packageWork != null
     var notice by remember { mutableStateOf<String?>(null) }
+    val packageInstalled by KlyroPackageProgress.installed.collectAsState()
     var packageFailure by remember { mutableStateOf<KlyroPackageFailure?>(null) }
     var failedPackage by remember { mutableStateOf<KlyroInstallable?>(null) }
     var showReport by rememberSaveable { mutableStateOf(false) }
@@ -212,7 +214,10 @@ internal fun KlyroInstallablePluginsPage(
     BackHandler { if (!busy) { if (selected != null) selected = null else onBack() } }
 
     fun perform(
-        packageWrite: Boolean = false, reopenAfterRefresh: KlyroInstallable? = null, action: () -> String
+        packageWrite: Boolean = false,
+        reopenAfterRefresh: KlyroInstallable? = null,
+        installing: KlyroInstallable? = null,
+        action: () -> String
     ) {
         if (busy) return
         if (packageWrite && (runtimeChanging || TermuxBootstrapInstaller.isBusy() ||
@@ -228,13 +233,20 @@ internal fun KlyroInstallablePluginsPage(
         failedPackage = null
         if (packageWrite) {
             progressMinimized = false
-            KlyroPackageProgress.begin(attempted?.name, refresh = attempted == null)
+            KlyroPackageProgress.begin(installing?.name, refresh = installing == null)
             candidate = null
             candidateReady = false
         }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                notice = withContext(Dispatchers.IO + NonCancellable) { action() }
+                val result = withContext(Dispatchers.IO + NonCancellable) {
+                    action().also { value ->
+                        installing?.let { entry ->
+                            KlyroPackageProgress.recordInstall(KlyroPackageInstallReceipt(entry.id, entry.name, value))
+                        }
+                    }
+                }
+                if (installing == null) notice = result
                 if (reopenAfterRefresh != null) {
                     snapshot = null
                     selected = reopenAfterRefresh
@@ -504,6 +516,9 @@ internal fun KlyroInstallablePluginsPage(
         )
     }
 
+    packageInstalled?.takeUnless { busy }?.let { receipt ->
+        KlyroPackageInstalledDialog(receipt, onClose = { KlyroPackageProgress.dismissInstall(receipt) })
+    }
     packageFailure?.let { failure ->
         val retryEntry = failedPackage
         val canRefresh = failure.canRefreshIndex && retryEntry != null
@@ -659,7 +674,7 @@ internal fun KlyroInstallablePluginsPage(
             confirmButton = {
                 when {
                     packageCanInstall && readyCandidate != null -> CatalogButton("Install") {
-                        perform(packageWrite = true) { "${entry.name} installed · ${runtime.installPackage(readyCandidate)}." }
+                        perform(packageWrite = true, installing = entry) { runtime.installPackage(readyCandidate) }
                     }
                     packKind == TerminalPackKind.THEME && entry.id !in packs.installed -> {
                         val installedNotice = stringResource(R.string.terminal_theme_install_notice, entry.name)

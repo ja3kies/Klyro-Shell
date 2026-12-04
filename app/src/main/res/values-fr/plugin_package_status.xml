@@ -18,4 +18,12 @@
     <string name="plugin_package_jdk_headless">Pour Gradle et le terminal. Le module graphique X11 reste facultatif et séparé.</string>
     <string name="plugin_refresh_index">Actualiser l’index</string>
     <string name="plugin_index_refreshed">Index actualisé. Vérifie la version disponible avant d’installer.</string>
+    <string name="plugin_package_installed_title">Paquet installé</string>
+    <string name="plugin_package_installed_version">%1$s · Version %2$s</string>
+    <string name="plugin_package_command_launch">Lancer dans le terminal Klyro</string>
+    <string name="plugin_package_command_check">Vérifier dans le terminal Klyro</string>
+    <string name="plugin_package_command_help">Voir les options dans le terminal Klyro</string>
+    <string name="plugin_package_command_copy">Copier la commande</string>
+    <string name="plugin_package_command_copied">Commande copiée</string>
+    <string name="plugin_package_command_copy_error">Impossible de copier la commande.</string>
 </resources>

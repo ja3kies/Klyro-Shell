@@ -38,8 +38,14 @@ internal data class PackageProgress(
 internal object KlyroPackageProgress {
     private val current = MutableStateFlow<PackageProgress?>(null)
     val state: StateFlow<PackageProgress?> = current.asStateFlow()
+    private val lastInstall = MutableStateFlow<KlyroPackageInstallReceipt?>(null)
+    val installed: StateFlow<KlyroPackageInstallReceipt?> = lastInstall.asStateFlow()
+
+    fun recordInstall(receipt: KlyroPackageInstallReceipt) { lastInstall.value = receipt }
+    fun dismissInstall(receipt: KlyroPackageInstallReceipt) { lastInstall.compareAndSet(receipt, null) }
 
     fun begin(name: String?, refresh: Boolean) {
+        lastInstall.value = null
         current.value = PackageProgress(name, if (refresh) PackagePhase.REFRESHING else PackagePhase.CHECKING)
     }
 
