@@ -29,6 +29,6 @@ class AICliCatalogContractTest(unittest.TestCase):
             self.assertNotIn(name, catalog)
         self.assertIn('pkg("llama-cpp", "llama.cpp"', catalog)
         self.assertIn('pkg("ollama", "Ollama"', catalog)
-        details = source.split('selectedReference?.let', 1)[1].split('selected?.let', 1)[0]
+        details = source.split('selectedReference?.let', 1)[1].split('selected?.takeIf', 1)[0]
         self.assertIn('uriHandler.openUri(reference.url)', details)
         self.assertNotIn('installPackage', details)

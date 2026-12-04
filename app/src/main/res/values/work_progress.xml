@@ -1,0 +1,24 @@
+<resources>
+    <string name="work_progress_active">In progress</string>
+    <string name="work_package_title">Installing %1$s</string>
+    <string name="work_package_check">Checking the package and dependencies…</string>
+    <string name="work_package_download">Downloading packages…</string>
+    <string name="work_package_install">Unpacking and installing packages…</string>
+    <string name="work_package_verify">Checking the installed version…</string>
+    <string name="work_package_refresh">Fetching and checking repository indexes…</string>
+    <string name="work_package_percent">%1$d%% of package download</string>
+    <string name="work_setup_prepare">Preparing Klyro’s private environment…</string>
+    <string name="work_setup_download">Downloading the private environment…</string>
+    <string name="work_setup_extract">Extracting the environment files…</string>
+    <string name="work_setup_links">Setting up the shell paths…</string>
+    <string name="work_setup_verify">Checking the environment…</string>
+    <string name="work_update_check">Checking for updates…</string>
+    <string name="work_update_download">Downloading update…</string>
+    <string name="work_update_verify">Verifying package…</string>
+    <string name="work_update_install">Preparing Android installation…</string>
+    <string name="work_update_bytes">%1$s of %2$s received</string>
+    <string name="work_update_received">%1$s received</string>
+    <string name="work_package_details">Show progress</string>
+    <string name="work_package_minimize">Minimize</string>
+    <string name="work_update_keep_sheet">Closing Settings stops this download.</string>
+</resources>

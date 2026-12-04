@@ -72,7 +72,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,7 +97,6 @@ import com.oryn.terminal.ui.LocalKlyroColors
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -131,6 +129,7 @@ import com.oryn.terminal.ui.rememberTerminalPackState
 import com.oryn.terminal.ui.OrynTerminalViewClient
 import com.oryn.terminal.ui.TerminalPane
 import com.oryn.terminal.plugins.KlyroInstallablePolicy
+import com.oryn.terminal.ui.KlyroWorkProgress
 import com.oryn.terminal.ui.KlyroInstallablePluginsPage
 import com.oryn.terminal.ui.KlyroWorkspaceReport
 import com.termux.terminal.TerminalSession
@@ -140,7 +139,6 @@ class MainActivity : ComponentActivity() {
     private var activePalette: KlyroColors = KlyroColors.create(false, "lime")
     private var appliedTerminalPalette: KlyroColors? = null
     private var appliedTerminalPackId: String? = null
-    private var installProgress by mutableIntStateOf(0)
     private var isInstalling by mutableStateOf(false)
     private var statusMessage by mutableStateOf("Checking Klyro's private environment…")
     private var technicalErrorDetails by mutableStateOf<String?>(null)
@@ -624,7 +622,6 @@ class MainActivity : ComponentActivity() {
                             themePreferences.edit().putString("theme_mode", selected).apply()
                         }
                     },
-                    progress = installProgress,
                     installing = isInstalling,
                     launchingBash = bashLaunchInProgress,
                     status = statusMessage,
@@ -900,7 +897,6 @@ class MainActivity : ComponentActivity() {
                 KlyroSetupLedger.snapshot()?.let { snapshot ->
                     if (snapshot.success == null) {
                         statusMessage = snapshot.message
-                        installProgress = snapshot.progress
                     }
                 }
                 delay(1000L)
@@ -1022,7 +1018,6 @@ class MainActivity : ComponentActivity() {
         runtimeVerified = false
         runtimeHasWarnings = false
         isInstalling = true
-        installProgress = 0
         statusMessage = "Preparing Klyro's private environment…"
         KlyroSetupLedger.begin("bootstrap", statusMessage)
 
@@ -1031,7 +1026,6 @@ class MainActivity : ComponentActivity() {
                 KlyroSetupLedger.progress("bootstrap", stage, percent)
                 runOnUiThread {
                     if (isDestroyed) return@runOnUiThread
-                    installProgress = percent.coerceIn(0, 100)
                     statusMessage = stage
                 }
             }
@@ -1077,7 +1071,6 @@ class MainActivity : ComponentActivity() {
         runtimeVerified = false
         runtimeHasWarnings = false
         isInstalling = true
-        installProgress = 0
         statusMessage = "Installing Klyro's verified ARM64 PRoot runtime…"
         KlyroSetupLedger.begin("proot", statusMessage)
 
@@ -1086,7 +1079,6 @@ class MainActivity : ComponentActivity() {
                 KlyroSetupLedger.progress("proot", stage, percent)
                 runOnUiThread {
                     if (isDestroyed) return@runOnUiThread
-                    installProgress = percent.coerceIn(0, 100)
                     statusMessage = stage
                 }
             }
@@ -1277,7 +1269,6 @@ private fun OrynTerminalApp(
     accentId: String,
     onAccentIdChange: (String) -> Unit,
     onThemeModeChange: (String) -> Unit,
-    progress: Int,
     installing: Boolean,
     launchingBash: Boolean,
     status: String,
@@ -1640,14 +1631,17 @@ private fun OrynTerminalApp(
                                 )
                             }
                         }
-                        if (installing) {
-                            LinearProgressIndicator(
-                                progress = { (progress / 100f).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth().height(6.dp),
-                                color = ui.accent,
-                                trackColor = ui.tile
-                            )
-                            Text("$progress%", color = ui.muted, style = MaterialTheme.typography.bodySmall)
+                        if (installing || verifyingRuntime) {
+                            val stage = when {
+                                verifyingRuntime -> R.string.work_setup_verify
+                                status.startsWith("Downloading") -> R.string.work_setup_download
+                                status.startsWith("Extracting") -> R.string.work_setup_extract
+                                status.startsWith("Creating") -> R.string.work_setup_links
+                                status.startsWith("Verifying") || status.contains("checksum verified") ||
+                                    status.startsWith("Verified cached") -> R.string.work_setup_verify
+                                else -> R.string.work_setup_prepare
+                            }
+                            KlyroWorkProgress(stringResource(stage))
                         }
                     }
 

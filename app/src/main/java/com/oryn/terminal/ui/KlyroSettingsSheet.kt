@@ -77,7 +77,6 @@ import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
@@ -187,7 +186,7 @@ internal fun KlyroSettingsSheet(
     var updateLastChecked by remember { mutableStateOf<Long?>(null) }
     var updateInstallMessage by remember { mutableStateOf<String?>(null) }
     fun isUpdateBusy() = updateChecking || updateDownloading || updateInstalling
-    var updateProgress by remember { mutableFloatStateOf(0f) }
+    var updateTransfer by remember { mutableStateOf(0L to -1L) }
     var updateDownloadJob by remember { mutableStateOf<Job?>(null) }
     var downloadedUpdate by remember { mutableStateOf<java.io.File?>(null) }
     var selectedBrand by remember { mutableStateOf(KlyroBrandChoice.DEFAULT) }
@@ -1119,7 +1118,11 @@ internal fun KlyroSettingsSheet(
                             downloading = updateDownloading,
                             verifying = updateVerifying,
                             installing = updateInstalling,
-                            progress = updateProgress,
+                            progress = updateTransfer.second.takeIf { it > 0 }?.let {
+                                (updateTransfer.first.toDouble() / it).coerceIn(0.0, 1.0).toFloat()
+                            },
+                            bytesReceived = updateTransfer.first,
+                            bytesExpected = updateTransfer.second,
                             lastChecked = updateLastChecked,
                             downloaded = downloadedUpdate != null,
                             error = updateError,
@@ -1171,17 +1174,17 @@ internal fun KlyroSettingsSheet(
                                     }
                                 } else {
                                     updateDownloading = true
-                                    updateProgress = 0f
+                                    updateTransfer = 0L to -1L
                                     updateDownloadJob = scope.launch {
                                         var unverifiedDownload: java.io.File? = null
                                         try {
                                             val counters = java.util.concurrent.atomic.AtomicLong(0)
                                             val expected = java.util.concurrent.atomic.AtomicLong(candidate.artifactSize)
+                                            val validating = java.util.concurrent.atomic.AtomicBoolean(false)
                                             val reporter = launch {
                                                 while (true) {
-                                                    val total = expected.get()
-                                                    if (total > 0) updateProgress =
-                                                        (counters.get().toFloat() / total).coerceIn(0f, 1f)
+                                                    updateTransfer = counters.get() to expected.get()
+                                                    if (validating.get()) updateVerifying = true
                                                     kotlinx.coroutines.delay(120)
                                                 }
                                             }
@@ -1189,7 +1192,7 @@ internal fun KlyroSettingsSheet(
                                                 withContext(Dispatchers.IO) {
                                                     val downloadContext = kotlin.coroutines.coroutineContext
                                                     unverifiedDownload = com.oryn.terminal.updates.KlyroUpdateRepository(context)
-                                                        .download(candidate) { received, total ->
+                                                        .download(candidate, onVerifying = { validating.set(true) }) { received, total ->
                                                             if (downloadContext[Job]?.isActive == false)
                                                                 throw CancellationException("Download cancelled")
                                                             counters.set(received)
@@ -1198,7 +1201,6 @@ internal fun KlyroSettingsSheet(
                                                 }
                                             } finally { reporter.cancel() }
                                             updateVerifying = true
-                                            updateProgress = 1f
                                             val file = checkNotNull(unverifiedDownload)
                                             withContext(Dispatchers.IO) {
                                                 com.oryn.terminal.updates.KlyroUpdateInstaller.validate(context, file, candidate)

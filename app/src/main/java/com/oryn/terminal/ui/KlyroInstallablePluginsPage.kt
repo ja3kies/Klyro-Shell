@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -68,6 +69,8 @@ import com.oryn.terminal.plugins.KlyroInstallablePolicy
 import com.oryn.terminal.plugins.KlyroPackageFailure
 import com.oryn.terminal.plugins.KlyroPackageIndexPolicy
 import com.oryn.terminal.plugins.KlyroPackageSnapshot
+import com.oryn.terminal.plugins.KlyroPackageProgress
+import com.oryn.terminal.plugins.PackagePhase
 import com.oryn.terminal.plugins.KlyroTerminalPackState
 import com.oryn.terminal.plugins.KlyroTerminalPacks
 import com.oryn.terminal.plugins.PackageIndexStatus
@@ -149,7 +152,10 @@ internal fun KlyroInstallablePluginsPage(
     var selected by remember(initialPackage) { mutableStateOf(initialPackage) }
     var selectedReference by rememberSaveable { mutableStateOf<AiReference?>(null) }
     var revision by remember { mutableStateOf(0) }
-    var busy by remember { mutableStateOf(false) }
+    var localBusy by remember { mutableStateOf(false) }
+    val packageWork by KlyroPackageProgress.state.collectAsState()
+    var progressMinimized by remember { mutableStateOf(false) }
+    val busy = localBusy || packageWork != null
     var notice by remember { mutableStateOf<String?>(null) }
     var packageFailure by remember { mutableStateOf<KlyroPackageFailure?>(null) }
     var failedPackage by remember { mutableStateOf<KlyroInstallable?>(null) }
@@ -162,8 +168,8 @@ internal fun KlyroInstallablePluginsPage(
     LaunchedEffect(runtime, revision) {
         reportEnabled = withContext(Dispatchers.IO) { runCatching(runtime::extensionEnabled).getOrDefault(false) }
     }
-    LaunchedEffect(runtime, packages, revision, runtimeChanging) {
-        if (!packages || runtimeChanging) return@LaunchedEffect
+    LaunchedEffect(runtime, packages, revision, runtimeChanging, busy) {
+        if (!packages || runtimeChanging || busy) return@LaunchedEffect
         snapshot = null
         lookupFailed = false
         try {
@@ -174,8 +180,8 @@ internal fun KlyroInstallablePluginsPage(
             lookupFailed = true
         }
     }
-    LaunchedEffect(runtime, activeQuery, index, packages, installedOnly, revision, runtimeChanging) {
-        if (!packages || installedOnly || !queryValid || index?.searchable != true || runtimeChanging) return@LaunchedEffect
+    LaunchedEffect(runtime, activeQuery, index, packages, installedOnly, revision, runtimeChanging, busy) {
+        if (!packages || installedOnly || !queryValid || index?.searchable != true || runtimeChanging || busy) return@LaunchedEffect
         search = null
         delay(300)
         try {
@@ -187,11 +193,11 @@ internal fun KlyroInstallablePluginsPage(
             search = PackageSearch(activeQuery, revision, emptyList(), failed = true)
         }
     }
-    LaunchedEffect(runtime, selected, index, revision) {
+    LaunchedEffect(runtime, selected, index, revision, busy) {
         val entry = selected
         candidate = null
         candidateReady = false
-        if (entry?.kind != InstallableKind.PACKAGE || index?.searchable != true) return@LaunchedEffect
+        if (entry?.kind != InstallableKind.PACKAGE || index?.searchable != true || busy) return@LaunchedEffect
         try {
             candidate = runInterruptible(Dispatchers.IO) { runtime.candidate(entry.id) }
         } catch (cancelled: CancellationException) {
@@ -216,11 +222,13 @@ internal fun KlyroInstallablePluginsPage(
         }
         val attempted = selected
         selected = null
-        busy = true
+        localBusy = true
         notice = null
         packageFailure = null
         failedPackage = null
         if (packageWrite) {
+            progressMinimized = false
+            KlyroPackageProgress.begin(attempted?.name, refresh = attempted == null)
             candidate = null
             candidateReady = false
         }
@@ -239,9 +247,12 @@ internal fun KlyroInstallablePluginsPage(
             } catch (error: Exception) {
                 notice = error.message?.take(220) ?: "The operation didn’t complete."
             } finally {
-                if (packageWrite) KlyroInstallablePolicy.endPackageWrite()
+                if (packageWrite) {
+                    KlyroPackageProgress.finish()
+                    KlyroInstallablePolicy.endPackageWrite()
+                }
                 revision++
-                busy = false
+                localBusy = false
             }
         }
     }
@@ -279,7 +290,12 @@ internal fun KlyroInstallablePluginsPage(
         selected = entry
     }
 
+    val catalogList = rememberLazyListState()
+    LaunchedEffect(progressMinimized, packageWork != null) {
+        if (progressMinimized && packageWork != null) catalogList.scrollToItem(1)
+    }
     LazyColumn(
+        state = catalogList,
         modifier = Modifier.fillMaxSize().testTag("klyro_plugin_catalog")
             .padding(horizontal = KlyroUiMetrics.sheetGutter),
         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
@@ -291,6 +307,17 @@ internal fun KlyroInstallablePluginsPage(
                 modifier = Modifier.semantics { heading() })
             Text("Make the terminal yours, or add tools to Private Termux.",
                 style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+        }
+        packageWork?.takeIf { progressMinimized }?.let { work ->
+            item {
+                KlyroWorkProgress(packagePhaseLabel(work.phase),
+                    fraction = work.percent?.let { it / 100f },
+                    detail = work.name)
+                TextButton(onClick = { progressMinimized = false },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    Text(stringResource(R.string.work_package_details), color = colors.foreground)
+                }
+            }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
@@ -358,7 +385,7 @@ internal fun KlyroInstallablePluginsPage(
             if (!installedOnly && normalizedSearch?.failed == true)
                 Text("Package search failed. Try refreshing the index.", color = colors.warningInk)
         }
-        if (busy || (packages && index == null && !lookupFailed && !runtimeChanging) ||
+        if ((busy && packageWork == null) || (packages && index == null && !lookupFailed && !runtimeChanging) ||
             (packages && !installedOnly && queryValid && index?.searchable == true && normalizedSearch == null)) {
             item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.accent) }
         }
@@ -454,6 +481,29 @@ internal fun KlyroInstallablePluginsPage(
         }
     }
 
+    packageWork?.takeUnless { progressMinimized }?.let { work ->
+        val title = work.name?.let { stringResource(R.string.work_package_title, it) }
+            ?: stringResource(R.string.plugin_refresh_index)
+        val phase = packagePhaseLabel(work.phase)
+        AlertDialog(
+            onDismissRequest = {},
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = false, dismissOnClickOutside = false),
+            title = { Text(title, modifier = Modifier.semantics { heading() }) },
+            titleContentColor = colors.foreground,
+            containerColor = colors.sheet,
+            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+            text = { KlyroWorkProgress(phase, fraction = work.percent?.let { it / 100f },
+                detail = work.percent?.let { stringResource(R.string.work_package_percent, it) }) },
+            confirmButton = {
+                TextButton(onClick = { progressMinimized = true },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    Text(stringResource(R.string.work_package_minimize), color = colors.foreground)
+                }
+            }
+        )
+    }
+
     packageFailure?.let { failure ->
         val retryEntry = failedPackage
         val canRefresh = failure.canRefreshIndex && retryEntry != null
@@ -539,7 +589,7 @@ internal fun KlyroInstallablePluginsPage(
         )
     }
 
-    selected?.let { entry ->
+    selected?.takeIf { packageWork == null }?.let { entry ->
         val packKind = KlyroTerminalPacks.kind(entry.id)
         val active = entry.id == packs.theme || entry.id == packs.keys
         val installed = if (packages) snapshot?.installed?.get(entry.id) else null
@@ -729,6 +779,15 @@ private fun CatalogRow(name: String, description: String, icon: Int, status: Str
         }
     }
 }
+
+@Composable
+private fun packagePhaseLabel(phase: PackagePhase) = stringResource(when (phase) {
+    PackagePhase.CHECKING -> R.string.work_package_check
+    PackagePhase.DOWNLOADING -> R.string.work_package_download
+    PackagePhase.INSTALLING -> R.string.work_package_install
+    PackagePhase.VERIFYING -> R.string.work_package_verify
+    PackagePhase.REFRESHING -> R.string.work_package_refresh
+})
 
 @Composable
 private fun CatalogButton(label: String, onClick: () -> Unit) {

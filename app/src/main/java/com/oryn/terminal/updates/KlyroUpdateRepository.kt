@@ -210,7 +210,11 @@ internal class KlyroUpdateRepository(private val context: Context) {
         }
     }
 
-    fun download(candidate: KlyroUpdateCandidate, onProgress: (Long, Long) -> Unit): File {
+    fun download(
+        candidate: KlyroUpdateCandidate,
+        onVerifying: () -> Unit = {},
+        onProgress: (Long, Long) -> Unit
+    ): File {
         val updatesDir = try {
             UpdateCachePolicy.prepare(context.cacheDir)
         } catch (_: java.io.IOException) {
@@ -234,6 +238,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
                 UpdateRoutePolicy.limit(candidate.artifactSize, if (candidate.isArchive)
                     KlyroUpdatePolicy.MAX_PREVIEW_ZIP_BYTES else KlyroUpdatePolicy.MAX_APK_BYTES),
                 candidate.channel == UpdateChannel.PREVIEW, onProgress)
+            onVerifying()
             if (candidate.artifactSize > 0 && source.length() != candidate.artifactSize) {
                 throw UpdateException("APK size differs from the published build. Refresh and retry.",
                     stalePreview = true)
@@ -402,7 +407,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
             if (declared > maxBytes) throw UpdateException("Download exceeds the size limit")
             return connection.inputStream.use { input -> FileOutputStream(destination).use { output ->
                 val result = copyAndHashUpdate(input, output, maxBytes) { total ->
-                    onProgress(total, declared.takeIf { it > 0 } ?: maxBytes)
+                    onProgress(total, declared.takeIf { it > 0 } ?: -1L)
                 }
                 if (declared > 0 && result.size != declared)
                     throw UpdateException("Download was incomplete. Retry the update.")

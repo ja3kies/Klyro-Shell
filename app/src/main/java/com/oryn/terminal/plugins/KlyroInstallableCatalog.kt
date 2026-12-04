@@ -161,6 +161,7 @@ internal class KlyroCatalogRuntime(context: Context) {
         if (before == selected.version) return before
         if (before != null) throw IOException("This package is already installed. Use Termux to update it.")
         runPackage(Operation.INSTALL, selected.id, selected.version)
+        KlyroPackageProgress.verifying()
         if (packageVersions()[selected.id] != selected.version) {
             throw IOException("Termux did not verify the requested installation.")
         }
@@ -184,6 +185,9 @@ internal class KlyroCatalogRuntime(context: Context) {
         var tooMuchOutput = false
         val reader = thread(start = false, isDaemon = true, name = "klyro-package-output") {
             try {
+                val statusLine = ByteArray(1024)
+                var statusLength = 0
+                var skipStatusLine = false
                 process.inputStream.use { input ->
                     val buffer = ByteArray(4096)
                     while (true) {
@@ -192,6 +196,20 @@ internal class KlyroCatalogRuntime(context: Context) {
                         val available = (256 * 1024 - captured.size()).coerceAtLeast(0)
                         if (count > available) tooMuchOutput = true
                         captured.write(buffer, 0, minOf(count, available))
+                        if (operation == Operation.INSTALL) {
+                            for (i in 0 until count) {
+                                val byte = buffer[i]
+                                if (byte == '\n'.code.toByte() || byte == '\r'.code.toByte()) {
+                                    if (!skipStatusLine && statusLength > 0) {
+                                        KlyroPackageProgress.statusLine(String(statusLine, 0, statusLength, Charsets.UTF_8))
+                                    }
+                                    statusLength = 0
+                                    skipStatusLine = false
+                                } else if (statusLength < statusLine.size) {
+                                    statusLine[statusLength++] = byte
+                                } else skipStatusLine = true
+                            }
+                        }
                         if (operation == Operation.INSTALL || operation == Operation.REFRESH) {
                             val start = (tailSize % tail.size).toInt()
                             val first = minOf(count, tail.size - start)

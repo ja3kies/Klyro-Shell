@@ -9,6 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.oryn.terminal.R
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -30,7 +32,7 @@ internal fun KlyroUpdateCenter(
     downloading: Boolean,
     verifying: Boolean,
     installing: Boolean,
-    progress: Float,
+    progress: Float?,
     lastChecked: Long?,
     downloaded: Boolean,
     error: String?,
@@ -39,7 +41,9 @@ internal fun KlyroUpdateCenter(
     onChannel: (UpdateChannel) -> Unit,
     onRefresh: () -> Unit,
     onCancel: () -> Unit,
-    onAction: () -> Unit
+    onAction: () -> Unit,
+    bytesReceived: Long = 0,
+    bytesExpected: Long = -1
 ) {
     val colors = LocalKlyroColors.current
     val context = LocalContext.current
@@ -79,10 +83,10 @@ internal fun KlyroUpdateCenter(
         }
         HorizontalDivider(color = colors.muted.copy(alpha = .18f))
         val status = when {
-            checking -> "Checking for updates…"
-            installing -> "Verifying installation…"
-            verifying -> "Verifying package…"
-            downloading -> "Downloading update…"
+            checking -> stringResource(R.string.work_update_check)
+            installing -> stringResource(R.string.work_update_install)
+            verifying -> stringResource(R.string.work_update_verify)
+            downloading -> stringResource(R.string.work_update_download)
             stale -> "Refresh required"
             candidate != null && downloaded -> "Ready to install"
             candidate != null -> "Update available"
@@ -92,11 +96,21 @@ internal fun KlyroUpdateCenter(
             error != null -> "Check failed"
             else -> "Not checked yet"
         }
-        Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        Column(Modifier.fillMaxWidth().then(if (busy) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite }),
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(status, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                color = if (!busy && !stale && (candidate != null || result is UpdateLookup.Current))
-                    colors.readyInk else colors.foreground)
+            if (busy) {
+                val detail = if (downloading && !verifying && bytesReceived > 0) {
+                    val received = android.text.format.Formatter.formatFileSize(context, bytesReceived)
+                    if (bytesExpected > 0) stringResource(R.string.work_update_bytes, received,
+                        android.text.format.Formatter.formatFileSize(context, bytesExpected))
+                    else stringResource(R.string.work_update_received, received)
+                } else null
+                KlyroWorkProgress(status, fraction = progress.takeIf { downloading && !verifying }, detail = detail)
+            } else {
+                Text(status, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    color = if (!stale && (candidate != null || result is UpdateLookup.Current))
+                        colors.readyInk else colors.foreground)
+            }
             published?.let {
                 Text(it.version.name, color = colors.foreground, style = MaterialTheme.typography.bodyLarge)
                 if (it.artifactSize > 0) Text(
@@ -109,15 +123,9 @@ internal fun KlyroUpdateCenter(
             if (result == UpdateLookup.NonePublished && !stale)
                 Text("No installable signed build was found on this channel.",
                     color = colors.muted, style = MaterialTheme.typography.bodySmall)
-            if (checking) LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.accent)
-            if (downloading) {
-                if (verifying) LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.accent)
-                else {
-                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(),
-                        color = colors.accent)
-                    Text("${(progress * 100).toInt()}%", color = colors.muted,
-                        style = MaterialTheme.typography.labelMedium)
-                }
+            if (downloading && !verifying) {
+                Text(stringResource(R.string.work_update_keep_sheet), color = colors.muted,
+                    style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text("Cancel download", color = colors.foreground)
                 }

@@ -52,7 +52,7 @@ class KlyroPairABTest(unittest.TestCase):
         dialog=(UI/"KlyroCloseSessionDialog.kt").read_text()
         self.assertIn('Text("Close session", color = colors.danger',dialog)
         root=(ROOT/"app/src/main/java/com/oryn/terminal/MainActivity.kt").read_text()
-        self.assertIn("LinearProgressIndicator(",root)
+        self.assertIn("KlyroWorkProgress(stringResource(stage))", root)
         self.assertNotIn('val ui.accent = ui.accent',root)
         self.assertIn('BOOTSTRAP INSTALLED',
             (ROOT / 'app/src/main/java/com/oryn/terminal/KlyroRuntimeBadgePolicy.kt').read_text())

@@ -285,7 +285,7 @@ public final class TermuxBootstrapInstaller {
                 break;
             case INSTALL:
                 java.util.Collections.addAll(command, "DEBIAN_FRONTEND=noninteractive", bin + "apt-get",
-                        "--no-remove", "-o", "APT::Get::AllowUnauthenticated=false",
+                        "-o", "APT::Status-Fd=1", "--no-remove", "-o", "APT::Get::AllowUnauthenticated=false",
                         "-o", "Acquire::AllowInsecureRepositories=false");
                 command.addAll(com.oryn.terminal.plugins.KlyroPackageIndexPolicy.installArguments(value, version));
                 break;

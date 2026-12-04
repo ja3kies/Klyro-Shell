@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -23,6 +24,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.oryn.terminal.LocalKlyroMotionEnabled
+import com.oryn.terminal.plugins.KlyroPackageProgress
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -37,6 +40,26 @@ class InstallablePluginsUiTest {
     private fun resetReport() {
         InstrumentationRegistry.getInstrumentation().targetContext
             .getSharedPreferences("klyro_native_extensions", 0).edit().remove("workspace-report").commit()
+    }
+
+    @Test fun packageProgressCanBeMinimizedAndReopenedInTheCatalog() {
+        try {
+            KlyroPackageProgress.begin("OpenJDK 17", refresh = false)
+            KlyroPackageProgress.statusLine("dlstatus:4:22.0000:Downloading")
+            ui.setContent { MaterialTheme {
+                CompositionLocalProvider(LocalKlyroMotionEnabled provides false) {
+                    KlyroInstallablePluginsPage(KlyroWorkspaceReport("Example", 0, 0), entryPackage = "openjdk-17") {}
+                }
+            } }
+            ui.onNodeWithText("Installing OpenJDK 17").assertIsDisplayed()
+            ui.onNodeWithText("22% of package download").assertIsDisplayed()
+            ui.onNodeWithText("Minimize").performClick()
+            ui.onNodeWithText("Show progress").assertIsDisplayed().performClick()
+            ui.onNodeWithText("Installing OpenJDK 17").assertIsDisplayed()
+            ui.runOnIdle { KlyroPackageProgress.statusLine("pmstatus:dpkg-exec:0.0000:Running dpkg") }
+            ui.onNodeWithText("Unpacking and installing packages…").assertIsDisplayed()
+            ui.onNodeWithText("22% of package download").assertDoesNotExist()
+        } finally { KlyroPackageProgress.finish() }
     }
 
     @Test fun offlineModuleUsesRealWorkspaceCounts() {
