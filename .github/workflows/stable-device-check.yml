@@ -17,8 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 47065266239 -n klyro-shell-stable-candidate -D previous
-          gh run download 47161918878 -n klyro-shell-stable-candidate -D candidate
+          gh run download 47161918878 -n klyro-shell-stable-candidate -D previous
+          gh run download 47255507690 -n klyro-shell-stable-candidate -D candidate
           for dir in previous candidate; do
             test "$(sha256sum "$dir/klyro-shell.apk" | cut -d' ' -f1)" = "$(jq -r .apkSha256 "$dir/klyro-update.json")"
           done
@@ -73,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: fef1d63864b5a133015ec72985b1c61fc9a336be
+          ref: 5f98f2548c2d712b65a8f5e873f73085c2f61057
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -86,7 +86,7 @@ jobs:
       - name: Download signed app and instrumentation artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: '47161918878'
+          RUN_ID: '47255507690'
         shell: bash
         run: |
           set -euo pipefail
@@ -99,7 +99,7 @@ jobs:
           import hashlib, json, os, pathlib
           folder = pathlib.Path(os.environ["RUNNER_TEMP"]) / "klyro-app"
           meta = json.loads((folder / "klyro-update.json").read_text())
-          assert meta["commitSha"] == "fef1d63864b5a133015ec72985b1c61fc9a336be"
+          assert meta["commitSha"] == "5f98f2548c2d712b65a8f5e873f73085c2f61057"
           assert hashlib.sha256((folder / "klyro-shell.apk").read_bytes()).hexdigest() == meta["apkSha256"]
           (folder.parent / "klyro-evidence" / "candidate.json").write_text(json.dumps(meta))
           PY
@@ -136,10 +136,10 @@ jobs:
               shell("uiautomator", "dump", "/sdcard/setup.xml")
               nodes = ET.fromstring(shell("cat", "/sdcard/setup.xml")).iter("node")
               labels = {n.get("text"): n for n in nodes if n.get("text")}
-              if "Launch Bash" in labels:
+              if "Open terminal" in labels:
                   print("Private environment ready")
                   break
-              for label in ("Install private environment", "Install PRoot runtime", "Verify environment"):
+              for label in ("Install private environment", "Set up terminal", "Install PRoot", "Verify environment"):
                   if label in labels and label not in tapped:
                       x, y, r, b = map(int, re.findall(r"\d+", labels[label].get("bounds")))
                       shell("input", "tap", str((x+r)//2), str((y+b)//2))
