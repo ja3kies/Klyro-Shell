@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="terminal_selection_copy_session">Copier la session</string>
+    <string name="terminal_selection_copy_session">Copier</string>
     <string name="terminal_selection_session_copied">Session copiée</string>
-    <string name="terminal_selection_copy_selection_or_page">Copier la sélection ou la page</string>
-    <string name="terminal_selection_selection_copied">Sélection copiée</string>
-    <string name="terminal_selection_page_copied">Toute la page a été copiée</string>
     <string name="terminal_selection_clipboard_unavailable">Presse-papiers indisponible</string>
-    <string name="terminal_selection_session_too_large">Cette session est trop volumineuse pour être copiée en une fois. Copiez une sélection ou une page.</string>
+    <string name="terminal_selection_session_too_large">Cette session est trop volumineuse pour être copiée en une fois. Appuyez longuement sur le texte pour en copier un passage.</string>
 </resources>

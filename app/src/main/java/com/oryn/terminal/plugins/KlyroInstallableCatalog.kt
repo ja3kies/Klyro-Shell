@@ -30,6 +30,11 @@ internal object KlyroInstallableCatalog {
     } + KlyroInstallable("workspace-report", "Workspace report",
         "See running and finished sessions in this workspace.", InstallableKind.EXTENSION, "Built into Klyro · Offline", "1.0")
 
+    val aiCli = listOf(
+        pkg("codex", "Codex CLI", "Coding agent for the terminal."),
+        pkg("aichat", "AIChat", "Chat with several AI providers from the terminal.")
+    )
+
     val featured = listOf(
         pkg("python", "Python", "Run Python programs in Private Termux."),
         pkg("gradle", "Gradle", "Build JVM projects. A compatible JDK is required; this does not set up the Android SDK."),
@@ -40,7 +45,7 @@ internal object KlyroInstallableCatalog {
         pkg("tree", "tree", "See a directory’s structure at a glance."),
         pkg("file", "file", "Identify file types without relying on filename extensions."),
         pkg("nano", "GNU nano", "Edit text files directly in the terminal.")
-    )
+    ) + aiCli
 
     fun pkg(id: String, name: String = id, description: String = "") =
         KlyroInstallable(id, name, description, InstallableKind.PACKAGE, "Private Termux APT")

@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="terminal_selection_copy_session">Copy session</string>
+    <string name="terminal_selection_copy_session">Copy</string>
     <string name="terminal_selection_session_copied">Session copied</string>
-    <string name="terminal_selection_copy_selection_or_page">Copy selection or page</string>
-    <string name="terminal_selection_selection_copied">Selection copied</string>
-    <string name="terminal_selection_page_copied">All visible output copied</string>
     <string name="terminal_selection_clipboard_unavailable">Clipboard unavailable</string>
-    <string name="terminal_selection_session_too_large">This session is too large to copy at once. Copy a selection or page instead.</string>
+    <string name="terminal_selection_session_too_large">This session is too large to copy at once. Touch and hold the text to select and copy part of it.</string>
 </resources>

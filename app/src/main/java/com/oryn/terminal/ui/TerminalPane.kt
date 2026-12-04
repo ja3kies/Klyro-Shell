@@ -262,7 +262,6 @@ fun TerminalPane(
     var selectedOutput by remember(session) { mutableStateOf<String?>(null) }
     var selectedOutputTruncated by remember(session) { mutableStateOf(false) }
     var selectedOutputPage by remember(session) { mutableStateOf(0) }
-    var outputSelectionView by remember(session) { mutableStateOf<TextView?>(null) }
     val context = LocalContext.current
     LaunchedEffect(activeTabId) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.TERMINAL, activeTabId ?: 0)
@@ -647,7 +646,6 @@ fun TerminalPane(
         val snapshot = session.emulator?.screen?.getTranscriptTail(TerminalActionPolicy.MAX_SELECTION_UTF16_UNITS)
         val output = snapshot?.text.orEmpty()
         if (TerminalActionPolicy.hasCopyableOutput(output)) {
-            outputSelectionView = null
             selectedOutputPage = 0
             selectedOutputTruncated = snapshot?.truncated == true
             selectedOutput = TerminalActionPolicy.selectionTail(output)
@@ -1373,22 +1371,22 @@ fun TerminalPane(
         }
         fun goToPage(index: Int) {
             if (index !in pages.indices) return
-            outputSelectionView = null
             selectedOutputPage = index
         }
         fun closeSelection() {
-            outputSelectionView = null
             selectedOutput = null
             selectedOutputTruncated = false
         }
-        fun copyOutput(value: String, @androidx.annotation.StringRes success: Int) {
+        fun copySession() {
+            if (!canCopySession) return
             val copied = runCatching {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
                     as? ClipboardManager ?: error("Clipboard unavailable")
-                clipboard.setPrimaryClip(ClipData.newPlainText("Klyro terminal", value))
+                clipboard.setPrimaryClip(ClipData.newPlainText("Klyro terminal", output))
             }.isSuccess
             Toast.makeText(context,
-                context.getString(if (copied) success else R.string.terminal_selection_clipboard_unavailable),
+                if (copied) context.getString(R.string.terminal_selection_session_copied)
+                else context.getString(R.string.terminal_selection_clipboard_unavailable),
                 Toast.LENGTH_SHORT
             ).show()
             if (copied) closeSelection()
@@ -1436,16 +1434,12 @@ fun TerminalPane(
                                     textView.setText(visibleOutput, TextView.BufferType.SPANNABLE)
                                     textView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
                                     textView.typeface = android.graphics.Typeface.MONOSPACE
-                                    outputSelectionView = textView
                                 }
                             },
                             update = { view ->
                                 // Theme changes do not replace the transcript or its selection.
                                 view.setInk(ui.terminalInk.toArgb())
                                 view.textView.setBackgroundColor(ui.terminal.toArgb())
-                            },
-                            onRelease = { view ->
-                                if (outputSelectionView === view.textView) outputSelectionView = null
                             }
                         )
                         }
@@ -1453,37 +1447,11 @@ fun TerminalPane(
                 }
             },
             confirmButton = {
-                Column(horizontalAlignment = Alignment.End) {
-                    TextButton(
-                        enabled = canCopySession,
-                        onClick = {
-                            if (canCopySession) {
-                                copyOutput(output, R.string.terminal_selection_session_copied)
-                            }
-                        },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text(stringResource(R.string.terminal_selection_copy_session)) }
-                    TextButton(
-                        enabled = visibleOutput.isNotEmpty(),
-                        onClick = {
-                            val view = outputSelectionView
-                            // If the native view is still attaching, Copy page
-                            // uses the current page rather than an older buffer.
-                            val value = view?.text?.toString() ?: visibleOutput
-                            val start = (view?.selectionStart ?: 0).coerceIn(0, value.length)
-                            val end = (view?.selectionEnd ?: 0).coerceIn(0, value.length)
-                            val left = minOf(start, end)
-                            val right = maxOf(start, end)
-                            val hasSelection = left < right
-                            copyOutput(
-                                if (hasSelection) value.substring(left, right) else value,
-                                if (hasSelection) R.string.terminal_selection_selection_copied
-                                    else R.string.terminal_selection_page_copied
-                            )
-                        },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text(stringResource(R.string.terminal_selection_copy_selection_or_page)) }
-                }
+                TextButton(
+                    enabled = canCopySession,
+                    onClick = { copySession() },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                ) { Text(stringResource(R.string.terminal_selection_copy_session)) }
             },
             dismissButton = {
                 TextButton(onClick = { closeSelection() },

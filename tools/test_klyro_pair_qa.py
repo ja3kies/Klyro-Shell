@@ -24,7 +24,7 @@ class KlyroPairQaTest(unittest.TestCase):
     def test_terminal_transient_ui_is_scoped_by_session(self):
         pane = (APP / "ui/TerminalPane.kt").read_text()
         for name in ("sessionSheetId", "renameDialogId",
-                     "pendingMultilinePaste", "outputSelectionView"):
+                     "pendingMultilinePaste", "selectedOutput", "selectedOutputPage"):
             self.assertIn(f"var {name} by remember(session)", pane)
         for name in ("showTranscriptSearch",
                      "transcriptQuery", "findMatchCase", "searchIndex"):

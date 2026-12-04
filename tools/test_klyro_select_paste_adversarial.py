@@ -78,19 +78,19 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
         self.assertIn('as? ClipboardManager ?: error("Clipboard unavailable")', self.pane)
         self.assertIn("if (copied) closeSelection()", self.pane)
 
-    def test_copy_handles_reversed_selection(self):
-        self.assertIn("val left = minOf(start, end)", self.pane)
-        self.assertIn("val right = maxOf(start, end)", self.pane)
-
-    def test_copy_feedback_explains_copy_all(self):
-        self.assertIn("R.string.terminal_selection_page_copied", self.pane)
-
-    def test_copy_session_is_direct_and_never_uses_a_truncated_snapshot(self):
+    def test_copy_footer_is_one_whole_session_action(self):
         dialog = self.pane.split('title = { Text("Select terminal output") }', 1)[1]
+        footer = dialog.split('confirmButton = {', 1)[1].split('dismissButton = {', 1)[0]
+        self.assertEqual(1, footer.count('TextButton('))
+        self.assertIn('enabled = canCopySession', footer)
+        self.assertIn('copySession()', footer)
         self.assertIn('TerminalActionPolicy.canCopySession(output, truncated)', self.pane)
-        self.assertIn('copyOutput(output, R.string.terminal_selection_session_copied)', dialog)
         self.assertIn('terminal_selection_session_too_large', dialog)
-        self.assertIn('R.string.terminal_selection_page_copied', dialog)
+        self.assertNotIn('outputSelectionView', self.pane)
+
+    def test_native_selection_retains_the_platform_copy_action(self):
+        preview = (UI / "KlyroSelectionPreview.java").read_text()
+        self.assertIn("textView.setTextIsSelectable(true)", preview)
 
     def test_multiline_paste_still_requires_confirmation(self):
         self.assertIn("ClipboardPastePolicy.requiresConfirmation(content)", self.pane)

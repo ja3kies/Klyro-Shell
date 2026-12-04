@@ -226,6 +226,12 @@ internal fun KlyroInstallablePluginsPage(
             (entry.id == "workspace-report" && reportEnabled))
     }
     val sections = if (packages) emptyMap() else filtered.groupBy { ExtensionSection.forId(it.id) }
+    val (aiPackages, generalPackages) = if (packages) {
+        filtered.partition { entry -> KlyroInstallableCatalog.aiCli.any { it.id == entry.id } }
+    } else emptyList<KlyroInstallable>() to emptyList()
+
+    val codexDescription = stringResource(R.string.plugin_package_codex_description)
+    val aichatDescription = stringResource(R.string.plugin_package_aichat_description)
 
     fun showEntry(entry: KlyroInstallable) {
         candidateReady = false
@@ -332,12 +338,29 @@ internal fun KlyroInstallablePluginsPage(
             }
             text?.let { Text(it, color = colors.muted) }
         }
-        if (packages && !installedOnly && (activeQuery.isEmpty() || index?.searchable != true) && filtered.isNotEmpty()) item {
-            Text("Featured", style = MaterialTheme.typography.titleSmall, color = colors.foreground,
-                modifier = Modifier.semantics { heading() })
-        }
         if (packages) {
-            items(filtered, key = { "${it.kind}:${it.id}" }) { entry ->
+            if (aiPackages.isNotEmpty()) {
+                item("ai-cli-heading") {
+                    Text(stringResource(R.string.plugin_packages_ai_cli),
+                        Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall,
+                        color = colors.foreground)
+                }
+                items(aiPackages, key = { "${it.kind}:${it.id}" }) { entry ->
+                    val status = snapshot?.installed?.get(entry.id)?.let { "Installed · $it" }
+                    val display = entry.copy(description = when (entry.id) {
+                        "codex" -> codexDescription
+                        "aichat" -> aichatDescription
+                        else -> entry.description
+                    })
+                    CatalogRow(display, status, !busy) { showEntry(display) }
+                }
+            }
+            if (generalPackages.isNotEmpty() && !installedOnly &&
+                (activeQuery.isEmpty() || index?.searchable != true)) item {
+                Text("Featured", style = MaterialTheme.typography.titleSmall, color = colors.foreground,
+                    modifier = Modifier.semantics { heading() })
+            }
+            items(generalPackages, key = { "${it.kind}:${it.id}" }) { entry ->
                 val status = snapshot?.installed?.get(entry.id)?.let { "Installed · $it" }
                 CatalogRow(entry, status, !busy) { showEntry(entry) }
             }
@@ -399,6 +422,9 @@ internal fun KlyroInstallablePluginsPage(
                                 else "Not verified in the active package index."
                             Text(packageDetails, color = colors.muted)
                             installed?.let { Text("Installed v$it", color = colors.foreground) }
+                            if (KlyroInstallableCatalog.aiCli.any { it.id == entry.id }) {
+                                Text(stringResource(R.string.plugin_packages_ai_cli_provider, entry.id), color = colors.muted)
+                            }
                             if (packageCanInstall) Text("May download dependencies. Existing packages will not be removed.",
                                 color = colors.muted)
                         }

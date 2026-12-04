@@ -94,6 +94,24 @@ class InstallablePluginsUiTest {
         ui.onNodeWithText("Workspace report").assertIsDisplayed()
     }
 
+    @Test fun aiCliPackagesHaveASeparateHeadingAndReusePackageDetails() {
+        ui.setContent { MaterialTheme { KlyroInstallablePluginsPage(KlyroWorkspaceReport("Example", 0, 0)) {} } }
+        ui.onNodeWithText("AI CLI tools").assertDoesNotExist()
+        ui.onNodeWithText("Packages").performClick()
+        val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
+        catalog.performScrollToNode(hasText("AI CLI tools"))
+        ui.onNodeWithText("AI CLI tools").assertIsDisplayed()
+        catalog.performScrollToNode(hasText("Codex CLI"))
+        ui.onNodeWithText("Codex CLI").performClick()
+        ui.onNodeWithText("Scope: Private Termux").assertIsDisplayed()
+        ui.onNodeWithText("After installing, run codex in the terminal.", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Close").performClick()
+        catalog.performScrollToNode(hasText("AIChat"))
+        ui.onNodeWithText("AIChat").assertIsDisplayed()
+        catalog.performScrollToNode(hasText("Python"))
+        ui.onNodeWithText("Python").assertIsDisplayed()
+    }
+
     @Test fun installedAndSearchFiltersKeepOnlyMatchingThemePreviews() = withFreshPacks { prefs ->
         prefs.edit().putString("installed", "blue-hour,navigation").commit()
         ui.setContent { MaterialTheme { KlyroInstallablePluginsPage(KlyroWorkspaceReport("Example", 0, 0)) {} } }

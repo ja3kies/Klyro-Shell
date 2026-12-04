@@ -12,6 +12,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -108,7 +109,8 @@ class TerminalSessionManagementRouteUiTest {
     fun copySessionCopiesAllRetainedPagesEvenWhenAnOlderPageIsOpen() = withTerminal(outputLines = 11_500) {
         openSelection()
         ui.onNodeWithText("Older").assertIsDisplayed().performClick()
-        ui.onNodeWithText("Copy session").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Copy selection or page").assertDoesNotExist()
+        ui.onNodeWithText("Copy").assertIsDisplayed().performClick()
         ui.onNodeWithTag("terminal-selection-page").assertDoesNotExist()
         val clipboard = ui.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         ui.runOnIdle {
@@ -120,16 +122,11 @@ class TerminalSessionManagementRouteUiTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 29)
-    fun copyPageStillCopiesOnlyThePageWhenNothingIsSelected() = withTerminal(outputLines = 11_500) {
+    fun copyIsDisabledWhenTheRetainedSessionExceedsTheClipboardLimit() = withTerminal(outputLines = 25_000) {
         openSelection()
-        ui.onNodeWithText("Copy selection or page").assertIsDisplayed().performClick()
-        ui.onNodeWithTag("terminal-selection-page").assertDoesNotExist()
-        val clipboard = ui.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        ui.runOnIdle {
-            val copied = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-            assertTrue(!copied.startsWith("KLYRO_1\n"))
-            assertTrue(copied.endsWith("KLYRO_11500"))
-        }
+        ui.onNodeWithText("Copy").assertIsNotEnabled()
+        ui.onNodeWithText("This session is too large to copy at once. Touch and hold the text to select and copy part of it.")
+            .assertIsDisplayed()
     }
 
     private fun openSelection() {

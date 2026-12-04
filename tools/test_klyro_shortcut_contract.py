@@ -56,8 +56,11 @@ class ShortcutRegressionContracts(unittest.TestCase):
         self.assertIn('TerminalExtraKey("PASTE", description = "Paste clipboard"', PANE)
         self.assertIn("pasteClipboard()", PANE)
 
-    def test_copy_selection_works_even_before_native_view_attaches(self):
-        self.assertIn("view?.text?.toString() ?: visibleOutput", PANE)
+    def test_copy_session_does_not_depend_on_the_native_preview(self):
+        copy = PANE.split("fun copySession()", 1)[1].split("KlyroModalTheme", 1)[0]
+        self.assertIn('if (!canCopySession) return', copy)
+        self.assertIn('ClipData.newPlainText("Klyro terminal", output)', copy)
+        self.assertNotIn("visibleOutput", copy)
 
 
 if __name__ == "__main__":
