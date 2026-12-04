@@ -140,6 +140,52 @@ public final class TerminalBuffer {
         return builder.toString();
     }
 
+    /** Text of one soft-wrapped line, with the tapped cell mapped to a UTF-16 offset. */
+    public static final class LogicalLineHit {
+        public final String text;
+        public final int offset;
+
+        LogicalLineHit(String text, int offset) {
+            this.text = text;
+            this.offset = offset;
+        }
+    }
+
+    /** Do not scan the whole transcript or recover a truncated URL on the UI thread. */
+    public LogicalLineHit getLogicalLineHit(int column, int row) {
+        final int firstAvailable = -getActiveTranscriptRows();
+        if (column < 0 || column >= mColumns || row < firstAvailable || row >= mScreenRows) return null;
+        final int maxRows = 64;
+        final int maxUnits = 8192;
+        int first = row;
+        int last = row;
+        while (first > firstAvailable && getLineWrap(first - 1)) {
+            if (last - first + 1 == maxRows) return null;
+            first--;
+        }
+        while (last < mScreenRows - 1 && getLineWrap(last)) {
+            if (last - first + 1 == maxRows) return null;
+            last++;
+        }
+        // At an open wrap at the end of the screen, a suffix may not be here yet.
+        if (getLineWrap(last)) return null;
+
+        StringBuilder text = new StringBuilder();
+        int offset = -1;
+        for (int i = first; i <= last; i++) {
+            TerminalRow line = mLines[externalToInternalRow(i)];
+            int length = i == last ? line.endOfText() : line.getSpaceUsed();
+            if (length > maxUnits - text.length()) return null;
+            if (i == row) {
+                int index = line.findStartOfColumn(column);
+                if (index >= length) return null;
+                offset = text.length() + index;
+            }
+            text.append(line.mText, 0, length);
+        }
+        return new LogicalLineHit(text.toString(), offset);
+    }
+
     public String getWordAtLocation(int x, int y) {
         // Set y1 and y2 to the lines where the wrapped line starts and ends.
         // I.e. if a line that is wrapped to 3 lines starts at line 4, and this

@@ -1,15 +1,23 @@
 package com.oryn.terminal.ui;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.Toast;
 
 import androidx.compose.runtime.MutableIntState;
 import androidx.compose.runtime.SnapshotIntStateKt;
 
+import com.oryn.terminal.R;
+import com.termux.terminal.TerminalBuffer;
+import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
@@ -91,15 +99,43 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
 
     @Override
     public void onSingleTapUp(MotionEvent event) {
+        View view = terminalView;
+        if (view instanceof TerminalView && openTappedWebLink((TerminalView) view, event)) return;
         InputMethodManager manager = (InputMethodManager)
                 context.getSystemService(Context.INPUT_METHOD_SERVICE);
-        View view = terminalView;
         if (view != null) {
             view.requestFocus();
             if (manager != null) {
                 manager.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
             }
         }
+    }
+
+    private boolean openTappedWebLink(TerminalView view, MotionEvent event) {
+        // Preserve mouse buttons and alternate-screen apps; only handle normal screen touch taps.
+        if (!view.isAttachedToWindow() || !view.isShown() || view.isSelectingText()
+                || event.isFromSource(InputDevice.SOURCE_MOUSE)
+                || event.getX() < 0 || event.getX() >= view.getWidth()
+                || event.getY() < 0 || event.getY() >= view.getHeight()) return false;
+        TerminalSession session = view.getCurrentSession();
+        TerminalEmulator emulator = session == null ? null : session.getEmulator();
+        if (emulator == null || emulator.isMouseTrackingActive() || emulator.isAlternateBufferActive()) return false;
+
+        int[] cell = view.getColumnAndRow(event, true);
+        int top = view.getTopRow();
+        if (cell[1] < top || cell[1] >= top + emulator.mRows) return false;
+        TerminalBuffer.LogicalLineHit hit = emulator.getScreen().getLogicalLineHit(cell[0], cell[1]);
+        String url = hit == null ? null : KlyroTerminalLinks.at(hit.text, hit.offset);
+        if (url == null) return false;
+
+        Intent browse = new Intent(Intent.ACTION_VIEW, Uri.parse(url).normalizeScheme())
+                .addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(browse);
+        } catch (ActivityNotFoundException | SecurityException failure) {
+            Toast.makeText(context, R.string.terminal_link_unavailable, Toast.LENGTH_SHORT).show();
+        }
+        return true;
     }
 
     @Override public boolean shouldBackButtonBeMappedToEscape() { return false; }

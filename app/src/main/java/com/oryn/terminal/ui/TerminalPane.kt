@@ -262,6 +262,7 @@ fun TerminalPane(
     var selectedOutput by remember(session) { mutableStateOf<String?>(null) }
     var selectedOutputTruncated by remember(session) { mutableStateOf(false) }
     var selectedOutputPage by remember(session) { mutableStateOf(0) }
+    val transcriptExport = remember { KlyroTranscriptExportState() }
     val context = LocalContext.current
     LaunchedEffect(activeTabId) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.TERMINAL, activeTabId ?: 0)
@@ -599,13 +600,13 @@ fun TerminalPane(
         activeTabId, activeTerminalView, sessionSheetId, renameDialogId,
         showWorkspaceSheet, showCommandPalette, showToolsMenu,
         showTerminalSettings, showTranscriptSearch, showEndSessionConfirmation,
-        selectedOutput, pendingMultilinePaste
+        selectedOutput, pendingMultilinePaste, transcriptExport.active
     ) {
         if (sessionSheetId == null && renameDialogId == null &&
             !showWorkspaceSheet &&
             !showCommandPalette && !showToolsMenu && !showTerminalSettings &&
             !showTranscriptSearch && !showEndSessionConfirmation &&
-            selectedOutput == null && pendingMultilinePaste == null
+            selectedOutput == null && pendingMultilinePaste == null && !transcriptExport.active
         ) {
             activeTerminalView?.takeIf { it.isAttachedToWindow && it.getCurrentSession() === session && currentSessionId() == activeTabId }?.let { view ->
                 view.isFocusableInTouchMode = true
@@ -618,7 +619,7 @@ fun TerminalPane(
         enabled = !showEndSessionConfirmation && !showToolsMenu &&
             !showTerminalSettings && !showTranscriptSearch &&
             !showWorkspaceSheet && !showCommandPalette &&
-            pendingMultilinePaste == null && selectedOutput == null &&
+            pendingMultilinePaste == null && selectedOutput == null && !transcriptExport.active &&
             sessionSheetId == null && renameDialogId == null
     ) {
         onReturnHome()
@@ -713,6 +714,15 @@ fun TerminalPane(
                 KlyroMenuItem("Command Palette", R.drawable.hugeicons_search_01, emphasized = true) {
                     showToolsMenu = false
                     showCommandPalette = true
+                }
+                KlyroMenuItem(stringResource(R.string.transcript_export_action), R.drawable.hugeicons_download_01,
+                    enabled = session.emulator != null && !transcriptExport.active) {
+                    showToolsMenu = false
+                    val snapshot = session.emulator?.screen
+                        ?.getTranscriptTail(KlyroTranscriptExportPolicy.MAX_UTF16_UNITS)
+                    if (!transcriptExport.offer(snapshot)) {
+                        Toast.makeText(context, R.string.transcript_export_empty, Toast.LENGTH_SHORT).show()
+                    }
                 }
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceXs, horizontal = KlyroUiMetrics.spaceLg),
@@ -1357,6 +1367,8 @@ fun TerminalPane(
     )
 
     }
+
+    KlyroTranscriptExportDialog(transcriptExport)
 
     // The native More item opens this in-app Select all action.
     // Selection is performed on a native read-only text surface, without
