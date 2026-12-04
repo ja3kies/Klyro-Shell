@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   emulator:
-    runs-on: ubuntu-24.04
+    runs-on: macos-15
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -20,11 +20,9 @@ jobs:
           ref: ${{ github.sha }}
           path: qa-harness
           persist-credentials: false
-      - name: Enable KVM access on the isolated runner
-        run: sudo chmod 666 /dev/kvm
       - uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools emulator platforms;android-36 build-tools;36.0.0 system-images;android-35;google_apis;x86_64
+          packages: platform-tools emulator platforms;android-36 build-tools;36.0.0 system-images;android-35;google_apis;arm64-v8a
       - name: Download signed app and instrumentation artifacts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,6 +57,7 @@ jobs:
           adb shell getprop ro.product.cpu.abilist | tee "$evidence/device-abis.txt"
           grep -qw arm64-v8a "$evidence/device-abis.txt"
           adb install -r "$app_apk"
+          adb shell getprop ro.product.cpu.abi | tr -d '\r' | grep -Fx arm64-v8a
           adb shell wm size 720x1280
           adb shell wm density 280
           adb shell input keyevent KEYCODE_WAKEUP
@@ -113,11 +112,11 @@ jobs:
         with:
           api-level: 35
           target: google_apis
-          arch: x86_64
+          arch: arm64-v8a
           profile: pixel_6
           disable-animations: true
           emulator-boot-timeout: 2400
-          emulator-options: -no-window -accel on -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -verbose
+          emulator-options: -no-window -accel off -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -verbose
           script: bash "$RUNNER_TEMP/acceptance.sh"
       - name: Upload emulator evidence
         if: always()
