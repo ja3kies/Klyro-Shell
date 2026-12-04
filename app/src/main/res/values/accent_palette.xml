@@ -18,4 +18,7 @@
     <string name="accent_done">Done</string>
     <string name="accent_hidden_hint">Use adds this color back to the accent palette.</string>
     <string name="accent_duplicate_hex">This color already exists or the saved library is full.</string>
+    <string name="appearance_accent_title">Accent</string>
+    <string name="appearance_named_accent">%1$s accent</string>
+    <string name="appearance_custom_accent">Choose custom accent</string>
 </resources>

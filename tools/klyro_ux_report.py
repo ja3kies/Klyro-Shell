@@ -35,7 +35,7 @@ SOURCE_ANCHORS = {
     "Impl: KlyroActionRow": (ROOT + "ui/KlyroUiComponents.kt", "internal fun KlyroActionRow("),
     "Impl: KlyroHomeDestinations": (HOME_DESTINATIONS, "internal fun KlyroHomeDestinations("),
     "Diagnostics: Recheck environment": (SETTINGS, "onClick = onRecheckEnvironment"),
-    "Custom accent (+)": (SETTINGS, 'onClickLabel = "Choose custom accent"'),
+    "Custom accent (+)": (SETTINGS, 'contentDescription = stringResource(R.string.appearance_custom_accent)'),
 }
 SUGGESTIONS = {
     "Initial Home": "Tester aussi le premier démarrage, le runtime absent et la reprise d'une session.",

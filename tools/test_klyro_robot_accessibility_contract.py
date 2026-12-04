@@ -24,12 +24,12 @@ class RobotAccessibleRoutesTests(unittest.TestCase):
         self.assertNotIn('contentDescription = title', fragment)
 
     def test_icon_only_custom_accent_has_accessible_semantic_description(self):
-        anchor = 'onClickLabel = "Choose custom accent"'
+        anchor = 'contentDescription = stringResource(R.string.appearance_custom_accent)'
         self.assertIn(anchor, SETTINGS)
-        scope = SETTINGS.split(anchor, 1)[1].split('Icon(painterResource(R.drawable.hugeicons_plus_sign)', 1)[0]
-        self.assertIn('.semantics {', scope)
-        self.assertIn('contentDescription = "Choose custom accent"', scope)
-        self.assertIn('showColorPicker = true', scope)
+        scope = SETTINGS.split(anchor, 1)[0].rsplit("IconButton(", 1)[1]
+        self.assertIn("showColorPicker = true", scope)
+        self.assertIn("Modifier.size(KlyroUiMetrics.minTouch)", scope)
+        self.assertIn("R.drawable.hugeicons_plus_sign", scope)
 
     def test_settings_close_and_back_actions_exist(self):
         self.assertIn('Text("Close")', SETTINGS)

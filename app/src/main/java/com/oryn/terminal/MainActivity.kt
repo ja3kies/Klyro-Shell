@@ -1872,6 +1872,7 @@ private fun OrynTerminalApp(
         CompositionLocalProvider(LocalHomePatternVisibility provides homePatternVisibility) {
         KlyroSettingsSheet(
             initialSection = "home",
+            fromHome = true,
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
             accentId = accentId,

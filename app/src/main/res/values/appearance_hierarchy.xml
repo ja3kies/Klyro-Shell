@@ -2,7 +2,12 @@
     <string name="appearance_application_section">Application</string>
     <string name="appearance_terminal_section">Terminal</string>
     <string name="appearance_advanced">Advanced appearance</string>
-    <string name="appearance_advanced_summary">Key bar, launcher icon and home illustration</string>
+    <string name="appearance_advanced_summary">Key bar and launcher icon</string>
     <string name="appearance_expanded">Expanded</string>
     <string name="appearance_collapsed">Collapsed</string>
+    <string name="appearance_home_section">Home</string>
+    <string name="appearance_home_entry">Theme, accent and home illustration</string>
+    <string name="appearance_terminal_entry">Theme, accent and terminal display</string>
+    <string name="appearance_home_mascot_help">Show the fox and its greeting on Home.</string>
+    <string name="appearance_advanced_home_summary">Launcher icon</string>
 </resources>

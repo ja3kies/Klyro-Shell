@@ -9,6 +9,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -53,6 +55,11 @@ class KlyroSavedAccentUiTest {
         ui.onNodeWithText("Opacity & saved colors").performClick()
     }
 
+    private fun scrollToSwatch(description: String) {
+        ui.onNodeWithTag("appearance-accent-rail").performScrollTo()
+            .performScrollToNode(hasContentDescription(description))
+    }
+
     @Test fun saveAppearsInFirstPanelAndOnlyFullResetErasesTheLibrary() {
         prefs.edit().remove("visible_accents").remove("custom_favorites").commit()
         val current = mutableStateOf("custom:#FFFFBCD9")
@@ -62,8 +69,10 @@ class KlyroSavedAccentUiTest {
         ui.onNodeWithText("Done").performClick()
         ui.onNodeWithText("Cancel").performClick()
         val saved = ui.onNodeWithContentDescription("Cotton Candy, #FFBCD9")
-        saved.performScrollTo().assertIsSelected()
-        ui.onNodeWithText("Berry").assertExists()
+        scrollToSwatch("Cotton Candy, #FFBCD9")
+        saved.assertIsSelected()
+        ui.onNodeWithText("Berry").assertDoesNotExist()
+        ui.onNodeWithText("Cotton Candy").assertDoesNotExist()
 
         ui.onNodeWithText("Edit palette").performScrollTo().performClick()
         ui.onNodeWithText("Restore default palette").performScrollTo().performClick()
@@ -71,7 +80,8 @@ class KlyroSavedAccentUiTest {
         ui.runOnIdle { assertEquals("lime", current.value) }
         openLibrary()
         ui.onNodeWithTag("saved-color-use-#FFFFBCD9").performScrollTo().performClick()
-        saved.performScrollTo().assertIsSelected()
+        scrollToSwatch("Cotton Candy, #FFBCD9")
+        saved.assertIsSelected()
 
         openLibrary()
         ui.onNodeWithText("Reset all colors").performScrollTo().performClick()
@@ -90,7 +100,8 @@ class KlyroSavedAccentUiTest {
         val current = mutableStateOf("berry")
         ui.setContent { SettingsFixture(current.value) { current.value = it } }
         ui.onNodeWithText("Edit palette").performScrollTo().performClick()
-        ui.onNodeWithContentDescription("Edit Berry").performScrollTo().performClick()
+        scrollToSwatch("Edit Berry")
+        ui.onNodeWithContentDescription("Edit Berry").performClick()
         ui.onNodeWithText("Color name").performTextReplacement("My Berry")
         ui.onNodeWithText("Save").performClick()
         ui.runOnIdle {
@@ -98,7 +109,8 @@ class KlyroSavedAccentUiTest {
             val palette = KlyroAccentPalettePreferences(ui.activity).state
             assertEquals("#FFDB0A71", palette.visible.first { it.id == "berry" }.hex)
         }
-        ui.onNodeWithContentDescription("Edit My Berry").performScrollTo().performClick()
+        scrollToSwatch("Edit My Berry")
+        ui.onNodeWithContentDescription("Edit My Berry").performClick()
         ui.onNodeWithText("Remove").performScrollTo().performClick()
         ui.onNodeWithText("Remove color?").assertExists()
         ui.onNodeWithText("Remove").performClick()

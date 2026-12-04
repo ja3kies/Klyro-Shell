@@ -44,7 +44,8 @@ class SettingsRefinementUiTest {
         onThemeModeChange: (String) -> Unit = {},
         onFontChange: (Float) -> Unit = {},
         report: String = "Fixture report",
-        onDismiss: () -> Unit = {}
+        onDismiss: () -> Unit = {},
+        fromHome: Boolean = false
     ) {
         KlyroSettingsSheet(
             initialSection = initialSection, themeMode = themeMode, onThemeModeChange = onThemeModeChange,
@@ -53,7 +54,7 @@ class SettingsRefinementUiTest {
             onResetFont = {}, onResetModifiers = {}, activeModifiers = emptySet(),
             onSetupStorage = {}, onImportStorageFolder = {}, onImportFile = {}, onExportFile = {},
             diagnosticReport = report, onRecheckEnvironment = {}, onCopyDiagnostic = {},
-            onShareDiagnostic = {}, onDismiss = onDismiss
+            onShareDiagnostic = {}, onDismiss = onDismiss, fromHome = fromHome
         )
     }
 
@@ -212,6 +213,17 @@ class SettingsRefinementUiTest {
         val value = ui.onNodeWithText("14 sp").getUnclippedBoundsInRoot()
         assertTrue("The label must retain measurable width", label.right > label.left)
         assertTrue("Large text must stack the value below its label", value.top >= label.bottom)
+    }
+
+    @Test fun homeAppearanceSurfacesMascotAndIllustrationWithoutTerminalControls() {
+        ui.setContent { MaterialTheme { Fixture("appearance", fromHome = true) } }
+        ui.onNodeWithText("Home illustration").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Home mascot").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("terminal-theme-picker").assertDoesNotExist()
+        ui.onNodeWithText("Font size").assertDoesNotExist()
+        ui.onNodeWithText("Advanced appearance").performScrollTo().performClick()
+        ui.onNodeWithText("Terminal controls").assertDoesNotExist()
+        ui.onNodeWithText("Launcher icon").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun appearanceTitleRemainsVisibleWhenScrollingToLauncher() {

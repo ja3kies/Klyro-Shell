@@ -5,11 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -52,7 +47,6 @@ internal fun KlyroAccentSwatch(
     accent: Color,
     active: Boolean,
     description: String,
-    label: String? = null,
     editing: Boolean = false,
     onClick: () -> Unit
 ) {
@@ -62,18 +56,15 @@ internal fun KlyroAccentSwatch(
         animationSpec = if (motion) tween(300, easing = FastOutSlowInEasing) else snap(),
         label = "accent-swatch-selection"
     )
-    val target = if (label == null) Modifier.size(KlyroUiMetrics.minTouch) else
-        Modifier.defaultMinSize(minWidth = KlyroUiMetrics.minTouch, minHeight = KlyroUiMetrics.minTouch)
-    Row(
-        modifier = target
+    Box(
+        modifier = Modifier.size(KlyroUiMetrics.minTouch)
             .clickable(
                 role = if (editing) Role.Button else Role.RadioButton,
                 onClickLabel = if (editing) description else "Select $description"
             ) { onClick() }
             .semantics { if (!editing) selected = active; contentDescription = description }
             .testTag("accent-$description"),
-        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
+        contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier.size(KlyroUiMetrics.accentSwatch)
@@ -107,7 +98,5 @@ internal fun KlyroAccentSwatch(
                     }
                 }
         )
-        if (label != null) Text(label, style = MaterialTheme.typography.labelSmall,
-            color = LocalKlyroColors.current.foreground)
     }
 }

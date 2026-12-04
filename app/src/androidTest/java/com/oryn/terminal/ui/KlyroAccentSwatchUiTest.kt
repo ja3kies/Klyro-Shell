@@ -35,7 +35,7 @@ class KlyroAccentSwatchUiTest {
             CompositionLocalProvider(LocalDensity provides Density(density, 2f),
                 LocalKlyroColors provides KlyroColors.create(true, "lime")) {
                 KlyroAccentSwatch(androidx.compose.ui.graphics.Color(0x80FFBCD9),
-                    active.value, description, name) { active.value = true }
+                    active.value, description) { active.value = true }
             }
         }
         val target = ui.onNodeWithContentDescription(description)

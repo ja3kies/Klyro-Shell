@@ -18,4 +18,7 @@
     <string name="accent_done">Terminer</string>
     <string name="accent_hidden_hint">Utiliser cette couleur la remet dans la palette d’accent.</string>
     <string name="accent_duplicate_hex">Cette couleur existe déjà ou la bibliothèque est pleine.</string>
+    <string name="appearance_accent_title">Accent</string>
+    <string name="appearance_named_accent">Accent %1$s</string>
+    <string name="appearance_custom_accent">Choisir un accent personnalisé</string>
 </resources>

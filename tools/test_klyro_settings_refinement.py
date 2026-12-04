@@ -21,9 +21,18 @@ class SettingsRefinement(unittest.TestCase):
         self.assertLess(appearance.index("appearance_application_section"), appearance.index("appearance_terminal_section"))
         self.assertLess(appearance.index("KlyroTerminalThemeSettings()"), appearance.index("if (advancedAppearance)"))
         advanced = appearance.split("if (advancedAppearance)", 1)[1]
-        for group in ("Terminal controls", "Launcher icon", "Home illustration"):
+        for group in ("Terminal controls", "Launcher icon"):
             self.assertIn(f'KlyroAppearanceGroup("{group}")', advanced)
         self.assertIn('if (section == "appearance") appColors.neutralAppearance() else appColors', S)
+
+    def test_home_and_terminal_show_relevant_appearance_controls(self):
+        appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
+        self.assertIn('if (!fromHome) {', appearance)
+        self.assertIn('KlyroSectionHeading(stringResource(R.string.appearance_home_section))', appearance)
+        self.assertIn('R.string.home_mascot', appearance)
+        self.assertLess(appearance.index('KlyroAppearanceGroup("Home illustration")'), appearance.index("if (advancedAppearance)"))
+        home = UI.parent / "MainActivity.kt"
+        self.assertIn('fromHome = true', home.read_text())
 
     def test_same_responsive_layout_serves_all_choice_groups(self):
         self.assertGreaterEqual(S.count('KlyroSettingsChoiceGrid('), 4)
@@ -39,9 +48,11 @@ class SettingsRefinement(unittest.TestCase):
 
     def test_accent_presets_are_exposed_as_one_radio_group(self):
         appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
-        swatches = appearance.split('accentPalette.state.visible.forEach { swatch ->', 1)
+        swatches = appearance.split('items(accents, key = { it.id }) { swatch ->', 1)
         self.assertEqual(len(swatches), 2)
-        self.assertIn('Modifier.selectableGroup()', swatches[0][-500:])
+        self.assertIn('Modifier.selectableGroup()', swatches[0][-600:])
+        self.assertIn('LazyRow(', swatches[0][-600:])
+        self.assertNotIn('label = swatch.label', swatches[1])
         self.assertIn('editing = editingAccentPalette', swatches[1])
         swatch_component = (UI / 'KlyroAccentSwatch.kt').read_text()
         self.assertIn('role = if (editing) Role.Button else Role.RadioButton', swatch_component)

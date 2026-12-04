@@ -2,7 +2,12 @@
     <string name="appearance_application_section">Application</string>
     <string name="appearance_terminal_section">Terminal</string>
     <string name="appearance_advanced">Apparence avancée</string>
-    <string name="appearance_advanced_summary">Barre de touches, icône et illustration d’accueil</string>
+    <string name="appearance_advanced_summary">Barre de touches et icône de l’application</string>
     <string name="appearance_expanded">Déplié</string>
     <string name="appearance_collapsed">Replié</string>
+    <string name="appearance_home_section">Accueil</string>
+    <string name="appearance_home_entry">Thème, accent et illustration d’accueil</string>
+    <string name="appearance_terminal_entry">Thème, accent et affichage du terminal</string>
+    <string name="appearance_home_mascot_help">Afficher le renard et son message de bienvenue.</string>
+    <string name="appearance_advanced_home_summary">Icône de l’application</string>
 </resources>

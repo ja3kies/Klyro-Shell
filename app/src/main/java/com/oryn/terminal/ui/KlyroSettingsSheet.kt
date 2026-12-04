@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -41,6 +43,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
@@ -121,7 +125,8 @@ internal fun KlyroSettingsSheet(
     verifyingRuntime: Boolean = false,
     onCopyDiagnostic: () -> Unit,
     onShareDiagnostic: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    fromHome: Boolean = false
 ) {
     var section by rememberSaveable(initialSection) {
         mutableStateOf(initialSection.takeIf {
@@ -349,17 +354,10 @@ internal fun KlyroSettingsSheet(
                     "home" -> {
                         Column {
                             KlyroSectionHeading("Preferences")
-                            SettingsRowLink("Appearance", "Theme, fonts and illustrations", R.drawable.hugeicons_palette) { section = "appearance" }
-                            SettingsListDivider()
-                            val mascot = com.oryn.terminal.rememberHomeMascotEnabled()
-                            Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-                                .toggleable(mascot, role = Role.Switch) {
-                                    com.oryn.terminal.homeIllustrationPrefs(context).edit()
-                                        .putBoolean(com.oryn.terminal.HOME_MASCOT_ENABLED, it).apply()
-                                }, verticalAlignment = Alignment.CenterVertically) {
-                                Text(androidx.compose.ui.res.stringResource(R.string.home_mascot), Modifier.weight(1f))
-                                Switch(checked = mascot, onCheckedChange = null)
-                            }
+                            SettingsRowLink("Appearance",
+                                stringResource(if (fromHome) R.string.appearance_home_entry else R.string.appearance_terminal_entry),
+                                R.drawable.hugeicons_palette
+                            ) { section = "appearance" }
                             SettingsListDivider()
                             SettingsRowLink("Keyboard", "Keys and terminal layout", R.drawable.hugeicons_keyboard) { section = "keyboard" }
                             SettingsListDivider()
@@ -382,7 +380,7 @@ internal fun KlyroSettingsSheet(
                     "appearance" -> {
                         val appearanceInlineWidth = 240.dp
                         var advancedAppearance by rememberSaveable { mutableStateOf(false) }
-                        Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceLg)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)) {
                             KlyroSectionHeading(stringResource(R.string.appearance_application_section))
                             KlyroAppearanceGroup("App theme") {
                                 KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
@@ -459,73 +457,75 @@ internal fun KlyroSettingsSheet(
                                     }
                                 }
                                 if (!themeMode.startsWith("mono-")) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                                        Text("Accent", color = colors.muted,
-                                            style = MaterialTheme.typography.bodyMedium)
-                                        TextButton(
-                                            onClick = { editingAccentPalette = !editingAccentPalette },
-                                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                        ) {
-                                            Text(stringResource(if (editingAccentPalette) R.string.accent_done
-                                                else R.string.accent_edit_palette))
-                                        }
-                                        FlowRow(
-                                            modifier = (if (editingAccentPalette) Modifier else Modifier.selectableGroup())
-                                                .fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
-                                            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
-                                        ) {
-                                            accentPalette.state.visible.forEach { swatch ->
-                                                val argb = AndroidColor.parseColor(swatch.hex)
-                                                val custom = swatch.id.startsWith("custom:")
-                                                val hexLabel = KlyroColorNames.hexLabel(argb)
-                                                val accessible = when {
-                                                    editingAccentPalette -> stringResource(R.string.accent_edit_named, swatch.label)
-                                                    !custom -> "${swatch.label} accent"
-                                                    swatch.label == hexLabel -> hexLabel
-                                                    else -> "${swatch.label}, $hexLabel"
-                                                }
-                                                KlyroAccentSwatch(
-                                                    accent = if (custom) androidx.compose.ui.graphics.lerp(
-                                                        colors.tile, Color(argb or (0xFF shl 24)), (argb ushr 24) / 255f
-                                                    ) else KlyroColors.create(true, swatch.id).accent,
-                                                    active = accentId == swatch.id,
-                                                    description = accessible,
-                                                    label = swatch.label,
-                                                    editing = editingAccentPalette,
-                                                    onClick = {
-                                                        if (editingAccentPalette) editingAccentId = swatch.id
-                                                        else onAccentIdChange(swatch.id)
-                                                    }
-                                                )
+                                    Column {
+                                        val accents = accentPalette.state.visible
+                                        val railState = rememberLazyListState()
+                                        var colorCount by remember { mutableStateOf(accents.size) }
+                                        LaunchedEffect(accents.size, showColorPicker) {
+                                            if (showColorPicker && accents.size > colorCount) {
+                                                railState.scrollToItem(accents.lastIndex)
                                             }
-                                            Surface(
+                                            colorCount = accents.size
+                                        }
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(stringResource(R.string.appearance_accent_title),
+                                                modifier = Modifier.weight(1f),
+                                                color = colors.foreground, style = MaterialTheme.typography.labelLarge)
+                                            TextButton(
+                                                onClick = { editingAccentPalette = !editingAccentPalette },
                                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                                    .clickable(
-                                                        role = Role.Button,
-                                                        onClickLabel = "Choose custom accent"
-                                                    ) { showColorPicker = true }
-                                                    .semantics {
-                                                        contentDescription = "Choose custom accent"
-                                                    },
-                                                color = colors.key,
-                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                                             ) {
-                                                Row(
-                                                    modifier = Modifier.padding(
-                                                        horizontal = KlyroUiMetrics.spaceMd
-                                                    ),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Icon(
-                                                        painterResource(R.drawable.hugeicons_plus_sign),
-                                                        contentDescription = null,
-                                                        tint = colors.accent,
-                                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                                                Text(stringResource(if (editingAccentPalette) R.string.accent_done
+                                                    else R.string.accent_edit_palette))
+                                            }
+                                        }
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            LazyRow(
+                                                state = railState,
+                                                modifier = (if (editingAccentPalette) Modifier else Modifier.selectableGroup())
+                                                    .weight(1f).testTag("appearance-accent-rail"),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                items(accents, key = { it.id }) { swatch ->
+                                                    val argb = AndroidColor.parseColor(swatch.hex)
+                                                    val custom = swatch.id.startsWith("custom:")
+                                                    val hexLabel = KlyroColorNames.hexLabel(argb)
+                                                    val accessible = when {
+                                                        editingAccentPalette -> stringResource(R.string.accent_edit_named, swatch.label)
+                                                        !custom -> stringResource(R.string.appearance_named_accent, swatch.label)
+                                                        swatch.label == hexLabel -> hexLabel
+                                                        else -> "${swatch.label}, $hexLabel"
+                                                    }
+                                                    KlyroAccentSwatch(
+                                                        accent = if (custom) androidx.compose.ui.graphics.lerp(
+                                                            colors.tile, Color(argb or (0xFF shl 24)), (argb ushr 24) / 255f
+                                                        ) else KlyroColors.create(true, swatch.id).accent,
+                                                        active = accentId == swatch.id,
+                                                        description = accessible,
+                                                        editing = editingAccentPalette,
+                                                        onClick = {
+                                                            if (editingAccentPalette) editingAccentId = swatch.id
+                                                            else onAccentIdChange(swatch.id)
+                                                        }
                                                     )
-                                                    Spacer(Modifier.width(KlyroUiMetrics.spaceXs))
-                                                    Text("Custom", style = MaterialTheme.typography.labelMedium)
                                                 }
+                                            }
+                                            IconButton(
+                                                onClick = { showColorPicker = true },
+                                                modifier = Modifier.size(KlyroUiMetrics.minTouch),
+                                                colors = IconButtonDefaults.iconButtonColors(
+                                                    contentColor = colors.foreground
+                                                )
+                                            ) {
+                                                Icon(
+                                                    painterResource(R.drawable.hugeicons_plus_sign),
+                                                    contentDescription = stringResource(R.string.appearance_custom_accent),
+                                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                                                )
                                             }
                                         }
                                         if (editingAccentPalette) {
@@ -544,105 +544,198 @@ internal fun KlyroSettingsSheet(
                                     }
                                 }
                             }
-                            KlyroSectionHeading(stringResource(R.string.appearance_terminal_section))
-                            KlyroAppearanceGroup("Terminal text") {
-                                KlyroTerminalThemeSettings()
-                                SettingsListDivider()
-                                val displayedFontSize = KlyroTerminalFonts.normalizeSize(fontSizeSp)
-                                val fontSizeLabel = displayedFontSize.toInt().toString()
-                                val selectedFont = KlyroTerminalFonts.normalize(fontFamilyId)
-                                val previewFont = remember(context, selectedFont) {
-                                    FontFamily(KlyroTerminalFonts.load(context, selectedFont))
-                                }
-                                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics {
-                                    contentDescription = "Terminal font"
-                                }) {
-                                    KlyroTerminalFonts.options.forEachIndexed { index, option ->
-                                        SegmentedButton(
-                                            selected = selectedFont == option.id,
-                                            onClick = { onFontFamilyChange(option.id) },
-                                            shape = SegmentedButtonDefaults.itemShape(
-                                                index, KlyroTerminalFonts.options.size
-                                            ),
-                                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                                .semantics { contentDescription = option.label },
-                                            colors = klyroSegmentColors()
-                                        ) {
-                                            val label = when (option.id) {
-                                                "system" -> "System"
-                                                "jetbrains" -> "JetBrains"
-                                                else -> "Source Code"
-                                            }
-                                            Text(
-                                                label,
-                                                modifier = Modifier.clearAndSetSemantics { },
-                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                            )
-                                        }
+                            if (!fromHome) {
+                                KlyroSectionHeading(stringResource(R.string.appearance_terminal_section))
+                                KlyroAppearanceGroup("Terminal text") {
+                                    KlyroTerminalThemeSettings()
+                                    SettingsListDivider()
+                                    val displayedFontSize = KlyroTerminalFonts.normalizeSize(fontSizeSp)
+                                    val fontSizeLabel = displayedFontSize.toInt().toString()
+                                    val selectedFont = KlyroTerminalFonts.normalize(fontFamilyId)
+                                    val previewFont = remember(context, selectedFont) {
+                                        FontFamily(KlyroTerminalFonts.load(context, selectedFont))
                                     }
-                                }
-                                Text(
-                                    "0O 1l",
-                                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
-                                    color = colors.foreground,
-                                    fontFamily = previewFont,
-                                    fontWeight = FontWeight.Normal,
-                                    fontSize = 22.sp,
-                                    letterSpacing = 0.sp,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                )
-                                Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("Font size", color = colors.muted,
-                                            modifier = Modifier.weight(1f),
-                                            style = MaterialTheme.typography.bodyMedium)
-                                        Text(
-                                            fontSizeLabel,
-                                            color = colors.foreground, fontWeight = FontWeight.Medium,
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
-                                        )
-                                        if (displayedFontSize != KlyroTerminalFonts.DEFAULT_SIZE) {
-                                            TextButton(
-                                                onClick = onResetFont,
+                                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics {
+                                        contentDescription = "Terminal font"
+                                    }) {
+                                        KlyroTerminalFonts.options.forEachIndexed { index, option ->
+                                            SegmentedButton(
+                                                selected = selectedFont == option.id,
+                                                onClick = { onFontFamilyChange(option.id) },
+                                                shape = SegmentedButtonDefaults.itemShape(
+                                                    index, KlyroTerminalFonts.options.size
+                                                ),
                                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                                    .semantics { contentDescription = "Reset font size" }
-                                            ) { Text("Reset", style = MaterialTheme.typography.labelMedium) }
+                                                    .semantics { contentDescription = option.label },
+                                                colors = klyroSegmentColors()
+                                            ) {
+                                                val label = when (option.id) {
+                                                    "system" -> "System"
+                                                    "jetbrains" -> "JetBrains"
+                                                    else -> "Source Code"
+                                                }
+                                                Text(
+                                                    label,
+                                                    modifier = Modifier.clearAndSetSemantics { },
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                                )
+                                            }
                                         }
                                     }
-                                    KlyroThinSlider(
-                                        value = displayedFontSize,
-                                        onValueChange = { onFontChange(KlyroTerminalFonts.normalizeSize(it)) },
-                                        valueRange = KlyroTerminalFonts.MIN_SIZE.toFloat()..KlyroTerminalFonts.MAX_SIZE.toFloat(),
-                                        valueLabel = fontSizeLabel,
-                                        steps = KlyroTerminalFonts.MAX_SIZE - KlyroTerminalFonts.MIN_SIZE - 1,
-                                        modifier = Modifier.fillMaxWidth().semantics {
-                                            contentDescription = "Terminal font size"
+                                    Text(
+                                        "0O 1l",
+                                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
+                                        color = colors.foreground,
+                                        fontFamily = previewFont,
+                                        fontWeight = FontWeight.Normal,
+                                        fontSize = 22.sp,
+                                        letterSpacing = 0.sp,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("Font size", color = colors.muted,
+                                                modifier = Modifier.weight(1f),
+                                                style = MaterialTheme.typography.bodyMedium)
+                                            Text(
+                                                fontSizeLabel,
+                                                color = colors.foreground, fontWeight = FontWeight.Medium,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                                            )
+                                            if (displayedFontSize != KlyroTerminalFonts.DEFAULT_SIZE) {
+                                                TextButton(
+                                                    onClick = onResetFont,
+                                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                                        .semantics { contentDescription = "Reset font size" }
+                                                ) { Text("Reset", style = MaterialTheme.typography.labelMedium) }
+                                            }
+                                        }
+                                        KlyroThinSlider(
+                                            value = displayedFontSize,
+                                            onValueChange = { onFontChange(KlyroTerminalFonts.normalizeSize(it)) },
+                                            valueRange = KlyroTerminalFonts.MIN_SIZE.toFloat()..KlyroTerminalFonts.MAX_SIZE.toFloat(),
+                                            valueLabel = fontSizeLabel,
+                                            steps = KlyroTerminalFonts.MAX_SIZE - KlyroTerminalFonts.MIN_SIZE - 1,
+                                            modifier = Modifier.fillMaxWidth().semantics {
+                                                contentDescription = "Terminal font size"
+                                            }
+                                        )
+
+                                    }
+                                }
+                            } else {
+                                KlyroSectionHeading(stringResource(R.string.appearance_home_section))
+                                KlyroAppearanceGroup("Home illustration") {
+                                    KlyroAnimatedSwitchRow(
+                                        stringResource(R.string.home_mascot),
+                                        stringResource(R.string.appearance_home_mascot_help),
+                                        checked = com.oryn.terminal.rememberHomeMascotEnabled(),
+                                        motionEnabled = motionEnabled,
+                                        onCheckedChange = { enabled ->
+                                            illustrationPrefs.edit()
+                                                .putBoolean(com.oryn.terminal.HOME_MASCOT_ENABLED, enabled).apply()
                                         }
                                     )
-
+                                    Column(Modifier.selectableGroup(),
+                                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
+                                        HomeIllustration.entries.forEach { option ->
+                                            val active = illustration.kind == option
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth()
+                                                    .heightIn(min = KlyroUiMetrics.minTouch)
+                                                    .clickable(role = Role.RadioButton) {
+                                                        illustrationPrefs.edit().putString("kind", option.name).apply()
+                                                    }.semantics { selected = active },
+                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                                                color = colors.key,
+                                                border = if (active) BorderStroke(1.dp, colors.accent) else null
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(KlyroUiMetrics.spaceSm),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                                                ) {
+                                                    Column(Modifier.weight(1f)) {
+                                                        val label = when (option) {
+                                                            HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_title)
+                                                            HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_title)
+                                                            else -> option.label
+                                                        }
+                                                        val description = when (option) {
+                                                            HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_description)
+                                                            HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_description)
+                                                            else -> option.description
+                                                        }
+                                                        Text(label, color = colors.foreground,
+                                                            style = MaterialTheme.typography.bodyMedium)
+                                                        Text(description, color = colors.muted,
+                                                            style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                    if (active) Text("Selected", color = colors.accent,
+                                                        style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (illustration.kind != HomeIllustration.TILT_MAZE) {
+                                        KlyroAnimatedSwitchRow("Advanced settings", "Customize animation behavior",
+                                            checked = illustration.advanced, motionEnabled = motionEnabled,
+                                            onCheckedChange = { enabled ->
+                                                illustrationPrefs.edit().putBoolean("advanced", enabled).apply()
+                                            })
+                                        if (illustration.advanced) {
+                                            val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                Text("Animation speed", color = colors.muted, modifier = Modifier.weight(1f))
+                                                Text(speedLabel, color = colors.foreground)
+                                            }
+                                            KlyroThinSlider(
+                                                value = illustration.speed,
+                                                onValueChange = { illustrationPrefs.edit().putFloat("speed",
+                                                    HomeIllustrationSettings.normalizeSpeed(it)).apply() },
+                                                valueRange = .5f..2f, steps = 5, valueLabel = speedLabel,
+                                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Home animation speed" }
+                                            )
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text("Slower", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                                                Text("Faster", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            if (illustration.speed != 1f) {
+                                                TextButton(onClick = {
+                                                    illustrationPrefs.edit().putFloat("speed", 1f).apply()
+                                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                                    .semantics { contentDescription = "Reset home animation speed" }) {
+                                                    Text("Reset")
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             KlyroAppearanceDisclosure(
                                 expanded = advancedAppearance,
+                                fromHome = fromHome,
                                 motionEnabled = motionEnabled,
                                 onClick = { advancedAppearance = !advancedAppearance }
                             )
                             if (advancedAppearance) {
-                                KlyroAppearanceGroup("Terminal controls") {
-                                    val glassEnabled = rememberTerminalDockGlass()
-                                    val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
-                                    KlyroAnimatedSwitchRow("Compact key bar", "Make the touch keys narrower and flatter.",
-                                        checked = rememberTerminalDockCompact(), motionEnabled = motionEnabled,
-                                        onCheckedChange = dockPreferences::setCompactEnabled)
-                                    KlyroAnimatedSwitchRow(stringResource(R.string.terminal_frosted_dock),
-                                        stringResource(R.string.terminal_frosted_dock_description),
-                                        checked = glassEnabled, motionEnabled = motionEnabled,
-                                        onCheckedChange = dockPreferences::setGlassEnabled)
-                                    TerminalFrameMotifPicker()
+                                if (!fromHome) {
+                                    KlyroAppearanceGroup("Terminal controls") {
+                                        val glassEnabled = rememberTerminalDockGlass()
+                                        val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
+                                        KlyroAnimatedSwitchRow("Compact key bar", "Make the touch keys narrower and flatter.",
+                                            checked = rememberTerminalDockCompact(), motionEnabled = motionEnabled,
+                                            onCheckedChange = dockPreferences::setCompactEnabled)
+                                        KlyroAnimatedSwitchRow(stringResource(R.string.terminal_frosted_dock),
+                                            stringResource(R.string.terminal_frosted_dock_description),
+                                            checked = glassEnabled, motionEnabled = motionEnabled,
+                                            onCheckedChange = dockPreferences::setGlassEnabled)
+                                        TerminalFrameMotifPicker()
+                                    }
                                 }
                                 KlyroAppearanceGroup("Launcher icon") {
                                     if (brandChecking) {
@@ -729,82 +822,6 @@ internal fun KlyroSettingsSheet(
                                     }
                                     Text("Reopen your launcher if the icon has not refreshed.",
                                         color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                                }
-                                KlyroAppearanceGroup("Home illustration") {
-                                    Column(Modifier.selectableGroup(),
-                                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
-                                        HomeIllustration.entries.forEach { option ->
-                                            val active = illustration.kind == option
-                                            Surface(
-                                                modifier = Modifier.fillMaxWidth()
-                                                    .heightIn(min = KlyroUiMetrics.minTouch)
-                                                    .clickable(role = Role.RadioButton) {
-                                                        illustrationPrefs.edit().putString("kind", option.name).apply()
-                                                    }.semantics { selected = active },
-                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                                color = colors.key,
-                                                border = if (active) BorderStroke(1.dp, colors.accent) else null
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(KlyroUiMetrics.spaceSm),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                                                ) {
-                                                    Column(Modifier.weight(1f)) {
-                                                        val label = when (option) {
-                                                            HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_title)
-                                                            HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_title)
-                                                            else -> option.label
-                                                        }
-                                                        val description = when (option) {
-                                                            HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_description)
-                                                            HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_description)
-                                                            else -> option.description
-                                                        }
-                                                        Text(label, color = colors.foreground,
-                                                            style = MaterialTheme.typography.bodyMedium)
-                                                        Text(description, color = colors.muted,
-                                                            style = MaterialTheme.typography.labelSmall)
-                                                    }
-                                                    if (active) Text("Selected", color = colors.accent,
-                                                        style = MaterialTheme.typography.labelSmall)
-                                                }
-                                            }
-                                        }
-                                    }
-                                    if (illustration.kind != HomeIllustration.TILT_MAZE) {
-                                        KlyroAnimatedSwitchRow("Advanced settings", "Customize animation behavior",
-                                            checked = illustration.advanced, motionEnabled = motionEnabled,
-                                            onCheckedChange = { enabled ->
-                                                illustrationPrefs.edit().putBoolean("advanced", enabled).apply()
-                                            })
-                                        if (illustration.advanced) {
-                                            val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
-                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("Animation speed", color = colors.muted, modifier = Modifier.weight(1f))
-                                                Text(speedLabel, color = colors.foreground)
-                                            }
-                                            KlyroThinSlider(
-                                                value = illustration.speed,
-                                                onValueChange = { illustrationPrefs.edit().putFloat("speed",
-                                                    HomeIllustrationSettings.normalizeSpeed(it)).apply() },
-                                                valueRange = .5f..2f, steps = 5, valueLabel = speedLabel,
-                                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Home animation speed" }
-                                            )
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                Text("Slower", color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                                                Text("Faster", color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                                            }
-                                            if (illustration.speed != 1f) {
-                                                TextButton(onClick = {
-                                                    illustrationPrefs.edit().putFloat("speed", 1f).apply()
-                                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                                    .semantics { contentDescription = "Reset home animation speed" }) {
-                                                    Text("Reset")
-                                                }
-                                            }
-                                        }
-                                    }
                                 }
                             }
                         }
