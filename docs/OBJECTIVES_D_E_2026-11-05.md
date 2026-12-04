@@ -1,4 +1,4 @@
-# CAVEMAN — paire d'objectifs D + E — 2026-11-05
+# paire d'objectifs D + E — 2026-11-05
 
 **Règle** : 10 corrections MINIMUM par objectif, y compris hors demandes
 immédiates. Les lignes ci-dessous sont des modifications de code identifiables,

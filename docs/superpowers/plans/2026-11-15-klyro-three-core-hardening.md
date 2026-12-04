@@ -1,6 +1,6 @@
 # Klyro — Three core hardening corrections (15 Nov 2026)
 
-> Execution follows Superpowers: isolate, reproduce, test, correct, verify. Base: `fix/modal-lifecycle-touch-freeze` at `f63f77e`. Work stays on `fix/klyro-three-core-hardening-20261115`. Never merge to main automatically, delete user data, reset a workspace, or force an install.
+> Isolate each failure, reproduce it, add a regression test, then verify the fix. Base: `fix/modal-lifecycle-touch-freeze` at `f63f77e`. Work stays on `fix/klyro-three-core-hardening-20261115`. Never merge to main automatically, delete user data, reset a workspace, or force an install.
 
 ## Scope and invariant map
 

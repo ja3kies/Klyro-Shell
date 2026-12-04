@@ -1,6 +1,6 @@
 # Native paste request identity and tab-switch race hardening
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans task-by-task, verifying RED→GREEN.
+Start with a regression test that fails on the race. Check each change against it.
 
 **Goal:** Ensure native clipboard pastes never disappear, get attributed to the wrong tab, clear a newer request, or silently fail on session exit.
 

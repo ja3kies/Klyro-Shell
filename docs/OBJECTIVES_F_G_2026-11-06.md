@@ -1,4 +1,4 @@
-# CAVEMAN — Objectifs F et G (06 novembre 2026)
+# Objectifs F et G (06 novembre 2026)
 
 **Version de test : 0.4.2-dev / versionCode 9.** Branche isolée
 `fix/klyro-fg-operability-20261106`, dérivée des corrections précédentes.

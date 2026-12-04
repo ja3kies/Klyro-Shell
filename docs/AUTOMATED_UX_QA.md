@@ -90,10 +90,9 @@ in the **Feuilles complètes et défilement** gallery of ux-review.html.
 If expansion or end-of-scroll cannot be verified, it flags the limitation;
 a PASS navigation does not imply visual QA completeness.
 
-The component audit is evidence-based. It does NOT compile individual Kotlin
-components on the device, provide AI-generated visual designs, or pretend
-that generic heuristics are confirmed visual defects. Build/test/lint checks
-remain in GitHub Actions; per-click checks cover accessibility labels,
+The robot records what it can observe; potential usability issues still need
+review. It doesn't compile Kotlin or create visual proposals. Build, test and
+lint run in GitHub Actions. Per-click checks cover accessibility labels,
 48dp touch targets (using measured density), and near-edge clipping.
 The zero-checkout bootstrap downloads the exact Kotlin UI files read-only
 to provide real contextual excerpts. Source files and console transcripts

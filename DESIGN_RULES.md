@@ -1,7 +1,7 @@
-# Klyro Shell — Android design contract
+# Klyro Shell Android design rules
 
-Version: 2026-11-07. This repository is in EXTEND mode: preserve the existing
-Klyro design system and adapt its patterns instead of introducing a second UI.
+Reuse Klyro's existing colors, spacing and components before adding a new
+variant. Keep terminal text and controls legible with the keyboard open.
 
 ## Identity and anchors
 
@@ -72,8 +72,7 @@ Reference:
 Automated checks: Python UI architecture/design tests, JVM tests, lintDebug,
 Gradle ARM64 assemble, native 16K alignment and signature audit.
 
-The upstream ui-android skill requires Material Symbols, all M3 theme roles,
-detekt, dark/light screenshot verification and zero literal dimensions. Klyro
-retains documented brand exceptions and older Compose code: do NOT report
-full compliance until each is independently audited and verified on-device.
+The references have stricter requirements for icons, theme roles, lint,
+screenshots and dimensions. Klyro's icon policy is documented above. Audit
+light and dark screens on Android before making a compliance claim.
 Instrumentation tests are compiled by CI but not executed there.

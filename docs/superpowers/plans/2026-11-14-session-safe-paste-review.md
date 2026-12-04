@@ -1,6 +1,6 @@
 # Session-bound paste confirmation UX — implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement each task with failing tests before code.
+Cover each paste case with a failing regression test before changing the implementation.
 
 **Goal:** Make large and multiline shell paste safe, predictable, and understandable across fast tab changes and input backpressure.
 

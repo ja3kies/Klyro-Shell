@@ -1,6 +1,6 @@
 # Async Bash launch across every entry point — implementation plan
 
-> **For agentic workers:** Use Superpowers test-driven-development and executing-plans: RED → GREEN → whole CI. Ponytail default: reuse the existing `startDiagnosticStress` coroutine pattern, no new dependencies.
+Reproduce the launch stall before patching it. Reuse the `startDiagnosticStress` coroutine pattern; no new dependencies. Run the full CI suite after the regression passes.
 
 **Goal:** Avoid freezing the UI when users create Bash terminals; deliver one correctly scoped new session from Home, + tab or shell chooser, even under I/O delays, repeated taps, rotation and an eight-tab capacity race.
 

@@ -1,15 +1,15 @@
 # Modal lifecycle audit — Pixel 9 / Android 17
 
 Base propre 4e765b5 ; branche fix/modal-lifecycle-touch-freeze. Main/PRoot et
-les données/sessions restent intacts. Skill Ponytail : correction locale des
-propriétaires et de l'abstraction existante, pas de gestionnaire global.
+les données et les sessions restent intactes. Le correctif reste dans les
+composants qui ouvrent et ferment les feuilles, sans gestionnaire global.
 
 ## Incident et niveau de preuve
 
 CONFIRMED par le test physique **rapporté par l'utilisateur** : Settings →
 Appearance → swipe ferme visuellement puis bloque les taps ; Back interne →
 Home Settings → Close fonctionne. Le terminal peut continuer de se dessiner.
-Aucune reproduction instrumentée par l'agent, aucun appareil ADB autorisé.
+Pas de reproduction instrumentée : aucun appareil ADB n'était disponible.
 L'hypothèse de fenêtre/scrim invisible est **PROBABLE**, pas confirmée sur Pixel.
 Ce n'est pas une preuve d'ANR ni une preuve que Compose/PTY s'est bloqué.
 

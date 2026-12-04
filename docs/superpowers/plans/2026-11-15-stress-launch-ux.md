@@ -1,6 +1,6 @@
 # Stress diagnostic launch UX: asynchronous preparation and observable result
 
-> **Superpowers TDD:** red source contracts, observe failure in CI, implement minimal fix, green full Android CI. Ponytail: no dependencies, reuse existing Compose coroutine and Dispatchers.IO.
+Confirm the source checks fail before the change and pass afterward. Reuse the existing coroutine and `Dispatchers.IO`; run the Android CI suite.
 
 **Goal:** A tap on "Start isolated 1,500-line test" must immediately acknowledge the tap, never block the main thread doing filesystem setup, prevent duplicate launches, display a persistent failure when the start cannot complete, and preserve other tabs.
 

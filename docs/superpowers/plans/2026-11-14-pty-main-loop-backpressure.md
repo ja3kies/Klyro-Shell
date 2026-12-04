@@ -1,6 +1,6 @@
 # PTY output backpressure and main-loop scheduling
 
-> **For agentic workers:** Use Superpowers executing-plans; verify red→green and final full CI.
+Reproduce the backpressure failure first. Run the full CI suite after the focused test passes.
 
 **Goal:** Prevent high-volume PTY output from scheduling unbounded Android main-looper work while preserving all output, prompt order, input responsiveness and session exit semantics.
 

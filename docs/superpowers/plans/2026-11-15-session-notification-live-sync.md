@@ -5,7 +5,7 @@
 ## Root cause
 `KlyroSessionService.onStartCommand` builds the notification at startup, and its 60 s timer only checks whether **any** PTYs remain. `TerminalSessionViewModel.closeTab` and `finishTab` update model state but never notify the service. Closing 2 of 3 sessions leaves "3 active" until a new call to start service; natural last-process exit leaves the foreground notification until periodic check even when the Activity is paused. Failed-shell tabs retained for post-mortem are not live PTYs (0.4.20-dev).
 
-## Minimal approach (Ponytail)
+## Scope
 Use one in-process observer registered by KlyroSessionService to the process-owned TerminalSessionViewModel. Call it after state mutations affecting runningPtyCount. The service coalesces callbacks on its existing main-thread Handler and refreshes the existing notification **without restarting foreground service**. Service-level 60s timer remains a backup. No new dependency, broadcast, persistence, or service ownership of a PTY.
 
 ## Contracts

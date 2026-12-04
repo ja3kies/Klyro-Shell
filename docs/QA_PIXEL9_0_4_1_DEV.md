@@ -1,6 +1,6 @@
 # Klyro-Shell — QA Pixel 9 — v0.4.1-dev / code 8
 
-**CAVEMAN**: fichier = protocole; `[ ]` = PAS ENCORE TESTÉ.
+Protocole de test : une case `[ ]` indique un contrôle non exécuté.
 Ne cochez jamais PASS sur la seule base de GitHub Actions. Exécuter dans
 l'APK exact et enregistrer `PASS / FAIL / BLOCKED` + capture et comportement.
 

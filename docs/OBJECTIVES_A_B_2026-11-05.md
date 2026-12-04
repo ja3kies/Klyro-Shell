@@ -1,4 +1,4 @@
-# CAVEMAN — paire d'objectifs A + B — v0.4.2-dev
+# paire d'objectifs A + B — v0.4.2-dev
 
 Ce document réconcilie les anciens audits avec les modifications du lot.
 **SOURCE / CI n'est pas DEVICE** : code et tests décrits, validation du

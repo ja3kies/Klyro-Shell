@@ -1,6 +1,6 @@
 # Failed PTY session recovery — UI and lifecycle
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans and test-driven-development, with RED then GREEN.
+Reproduce failed PTY output recovery with a regression test, then fix and rerun it.
 
 **Goal:** Preserve the terminal transcript and error code when a Bash process exits unsuccessfully; allow read-only inspection and explicit close, without retaining the foreground service after all PTYs stop.
 

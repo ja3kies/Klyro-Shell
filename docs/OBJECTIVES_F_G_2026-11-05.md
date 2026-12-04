@@ -1,4 +1,4 @@
-# CAVEMAN — prochaine paire F + G (travail en cours)
+# prochaine paire F + G (travail en cours)
 
 **Base** : v0.4.1-dev / code 8, objectifs D/E compilés. **Statut** : plan et premier correctif, pas 20 corrections terminées. Main Git intacte.
 

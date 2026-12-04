@@ -1,6 +1,6 @@
 # Klyro: Six UI/UX corrections
 
-> **For agentic workers:** use superpowers:executing-plans, systematic-debugging, test-driven-development and verification-before-completion. Ponytail: reuse native Compose controls, no new dependency.
+Reproduce each issue, add a regression check and reuse the Compose controls where practical.
 
 **Goal:** Correct three UI and three UX defects across Workspaces, Command Palette, session management, and the terminal tab strip.
 

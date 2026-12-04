@@ -1,6 +1,6 @@
 # Klyro Extensions Catalog Implementation Plan
 
-> For agentic workers: use executing-plans and targeted TDD.
+Add a catalog regression test before changing the install path.
 
 **Goal:** Replace command-only Plugins landing with native offline extensions first and true packages second.
 **Architecture:** Add one curated catalog with separately scoped built-in extensions and the private Termux package installer. Reuse the legacy command-pack screen.
