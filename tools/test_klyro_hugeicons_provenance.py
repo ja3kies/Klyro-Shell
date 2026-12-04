@@ -10,7 +10,7 @@ DRAWABLE = APP / "res/drawable"
 # All reviewed against github.com/hugeicons/hugeicons, icons/<name>.svg.
 VERIFIED = set("""
 arrow_left_01 arrow_left_02 arrow_right_02 arrow_up_02 arrow_down_02 arrow_up_right_01
-cancel_circle checkmark_circle_01 chevron_right clipboard_list clipboard_paste colors
+cancel_circle checkmark_circle_01 chevron_right clipboard_list clipboard_paste colors copy_01
 contrast download_01 drag_drop_vertical eraser file_01 folder_01 grid2x2 home_03 information_square
 keyboard moon_01 more_vertical palette pen_01 plus_sign pulse_rectangle_01
 search_01 settings_01 shield_01 terminal trash upload_01 puzzle tick_01

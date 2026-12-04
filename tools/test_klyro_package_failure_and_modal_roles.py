@@ -45,3 +45,13 @@ class PackageFailureAndModalRoles(unittest.TestCase):
         self.assertIn("clipboard.setPrimaryClip(ClipData.newPlainText", dialog)
         for side_effect in ("ProcessBuilder", "runCommand", "writeToPty", "ClipboardPastePolicy"):
             self.assertNotIn(side_effect, dialog)
+
+    def test_command_is_in_its_own_block_with_copy_in_the_header(self):
+        dialog = (UI / "KlyroPackageInstalledDialog.kt").read_text()
+        block = dialog.split('testTag("klyro_package_command_block")', 1)[1].split("copyResult?.let", 1)[0]
+        self.assertIn("plugin_package_command_shell", block)
+        self.assertIn("IconButton(", block)
+        self.assertIn("hugeicons_copy_01", block)
+        self.assertIn("FontFamily.Monospace", block)
+        self.assertIn("TextDirection.Ltr", block)
+        self.assertNotIn("setPrimaryClip", dialog.split("confirmButton", 1)[1])

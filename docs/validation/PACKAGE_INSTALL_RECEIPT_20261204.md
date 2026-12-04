@@ -17,3 +17,7 @@ index refresh and the existing failure dialog keep their previous behavior.
 The last successful receipt survives an Activity recreation while the app
 process is alive. Dismissing it clears it; there is no persisted history.
 Android instrumentation tests are included for the modal and copy affordance.
+
+The command has its own neutral rounded code block, with a Shell header and
+an accessible copy icon at the end of the header. Commands can wrap visually
+without changing what is copied. The footer has just the Close action.
