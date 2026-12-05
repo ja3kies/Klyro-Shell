@@ -63,6 +63,7 @@ public final class TermuxBootstrapInstaller {
     private static final long EXTRACTION_DEADLINE_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(8);
 
     private final OrynPaths paths;
+    private final java.util.function.Supplier<File> sharedPrimary;
     // Process-wide guard survives Activity recreation and prevents two writers
     // replacing the same bootstrap staging directory concurrently.
     private static final AtomicBoolean installing = new AtomicBoolean(false);
@@ -82,8 +83,13 @@ public final class TermuxBootstrapInstaller {
     }
 
     public TermuxBootstrapInstaller(OrynPaths paths) {
-        if (paths == null) throw new IllegalArgumentException("OrynPaths is required");
+        this(paths, () -> null);
+    }
+
+    public TermuxBootstrapInstaller(OrynPaths paths, java.util.function.Supplier<File> sharedPrimary) {
+        if (paths == null || sharedPrimary == null) throw new IllegalArgumentException("Paths and storage policy required");
         this.paths = paths;
+        this.sharedPrimary = sharedPrimary;
     }
 
     public boolean isInstalled() {
@@ -246,7 +252,7 @@ public final class TermuxBootstrapInstaller {
     public String[] buildLoginCommand(String workspaceName) throws IOException {
         String cwd = com.oryn.terminal.workspace.WorkspaceStartDirectory.resolve(
                 paths.getHome(), OrynPaths.TERMUX_VIRTUAL_HOME, workspaceName);
-        return buildCommand(null, cwd);
+        return buildCommand(null, cwd, sharedPrimary.get());
     }
 
     /** Builds the same isolated login path with a one-shot marker for startup verification. */
@@ -254,14 +260,14 @@ public final class TermuxBootstrapInstaller {
         if (marker == null || !marker.matches("[A-Z0-9_]{1,64}")) {
             throw new IllegalArgumentException("A safe verification marker is required.");
         }
-        return buildCommand(marker, OrynPaths.TERMUX_VIRTUAL_HOME);
+        return buildCommand(marker, OrynPaths.TERMUX_VIRTUAL_HOME, null);
     }
 
     /** Reuse the private Termux argv; never source the shell profile or evaluate catalog input. */
     public String[] buildPackageCommand(
             com.oryn.terminal.plugins.KlyroPackageIndexPolicy.Operation op, String value, String version
     ) throws IOException {
-        java.util.List<String> login = java.util.Arrays.asList(buildLoginCommand());
+        java.util.List<String> login = java.util.Arrays.asList(buildCommand(null, OrynPaths.TERMUX_VIRTUAL_HOME, null));
         java.util.ArrayList<String> command = new java.util.ArrayList<>(
                 login.subList(0, login.size() - 2)); // trailing Bash and --login
         String bin = OrynPaths.TERMUX_VIRTUAL_PREFIX + "/bin/";
@@ -301,7 +307,7 @@ public final class TermuxBootstrapInstaller {
         return command.toArray(new String[0]);
     }
 
-    private String[] buildCommand(String verificationMarker, String workingDirectory) throws IOException {
+    private String[] buildCommand(String verificationMarker, String workingDirectory, File shared) throws IOException {
         if (!isInstalled()) throw new IOException("Klyro bootstrap is not installed.");
         if (!paths.isProotInstalled()) {
             throw new IOException("Klyro's APK-native PRoot runtime is not installed yet.");
@@ -332,6 +338,7 @@ public final class TermuxBootstrapInstaller {
         args.add(paths.getPrefix().getAbsolutePath() + ":" + prefix);
         args.add("-b");
         args.add(paths.getHome().getAbsolutePath() + ":" + home);
+        KlyroSharedStorage.addInteractiveBind(args, shared);
         args.add("-w");
         args.add(workingDirectory);
         args.add("/usr/bin/env");

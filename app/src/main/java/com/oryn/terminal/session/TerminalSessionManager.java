@@ -66,7 +66,8 @@ public final class TerminalSessionManager {
                 app.getFilesDir(),
                 new File(app.getApplicationInfo().nativeLibraryDir)
         );
-        this.bootstrap = new TermuxBootstrapInstaller(paths);
+        this.bootstrap = new TermuxBootstrapInstaller(paths,
+                () -> com.oryn.terminal.termux.KlyroSharedStorage.primaryIfGranted(app));
         this.paths.prepareLayout();
     }
 

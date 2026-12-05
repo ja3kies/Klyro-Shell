@@ -97,13 +97,19 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn("val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds", pane)
         self.assertNotIn('session.write("klyro-setup-storage\\n")', pane)
 
-    def test_storage_bridge_uses_saf_and_no_broad_storage_permission(self):
+    def test_storage_bridge_keeps_saf_separate_from_explicit_terminal_access(self):
         manifest = src(ROOT / "app/src/main/AndroidManifest.xml")
         activity = src(APP / "MainActivity.kt")
         bridge = src(APP / "termux/KlyroStorageCommandBridge.java")
         installer = src(APP / "termux/TermuxBootstrapInstaller.java")
-        self.assertNotIn("MANAGE_EXTERNAL_STORAGE", manifest)
-        self.assertNotIn("WRITE_EXTERNAL_STORAGE", manifest)
+        self.assertIn('android.permission.MANAGE_EXTERNAL_STORAGE', manifest)
+        self.assertIn('android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28"', manifest)
+        self.assertIn('android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"', manifest)
+        self.assertIn('onClick = ::requestSharedStorageAccess', activity)
+        self.assertIn('settings', src(APP / "termux/KlyroSharedStorage.java").lower())
+        self.assertIn('Environment.isExternalStorageManager()', src(APP / "termux/KlyroSharedStorage.java"))
+        self.assertIn('if (pendingStorageRequestShared) showSharedStorageSetup = true else chooseStorageFolder()', activity)
+        self.assertIn('buildCommand(null, OrynPaths.TERMUX_VIRTUAL_HOME, null)', installer)
         self.assertIn("ActivityResultContracts.OpenDocumentTree()", activity)
         self.assertIn('uri, Intent.FLAG_GRANT_READ_URI_PERMISSION', activity)
         self.assertIn('completeStorageRequest("CANCELLED")', activity)

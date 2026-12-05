@@ -205,6 +205,7 @@ fun TerminalPane(
     onImportFile: () -> Unit,
     onExportFile: () -> Unit,
     onSetupStorage: () -> Unit,
+    onSetupSharedStorage: (() -> Unit)? = null,
     onImportStorageFolder: () -> Unit,
     sessionClient: OrynTerminalSessionClient,
     viewClient: OrynTerminalViewClient,
@@ -1524,6 +1525,7 @@ fun TerminalPane(
                 if (fnActive) add("Fn")
             },
             onSetupStorage = onSetupStorage,
+            onSetupSharedStorage = onSetupSharedStorage,
             onImportStorageFolder = onImportStorageFolder,
             onImportFile = onImportFile,
             onExportFile = onExportFile,

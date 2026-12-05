@@ -133,7 +133,8 @@ internal fun KlyroSettingsSheet(
     onShareDiagnostic: () -> Unit,
     onDismiss: () -> Unit,
     fromHome: Boolean = false,
-    initialUpdateHistory: Boolean = false
+    initialUpdateHistory: Boolean = false,
+    onSetupSharedStorage: (() -> Unit)? = null
 ) {
     var section by rememberSaveable(initialSection) {
         mutableStateOf(initialSection.takeIf {
@@ -1032,8 +1033,15 @@ internal fun KlyroSettingsSheet(
                                 }
                             }
                         }
-                        Text("For Downloads, import a file directly. Android does not grant access to the whole Downloads folder.",
+                        Text(stringResource(R.string.shared_storage_scoped_hint),
                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        if (onSetupSharedStorage != null) {
+                            SettingsRowLink(stringResource(R.string.shared_storage_title),
+                                stringResource(R.string.shared_storage_summary), R.drawable.hugeicons_folder_01) {
+                                onDismiss()
+                                onSetupSharedStorage()
+                            }
+                        }
                         KlyroSectionHeading(stringResource(R.string.settings_transfers_heading))
                         SettingsRowLink("Copy from allowed folders",
                             if (authorized) "Copy up to 30 files into ~/storage-imports."

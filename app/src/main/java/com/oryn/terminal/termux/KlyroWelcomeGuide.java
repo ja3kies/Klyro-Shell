@@ -37,7 +37,7 @@ public final class KlyroWelcomeGuide {
             "\n" +
             "Android files and storage:\n" +
             " - Open Klyro Settings > Files & storage.\n" +
-            " - Storage: termux-setup-storage (Klyro SAF picker)\n" +
+            " - Storage: klyro-setup-storage (folder picker) or klyro-setup-storage --shared (optional direct access)\n" +
             " - Status: termux-info (Klyro private environment)\n" +
             " - Selected folders are not mounted as Unix paths.\n" +
             "\n" +

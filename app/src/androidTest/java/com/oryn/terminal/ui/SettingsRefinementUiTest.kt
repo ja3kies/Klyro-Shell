@@ -46,14 +46,16 @@ class SettingsRefinementUiTest {
         onFontChange: (Float) -> Unit = {},
         report: String = "Fixture report",
         onDismiss: () -> Unit = {},
-        fromHome: Boolean = false
+        fromHome: Boolean = false,
+        onSharedStorage: (() -> Unit)? = null,
+        onChooseFolder: () -> Unit = {}
     ) {
         KlyroSettingsSheet(
             initialSection = initialSection, themeMode = themeMode, onThemeModeChange = onThemeModeChange,
             accentId = "cyan", onAccentIdChange = {}, fontSizeSp = fontSize,
             fontFamilyId = "system", onFontFamilyChange = {}, onFontChange = onFontChange,
             onResetFont = {}, onResetModifiers = {}, activeModifiers = emptySet(),
-            onSetupStorage = {}, onImportStorageFolder = {}, onImportFile = {}, onExportFile = {},
+            onSetupStorage = onChooseFolder, onSetupSharedStorage = onSharedStorage, onImportStorageFolder = {}, onImportFile = {}, onExportFile = {},
             diagnosticReport = report, onRecheckEnvironment = {}, onCopyDiagnostic = {},
             onShareDiagnostic = {}, onDismiss = onDismiss, fromHome = fromHome
         )
@@ -82,6 +84,27 @@ class SettingsRefinementUiTest {
         ui.onNodeWithTag("theme-preview-dark").assertIsDisplayed().performClick()
         ui.runOnIdle { assertEquals("dark", chosen) }
         assertEquals(0, ui.onAllNodesWithText("› _").fetchSemanticsNodes().size)
+    }
+
+    @Test fun scopedAndDirectStorageActionsStaySeparate() {
+        var scoped = 0
+        var direct = 0
+        ui.setContent { MaterialTheme {
+            Fixture("files", onSharedStorage = { direct++ }, onChooseFolder = { scoped++ })
+        } }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            val intent = com.oryn.terminal.termux.KlyroSharedStorage.manageAccessIntent(context)
+            assertEquals(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, intent.action)
+            assertEquals("package", intent.data?.scheme)
+            assertEquals(context.packageName, intent.data?.schemeSpecificPart)
+        }
+        ui.onNodeWithText(context.getString(com.oryn.terminal.R.string.shared_storage_title))
+            .performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle {
+            assertEquals(1, direct)
+            assertEquals(0, scoped)
+        }
     }
 
     @Test fun folderLoadingFailureEmptyAndConnectedAreDistinct() {

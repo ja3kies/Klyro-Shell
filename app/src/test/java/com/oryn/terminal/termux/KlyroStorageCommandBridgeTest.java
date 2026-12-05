@@ -56,6 +56,22 @@ public class KlyroStorageCommandBridgeTest {
         }
     }
 
+    @Test public void explicitSharedRequestIsDistinctFromScopedFolderRequest() throws Exception {
+        Path home = Files.createTempDirectory("klyro-shared");
+        KlyroStorageCommandBridge bridge = new KlyroStorageCommandBridge(home.toFile());
+        assertNull(bridge.poll());
+        Path control = home.resolve(".klyro-control");
+        Path request = control.resolve("storage.request");
+        Files.write(request, "shared:123-4-5\n".getBytes(StandardCharsets.UTF_8));
+        assertEquals("shared:123-4-5", bridge.poll());
+        assertNull(bridge.poll());
+        bridge.finish("123-4-5", "SHARED_OK");
+        assertEquals("SHARED_OK\n", new String(Files.readAllBytes(control.resolve("storage.response.123-4-5")),
+                StandardCharsets.UTF_8));
+        Files.write(request, "shared:../../path\n".getBytes(StandardCharsets.UTF_8));
+        assertNull(bridge.poll());
+    }
+
     @Test public void rejectsUntrustedTokensAndStatuses() throws Exception {
         Path home = Files.createTempDirectory("klyro-home");
         try {

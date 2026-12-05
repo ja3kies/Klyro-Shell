@@ -38,12 +38,18 @@ class PlatformDefensiveBoundary(unittest.TestCase):
     def test_android_http_cleartext_disabled(self):
         self.assertEqual(APP.get(A + "usesCleartextTraffic"), "false")
 
-    def test_no_broad_storage_or_sensor_permissions(self):
+    def test_storage_opt_in_leaves_other_permissions_unchanged(self):
         self.assertEqual({p.get(A + "name") for p in MANIFEST.findall("uses-permission")}, {
             "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.REQUEST_INSTALL_PACKAGES",
             "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
-            "android.permission.POST_NOTIFICATIONS"})
+            "android.permission.POST_NOTIFICATIONS",
+            "android.permission.MANAGE_EXTERNAL_STORAGE", "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.WRITE_EXTERNAL_STORAGE"})
+        for node in MANIFEST.findall("uses-permission"):
+            if node.get(A + "name") in {"android.permission.READ_EXTERNAL_STORAGE",
+                                        "android.permission.WRITE_EXTERNAL_STORAGE"}:
+                self.assertEqual(node.get(A + "maxSdkVersion"), "28")
 
     def test_updater_provider_is_private_and_cache_only(self):
         provider = APP.find("provider")

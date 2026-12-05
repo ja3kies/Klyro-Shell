@@ -478,7 +478,7 @@ jobs:
 
   update-navigation-ux-ui:
     name: Exercise updates, workspaces and terminal links on Android
-    if: github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205'
+    if: github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -554,7 +554,8 @@ jobs:
       (github.ref_name != 'experiment/home-learning-20261205' || needs.learning-experiment-ui.result == 'success') &&
       ((github.ref_name != 'experiment/cumulative-preview-20261205' &&
       github.ref_name != 'integration/senior-release-20261121' &&
-      github.ref_name != 'experiment/stable-readiness-20261205') ||
+      github.ref_name != 'experiment/stable-readiness-20261205' &&
+      github.ref_name != 'experiment/shared-storage-20261205') ||
       (needs.update-navigation-ux-ui.result == 'success' && needs.settings-experiment-ui.result == 'success' &&
       needs.learning-experiment-ui.result == 'success'))
     strategy:
@@ -651,7 +652,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205'
+    if: github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -688,10 +689,10 @@ jobs:
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           ns=com.oryn.terminal.ui
-          classes="$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#labelledBackReturnsToRootAndCloseDismissesExactlyOnce,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy"
+          classes="$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#labelledBackReturnsToRootAndCloseDismissesExactlyOnce,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy,$ns.SettingsRefinementUiTest#scopedAndDirectStorageActionsStaySeparate"
           adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
-          grep -q 'OK (10 tests)' "$out/instrumentation.txt"
+          grep -q 'OK (11 tests)' "$out/instrumentation.txt"
           for theme in light dark; do
             adb exec-out run-as com.klyro.shell cat "files/settings-$theme.png" > "$out/settings-$theme.png"
             test -s "$out/settings-$theme.png"
@@ -718,7 +719,7 @@ jobs:
 
   learning-experiment-ui:
     name: Exercise the learning entry and resume flow
-    if: github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205'
+    if: github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30

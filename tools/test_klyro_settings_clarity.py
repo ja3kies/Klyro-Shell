@@ -30,9 +30,9 @@ class SettingsClarity(unittest.TestCase):
         self.assertIn('Allow folder access', SHEET)
         self.assertIn('Copy from allowed folders', SHEET)
         pane = SHEET.split('"files" -> {', 1)[1].split('"privacy" -> {', 1)[0]
-        self.assertIn('For Downloads, import a file directly.', pane)
-        self.assertLess(pane.index('For Downloads'), pane.index("SettingsRowLink(stringResource(R.string.klyro_import_label)"))
-        for callback in ('onSetupStorage()', 'onImportStorageFolder()', 'onImportFile()', 'onExportFile()'):
+        self.assertIn('R.string.shared_storage_scoped_hint', pane)
+        self.assertLess(pane.index('R.string.shared_storage_scoped_hint'), pane.index("SettingsRowLink(stringResource(R.string.klyro_import_label)"))
+        for callback in ('onSetupStorage()', 'onSetupSharedStorage()', 'onImportStorageFolder()', 'onImportFile()', 'onExportFile()'):
             self.assertIn(callback, SHEET)
 
     def test_updates_has_one_primary_action_per_idle_state(self):
