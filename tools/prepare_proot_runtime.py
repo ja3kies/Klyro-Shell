@@ -85,8 +85,7 @@ def verify_notice(name, content):
 
 
 def copy_runtime_notices(destination):
-    for package, version in PACKAGES.items():
-        name = f"{package}-{version}." + ("COPYING" if package == "proot" else "LICENSE")
+    for name in NOTICE_HASHES:
         content = (NOTICE_DIR / name).read_bytes()
         verify_notice(name, content)
         (destination / name).write_bytes(content)

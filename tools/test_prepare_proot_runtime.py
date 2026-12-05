@@ -1,5 +1,7 @@
+import tempfile
 import unittest
-from prepare_proot_runtime import PACKAGES, package_records, release_hash
+from pathlib import Path
+from prepare_proot_runtime import NOTICE_HASHES, PACKAGES, copy_runtime_notices, package_records, release_hash
 
 
 class SignedRepositoryParsingTest(unittest.TestCase):
@@ -29,6 +31,13 @@ class SignedRepositoryParsingTest(unittest.TestCase):
                 package_records(self.records().replace("pool/main/proot.deb", filename))
         with self.assertRaises(ValueError):
             package_records(self.records().replace('a' * 64, ""))
+
+    def test_all_pinned_notices_are_packaged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp)
+            copy_runtime_notices(destination)
+            self.assertEqual(set(NOTICE_HASHES) | {"SOURCE-PROVENANCE.txt"},
+                             {path.name for path in destination.iterdir()})
 
     def test_index_must_match_the_sha256_section(self):
         digest = "b" * 64
