@@ -90,7 +90,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
     fun check(channel: UpdateChannel, installed: KlyroVersion): UpdateLookup =
         when (channel) {
             UpdateChannel.STABLE -> checkStable(installed)
-            UpdateChannel.PREVIEW -> checkPreview(installed)
+            UpdateChannel.PREVIEW -> if (UpdateChannelPreferences(context).permits(channel))
+                checkPreview(installed) else UpdateLookup.NonePublished
         }
 
     /** This browsing view is not an installation source. It contains only recent public Stable releases. */

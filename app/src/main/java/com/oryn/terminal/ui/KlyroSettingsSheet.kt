@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
 import com.oryn.terminal.updates.KlyroUpdateRepository
 import com.oryn.terminal.updates.UpdateChannel
+import com.oryn.terminal.updates.UpdateChannelPreferences
 import com.oryn.terminal.updates.UpdateReleaseInfo
 import com.oryn.terminal.updates.UpdateReleaseJournal
 import com.oryn.terminal.updates.mergeReleaseHistory
@@ -72,6 +73,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -175,13 +177,11 @@ internal fun KlyroSettingsSheet(
     }
     val illustration by rememberHomeIllustrationSettings()
     val illustrationPrefs = remember(context) { homeIllustrationPrefs(context) }
-    val updatePreferences = remember(context) {
-        context.getSharedPreferences("klyro_updates", Context.MODE_PRIVATE)
-    }
-    var updateChannel by rememberSaveable {
-        mutableStateOf(com.oryn.terminal.updates.UpdateChannel.fromStorage(
-            updatePreferences.getString("channel", "stable")))
-    }
+    val updatePreferences = remember(context) { UpdateChannelPreferences(context) }
+    var previewOptedIn by remember(updatePreferences) { mutableStateOf(updatePreferences.previewOptedIn) }
+    var updateChannel by remember(updatePreferences) { mutableStateOf(updatePreferences.channel) }
+    var updateRevision by remember { mutableStateOf(0) }
+    var updateCheckJob by remember { mutableStateOf<Job?>(null) }
     var updateChecking by remember { mutableStateOf(false) }
     var updateError by remember { mutableStateOf<String?>(null) }
     var updateStalePreview by remember { mutableStateOf(false) }
@@ -231,21 +231,27 @@ internal fun KlyroSettingsSheet(
     val updateCheckError = stringResource(R.string.updates_error_check)
     val updateDownloadError = stringResource(R.string.updates_error_download)
     val updateCancelled = stringResource(R.string.updates_cancelled)
-    LaunchedEffect(section, updateChannel, showingUpdateHistory, updateHistoryRetry, updateResult) {
+    LaunchedEffect(section, updateRevision, showingUpdateHistory, updateHistoryRetry, updateResult) {
         if (section != "updates" || !showingUpdateHistory) return@LaunchedEffect
-        val observed = withContext(Dispatchers.IO) { updateJournal.observed(updateChannel) }
+        val channel = updateChannel
+        val revision = updateRevision
+        if (!updatePreferences.permits(channel)) return@LaunchedEffect
+        val observed = withContext(Dispatchers.IO) { updateJournal.observed(channel) }
+        if (revision != updateRevision || !updatePreferences.permits(channel)) return@LaunchedEffect
         updateHistory = observed
         updateHistoryFailed = false
-        updateHistoryLoading = updateChannel == UpdateChannel.STABLE
+        updateHistoryLoading = channel == UpdateChannel.STABLE
         if (updateHistoryLoading) {
             try {
                 val published = withContext(Dispatchers.IO) { KlyroUpdateRepository(context).stableHistory() }
-                updateHistory = mergeReleaseHistory(observed, published)
+                if (revision == updateRevision) updateHistory = mergeReleaseHistory(observed, published)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                updateHistoryFailed = true
-            } finally { updateHistoryLoading = false }
+                if (revision == updateRevision) updateHistoryFailed = true
+            } finally {
+                if (revision == updateRevision) updateHistoryLoading = false
+            }
         }
     }
     var authorizedFolderCount by remember { mutableStateOf(-1) }
@@ -307,22 +313,50 @@ internal fun KlyroSettingsSheet(
         com.oryn.terminal.updates.KlyroVersion(
             com.oryn.terminal.BuildConfig.VERSION_CODE.toLong(), version)
     }
+    fun changeUpdateChannel(channel: UpdateChannel) {
+        updateRevision++
+        updateCheckJob?.cancel()
+        updateCheckJob = null
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+        updateChecking = false
+        updateDownloading = false
+        updateVerifying = false
+        updateTransfer = 0L to -1L
+        downloadedUpdate?.delete()
+        downloadedUpdate = null
+        updateResult = null
+        updateLastChecked = null
+        updateError = null
+        updateStalePreview = false
+        updateInstallMessage = null
+        updateHistory = emptyList()
+        updateHistoryFailed = false
+        updateHistoryLoading = false
+        updateChannel = channel
+    }
     fun checkForUpdates() {
         if (isUpdateBusy()) return
         val requestedChannel = updateChannel
+        if (!updatePreferences.permits(requestedChannel)) return
+        val requestedRevision = updateRevision
         val downloadedCandidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate
         updateChecking = true
         updateError = null
         updateStalePreview = false
         updateInstallMessage = null
-        scope.launch {
+        updateCheckJob = scope.launch {
             try {
-                val latest = withContext(Dispatchers.IO) {
-                    KlyroUpdateRepository(context).check(requestedChannel, installedUpdateVersion).also {
-                        it.published()?.let { candidate -> updateJournal.record(candidate.releaseInfo()) }
+                val latest = runInterruptible(Dispatchers.IO) {
+                    KlyroUpdateRepository(context).check(requestedChannel, installedUpdateVersion)
+                }
+                if (requestedRevision != updateRevision || !updatePreferences.permits(requestedChannel)) return@launch
+                latest.published()?.let { candidate ->
+                    withContext(Dispatchers.IO) {
+                        if (updatePreferences.permits(candidate.channel)) updateJournal.record(candidate.releaseInfo())
                     }
                 }
-                if (requestedChannel != updateChannel) return@launch
+                if (requestedRevision != updateRevision || !updatePreferences.permits(requestedChannel)) return@launch
                 if (downloadedUpdate != null && !com.oryn.terminal.updates.keepDownloadedUpdate(
                         downloadedCandidate, latest)) {
                     downloadedUpdate?.delete()
@@ -334,16 +368,23 @@ internal fun KlyroSettingsSheet(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                updateStalePreview = true
-                updateError = (failure as? com.oryn.terminal.updates.UpdateException)?.message ?: updateCheckError
-            } finally { updateChecking = false }
+                if (requestedRevision == updateRevision) {
+                    updateStalePreview = true
+                    updateError = (failure as? com.oryn.terminal.updates.UpdateException)?.message ?: updateCheckError
+                }
+            } finally {
+                if (requestedRevision == updateRevision) {
+                    updateChecking = false
+                    updateCheckJob = null
+                }
+            }
         }
     }
     LaunchedEffect(section) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SETTINGS,
             listOf("home", "appearance", "keyboard", "files", "privacy", "diagnostics", "freeze", "about", "updates").indexOf(section).toLong())
     }
-    LaunchedEffect(section, updateChannel) {
+    LaunchedEffect(section, updateRevision) {
         if (section == "updates") checkForUpdates()
     }
 
@@ -1180,6 +1221,7 @@ internal fun KlyroSettingsSheet(
                             downloading = updateDownloading,
                             verifying = updateVerifying,
                             installing = updateInstalling,
+                            awaitingInstaller = awaitingInstallerReturn,
                             progress = updateTransfer.second.takeIf { it > 0 }?.let {
                                 (updateTransfer.first.toDouble() / it).coerceIn(0.0, 1.0).toFloat()
                             },
@@ -1196,17 +1238,20 @@ internal fun KlyroSettingsSheet(
                             historyLoading = updateHistoryLoading,
                             historyFailed = updateHistoryFailed,
                             onRetryHistory = { updateHistoryRetry++ },
+                            previewOptedIn = previewOptedIn,
+                            previewPreferenceEnabled = !updateInstalling && !awaitingInstallerReturn,
+                            onPreviewOptIn = { enabled ->
+                                if (enabled != previewOptedIn && !updateInstalling && !awaitingInstallerReturn) {
+                                    updatePreferences.setPreviewOptIn(enabled)
+                                    previewOptedIn = enabled
+                                    changeUpdateChannel(updatePreferences.channel)
+                                }
+                            },
                             onChannel = { channel ->
-                                if (updateChannel != channel && !isUpdateBusy()) {
-                                    updateChannel = channel
-                                    updatePreferences.edit().putString("channel", channel.storageValue).apply()
-                                    updateResult = null
-                                    updateLastChecked = null
-                                    updateError = null
-                                    updateStalePreview = false
-                                    updateInstallMessage = null
-                                    downloadedUpdate?.delete()
-                                    downloadedUpdate = null
+                                if (updateChannel != channel && !isUpdateBusy() &&
+                                    !awaitingInstallerReturn && updatePreferences.permits(channel)) {
+                                    updatePreferences.select(channel)
+                                    changeUpdateChannel(channel)
                                 }
                             },
                             onRefresh = ::checkForUpdates,
@@ -1214,7 +1259,10 @@ internal fun KlyroSettingsSheet(
                             onAction = action@{
                                 val candidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate
                                     ?: return@action
-                                if (isUpdateBusy() || updateStalePreview || candidate.partialCheck) return@action
+                                if (isUpdateBusy() || awaitingInstallerReturn || updateStalePreview ||
+                                    candidate.partialCheck || candidate.channel != updateChannel ||
+                                    !updatePreferences.permits(candidate.channel)) return@action
+                                val actionRevision = updateRevision
                                 updateError = null
                                 updateInstallMessage = null
                                 val readyFile = downloadedUpdate
@@ -1254,8 +1302,9 @@ internal fun KlyroSettingsSheet(
                                             val counters = java.util.concurrent.atomic.AtomicLong(0)
                                             val expected = java.util.concurrent.atomic.AtomicLong(candidate.artifactSize)
                                             val validating = java.util.concurrent.atomic.AtomicBoolean(false)
-                                            val reporter = launch {
+                                            val reporter = launch reportProgress@{
                                                 while (true) {
+                                                    if (actionRevision != updateRevision) return@reportProgress
                                                     updateTransfer = counters.get() to expected.get()
                                                     if (validating.get()) updateVerifying = true
                                                     kotlinx.coroutines.delay(120)
@@ -1278,19 +1327,25 @@ internal fun KlyroSettingsSheet(
                                             withContext(Dispatchers.IO) {
                                                 com.oryn.terminal.updates.KlyroUpdateInstaller.validate(context, file, candidate)
                                             }
-                                            downloadedUpdate = file
-                                            unverifiedDownload = null
+                                            if (actionRevision == updateRevision && updatePreferences.permits(candidate.channel)) {
+                                                downloadedUpdate = file
+                                                unverifiedDownload = null
+                                            }
                                         } catch (cancelled: CancellationException) {
-                                            updateError = updateCancelled
+                                            if (actionRevision == updateRevision) updateError = updateCancelled
                                             throw cancelled
                                         } catch (failure: Exception) {
-                                            updateStalePreview = (failure as? com.oryn.terminal.updates.UpdateException)?.stalePreview == true
-                                            updateError = (failure as? com.oryn.terminal.updates.UpdateException)?.message ?: updateDownloadError
+                                            if (actionRevision == updateRevision) {
+                                                updateStalePreview = (failure as? com.oryn.terminal.updates.UpdateException)?.stalePreview == true
+                                                updateError = (failure as? com.oryn.terminal.updates.UpdateException)?.message ?: updateDownloadError
+                                            }
                                         } finally {
                                             unverifiedDownload?.delete()
-                                            updateDownloading = false
-                                            updateVerifying = false
-                                            updateDownloadJob = null
+                                            if (actionRevision == updateRevision) {
+                                                updateDownloading = false
+                                                updateVerifying = false
+                                                updateDownloadJob = null
+                                            }
                                         }
                                     }
                                 }

@@ -7,6 +7,7 @@ REPO = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdateRepositor
 POLICY = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdatePolicy.kt").read_text()
 INSTALLER = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdateInstaller.kt").read_text()
 SETTINGS = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroSettingsSheet.kt").read_text()
+PREFERENCES = (ROOT / "app/src/main/java/com/oryn/terminal/updates/UpdateChannelPreferences.kt").read_text()
 CENTER = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroUpdateCenter.kt").read_text()
 NOTES = (ROOT / "tools/preview_release_notes.py").read_text()
 GRADLE = (ROOT / "app/build.gradle.kts").read_text()
@@ -16,12 +17,13 @@ WORKFLOW = (ROOT / ".github/workflows/android-build.yml").read_text()
 
 class InAppUpdateContractTest(unittest.TestCase):
     def test_settings_has_both_channels_and_saved_choice(self):
-        self.assertIn('putString("channel", channel.storageValue)', SETTINGS)
-        self.assertIn('getString("channel", "stable")', SETTINGS)
+        self.assertIn('putString("channel", channel.storageValue)', PREFERENCES)
+        self.assertIn('getBoolean("preview_opt_in", false)', PREFERENCES)
+        self.assertIn('if (previewOptedIn) UpdateChannel.fromStorage(storedChannel) else UpdateChannel.STABLE', PREFERENCES)
         self.assertIn('UpdateChannel.entries.forEachIndexed', CENTER)
 
     def test_settings_checks_on_entry_and_has_manual_recheck(self):
-        self.assertIn('LaunchedEffect(section, updateChannel)', SETTINGS)
+        self.assertIn('LaunchedEffect(section, updateRevision)', SETTINGS)
         self.assertIn('if (section == "updates") checkForUpdates()', SETTINGS)
         self.assertIn('onClick = onRefresh', CENTER)
 
@@ -107,7 +109,7 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('stalePreview = true', REPO)
         self.assertIn("R.string.updates_retry", CENTER)
         self.assertIn('candidate != null && !stale', CENTER)
-        self.assertIn('if (isUpdateBusy() || updateStalePreview || candidate.partialCheck)', SETTINGS)
+        self.assertIn('if (isUpdateBusy() || awaitingInstallerReturn || updateStalePreview ||', SETTINGS)
 
     def test_channel_switch_is_disabled_during_update_operations(self):
         self.assertIn('enabled = !busy', CENTER)
@@ -154,7 +156,7 @@ class InAppUpdateContractTest(unittest.TestCase):
 
     def test_update_check_channel_and_install_actions_share_busy_guard(self):
         self.assertIn('fun isUpdateBusy() = updateChecking || updateDownloading || updateInstalling', SETTINGS)
-        self.assertIn('if (isUpdateBusy() || updateStalePreview || candidate.partialCheck) return@action', SETTINGS)
+        self.assertIn('!updatePreferences.permits(candidate.channel)) return@action', SETTINGS)
 
     def test_latest_assets_must_be_uploaded_under_the_release(self):
         self.assertIn('asset.optString("state") == "uploaded"', REPO)
@@ -172,7 +174,7 @@ class InAppUpdateContractTest(unittest.TestCase):
     def test_history_is_separate_from_install_sources(self):
         self.assertIn('fun stableHistory(): List<UpdateReleaseInfo>', REPO)
         self.assertIn('if (section != "updates" || !showingUpdateHistory)', SETTINGS)
-        self.assertIn('updateJournal.observed(updateChannel)', SETTINGS)
+        self.assertIn('updateJournal.observed(channel)', SETTINGS)
         self.assertIn('if (updateHistoryLoading)', SETTINGS)
         self.assertNotIn('check(releaseHistory', SETTINGS)
 

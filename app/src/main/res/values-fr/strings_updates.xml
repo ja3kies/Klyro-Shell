@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="updates_preview_opt_in">Recevoir les Previews</string>
+    <string name="updates_preview_opt_in_details">Les Previews peuvent présenter des régressions. Désactiver cette option rétablit le canal Stable sans revenir à une version antérieure.</string>
     <string name="updates_title">Mises à jour</string>
     <string name="updates_channel_a11y">Canal de mise à jour</string>
     <string name="updates_stable_hint">Versions publiques validées.</string>

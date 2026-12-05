@@ -478,7 +478,7 @@ jobs:
 
   update-navigation-ux-ui:
     name: Exercise update and workspace interactions on Android
-    if: github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121'
+    if: github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -549,7 +549,7 @@ jobs:
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.debug-apk.outputs.preview_signed == 'true' &&
       needs.debug-apk.result == 'success' &&
-      (github.ref_name != 'experiment/update-and-navigation-ux-20261205' || needs.update-navigation-ux-ui.result == 'success') &&
+      ((github.ref_name != 'experiment/klyro-preview-opt-in-20261205' && github.ref_name != 'experiment/update-and-navigation-ux-20261205') || needs.update-navigation-ux-ui.result == 'success') &&
       (github.ref_name != 'experiment/settings-action-hierarchy-20261205' || needs.settings-experiment-ui.result == 'success') &&
       (github.ref_name != 'experiment/home-learning-20261205' || needs.learning-experiment-ui.result == 'success') &&
       ((github.ref_name != 'experiment/cumulative-preview-20261205' &&
