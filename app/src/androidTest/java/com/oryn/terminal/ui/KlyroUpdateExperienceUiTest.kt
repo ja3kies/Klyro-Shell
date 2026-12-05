@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,6 +22,7 @@ import com.oryn.terminal.R
 import com.oryn.terminal.updates.KlyroUpdateCandidate
 import com.oryn.terminal.updates.KlyroVersion
 import com.oryn.terminal.updates.UpdateChannel
+import com.oryn.terminal.updates.UpdateChannelPreferences
 import com.oryn.terminal.updates.UpdateLookup
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -50,7 +53,8 @@ class KlyroUpdateExperienceUiTest {
                         progress = null, lastChecked = null, downloaded = false, error = null,
                         installMessage = null, stale = false, onChannel = {}, onRefresh = {},
                         onCancel = {}, onAction = { requests++ }, showingHistory = history.value,
-                        onHistory = { history.value = true }, releaseHistory = listOf(build.releaseInfo()))
+                        onHistory = { history.value = true }, releaseHistory = listOf(build.releaseInfo()),
+                        previewOptedIn = true)
                 }
             }
         }
@@ -83,7 +87,8 @@ class KlyroUpdateExperienceUiTest {
                         checking = checking.value, downloading = downloading.value, verifying = false, installing = false,
                         progress = if (downloading.value) .25f else null, lastChecked = null,
                         downloaded = false, error = null, installMessage = null, stale = false, onChannel = {},
-                        onRefresh = { refreshes++ }, onCancel = { cancellations++ }, onAction = {})
+                        onRefresh = { refreshes++ }, onCancel = { cancellations++ }, onAction = {},
+                        previewOptedIn = true)
                 }
             }
         }
@@ -94,6 +99,55 @@ class KlyroUpdateExperienceUiTest {
         compose.onNodeWithText(text(R.string.updates_cancel)).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, cancellations) }
     }
+
+    @Test fun previewRequiresAnExplicitOptInAndDisablingHidesAnOldCandidate() {
+        val store = context.getSharedPreferences("klyro_updates", android.content.Context.MODE_PRIVATE)
+        val oldChannel = store.getString("channel", null)
+        val oldOptIn = if (store.contains("preview_opt_in")) store.getBoolean("preview_opt_in", false) else null
+        store.edit().putString("channel", UpdateChannel.PREVIEW.storageValue).remove("preview_opt_in").commit()
+        val preferences = UpdateChannelPreferences(context)
+        val enabled = mutableStateOf(preferences.previewOptedIn)
+        try {
+            assertEquals(UpdateChannel.STABLE, preferences.channel)
+            compose.setContent {
+                CompositionLocalProvider(LocalKlyroMotionEnabled provides false) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        KlyroUpdateCenter("0.4.0", UpdateChannel.PREVIEW, UpdateLookup.Available(build),
+                            checking = false, downloading = false, verifying = false, installing = false,
+                            progress = null, lastChecked = null, downloaded = true, error = null,
+                            installMessage = null, stale = false, onChannel = {}, onRefresh = {},
+                            onCancel = {}, onAction = {}, previewOptedIn = enabled.value,
+                            onPreviewOptIn = {
+                                preferences.setPreviewOptIn(it)
+                                enabled.value = it
+                            })
+                    }
+                }
+            }
+            val toggle = compose.onNodeWithTag("klyro-preview-opt-in")
+            val title = context.getString(R.string.updates_whats_new, build.version.name)
+            toggle.assertIsOff()
+            compose.onNodeWithText(title).assertDoesNotExist()
+            compose.onNodeWithText(text(R.string.updates_install)).assertDoesNotExist()
+
+            toggle.performClick()
+            toggle.assertIsOn()
+            compose.onNodeWithText(text(R.string.updates_install)).performScrollTo().assertIsDisplayed()
+            assertEquals(UpdateChannel.PREVIEW, UpdateChannelPreferences(context).channel)
+
+            toggle.performScrollTo().performClick()
+            toggle.assertIsOff()
+            compose.onNodeWithText(title).assertDoesNotExist()
+            compose.onNodeWithText(text(R.string.updates_install)).assertDoesNotExist()
+            assertEquals(UpdateChannel.STABLE, UpdateChannelPreferences(context).channel)
+        } finally {
+            store.edit().apply {
+                putString("channel", oldChannel)
+                if (oldOptIn == null) remove("preview_opt_in") else putBoolean("preview_opt_in", oldOptIn)
+            }.commit()
+        }
+    }
+
     @Test fun installedNotesRenderInBothThemesAndCanBeDismissed() {
         val theme = mutableStateOf(false)
         val visible = mutableStateOf(true)

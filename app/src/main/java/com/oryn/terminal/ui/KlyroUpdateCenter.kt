@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -71,13 +73,19 @@ internal fun KlyroUpdateCenter(
     releaseHistory: List<UpdateReleaseInfo> = emptyList(),
     historyLoading: Boolean = false,
     historyFailed: Boolean = false,
-    onRetryHistory: () -> Unit = {}
+    onRetryHistory: () -> Unit = {},
+    previewOptedIn: Boolean = false,
+    previewPreferenceEnabled: Boolean = true,
+    onPreviewOptIn: (Boolean) -> Unit = {},
+    awaitingInstaller: Boolean = false
 ) {
     val context = LocalContext.current
     val colors = LocalKlyroColors.current
     val busy = checking || downloading || installing
-    val candidate = (result as? UpdateLookup.Available)?.candidate
-    val published = result?.published()
+    val effectiveChannel = if (previewOptedIn) channel else UpdateChannel.STABLE
+    val scopedResult = result?.takeIf { it.published()?.channel?.let { it == effectiveChannel } != false }
+    val candidate = (scopedResult as? UpdateLookup.Available)?.candidate
+    val published = scopedResult?.published()
     val channelLabel = stringResource(R.string.updates_channel_a11y)
     val motion = rememberHomeMotionEnabled()
     var linkError by remember { mutableStateOf(false) }
@@ -88,18 +96,23 @@ internal fun KlyroUpdateCenter(
         Column(Modifier.fillMaxWidth().testTag(if (history) "klyro-update-history" else "klyro-update-overview"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (history) {
-                KlyroUpdateHistory(channel, releaseHistory, historyLoading, historyFailed, onRetryHistory, ::openRelease)
+                KlyroUpdateHistory(effectiveChannel, releaseHistory.filter { it.channel == effectiveChannel },
+                    historyLoading, historyFailed, onRetryHistory, ::openRelease, previewOptedIn)
             } else {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = channelLabel }) {
-                    UpdateChannel.entries.forEachIndexed { index, item ->
-                        SegmentedButton(
-                            selected = item == channel, onClick = { onChannel(item) }, enabled = !busy,
-                            shape = SegmentedButtonDefaults.itemShape(index, UpdateChannel.entries.size),
-                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                        ) { Text(item.label) }
+                KlyroPreviewOptInSwitch(previewOptedIn, previewPreferenceEnabled, onPreviewOptIn)
+                if (previewOptedIn) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = channelLabel }) {
+                        UpdateChannel.entries.forEachIndexed { index, item ->
+                            SegmentedButton(
+                                selected = item == effectiveChannel, onClick = { onChannel(item) },
+                                enabled = !busy && !awaitingInstaller,
+                                shape = SegmentedButtonDefaults.itemShape(index, UpdateChannel.entries.size),
+                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                            ) { Text(item.label) }
+                        }
                     }
                 }
-                Text(stringResource(if (channel == UpdateChannel.PREVIEW) R.string.updates_preview_hint else R.string.updates_stable_hint),
+                Text(stringResource(if (effectiveChannel == UpdateChannel.PREVIEW) R.string.updates_preview_hint else R.string.updates_stable_hint),
                     color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 HorizontalDivider(color = colors.muted.copy(alpha = .18f))
                 val status = when {
@@ -111,9 +124,9 @@ internal fun KlyroUpdateCenter(
                     stale || candidate?.partialCheck == true -> R.string.updates_stale
                     candidate != null && downloaded -> R.string.updates_ready
                     candidate != null -> R.string.updates_available
-                    result is UpdateLookup.AheadOfChannel -> R.string.updates_ahead
-                    result is UpdateLookup.Current -> R.string.updates_current
-                    result == UpdateLookup.NonePublished -> R.string.updates_not_published
+                    scopedResult is UpdateLookup.AheadOfChannel -> R.string.updates_ahead
+                    scopedResult is UpdateLookup.Current -> R.string.updates_current
+                    scopedResult == UpdateLookup.NonePublished -> R.string.updates_not_published
                     error != null -> R.string.updates_check_error
                     else -> R.string.updates_unchecked
                 }
@@ -123,15 +136,15 @@ internal fun KlyroUpdateCenter(
                     publishedVersion = published?.version?.name.takeIf { candidate == null || busy },
                     publishedSize = published?.artifactSize ?: 0,
                     busy = busy,
-                    positive = !stale && (candidate != null && !candidate.partialCheck || result is UpdateLookup.Current),
+                    positive = !stale && (candidate != null && !candidate.partialCheck || scopedResult is UpdateLookup.Current),
                     progress = progress.takeIf { downloading && !verifying },
                     bytesReceived = bytesReceived.takeIf { downloading && !verifying } ?: 0,
                     bytesExpected = bytesExpected
                 )
                 when {
-                    result is UpdateLookup.AheadOfChannel && !stale ->
+                    scopedResult is UpdateLookup.AheadOfChannel && !stale ->
                         UpdateHint(stringResource(R.string.updates_ahead_hint))
-                    result == UpdateLookup.NonePublished && !stale ->
+                    scopedResult == UpdateLookup.NonePublished && !stale ->
                         UpdateHint(stringResource(R.string.updates_not_published_hint))
                     published != null && stale ->
                         UpdateHint(stringResource(R.string.updates_stale_hint))
@@ -151,7 +164,7 @@ internal fun KlyroUpdateCenter(
                         Text(stringResource(R.string.updates_cancel), color = colors.foreground)
                     }
                 }
-                if (!busy) {
+                if (!busy && !awaitingInstaller) {
                     // Highlights precede the decision, rather than hiding behind the download action.
                     if (candidate != null) {
                         HorizontalDivider(color = colors.muted.copy(alpha = .18f))
@@ -187,6 +200,23 @@ internal fun KlyroUpdateCenter(
         Crossfade(showingHistory, animationSpec = tween(130), label = "Update section", content = paneContent)
     } else {
         paneContent(showingHistory)
+    }
+}
+
+@Composable
+private fun KlyroPreviewOptInSwitch(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = LocalKlyroColors.current
+    Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+        .testTag("klyro-preview-opt-in")
+        .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+        .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.updates_preview_opt_in), color = colors.foreground,
+                style = MaterialTheme.typography.titleSmall)
+            UpdateHint(stringResource(R.string.updates_preview_opt_in_details))
+        }
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -235,7 +265,8 @@ private fun KlyroUpdateHistory(
     loading: Boolean,
     failed: Boolean,
     onRetry: () -> Unit,
-    onOpen: (String) -> Unit
+    onOpen: (String) -> Unit,
+    previewOptedIn: Boolean
 ) {
     val colors = LocalKlyroColors.current
     var expanded by rememberSaveable(channel) { mutableStateOf<String?>(null) }
@@ -286,8 +317,10 @@ private fun KlyroUpdateHistory(
             }
         }
     }
-    TextButton(onClick = { onOpen(releaseRoot) }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-        Text(stringResource(R.string.updates_github_history))
+    if (previewOptedIn) {
+        TextButton(onClick = { onOpen(releaseRoot) }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+            Text(stringResource(R.string.updates_github_history))
+        }
     }
 }
 

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="updates_preview_opt_in">Receive Preview builds</string>
+    <string name="updates_preview_opt_in_details">Preview builds may have regressions. Turning this off returns to Stable without downgrading.</string>
     <string name="updates_title">App updates</string>
     <string name="updates_channel_a11y">Release channel</string>
     <string name="updates_stable_hint">Public, approved releases.</string>

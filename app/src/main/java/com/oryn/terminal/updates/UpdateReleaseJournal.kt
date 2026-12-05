@@ -7,6 +7,7 @@ import org.json.JSONObject
 /** Device-local receipts contain only validated public versions and notes. */
 internal class UpdateReleaseJournal(context: Context) {
     private val store = context.getSharedPreferences("klyro_update_history", Context.MODE_PRIVATE)
+    private val access = UpdateChannelPreferences(context)
 
     fun observed(channel: UpdateChannel): List<UpdateReleaseInfo> =
         runCatching {
@@ -32,6 +33,10 @@ internal class UpdateReleaseJournal(context: Context) {
         val request = runCatching { JSONObject(store.getString(PENDING, null) ?: return null) }.getOrNull()
             ?: return null
         val candidate = request.releaseInfo() ?: return null
+        if (!access.permits(candidate.channel)) {
+            clearExpectedInstall()
+            return null
+        }
         val previous = request.optLong("previousCode", 0)
         if (!completedUpdate(previous, candidate, installed, store.getLong(PRESENTED, 0))) {
             if (installed.code > previous) store.edit().remove(PENDING).apply()
