@@ -24,4 +24,19 @@ class KlyroAnsiContrastTest {
             }
         }
     }
+
+    @Test fun promptDirectoryIsReadableAndDistinctFromTheUserColor() {
+        val themes = KlyroColors.accents.flatMap {
+            listOf(KlyroColors.create(false, it), KlyroColors.create(true, it))
+        } + listOf("mono-black", "mono-paper", "mono-contrast").map { KlyroColors.monochrome(it) }
+        for (theme in themes) {
+            val props = KlyroTerminalPalette.properties(theme)
+            val directory = props.getProperty("color3")
+            assertTrue(theme.accentId, directory != props.getProperty("color6"))
+            val bg = color(props.getProperty("background")).luminance()
+            val fg = color(directory).luminance()
+            val contrast = (maxOf(bg, fg) + .05f) / (minOf(bg, fg) + .05f)
+            assertTrue("${theme.accentId} dark=${theme.dark}: $contrast", contrast >= 4.5f)
+        }
+    }
 }
