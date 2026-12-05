@@ -28,10 +28,22 @@ internal data class KlyroUpdateCandidate(
     val notesBaseSha: String? = null,
     val changeCount: Int? = null,
     val runId: String? = null,
-    val partialCheck: Boolean = false
-)
+    val partialCheck: Boolean = false,
+    val releaseTag: String? = null,
+    val publishedAt: String? = null
+) {
+    fun releaseInfo() = UpdateReleaseInfo(channel, version.name, version.code, notes,
+        publishedAt ?: builtAt, releaseTag, notesScope, runId)
+}
 
 internal sealed interface UpdateLookup {
+    fun published(): KlyroUpdateCandidate? = when (this) {
+        is Available -> candidate
+        is Current -> latest
+        is AheadOfChannel -> latest
+        NonePublished -> null
+    }
+
     data class Available(val candidate: KlyroUpdateCandidate) : UpdateLookup
     data class Current(val latest: KlyroUpdateCandidate) : UpdateLookup
     data class AheadOfChannel(val latest: KlyroUpdateCandidate) : UpdateLookup
@@ -80,6 +92,29 @@ internal class KlyroUpdateRepository(private val context: Context) {
             UpdateChannel.STABLE -> checkStable(installed)
             UpdateChannel.PREVIEW -> checkPreview(installed)
         }
+
+    /** This browsing view is not an installation source. It contains only recent public Stable releases. */
+    fun stableHistory(): List<UpdateReleaseInfo> {
+        val history = JSONArray(getReleaseBody("$api/releases?per_page=12"))
+        return (0 until minOf(history.length(), 12)).mapNotNull { index ->
+            val release = history.optJSONObject(index) ?: return@mapNotNull null
+            val tag = release.optString("tag_name")
+            if (release.optBoolean("draft", true) || release.optBoolean("prerelease", true) ||
+                !isStableHistoryTag(tag)) return@mapNotNull null
+            val assets = release.optJSONArray("assets") ?: return@mapNotNull null
+            val apk = assets.findByName("klyro-shell.apk") ?: return@mapNotNull null
+            val manifest = assets.findByName("klyro-update.json") ?: return@mapNotNull null
+            if (!publishedAsset(apk, tag, "klyro-shell.apk") ||
+                !publishedAsset(manifest, tag, "klyro-update.json")) return@mapNotNull null
+            UpdateReleaseInfo(UpdateChannel.STABLE, tag.drop(1), null, release.optString("body").take(8_000),
+                release.optString("published_at").take(40).takeIf(String::isNotBlank), tag)
+        }
+    }
+
+    private fun publishedAsset(asset: JSONObject, tag: String, filename: String): Boolean =
+        asset.optString("state") == "uploaded" && asset.optLong("size", 0) > 0 &&
+            asset.optString("browser_download_url") ==
+            "https://github.com/ja3kies/Klyro-Shell/releases/download/$tag/$filename"
 
     private fun checkStable(installed: KlyroVersion): UpdateLookup =
         checkRelease("$api/releases/latest", UpdateChannel.STABLE, installed)
@@ -161,6 +196,11 @@ internal class KlyroUpdateRepository(private val context: Context) {
             ?: throw UpdateException("Release is missing the signed APK")
         val manifestAsset = assets.findByName("klyro-update.json")
             ?: throw UpdateException("Release is missing update metadata")
+        val tag = release.optString("tag_name")
+        if (!publishedAsset(apk, tag, "klyro-shell.apk") ||
+            !publishedAsset(manifestAsset, tag, "klyro-update.json")) {
+            throw UpdateException("Release files are not fully published. Check again shortly.", stalePreview = true)
+        }
         val manifest = getJson(manifestAsset.optString("browser_download_url"),
             manifestAsset.optString("digest").takeIf(String::isNotBlank))
         val publishedApkDigest = apk.optString("digest").takeIf(String::isNotBlank)?.let {
@@ -201,7 +241,10 @@ internal class KlyroUpdateRepository(private val context: Context) {
             notesScope = manifest.optString("notesScope").takeIf { channel == UpdateChannel.PREVIEW && it in setOf("sincePrevious", "recentHistory") },
             notesBaseSha = manifest.optString("notesBaseSha").takeIf { it.matches(Regex("[0-9a-f]{40}")) },
             changeCount = manifest.optInt("changeCount", -1).takeIf { channel == UpdateChannel.PREVIEW && it >= 0 },
-            runId = manifest.optString("runId").takeIf { it.matches(Regex("[0-9]{1,20}")) }
+            runId = manifest.optString("runId").takeIf { it.matches(Regex("[0-9]{1,20}")) },
+            releaseTag = tag,
+            publishedAt = (if (channel == UpdateChannel.PREVIEW) apk.optString("updated_at")
+                else release.optString("published_at")).take(40).takeIf(String::isNotBlank)
         )
         return when {
             KlyroUpdatePolicy.isNewer(installed, published.version) -> UpdateLookup.Available(published)
@@ -350,7 +393,10 @@ internal class KlyroUpdateRepository(private val context: Context) {
         }
     }
 
-    private fun getJson(url: String, assetDigest: String? = null): JSONObject {
+    private fun getJson(url: String, assetDigest: String? = null): JSONObject =
+        JSONObject(getReleaseBody(url, assetDigest))
+
+    private fun getReleaseBody(url: String, assetDigest: String? = null): String {
         if (!UpdateRoutePolicy.metadata(url)) {
             throw UpdateException("Unexpected update metadata URL")
         }
@@ -359,7 +405,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
         }
         // Always retrieve a fresh release snapshot; reuse only content-addressed,
         // previously verified manifest bytes. No TTL-based update staleness.
-        key?.let { manifests.get(it) }?.let { return JSONObject(it) }
+        key?.let { manifests.get(it) }?.let { return it }
         val connection = openUpdateConnection(url, 20_000, json = true)
         try {
             if (connection.responseCode !in 200..299) throw UpdateException("GitHub returned HTTP ${connection.responseCode}")
@@ -377,9 +423,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
                 output.toByteArray()
             }
             val body = bytes.toString(Charsets.UTF_8)
-            val json = JSONObject(body)
             if (key != null) manifests.verifyAndStore(key, bytes)
-            return json
+            return body
         } finally { connection.disconnect() }
     }
 

@@ -1,0 +1,10 @@
+<resources>
+    <string name="plugin_index_checking">Vérification de l’index APT local…</string>
+    <string name="plugin_search_failed_previous">La recherche a échoué. Les résultats précédents restent visibles.</string>
+    <string name="plugin_search_failed_local">Impossible de rechercher dans l’index APT local.</string>
+    <string name="plugin_search_previous">Index illisible. Affichage des résultats précédents.</string>
+    <string name="plugin_search_index_unavailable">Index indisponible. Affichage des résultats précédents.</string>
+    <string name="plugin_search_updating">Nouvelle vérification de l’index. Les résultats précédents restent visibles.</string>
+    <string name="plugin_search_in_progress">Recherche dans l’index APT local…</string>
+    <string name="plugin_search_retry">Relancer la recherche</string>
+</resources>

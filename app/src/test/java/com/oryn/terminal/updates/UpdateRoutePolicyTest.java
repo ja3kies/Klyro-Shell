@@ -11,6 +11,9 @@ public class UpdateRoutePolicyTest {
     @Test public void restrictsApiAndAssetsToKlyro() {
         assertTrue(UpdateRoutePolicy.metadata("https://api.github.com/repos/ja3kies/Klyro-Shell/releases/latest"));
         assertTrue(UpdateRoutePolicy.metadata(MANIFEST));
+        assertTrue(UpdateRoutePolicy.metadata("https://api.github.com/repos/ja3kies/Klyro-Shell/releases?per_page=12"));
+        assertFalse(UpdateRoutePolicy.metadata("https://api.github.com/repos/ja3kies/Klyro-Shell/releases?per_page=100"));
+        assertFalse(UpdateRoutePolicy.metadata("https://api.github.com/repos/ja3kies/Klyro-Shell/releases?per_page=12&page=2"));
         assertTrue(UpdateRoutePolicy.download(APK));
         assertFalse(UpdateRoutePolicy.metadata("https://api.github.com/repos/another/project/releases/latest"));
         assertFalse(UpdateRoutePolicy.download(APK.replace("ja3kies", "another")));

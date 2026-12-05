@@ -17,7 +17,12 @@ final class UpdateRoutePolicy {
 
     static boolean metadata(String address) {
         URI uri = parse(address);
-        return trusted(uri) && uri.getRawQuery() == null &&
+        if (!trusted(uri)) return false;
+        if ("api.github.com".equals(uri.getHost()) &&
+                ("/repos" + REPO + "/releases").equals(uri.getRawPath())) {
+            return "per_page=12".equals(uri.getRawQuery());
+        }
+        return uri.getRawQuery() == null &&
                 (("api.github.com".equals(uri.getHost()) && API.matcher(uri.getRawPath()).matches())
                     || (asset(uri) && uri.getRawPath().endsWith("/klyro-update.json")));
     }

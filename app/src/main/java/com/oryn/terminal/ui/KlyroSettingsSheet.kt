@@ -48,6 +48,11 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
+import com.oryn.terminal.updates.KlyroUpdateRepository
+import com.oryn.terminal.updates.UpdateChannel
+import com.oryn.terminal.updates.UpdateReleaseInfo
+import com.oryn.terminal.updates.UpdateReleaseJournal
+import com.oryn.terminal.updates.mergeReleaseHistory
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -125,7 +130,8 @@ internal fun KlyroSettingsSheet(
     onCopyDiagnostic: () -> Unit,
     onShareDiagnostic: () -> Unit,
     onDismiss: () -> Unit,
-    fromHome: Boolean = false
+    fromHome: Boolean = false,
+    initialUpdateHistory: Boolean = false
 ) {
     var section by rememberSaveable(initialSection) {
         mutableStateOf(initialSection.takeIf {
@@ -180,11 +186,32 @@ internal fun KlyroSettingsSheet(
     var updateError by remember { mutableStateOf<String?>(null) }
     var updateStalePreview by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<com.oryn.terminal.updates.UpdateLookup?>(null) }
+    val updateJournal = remember(context) { UpdateReleaseJournal(context) }
+    var showingUpdateHistory by rememberSaveable(initialUpdateHistory) { mutableStateOf(initialUpdateHistory) }
+    var updateHistory by remember { mutableStateOf(emptyList<UpdateReleaseInfo>()) }
+    var updateHistoryLoading by remember { mutableStateOf(false) }
+    var updateHistoryFailed by remember { mutableStateOf(false) }
+    var updateHistoryRetry by remember { mutableStateOf(0) }
     var updateDownloading by remember { mutableStateOf(false) }
     var updateVerifying by remember { mutableStateOf(false) }
     var updateInstalling by remember { mutableStateOf(false) }
     var updateLastChecked by remember { mutableStateOf<Long?>(null) }
     var updateInstallMessage by remember { mutableStateOf<String?>(null) }
+    var awaitingInstallerReturn by rememberSaveable { mutableStateOf(false) }
+    var installerWentExternal by rememberSaveable { mutableStateOf(false) }
+    val updateForeground = rememberUpdateForeground()
+    val installerUnconfirmed = stringResource(R.string.updates_installer_unconfirmed)
+    LaunchedEffect(updateForeground, awaitingInstallerReturn) {
+        if (!awaitingInstallerReturn) return@LaunchedEffect
+        if (!updateForeground) installerWentExternal = true
+        else if (installerWentExternal) {
+            // The old application is still running. Android can cancel or decline
+            // installation; a receipt on the new version is the only success signal.
+            updateInstallMessage = installerUnconfirmed
+            installerWentExternal = false
+            awaitingInstallerReturn = false
+        }
+    }
     fun isUpdateBusy() = updateChecking || updateDownloading || updateInstalling
     var updateTransfer by remember { mutableStateOf(0L to -1L) }
     var updateDownloadJob by remember { mutableStateOf<Job?>(null) }
@@ -198,6 +225,29 @@ internal fun KlyroSettingsSheet(
     val scope = rememberCoroutineScope()
     val colors = LocalKlyroColors.current
     val motionEnabled = rememberHomeMotionEnabled()
+    val installerPermission = stringResource(R.string.updates_installer_permission)
+    val installerHandoff = stringResource(R.string.updates_installer_handoff)
+    val installerError = stringResource(R.string.updates_error_install)
+    val updateCheckError = stringResource(R.string.updates_error_check)
+    val updateDownloadError = stringResource(R.string.updates_error_download)
+    val updateCancelled = stringResource(R.string.updates_cancelled)
+    LaunchedEffect(section, updateChannel, showingUpdateHistory, updateHistoryRetry, updateResult) {
+        if (section != "updates" || !showingUpdateHistory) return@LaunchedEffect
+        val observed = withContext(Dispatchers.IO) { updateJournal.observed(updateChannel) }
+        updateHistory = observed
+        updateHistoryFailed = false
+        updateHistoryLoading = updateChannel == UpdateChannel.STABLE
+        if (updateHistoryLoading) {
+            try {
+                val published = withContext(Dispatchers.IO) { KlyroUpdateRepository(context).stableHistory() }
+                updateHistory = mergeReleaseHistory(observed, published)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                updateHistoryFailed = true
+            } finally { updateHistoryLoading = false }
+        }
+    }
     var authorizedFolderCount by remember { mutableStateOf(-1) }
     var folderRevision by remember { mutableStateOf(0) }
     LaunchedEffect(context, section, folderRevision) {
@@ -239,6 +289,7 @@ internal fun KlyroSettingsSheet(
             showHugeiconsLicense -> showHugeiconsLicense = false
             showIllustrationLicense -> showIllustrationLicense = false
             cannotOpenPermissions -> cannotOpenPermissions = false
+            section == "updates" && showingUpdateHistory -> showingUpdateHistory = false
             section != "home" -> section =
                 KlyroSettingsBackPolicy.sectionForBack(section) ?: "home"
             else -> onDismiss()
@@ -249,7 +300,7 @@ internal fun KlyroSettingsSheet(
     // routes different stranded users who expected Back to return to the
     // section list.
     val canDismissSheet = !showColorPicker && editingAccentId == null && !showFontLicense &&
-        !showHugeiconsLicense && !showIllustrationLicense && !brandUpdating && !updateInstalling
+        !showHugeiconsLicense && !showIllustrationLicense && !brandUpdating && !updateInstalling && !updateDownloading
     BackHandler(enabled = canDismissSheet) { navigateBack() }
     val version = com.oryn.terminal.BuildConfig.VERSION_NAME
     val installedUpdateVersion = remember {
@@ -267,10 +318,9 @@ internal fun KlyroSettingsSheet(
         scope.launch {
             try {
                 val latest = withContext(Dispatchers.IO) {
-                    com.oryn.terminal.updates.KlyroUpdateRepository(context).check(
-                        requestedChannel,
-                        installedUpdateVersion
-                    )
+                    KlyroUpdateRepository(context).check(requestedChannel, installedUpdateVersion).also {
+                        it.published()?.let { candidate -> updateJournal.record(candidate.releaseInfo()) }
+                    }
                 }
                 if (requestedChannel != updateChannel) return@launch
                 if (downloadedUpdate != null && !com.oryn.terminal.updates.keepDownloadedUpdate(
@@ -280,12 +330,12 @@ internal fun KlyroSettingsSheet(
                 }
                 updateStalePreview = false
                 updateResult = latest
-                updateLastChecked = System.currentTimeMillis()
+                if (latest.published()?.partialCheck != true) updateLastChecked = System.currentTimeMillis()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 updateStalePreview = true
-                updateError = failure.message ?: "Could not check for updates. Try again."
+                updateError = (failure as? com.oryn.terminal.updates.UpdateException)?.message ?: updateCheckError
             } finally { updateChecking = false }
         }
     }
@@ -319,32 +369,39 @@ internal fun KlyroSettingsSheet(
                 ) {
                     if (section != "home") {
                         IconButton(
-                            onClick = ::navigateBack,
+                            onClick = ::navigateBack, enabled = canDismissSheet,
                             modifier = Modifier.size(KlyroUiMetrics.minTouch),
                             colors = IconButtonDefaults.iconButtonColors(contentColor = colors.foreground)
                         ) {
                             Icon(painterResource(R.drawable.hugeicons_arrow_left_01),
-                                contentDescription = stringResource(if (section == "freeze")
-                                    R.string.settings_back_to_diagnostics else R.string.settings_back_to_settings),
+                                contentDescription = stringResource(when {
+                                    section == "updates" && showingUpdateHistory -> R.string.updates_back
+                                    section == "freeze" -> R.string.settings_back_to_diagnostics
+                                    else -> R.string.settings_back_to_settings
+                                }),
                                 modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                         }
                     }
-                    KlyroSheetTitle(settingsSectionTitle(section),
+                    KlyroSheetTitle(settingsSectionTitle(section, showingUpdateHistory),
                         modifier = Modifier.weight(1f).testTag("klyro-settings-heading"))
                     TextButton(onClick = onDismiss, enabled = canDismissSheet,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = colors.foreground
                         )) {
-                        Text("Close")
+                        if (section == "updates") Text(stringResource(R.string.updates_close))
+                        else Text("Close")
                     }
                 }
                 // Restore each section's scroll when returning from another route or activity recreation.
                 sectionContentState.SaveableStateProvider(section) {
+                    val sectionScroll = rememberScrollState()
+                    val updateHistoryScroll = rememberScrollState()
                     Column(
                         modifier = Modifier.fillMaxWidth()
                             .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(if (section == "updates" && showingUpdateHistory)
+                                updateHistoryScroll else sectionScroll),
                         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.bentoGridGap)
                     ) {
                 when (section) {
@@ -367,7 +424,7 @@ internal fun KlyroSettingsSheet(
                             SettingsRowLink("Diagnostics", "Environment checks and freeze reports",
                                 R.drawable.hugeicons_pulse_rectangle_01) { section = "diagnostics" }
                             SettingsListDivider()
-                            SettingsRowLink("App updates", "${updateChannel.label} channel",
+                            SettingsRowLink(stringResource(R.string.updates_title), "${updateChannel.label} channel",
                                 R.drawable.hugeicons_download_01) { section = "updates" }
                             SettingsListDivider()
                             SettingsRowLink("About", "Build information and licences",
@@ -1115,7 +1172,6 @@ internal fun KlyroSettingsSheet(
                         ) { showIllustrationLicense = true }
                     }
                     "updates" -> {
-                        KlyroSectionHeading(stringResource(R.string.settings_release_channel_heading))
                         KlyroUpdateCenter(
                             installedVersion = version,
                             channel = updateChannel,
@@ -1134,6 +1190,12 @@ internal fun KlyroSettingsSheet(
                             error = updateError,
                             installMessage = updateInstallMessage,
                             stale = updateStalePreview,
+                            showingHistory = showingUpdateHistory,
+                            onHistory = { showingUpdateHistory = true },
+                            releaseHistory = updateHistory,
+                            historyLoading = updateHistoryLoading,
+                            historyFailed = updateHistoryFailed,
+                            onRetryHistory = { updateHistoryRetry++ },
                             onChannel = { channel ->
                                 if (updateChannel != channel && !isUpdateBusy()) {
                                     updateChannel = channel
@@ -1152,7 +1214,7 @@ internal fun KlyroSettingsSheet(
                             onAction = action@{
                                 val candidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate
                                     ?: return@action
-                                if (isUpdateBusy() || updateStalePreview) return@action
+                                if (isUpdateBusy() || updateStalePreview || candidate.partialCheck) return@action
                                 updateError = null
                                 updateInstallMessage = null
                                 val readyFile = downloadedUpdate
@@ -1161,21 +1223,26 @@ internal fun KlyroSettingsSheet(
                                     scope.launch {
                                         try {
                                             val action = com.oryn.terminal.updates.KlyroUpdateInstaller.install(
-                                                context, readyFile, candidate)
+                                                context, readyFile, candidate) {
+                                                updateJournal.expectInstall(installedUpdateVersion.code, candidate.releaseInfo())
+                                            }
                                             updateInstallMessage = when (action) {
                                                 com.oryn.terminal.updates.InstallAction.PermissionRequired ->
-                                                    "Allow installs from Klyro in Android settings, then return and tap Install."
-                                                com.oryn.terminal.updates.InstallAction.Started ->
-                                                    "Confirm the update in Android. Klyro is not updated until installation succeeds."
+                                                    installerPermission
+                                                com.oryn.terminal.updates.InstallAction.Started -> {
+                                                    awaitingInstallerReturn = true
+                                                    installerHandoff
+                                                }
                                             }
                                         } catch (cancelled: CancellationException) {
                                             throw cancelled
                                         } catch (failure: Exception) {
+                                            updateJournal.clearExpectedInstall()
                                             if (failure is com.oryn.terminal.updates.UpdateException) {
                                                 readyFile.delete()
                                                 downloadedUpdate = null
                                             }
-                                            updateError = failure.message ?: "Installation could not start."
+                                            updateError = (failure as? com.oryn.terminal.updates.UpdateException)?.message ?: installerError
                                         } finally { updateInstalling = false }
                                     }
                                 } else {
@@ -1214,11 +1281,11 @@ internal fun KlyroSettingsSheet(
                                             downloadedUpdate = file
                                             unverifiedDownload = null
                                         } catch (cancelled: CancellationException) {
-                                            updateError = "Download cancelled. You can try again."
+                                            updateError = updateCancelled
                                             throw cancelled
                                         } catch (failure: Exception) {
                                             updateStalePreview = (failure as? com.oryn.terminal.updates.UpdateException)?.stalePreview == true
-                                            updateError = failure.message ?: "Download or verification failed."
+                                            updateError = (failure as? com.oryn.terminal.updates.UpdateException)?.message ?: updateDownloadError
                                         } finally {
                                             unverifiedDownload?.delete()
                                             updateDownloading = false
@@ -1312,7 +1379,8 @@ internal fun KlyroFolderAccessSummary(count: Int) {
     }
 }
 
-private fun settingsSectionTitle(section: String): String = when (section) {
+@Composable
+private fun settingsSectionTitle(section: String, updateHistory: Boolean): String = when (section) {
     "appearance" -> "Appearance"
     "keyboard" -> "Keyboard"
     "files" -> "Storage"
@@ -1320,7 +1388,7 @@ private fun settingsSectionTitle(section: String): String = when (section) {
     "diagnostics" -> "Diagnostics"
     "freeze" -> "Freeze reports"
     "about" -> "About"
-    "updates" -> "App updates"
+    "updates" -> stringResource(if (updateHistory) R.string.updates_history else R.string.updates_title)
     else -> "Settings"
 }
 

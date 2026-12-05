@@ -1,0 +1,10 @@
+<resources>
+    <string name="plugin_index_checking">Checking the local APT index…</string>
+    <string name="plugin_search_failed_previous">Search failed. Previous results are still visible.</string>
+    <string name="plugin_search_failed_local">Could not search the local APT index.</string>
+    <string name="plugin_search_previous">Could not read the index. Showing previous results.</string>
+    <string name="plugin_search_index_unavailable">Index unavailable. Showing previous results.</string>
+    <string name="plugin_search_updating">Checking the index again. Previous results are still visible.</string>
+    <string name="plugin_search_in_progress">Searching the local APT index…</string>
+    <string name="plugin_search_retry">Retry search</string>
+</resources>
