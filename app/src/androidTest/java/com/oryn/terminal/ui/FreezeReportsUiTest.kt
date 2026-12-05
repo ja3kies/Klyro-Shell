@@ -37,10 +37,15 @@ class FreezeReportsUiTest {
     }
     @After fun removeOwnReport() { directory.walkBottomUp().forEach { it.delete() } }
     @Test fun reportDetailsOpenFromCardAndCloseWithoutDeleting() {
-        ui.onNodeWithTag("freeze-details-$id").performClick()
-        ui.onNodeWithText("state=UI_RECOVERED duration_ms=6500").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithTag("freeze-details-$id").performClick()
-        ui.onNodeWithText("state=UI_RECOVERED duration_ms=6500").assertDoesNotExist()
+        val details = ui.onNodeWithTag("freeze-details-$id")
+        val body = "state=UI_RECOVERED duration_ms=6500"
+        details.performScrollTo().assertIsDisplayed().assertHasClickAction().performClick()
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithText(body, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNodeWithText(body, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        details.performScrollTo().assertIsDisplayed().performClick()
+        ui.onNodeWithText(body, useUnmergedTree = true).assertDoesNotExist()
         assertTrue(store.list().contains(id))
     }
     @Test fun cancelDeletionPreservesReport() {

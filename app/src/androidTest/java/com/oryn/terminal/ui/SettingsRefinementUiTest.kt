@@ -10,12 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHasClickAction
@@ -280,10 +278,16 @@ class SettingsRefinementUiTest {
             }
         }
         fun capture(theme: String) {
-            val bitmap = ui.onNodeWithTag("klyro-modal-sheet").captureToImage().asAndroidBitmap()
-            val context = InstrumentationRegistry.getInstrumentation().targetContext
-            context.openFileOutput("settings-$theme.png", android.content.Context.MODE_PRIVATE).use {
-                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val automation = instrumentation.uiAutomation
+            automation.waitForIdle(500, 5_000)
+            val bitmap = checkNotNull(automation.takeScreenshot())
+            try {
+                instrumentation.targetContext.openFileOutput("settings-$theme.png", android.content.Context.MODE_PRIVATE).use {
+                    check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+            } finally {
+                bitmap.recycle()
             }
         }
         ui.onNodeWithText("Diagnostic report").assertIsDisplayed()
