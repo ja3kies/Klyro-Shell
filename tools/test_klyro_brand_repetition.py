@@ -9,14 +9,14 @@ SETTINGS = (SRC / "ui/KlyroSettingsSheet.kt").read_text(encoding="utf-8")
 
 class BrandRepetitionContract(unittest.TestCase):
     def test_home_keeps_brand_and_terminal_chrome_does_not_repeat_it(self):
-        for name in ("ic_klyro_brand_a", "ic_klyro_brand_b"):
+        for name in ("ic_klyro_brand_a", "ic_klyro_launcher_foreground"):
             self.assertNotIn(name, HOME)
             self.assertNotIn(name, PANE)
         self.assertNotIn('"TERMINAL"', PANE)
         self.assertIn("currentProject", PANE)
 
     def test_settings_has_only_icon_picker_previews_not_an_about_logo(self):
-        for name in ("ic_klyro_brand_a", "ic_klyro_brand_b"):
+        for name in ("ic_klyro_brand_a", "ic_klyro_launcher_foreground"):
             self.assertEqual(1, SETTINGS.count(name))
         about = SETTINGS.split('"about" -> {', 1)[1]
         self.assertNotIn("ic_klyro_brand", about)

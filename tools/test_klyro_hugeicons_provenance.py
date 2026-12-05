@@ -15,7 +15,7 @@ contrast download_01 drag_drop_vertical eraser file_01 folder_01 grid2x2 home_03
 keyboard moon_01 more_vertical palette pen_01 plus_sign pulse_rectangle_01
 search_01 settings_01 shield_01 terminal trash upload_01 puzzle tick_01
 """.split())
-BRAND = {"klyro_home_fox", "ic_klyro_brand_a", "ic_klyro_brand_b", "ic_klyro_mark_monochrome"}
+BRAND = {"klyro_home_fox", "ic_klyro_brand_a", "ic_klyro_launcher_foreground", "ic_klyro_mark_monochrome"}
 
 # Original Klyro vector, not a third-party Hugeicons asset.
 ORIGINAL = {"klyro_select_output"}

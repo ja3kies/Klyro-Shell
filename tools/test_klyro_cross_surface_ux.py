@@ -13,7 +13,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
     def test_home_uses_launcher_identity_and_plugins_have_system_back(self):
         home = READ(APP / "MainActivity.kt")
         plugins = READ(UI / "KlyroPluginsPage.kt")
-        self.assertNotIn('ic_klyro_brand_b', home)
+        self.assertNotIn('ic_klyro_launcher_foreground', home)
         self.assertIn("HomeSessionSurface(", home)
         self.assertIn('hugeicons_puzzle', READ(UI / "KlyroHomeDestinations.kt"))
         self.assertIn('rememberSaveable { mutableStateOf(false) }', home)
@@ -93,7 +93,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
 
     def test_terminal_toolbar_and_shortcuts_share_identity_and_states(self):
         pane = READ(UI / "TerminalPane.kt")
-        self.assertNotIn("R.drawable.ic_klyro_brand_b", pane)
+        self.assertNotIn("R.drawable.ic_klyro_launcher_foreground", pane)
         self.assertIn('onClickLabel = "Choose workspace"', pane)
         self.assertIn("ShortcutState { ACTIVE, HOLD, INACTIVE, DEFAULT }", pane)
         self.assertIn("collectIsPressedAsState()", pane)
@@ -169,7 +169,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         pane = READ(UI / "TerminalPane.kt")
         self.assertIn("Swipe the key bar left and use Select output", settings)
         self.assertNotIn("Select output in the terminal menu", settings)
-        self.assertIn('R.drawable.ic_klyro_brand_b', settings)
+        self.assertIn('R.drawable.ic_klyro_launcher_foreground', settings)
         self.assertIn('Text("Copy")', settings)
         self.assertIn('Text("Share")', settings)
         self.assertIn("if (copied) \"Report copied\" else \"Clipboard unavailable\"", pane)

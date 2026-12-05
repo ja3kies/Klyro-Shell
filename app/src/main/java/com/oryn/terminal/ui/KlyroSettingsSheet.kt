@@ -849,7 +849,7 @@ internal fun KlyroSettingsSheet(
                                     }
                                     KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = appearanceInlineWidth) {
                                         listOf(
-                                            KlyroBrandChoice.DEFAULT to "B · Default",
+                                            KlyroBrandChoice.DEFAULT to "Neon Obsidian",
                                             KlyroBrandChoice.ALTERNATIVE to "A · Animal"
                                         ).forEach { (choice, title) ->
                                             Surface(
@@ -899,7 +899,7 @@ internal fun KlyroSettingsSheet(
                                                     Icon(
                                                         painterResource(
                                                             if (choice == KlyroBrandChoice.DEFAULT)
-                                                                R.drawable.ic_klyro_brand_b
+                                                                R.drawable.ic_klyro_launcher_foreground
                                                             else R.drawable.ic_klyro_brand_a
                                                         ),
                                                         contentDescription = null,

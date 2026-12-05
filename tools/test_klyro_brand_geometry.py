@@ -67,14 +67,9 @@ class KlyroBrandGeometryTest(unittest.TestCase):
 
     def test_master_is_editable_and_old_link_is_same_source(self):
         self.assertEqual(self.master.read_bytes(), (DESIGN / "klyro-brand-mark.svg").read_bytes())
-        expected = {"k-stem", "terminal-panel", "terminal-glint", "k-ribbon",
-                    "k-highlight", "prompt-chevron", "prompt-underscore"}
+        expected = {"rear-fold", "front-ribbon", "lower-fold"}
         self.assertEqual(set(self.svg_paths), expected)
         self.assertEqual(set(self.native_paths), expected)
-        for group in ("k-stem-layer", "terminal-layer", "k-ribbon-layer",
-                      "terminal-prompt-layer"):
-            self.assertIsNotNone(ET.parse(self.master).getroot().find(
-                ".//" + SVG + "g[@id='" + group + "']"))
 
     def test_android_paths_match_source_geometry_exactly(self):
         for name, source in self.svg_paths.items():
@@ -86,76 +81,46 @@ class KlyroBrandGeometryTest(unittest.TestCase):
     def test_gradient_geometry_and_colors_match_svg_source(self):
         root = ET.parse(self.master).getroot()
         definitions = {v.attrib["id"]: v for v in root.iter(SVG + "linearGradient")}
-        for name in ("k-stem", "terminal-panel", "k-ribbon", "k-highlight"):
-            svg = self.svg_paths[name]
+        for name, svg in self.svg_paths.items():
             key = svg.attrib["fill"].removeprefix("url(#").removesuffix(")")
             src = definitions[key]
-            native = self.native_paths[name].find(AAPT + "attr")
-            self.assertIsNotNone(native)
-            gradient = native.find("gradient")
-            self.assertIsNotNone(gradient)
-            for svgattr, nativeattr in (("x1", "startX"), ("y1", "startY"),
-                                        ("x2", "endX"), ("y2", "endY")):
-                self.assertEqual(src.attrib[svgattr], gradient.attrib[ANDROID+nativeattr])
-            stops = list(src.findall(SVG+"stop"))
-            self.assertEqual(stops[0].attrib["stop-color"],
-                             gradient.attrib[ANDROID+"startColor"])
-            self.assertEqual(stops[-1].attrib["stop-color"],
-                             gradient.attrib[ANDROID+"endColor"])
-        self.assertAlmostEqual(
-            float(self.native_paths["k-highlight"].attrib[ANDROID+"fillAlpha"]),
-            float(self.svg_paths["k-highlight"].attrib["opacity"])
-        )
+            gradient = self.native_paths[name].find(AAPT + "attr/gradient")
+            for svg_attr, android_attr in (("x1", "startX"), ("y1", "startY"),
+                                           ("x2", "endX"), ("y2", "endY")):
+                self.assertEqual(src.attrib[svg_attr], gradient.attrib[ANDROID+android_attr])
+            self.assertEqual(
+                [(float(e.attrib["offset"]), e.attrib["stop-color"]) for e in src],
+                [(float(e.attrib[ANDROID+"offset"]), e.attrib[ANDROID+"color"]) for e in gradient],
+            )
 
-    def test_safe_art_and_k_panel_gap(self):
-        root = ET.parse(self.master).getroot()
-        group = root.find(".//" + SVG + "g[@id='mark']")
-        self.assertIn("scale(.80)", group.attrib["transform"])
-        scale = float(re.search(r"scale\((\d*\.?\d+)\)",
-                                group.attrib["transform"]).group(1))
-        native_group = ET.parse(RES / "ic_klyro_launcher_foreground.xml").getroot().find("group")
-        self.assertEqual(scale, float(native_group.attrib[ANDROID + "scaleX"]))
-        self.assertEqual(scale, float(native_group.attrib[ANDROID + "scaleY"]))
+    def test_art_sits_inside_android_adaptive_safe_area(self):
         box = [bounds(p.attrib["d"]) for p in self.svg_paths.values()]
         x0=min(b[0] for b in box); y0=min(b[1] for b in box)
         x1=max(b[2] for b in box); y1=max(b[3] for b in box)
-        # Android requires 48..66dp artwork inside the centered 66dp safe zone.
-        # Final launcher output is typically 48dp; source layers remain 108dp.
-        self.assertGreaterEqual(min(x1-x0,y1-y0)*scale, 48.0)
-        self.assertLessEqual(max(x1-x0,y1-y0)*scale, 66.0)
+        self.assertGreaterEqual(min(x1-x0,y1-y0), 48)
+        self.assertLessEqual(max(x1-x0,y1-y0), 66)
         for point in (x0,x1,y0,y1):
-            out=54+(point-54)*scale
-            self.assertGreaterEqual(out, 21)
-            self.assertLessEqual(out, 87)
-        start=float(re.search(r"^M(\d+(?:\.\d+)?)", self.svg_paths["terminal-panel"].attrib["d"]).group(1))
-        self.assertGreaterEqual(start-46.0, 3.5) # visible K/>_ seam, not fused
-        self.assertEqual(start, 49.8)
+            self.assertGreaterEqual(point, 21)
+            self.assertLessEqual(point, 87)
+        self.assertLessEqual(abs((x0+x1)/2-54), 1.5)
+        self.assertLessEqual(abs((y0+y1)/2-54), 1.5)
 
-    def test_monochrome_uses_same_stem_panel_and_ribbon(self):
+    def test_monochrome_uses_exact_geometry_and_no_gradient(self):
         mono=paths(RES/"ic_klyro_mark_monochrome.xml")
-        for name in ("k-stem","k-ribbon"):
-            self.assertEqual(mono[name].attrib[ANDROID+"pathData"],
-                             self.svg_paths[name].attrib["d"])
-        self.assertTrue(mono["terminal-panel"].attrib[ANDROID+"pathData"].startswith(
-                        self.svg_paths["terminal-panel"].attrib["d"]+" "))
-        self.assertEqual(mono["terminal-panel"].attrib[ANDROID+"fillType"],"evenOdd")
-        for p in mono.values():
-            self.assertEqual(p.attrib[ANDROID+"fillColor"],"#FFFFFFFF")
+        self.assertEqual(list(mono), list(self.svg_paths))
+        for name, path in mono.items():
+            self.assertEqual(path.attrib[ANDROID+"pathData"], self.svg_paths[name].attrib["d"])
+            self.assertEqual(path.attrib[ANDROID+"fillColor"], "#FFFFFFFF")
         self.assertFalse(ET.parse(RES/"ic_klyro_mark_monochrome.xml").getroot().findall(
                          ".//"+AAPT+"attr"))
 
-    def test_all_svg_variants_keep_identical_shapes_and_scale(self):
-        main=self.master.read_text()
-        for name in ("klyro-brand-mark.svg", "klyro-logo-light.svg"):
-            self.assertEqual(paths(DESIGN/name,True).keys(),self.svg_paths.keys())
+    def test_all_svg_variants_keep_identical_shapes(self):
+        for name in ("klyro-brand-mark.svg", "klyro-logo-light.svg",
+                     "klyro-logo-monochrome-light.svg", "klyro-logo-monochrome-dark.svg"):
             variant=paths(DESIGN/name,True)
+            self.assertEqual(list(variant), list(self.svg_paths))
             for id,p in self.svg_paths.items():
                 self.assertEqual(p.attrib["d"],variant[id].attrib["d"])
-        for name in ("klyro-logo-monochrome-light.svg",
-                     "klyro-logo-monochrome-dark.svg"):
-            root=ET.parse(DESIGN/name).getroot()
-            self.assertIn("scale(.80)",root.find(".//"+SVG+"g[@id='mark']").attrib["transform"])
-            self.assertEqual(len(root.findall(".//"+SVG+"path")),3)
         self.assertTrue((DESIGN/"klyro-logo-construction.svg").exists())
         self.assertIn('x="21" y="21" width="66" height="66"',
                       (DESIGN/"klyro-logo-construction.svg").read_text())

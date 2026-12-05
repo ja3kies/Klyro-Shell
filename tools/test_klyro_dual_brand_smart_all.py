@@ -22,10 +22,12 @@ class DualBrandSmartAllTest(unittest.TestCase):
             self.assertIsNotNone(alias.find("intent-filter"))
             root = ET.parse(RES / ("mipmap-anydpi-v26/ic_launcher_brand_" + icon + ".xml")).getroot()
             self.assertEqual(root.tag, "adaptive-icon")
-            self.assertEqual(root.find("foreground").attrib[ANDROID + "drawable"],
-                             "@drawable/ic_klyro_brand_" + icon)
-            self.assertEqual(ET.parse(RES / ("drawable/ic_klyro_brand_" + icon + ".xml")).getroot().tag,
-                             "vector")
+            layer = "ic_klyro_launcher_foreground" if icon == "b" else "ic_klyro_brand_a"
+            mono = "ic_klyro_mark_monochrome" if icon == "b" else layer
+            for tag, drawable in (("foreground", layer), ("monochrome", mono)):
+                self.assertEqual(root.find(tag).attrib[ANDROID + "drawable"], "@drawable/" + drawable)
+                self.assertEqual(ET.parse(RES / f"drawable/{drawable}.xml").getroot().tag,
+                                 "vector")
 
     def test_brand_switch_is_persisted_only_on_success(self):
         source = (SRC / "ui/KlyroBrandChoice.kt").read_text()
@@ -65,7 +67,7 @@ class DualBrandSmartAllTest(unittest.TestCase):
     def test_settings_and_home_use_selected_mark(self):
         home = (SRC / "MainActivity.kt").read_text()
         settings = (SRC / "ui/KlyroSettingsSheet.kt").read_text()
-        for mark in ("ic_klyro_brand_a", "ic_klyro_brand_b"):
+        for mark in ("ic_klyro_brand_a", "ic_klyro_launcher_foreground"):
             self.assertNotIn(mark, home)
             self.assertIn(mark, settings)
         self.assertIn("KlyroBrandChoice.select(context, choice)", settings)
