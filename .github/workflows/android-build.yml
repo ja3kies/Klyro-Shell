@@ -591,36 +591,47 @@ jobs:
     name: Exercise the learning entry and resume flow
     if: github.ref_name == 'experiment/home-learning-20261205'
     needs: debug-apk
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
       - uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools emulator platforms;android-36 build-tools;36.0.0 system-images;android-35;default;arm64-v8a
-      - uses: actions/download-artifact@v4
+          packages: "platform-tools emulator platforms;android-36 build-tools;36.0.0 ndk;27.0.12077973 cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          name: klyro-shell-debug-key
-          path: klyro-app
-      - uses: actions/download-artifact@v4
-        with:
-          name: klyro-shell-tests-debug-key
-          path: klyro-tests
-      - name: Run the offline learning journey
+          gradle-version: "9.4.1"
+          cache-read-only: true
+      - name: Enable x86_64 UI-only emulator build
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          # Temporary ABI-only change in the test job. The published ARM64 APK is built in a separate checkout.
+          sed -i 's/"arm64-v8a"/"x86_64"/' app/build.gradle.kts
+          sed -i "s/'arm64-v8a'/'x86_64'/" terminal-emulator/build.gradle
+          sed -i 's/APP_ABI := arm64-v8a/APP_ABI := x86_64/' terminal-emulator/src/main/jni/Application.mk
+      - name: Run UI tests on Android 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: default
-          arch: arm64-v8a
+          arch: x86_64
           profile: pixel_6
           disable-animations: true
           emulator-boot-timeout: 360
-          emulator-options: -no-window -gpu host -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
             set -euo pipefail
             out="$RUNNER_TEMP/learning-evidence"
             mkdir -p "$out"
-            adb install -r klyro-app/app-debug.apk
-            adb install -r klyro-tests/app-debug-androidTest.apk
+            gradle :app:assembleDebug :app:assembleDebugAndroidTest
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w -e class com.oryn.terminal.ui.KlyroLearningUiTest \
               com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
             ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
