@@ -24,13 +24,22 @@ class FreezeReportsUiTest {
         ui.waitUntil(5000) { ui.onAllNodesWithTag("freeze-report-$id").fetchSemanticsNodes().isNotEmpty() }
     }
     @After fun removeOwnReport() { directory.walkBottomUp().forEach { it.delete() } }
+    @Test fun reportDetailsOpenFromCardAndCloseWithoutDeleting() {
+        ui.onNodeWithTag("freeze-details-$id").performClick()
+        ui.onNodeWithText("state=UI_RECOVERED duration_ms=6500").assertIsDisplayed()
+        ui.onNodeWithTag("freeze-details-$id").performClick()
+        ui.onNodeWithText("state=UI_RECOVERED duration_ms=6500").assertDoesNotExist()
+        assertTrue(store.list().contains(id))
+    }
     @Test fun cancelDeletionPreservesReport() {
-        ui.onNode(hasText("Delete report") and hasAnyAncestor(hasTestTag("freeze-report-$id"))).performClick()
+        ui.onNodeWithTag("freeze-actions-$id").performClick()
+        ui.onNodeWithText("Delete report").performClick()
         ui.onNodeWithText("Keep report").performClick()
         assertTrue(store.list().contains(id))
     }
     @Test fun confirmDeletionRemovesOnlySelectedReport() {
-        ui.onNode(hasText("Delete report") and hasAnyAncestor(hasTestTag("freeze-report-$id"))).performClick()
+        ui.onNodeWithTag("freeze-actions-$id").performClick()
+        ui.onNodeWithText("Delete report").performClick()
         ui.onNode(hasText("Delete report") and hasAnyAncestor(isDialog())).performClick()
         ui.waitUntil(5000) { !store.list().contains(id) }
         assertFalse(store.list().contains(id))

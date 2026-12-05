@@ -79,14 +79,18 @@ internal fun KlyroAnchoredMenu(
 }
 
 @Composable
-internal fun KlyroMenuChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun KlyroMenuChoice(
+    label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit
+) {
     val colors = LocalKlyroColors.current
     DropdownMenuItem(
         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).semantics {
             role = Role.RadioButton
             this.selected = selected
         },
-        text = { Text(label, color = colors.foreground, fontWeight = if (selected) FontWeight.SemiBold else null) },
+        text = { Text(label, color = if (enabled) colors.foreground else colors.muted,
+            fontWeight = if (selected) FontWeight.SemiBold else null) },
+        enabled = enabled,
         trailingIcon = {
             if (selected) Icon(
                 painterResource(R.drawable.hugeicons_tick_01),

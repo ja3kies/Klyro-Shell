@@ -3,10 +3,7 @@ package com.oryn.terminal.ui
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
@@ -36,8 +33,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.oryn.terminal.R
 import kotlinx.coroutines.delay
@@ -82,19 +77,17 @@ internal fun TerminalFrameMotifPicker() {
     val motif by rememberTerminalFrameMotif()
     var expanded by remember { mutableStateOf(false) }
     val (menuFocus, restoreMenuFocus) = rememberKlyroMenuFocusReturn()
-    val expandedStatus = stringResource(if (expanded) R.string.klyro_menu_expanded else R.string.klyro_menu_collapsed)
     fun dismissMenu() {
         expanded = false
         restoreMenuFocus()
     }
     Box {
-        TextButton(
-            onClick = { expanded = true },
-            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                .focusRequester(menuFocus).semantics { stateDescription = expandedStatus }
-        ) {
-            Text(stringResource(R.string.terminal_frame_current, stringResource(motif.labelRes())))
-        }
+        KlyroSettingsControl(
+            title = stringResource(R.string.terminal_frame_current, stringResource(motif.labelRes())),
+            modifier = Modifier.focusRequester(menuFocus),
+            expanded = expanded,
+            onClick = { expanded = true }
+        )
         KlyroAnchoredMenu(
             title = stringResource(R.string.terminal_frame_menu_title),
             expanded = expanded,

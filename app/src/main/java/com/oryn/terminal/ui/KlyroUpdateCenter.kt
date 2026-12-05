@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
@@ -167,9 +168,9 @@ internal fun KlyroUpdateCenter(
             HorizontalDivider(color = colors.muted.copy(alpha = .18f))
             UpdateReleaseDetails(published, expanded, { expanded = !expanded }, ::openRelease)
         }
-        TextButton(onClick = { openRelease("https://github.com/ja3kies/Klyro-Shell/releases") },
-            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-            Text("Release history on GitHub", color = colors.foreground)
+        KlyroSettingsControl("Release history on GitHub",
+            indicator = R.drawable.hugeicons_arrow_up_right_01) {
+            openRelease("https://github.com/ja3kies/Klyro-Shell/releases")
         }
         if (linkError) KlyroInlineNotice("No browser could open the release link.", isError = true)
     }
@@ -207,9 +208,8 @@ private fun UpdateReleaseDetails(
     (if (expanded) lines else product.ifEmpty { lines }.take(5)).forEach { line ->
         Text("• " + line, color = colors.foreground, style = MaterialTheme.typography.bodyMedium)
     }
-    if (lines.size > 5 || product.isNotEmpty() && product.size != lines.size) TextButton(onClick = onExpand,
-        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-        Text(if (expanded) "Show less" else "Show all changes (${lines.size})", color = colors.foreground)
+    if (lines.size > 5 || product.isNotEmpty() && product.size != lines.size) {
+        KlyroSettingsControl("All changes (${lines.size})", expanded = expanded, onClick = onExpand)
     }
     HorizontalDivider(color = colors.muted.copy(alpha = .18f))
     Text("Build details", color = colors.foreground, style = MaterialTheme.typography.titleSmall)
@@ -219,16 +219,32 @@ private fun UpdateReleaseDetails(
     }
     candidate.sourceBranch?.let { Text("Source · $it", color = colors.muted,
         style = MaterialTheme.typography.bodySmall) }
-    candidate.commitSha?.let { sha ->
-        TextButton(onClick = { onOpen("https://github.com/ja3kies/Klyro-Shell/commit/$sha") },
-            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-            Text("Source commit · ${sha.take(7)}", color = colors.foreground)
+    val commit = candidate.commitSha
+    val run = candidate.runId
+    if (commit != null || run != null) {
+        var menuOpen by remember { mutableStateOf(false) }
+        val (focus, restoreFocus) = rememberKlyroMenuFocusReturn()
+        fun closeMenu() {
+            menuOpen = false
+            restoreFocus()
         }
-    }
-    candidate.runId?.let { run ->
-        TextButton(onClick = { onOpen("https://github.com/ja3kies/Klyro-Shell/actions/runs/$run") },
-            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-            Text("Build & verification report", color = colors.foreground)
+        Box {
+            KlyroSettingsControl("Build links", modifier = Modifier.focusRequester(focus),
+                summary = "Source and verification on GitHub", expanded = menuOpen, onClick = { menuOpen = true })
+            KlyroAnchoredMenu("Build links", menuOpen, ::closeMenu) {
+                commit?.let { sha ->
+                    KlyroMenuItem("Source commit · ${sha.take(7)}", R.drawable.hugeicons_arrow_up_right_01) {
+                        closeMenu()
+                        onOpen("https://github.com/ja3kies/Klyro-Shell/commit/$sha")
+                    }
+                }
+                run?.let {
+                    KlyroMenuItem("Build & verification report", R.drawable.hugeicons_arrow_up_right_01) {
+                        closeMenu()
+                        onOpen("https://github.com/ja3kies/Klyro-Shell/actions/runs/$it")
+                    }
+                }
+            }
         }
     }
 }

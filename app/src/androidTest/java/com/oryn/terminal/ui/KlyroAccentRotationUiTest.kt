@@ -5,6 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -29,13 +33,16 @@ class KlyroAccentRotationUiTest {
             ui.setContent { MaterialTheme { KlyroAccentRotationSetting(store) } }
             ui.onNodeWithTag("appearance-accent-rotation").performClick()
             ui.onNodeWithText("Every hour").assertIsNotEnabled()
-            ui.onNodeWithText("Off").assertIsEnabled()
+            ui.onNode(hasText("Off") and hasAnyAncestor(isPopup())).assertIsEnabled()
             ui.runOnUiThread {
                 prefs.edit().putString("custom_favorites",
                     "#FFFFBCD9|Cotton Candy\n#FF44AA66|Mint").commit()
             }
             ui.onNodeWithText("Every hour").assertIsEnabled().performClick()
-            ui.onNodeWithText("Accent rotation · Every hour").assertExists()
+            ui.onNodeWithTag("appearance-accent-rotation").assertExists().performClick()
+            ui.onNode(hasText("Every hour") and hasAnyAncestor(isPopup())).assertIsSelected()
+            ui.onNode(hasText("Off") and hasAnyAncestor(isPopup())).assertIsEnabled().performClick()
+            ui.onNode(isPopup()).assertDoesNotExist()
             org.junit.Assert.assertEquals(originalAccent, prefs.getString("accent_id", null))
         } finally {
             ui.runOnUiThread {

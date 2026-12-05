@@ -89,7 +89,7 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Checking connected folders…").assertIsDisplayed()
         ui.onNodeWithText("No folder connected").assertDoesNotExist()
         ui.runOnIdle { count.value = -2 }
-        ui.onNodeWithText("Folder status unavailable").assertIsDisplayed()
+        ui.onNodeWithText("Folders unavailable; reconnect and retry").assertIsDisplayed()
         ui.onNodeWithText("No folder connected").assertDoesNotExist()
         ui.runOnIdle { count.value = 0 }
         ui.onNodeWithText("No folder connected").assertIsDisplayed()
@@ -258,9 +258,11 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Environment ready").assertIsDisplayed()
         ui.onNodeWithText("Recheck environment").assertIsDisplayed()
         ui.onNodeWithText("Copy").assertDoesNotExist()
-        ui.onNodeWithText("Show diagnostic report").performScrollTo().performClick()
+        ui.onNodeWithText("Diagnostic report").performScrollTo().performClick()
         ui.onNodeWithText("Copy").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Share").assertIsDisplayed()
+        ui.onNodeWithText("Diagnostic report").performScrollTo().performClick()
+        ui.onNodeWithText("Copy").assertDoesNotExist()
         ui.onNodeWithTag("klyro-settings-heading").assertIsDisplayed()
     }
 

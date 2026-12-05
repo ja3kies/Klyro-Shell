@@ -589,7 +589,11 @@ jobs:
 
   promote-cumulative-preview:
     needs: publish-preview
-    if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' && github.ref_name != 'integration/senior-release-20261121'
+    # Experimental branches publish a branch-specific APK only, even when a fast-forward is possible.
+    if: >-
+      github.event_name == 'push' && github.ref_type == 'branch' &&
+      github.ref_name != 'main' && github.ref_name != 'integration/senior-release-20261121' &&
+      !startsWith(github.ref_name, 'experiment/')
     runs-on: ubuntu-latest
     permissions:
       contents: write

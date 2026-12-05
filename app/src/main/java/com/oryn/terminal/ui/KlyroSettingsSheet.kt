@@ -324,7 +324,7 @@ internal fun KlyroSettingsSheet(
                             onClick = ::navigateBack,
                             modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
                             colors = ButtonDefaults.textButtonColors(
-                                contentColor = if (section == "appearance") colors.foreground else colors.accent
+                                contentColor = colors.foreground
                             )
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -338,7 +338,7 @@ internal fun KlyroSettingsSheet(
                     TextButton(onClick = onDismiss, enabled = canDismissSheet,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                         colors = ButtonDefaults.textButtonColors(
-                            contentColor = if (section == "appearance") colors.foreground else colors.accent
+                            contentColor = colors.foreground
                         )) {
                         Text("Close")
                     }
@@ -914,22 +914,33 @@ internal fun KlyroSettingsSheet(
                     "files" -> {
                         val authorized = authorizedFolderCount > 0
                         KlyroSectionHeading(stringResource(R.string.settings_access_heading))
-                        KlyroFolderAccessSummary(authorizedFolderCount)
-                        if (authorizedFolderCount == -2) {
-                            TextButton(onClick = { folderRevision += 1 },
-                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                Text("Retry folder check")
+                        Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
+                            Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+                                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                                KlyroFolderAccessSummary(authorizedFolderCount)
+                                val chooseFolder = { onDismiss(); onSetupStorage() }
+                                when {
+                                    authorized || authorizedFolderCount == -2 -> KlyroSettingsControl("Allow access to another folder",
+                                        icon = R.drawable.hugeicons_folder_01,
+                                        indicator = R.drawable.hugeicons_arrow_up_right_01,
+                                        onClick = chooseFolder)
+                                    else -> Button(
+                                        onClick = chooseFolder,
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
+                                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = colors.accent, contentColor = colors.onAccent
+                                        )
+                                    ) { Text("Allow folder access") }
+                                }
+                                if (authorizedFolderCount == -2) {
+                                    TextButton(onClick = { folderRevision += 1 },
+                                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                                        Text("Retry folder check")
+                                    }
+                                }
                             }
                         }
-                        Button(
-                            onClick = { onDismiss(); onSetupStorage() },
-                            modifier = Modifier.fillMaxWidth()
-                                .heightIn(min = KlyroUiMetrics.optionRow),
-                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accent, contentColor = colors.onAccent
-                            )
-                        ) { Text(if (authorized) "Allow access to another folder" else "Allow folder access") }
                         Text("For Downloads, import a file directly. Android does not grant access to the whole Downloads folder.",
                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
                         KlyroSectionHeading(stringResource(R.string.settings_transfers_heading))
@@ -1017,52 +1028,54 @@ internal fun KlyroSettingsSheet(
                         KlyroSectionHeading(stringResource(R.string.settings_reports_heading))
                         SettingsRowLink("Freeze reports", "Inspect saved reports and stability checks",
                             R.drawable.hugeicons_pulse_rectangle_01) { section = "freeze" }
-                        TextButton(onClick = { showDiagnosticReport = !showDiagnosticReport },
-                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                            Text(if (showDiagnosticReport) "Hide diagnostic report" else "Show diagnostic report")
-                        }
-                        if (showDiagnosticReport) {
-                            Surface(
-                                color = colors.tile,
-                                shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
-                            ) {
-                                Column(Modifier.fillMaxWidth().heightIn(max = 260.dp)
-                                    .verticalScroll(rememberScrollState())) {
-                                    Text(
-                                        diagnosticReport,
-                                        modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                        color = colors.foreground,
-                                        fontFamily = FontFamily.Monospace,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
+                        Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceSm)) {
+                                KlyroSettingsControl(
+                                    "Diagnostic report",
+                                    summary = "Environment details, copy and share",
+                                    icon = R.drawable.hugeicons_clipboard_list,
+                                    expanded = showDiagnosticReport
+                                ) { showDiagnosticReport = !showDiagnosticReport }
+                                if (showDiagnosticReport) {
+                                    Column(Modifier.fillMaxWidth().heightIn(max = 260.dp)
+                                        .verticalScroll(rememberScrollState())) {
+                                        Text(
+                                            diagnosticReport,
+                                            modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+                                            color = colors.foreground,
+                                            fontFamily = FontFamily.Monospace,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                    KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
+                                        KlyroSecondaryButton(
+                                            onClick = onCopyDiagnostic,
+                                            modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
+                                            accentAction = false
+                                        ) {
+                                            Icon(painterResource(R.drawable.hugeicons_clipboard_list),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                                            Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
+                                            Text("Copy")
+                                        }
+                                        KlyroSecondaryButton(
+                                            onClick = onShareDiagnostic,
+                                            modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
+                                            accentAction = false
+                                        ) {
+                                            Icon(painterResource(R.drawable.hugeicons_upload_01),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                                            Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
+                                            Text("Share")
+                                        }
+                                    }
+                                    Text("Review before sharing. Raw errors and terminal transcripts are excluded.",
+                                        color = colors.muted, style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(KlyroUiMetrics.spaceSm))
                                 }
                             }
-                            KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
-                                KlyroSecondaryButton(
-                                    onClick = onCopyDiagnostic,
-                                    modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                                    accentAction = false
-                                ) {
-                                    Icon(painterResource(R.drawable.hugeicons_clipboard_list),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                                    Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
-                                    Text("Copy")
-                                }
-                                KlyroSecondaryButton(
-                                    onClick = onShareDiagnostic,
-                                    modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                                    accentAction = false
-                                ) {
-                                    Icon(painterResource(R.drawable.hugeicons_upload_01),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                                    Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
-                                    Text("Share")
-                                }
-                            }
-                            Text("Review before sharing. Raw errors and terminal transcripts are excluded.",
-                                color = colors.muted, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     "about" -> {
@@ -1293,22 +1306,16 @@ internal fun KlyroFolderAccessSummary(count: Int) {
         count == 1 -> "1 folder connected"
         else -> "$count folders connected"
     }
-    Surface(
-        color = if (failed) colors.dangerContainer else if (connected)
-            colors.readyInk.copy(alpha = .10f) else colors.tile,
-        shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.spaceXs),
+        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.spaceMd),
-            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(painterResource(R.drawable.hugeicons_folder_01), contentDescription = null,
-                tint = if (failed) colors.danger else if (connected) colors.readyInk else colors.muted,
-                modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
-            Text(label, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                fontWeight = FontWeight.SemiBold, color = colors.foreground)
-        }
+        Icon(painterResource(R.drawable.hugeicons_folder_01), contentDescription = null,
+            tint = if (failed) colors.danger else if (connected) colors.readyInk else colors.muted,
+            modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
+        Text(label, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            fontWeight = FontWeight.SemiBold, color = colors.foreground)
     }
 }
 
