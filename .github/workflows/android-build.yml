@@ -615,6 +615,21 @@ jobs:
           sed -i 's/"arm64-v8a"/"x86_64"/' app/build.gradle.kts
           sed -i "s/'arm64-v8a'/'x86_64'/" terminal-emulator/build.gradle
           sed -i 's/APP_ABI := arm64-v8a/APP_ABI := x86_64/' terminal-emulator/src/main/jni/Application.mk
+      - name: Assemble and prepare the learning test
+        run: |
+          set -euo pipefail
+          gradle :app:assembleDebug :app:assembleDebugAndroidTest
+          cat > "$RUNNER_TEMP/run-learning-ui.sh" <<'BASH'
+          set -euo pipefail
+          out="$RUNNER_TEMP/learning-evidence"
+          mkdir -p "$out"
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -e class com.oryn.terminal.ui.KlyroLearningUiTest \
+            com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
+          ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
+          grep -q 'OK (2 tests)' "$out/instrumentation.txt"
+          BASH
       - name: Run UI tests on Android 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -625,17 +640,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 360
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: |
-            set -euo pipefail
-            out="$RUNNER_TEMP/learning-evidence"
-            mkdir -p "$out"
-            gradle :app:assembleDebug :app:assembleDebugAndroidTest
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w -e class com.oryn.terminal.ui.KlyroLearningUiTest \
-              com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
-            ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
-            grep -q 'OK (2 tests)' "$out/instrumentation.txt"
+          script: bash "$RUNNER_TEMP/run-learning-ui.sh"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
