@@ -1,6 +1,11 @@
 package com.oryn.terminal.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -20,13 +25,20 @@ class FreezeReportsUiTest {
         store = com.oryn.terminal.diagnostics.FreezeReportStore(directory)
         id = "${System.currentTimeMillis()}-uitest-${System.nanoTime()}"
         store.write(id, "state=UI_RECOVERED duration_ms=6500")
-        ui.setContent { MaterialTheme { FreezeReportsPane(storeProvider = { store }) } }
+        ui.setContent {
+            MaterialTheme {
+                // In the app, reports are a subsection of a scrollable settings surface.
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    FreezeReportsPane(storeProvider = { store })
+                }
+            }
+        }
         ui.waitUntil(5000) { ui.onAllNodesWithTag("freeze-report-$id").fetchSemanticsNodes().isNotEmpty() }
     }
     @After fun removeOwnReport() { directory.walkBottomUp().forEach { it.delete() } }
     @Test fun reportDetailsOpenFromCardAndCloseWithoutDeleting() {
         ui.onNodeWithTag("freeze-details-$id").performClick()
-        ui.onNodeWithText("state=UI_RECOVERED duration_ms=6500").assertIsDisplayed()
+        ui.onNodeWithText("state=UI_RECOVERED duration_ms=6500").performScrollTo().assertIsDisplayed()
         ui.onNodeWithTag("freeze-details-$id").performClick()
         ui.onNodeWithText("state=UI_RECOVERED duration_ms=6500").assertDoesNotExist()
         assertTrue(store.list().contains(id))
