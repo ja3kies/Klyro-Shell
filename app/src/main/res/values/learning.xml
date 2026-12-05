@@ -1,0 +1,20 @@
+<resources>
+    <string name="learn_title">Learn</string>
+    <string name="learn_open">Open Klyro learning</string>
+    <string name="learn_back">Back</string>
+    <string name="learn_intro">Choose how you want to code. Short examples and hands-on exercises work offline.</string>
+    <string name="learn_done_total">%1$d of %2$d lessons complete</string>
+    <string name="learn_part">%1$d of %2$d</string>
+    <string name="learn_example">Worked example</string>
+    <string name="learn_answer">Your answer</string>
+    <string name="learn_verify">Check answer</string>
+    <string name="learn_continue">Continue</string>
+    <string name="learn_retry">Not quite. Try again.</string>
+    <string name="learn_correct">Correct</string>
+    <string name="learn_finish">Finish lesson</string>
+    <string name="learn_completed">Completed</string>
+    <string name="learn_replay">Practise again</string>
+    <string name="learn_next">Next lesson</string>
+    <string name="learn_resume">Resume lesson</string>
+    <string name="learn_offline">Practice here never runs a terminal command or sends your answers online.</string>
+</resources>

@@ -92,6 +92,7 @@ import com.oryn.terminal.ui.KlyroTerminalFonts
 import com.oryn.terminal.ui.KlyroHomeLayoutPolicy
 import com.oryn.terminal.ui.KlyroHomeRecentSessionCard
 import com.oryn.terminal.ui.KlyroHomeDestinations
+import com.oryn.terminal.ui.KlyroLearningPage
 import com.oryn.terminal.ui.LocalKlyroColors
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.Composable
@@ -1369,6 +1370,7 @@ private fun OrynTerminalApp(
     val homeStatus = KlyroHomeStatusPolicy.resolve(status, sessionFailureMessage)
     // Preserve the plugin route across rotation; navigating back never stops a PTY.
     var showPlugins by rememberSaveable { mutableStateOf(false) }
+    var showLearning by rememberSaveable { mutableStateOf(false) }
     var showHomeSettings by rememberSaveable { mutableStateOf(false) }
     var showHomeWorkspaces by rememberSaveable { mutableStateOf(false) }
     // Keep the saveable position alive when Plugins or Terminal replaces Home.
@@ -1419,8 +1421,8 @@ private fun OrynTerminalApp(
         workspaces.associate { it.id to it.displayName }, finishedTabIds)
     val recentPty = recentSession?.let { jobSessions[it.id] }
     var recentDirectory by remember(recentSession?.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(session, showPlugins, recentSession?.id, recentPty) {
-        if (session == null && !showPlugins && recentPty != null) {
+    LaunchedEffect(session, showPlugins, showLearning, recentSession?.id, recentPty) {
+        if (session == null && !showPlugins && !showLearning && recentPty != null) {
             recentDirectory = withContext(Dispatchers.IO) {
                 runCatching {
                     val paths = OrynPaths(context.filesDir,
@@ -1482,7 +1484,7 @@ private fun OrynTerminalApp(
     val screenChrome = ui.chrome
     val homePatternVisibility = remember { HomePatternVisibility() }
     val homeMaze = rememberHomeTiltMaze()
-    val homeVisible = !showPlugins &&
+    val homeVisible = !showPlugins && !showLearning &&
         !(session != null && sessionClient != null && viewClient != null)
     val mascotEnabled = rememberHomeMascotEnabled()
     val greeting = rememberHomeGreeting(homeVisible && !showHomeSettings && !showHomeWorkspaces && !showRepairConfirmation, mascotEnabled)
@@ -1516,6 +1518,8 @@ private fun OrynTerminalApp(
                 runtimeChanging = installing || verifyingRuntime,
                 onBack = { showPlugins = false }
             )
+        } else if (showLearning) {
+            KlyroLearningPage(onBack = { showLearning = false })
         } else if (session != null && sessionClient != null && viewClient != null) {
             TerminalPane(
                 session = session,
@@ -1678,7 +1682,8 @@ private fun OrynTerminalApp(
                         onWorkspaces = { showHomeWorkspaces = true },
                         onPlugins = { showPlugins = true },
                         onSettings = { showHomeSettings = true },
-                        workspaceSessions = workspaceSessions
+                        workspaceSessions = workspaceSessions,
+                        onLearn = { showLearning = true }
                     )
 
                     if (calmHomeReady) {

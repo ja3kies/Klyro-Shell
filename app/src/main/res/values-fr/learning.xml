@@ -1,0 +1,20 @@
+<resources>
+    <string name="learn_title">Apprendre</string>
+    <string name="learn_open">Ouvrir les cours Klyro</string>
+    <string name="learn_back">Retour</string>
+    <string name="learn_intro">Choisis comment tu veux coder. Les exemples courts et les exercices fonctionnent hors ligne.</string>
+    <string name="learn_done_total">%1$d leçons terminées sur %2$d</string>
+    <string name="learn_part">%1$d sur %2$d</string>
+    <string name="learn_example">Exemple commenté</string>
+    <string name="learn_answer">Ta réponse</string>
+    <string name="learn_verify">Vérifier la réponse</string>
+    <string name="learn_continue">Continuer</string>
+    <string name="learn_retry">Pas tout à fait. Réessaie.</string>
+    <string name="learn_correct">Bonne réponse</string>
+    <string name="learn_finish">Terminer la leçon</string>
+    <string name="learn_completed">Terminé</string>
+    <string name="learn_replay">S’entraîner à nouveau</string>
+    <string name="learn_next">Leçon suivante</string>
+    <string name="learn_resume">Reprendre la leçon</string>
+    <string name="learn_offline">Ces exercices ne lancent aucune commande et n’envoient pas tes réponses en ligne.</string>
+</resources>
