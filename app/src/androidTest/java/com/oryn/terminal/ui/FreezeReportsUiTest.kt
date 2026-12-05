@@ -38,7 +38,8 @@ class FreezeReportsUiTest {
     @After fun removeOwnReport() { directory.walkBottomUp().forEach { it.delete() } }
     @Test fun reportDetailsOpenFromCardAndCloseWithoutDeleting() {
         val details = ui.onNodeWithTag("freeze-details-$id")
-        val body = "state=UI_RECOVERED duration_ms=6500"
+        // FreezeReportStore writes the format header before the diagnostic body.
+        val body = "KLYRO_FREEZE_V1\nstate=UI_RECOVERED duration_ms=6500"
         details.performScrollTo().assertIsDisplayed().assertHasClickAction().performClick()
         ui.waitUntil(5_000) {
             ui.onAllNodesWithText(body, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
