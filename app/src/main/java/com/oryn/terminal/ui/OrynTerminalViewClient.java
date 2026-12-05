@@ -22,6 +22,9 @@ import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
+import java.util.Collections;
+import java.util.List;
+
 /** Minimal input/gesture bridge for Termux's terminal view, with Oryn-owned modifier state. */
 public final class OrynTerminalViewClient implements TerminalViewClient {
     private final Context context;
@@ -124,10 +127,46 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
         int[] cell = view.getColumnAndRow(event, true);
         int top = view.getTopRow();
         if (cell[1] < top || cell[1] >= top + emulator.mRows) return false;
-        TerminalBuffer.LogicalLineHit hit = emulator.getScreen().getLogicalLineHit(cell[0], cell[1]);
+        TerminalBuffer.LogicalLineHit hit = emulator.getScreen().getLogicalLineLinkHit(cell[0], cell[1]);
         String url = hit == null ? null : KlyroTerminalLinks.at(hit.text, hit.offset);
         if (url == null) return false;
 
+        return launchWebLink(url);
+    }
+
+    public List<String> visibleWebLinks(TerminalSession expected) {
+        TerminalView view = normalViewport(expected);
+        if (view == null) return Collections.emptyList();
+        TerminalEmulator emulator = expected.getEmulator();
+        return KlyroTerminalLinks.visible(emulator.getScreen(), view.getTopRow(), emulator.mRows);
+    }
+
+    public boolean openVisibleWebLink(TerminalSession expected, String url) {
+        if (normalViewport(expected) == null) return false;
+        String safe = KlyroTerminalLinks.safeHttpUrl(url);
+        return safe != null && launchWebLink(safe);
+    }
+
+    public boolean jumpToLatestOutput(TerminalSession expected) {
+        TerminalView view = normalViewport(expected);
+        if (view == null || !view.jumpToLatestOutput()) return false;
+        // A pending resize must not restore the scrollback position the user just left.
+        pendingTopRow = 0;
+        viewportGeneration++;
+        return true;
+    }
+
+    private TerminalView normalViewport(TerminalSession expected) {
+        if (!(terminalView instanceof TerminalView) || expected == null) return null;
+        TerminalView view = (TerminalView) terminalView;
+        TerminalEmulator emulator = expected.getEmulator();
+        return view.isAttachedToWindow() && view.isShown() && !view.isSelectingText()
+                && view.getCurrentSession() == expected && emulator != null
+                && !emulator.isMouseTrackingActive() && !emulator.isAlternateBufferActive()
+                ? view : null;
+    }
+
+    private boolean launchWebLink(String url) {
         Intent browse = new Intent(Intent.ACTION_VIEW, Uri.parse(url).normalizeScheme())
                 .addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {

@@ -477,8 +477,8 @@ jobs:
             --title "$GITHUB_REF_NAME" --generate-notes
 
   update-navigation-ux-ui:
-    name: Exercise update and workspace interactions on Android
-    if: github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121'
+    name: Exercise updates, workspaces and terminal links on Android
+    if: github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -513,9 +513,9 @@ jobs:
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           base=app/src/androidTest/java/com/oryn/terminal/ui
-          expected="$(cat "$base/KlyroUpdateExperienceUiTest.kt" "$base/KlyroWorkspaceProtectedActionsUiTest.kt" | grep -c '@Test')"
+          expected="$(cat "$base/KlyroUpdateExperienceUiTest.kt" "$base/KlyroWorkspaceProtectedActionsUiTest.kt" "$base/KlyroTerminalLinksDialogUiTest.kt" | grep -c '@Test')"
           test "$expected" -ge 5
-          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroUpdateExperienceUiTest,com.oryn.terminal.ui.KlyroWorkspaceProtectedActionsUiTest' \
+          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroUpdateExperienceUiTest,com.oryn.terminal.ui.KlyroWorkspaceProtectedActionsUiTest,com.oryn.terminal.ui.KlyroTerminalLinksDialogUiTest' \
             com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
           grep -Fq "OK ($expected tests)" "$out/instrumentation.txt"
@@ -553,7 +553,8 @@ jobs:
       (github.ref_name != 'experiment/settings-action-hierarchy-20261205' || needs.settings-experiment-ui.result == 'success') &&
       (github.ref_name != 'experiment/home-learning-20261205' || needs.learning-experiment-ui.result == 'success') &&
       ((github.ref_name != 'experiment/cumulative-preview-20261205' &&
-      github.ref_name != 'integration/senior-release-20261121') ||
+      github.ref_name != 'integration/senior-release-20261121' &&
+      github.ref_name != 'experiment/stable-readiness-20261205') ||
       (needs.update-navigation-ux-ui.result == 'success' && needs.settings-experiment-ui.result == 'success' &&
       needs.learning-experiment-ui.result == 'success'))
     strategy:
@@ -650,7 +651,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121'
+    if: github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -717,7 +718,7 @@ jobs:
 
   learning-experiment-ui:
     name: Exercise the learning entry and resume flow
-    if: github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121'
+    if: github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30

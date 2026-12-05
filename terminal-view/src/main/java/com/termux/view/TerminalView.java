@@ -954,6 +954,18 @@ public final class TerminalView extends View {
         return Math.round((cy - mTopRow) * mRenderer.mFontLineSpacing);
     }
 
+    /** Return to current output without sending a key or modifying the transcript. */
+    public boolean jumpToLatestOutput() {
+        if (mEmulator == null || isSelectingText() || mEmulator.isAlternateBufferActive()
+                || mEmulator.isMouseTrackingActive()) return false;
+        mScroller.forceFinished(true);
+        mTopRow = 0;
+        awakenScrollBars();
+        invalidate();
+        if (mAccessibilityEnabled) setContentDescription(getText());
+        return true;
+    }
+
     public int getTopRow() {
         return mTopRow;
     }

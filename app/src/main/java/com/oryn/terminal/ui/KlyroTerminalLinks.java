@@ -2,7 +2,12 @@ package com.oryn.terminal.ui;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import com.termux.terminal.TerminalBuffer;
+
 import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -12,7 +17,36 @@ final class KlyroTerminalLinks {
     private static final int MAX_LINE = 8192;
     private static final int MAX_URL = 2048;
 
+    private static final int MAX_VISIBLE_LINKS = 24;
+    private static final int MAX_VISIBLE_ROWS = 128;
+
     private KlyroTerminalLinks() {}
+
+    /** Snapshot displayed links on demand, in visual order. No background scan of scrollback. */
+    static List<String> visible(TerminalBuffer buffer, int topRow, int screenRows) {
+        LinkedHashSet<String> urls = new LinkedHashSet<>();
+        final int first = Math.max(topRow, -buffer.getActiveTranscriptRows());
+        final int pastLast = Math.min(screenRows, topRow + Math.min(screenRows, MAX_VISIBLE_ROWS));
+        String lastLine = null;
+        int[] lastRanges = null;
+        for (int row = first; row < pastLast && urls.size() < MAX_VISIBLE_LINKS; row++) {
+            TerminalBuffer.LogicalLineHit hit = buffer.getLogicalLineLinkHit(0, row);
+            if (hit == null) continue;
+            if (!hit.text.equals(lastLine)) {
+                lastLine = hit.text;
+                lastRanges = ranges(lastLine);
+            }
+            if (lastRanges == null) continue;
+            for (int i = 0; i < lastRanges.length && urls.size() < MAX_VISIBLE_LINKS; i += 2) {
+                int start = lastRanges[i], end = lastRanges[i + 1];
+                if (start < hit.rowEndOffset && end > hit.offset) {
+                    String url = safeHttpUrl(hit.text.substring(start, end));
+                    if (url != null) urls.add(url);
+                }
+            }
+        }
+        return new ArrayList<>(urls);
+    }
 
     static String at(String line, int offset) {
         if (line == null || offset < 0 || offset >= line.length()) return null;
@@ -95,7 +129,8 @@ final class KlyroTerminalLinks {
         return end;
     }
 
-    private static String safeHttpUrl(String value) {
+    static String safeHttpUrl(String value) {
+        if (value == null || value.length() > MAX_URL) return null;
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
             if (Character.isISOControl(c) || Character.getType(c) == Character.FORMAT || c == '\\') return null;

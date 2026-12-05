@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/termina
 PANE = (ROOT / "ui/TerminalPane.kt").read_text()
 VIEW = (ROOT / "ui/OrynTerminalViewClient.java").read_text()
 SESSION = (ROOT / "session/OrynTerminalSessionClient.java").read_text()
+NATIVE_VIEW = (Path(__file__).resolve().parents[1] / "terminal-view/src/main/java/com/termux/view/TerminalView.java").read_text()
 
 
 class ViewportWiringTest(unittest.TestCase):
@@ -22,7 +23,16 @@ class ViewportWiringTest(unittest.TestCase):
 
     def test_history_edges_do_not_send_a_command(self):
         jump = PANE.split("fun jumpToScrollEdge", 1)[1].split("val escapeKey", 1)[0]
-        self.assertIn("view.setTopRow(if (oldest) -history else 0)", jump)
+        self.assertIn("view.setTopRow(-history)", jump)
+        self.assertIn("viewClient.jumpToLatestOutput(session)", jump)
+        tail = NATIVE_VIEW.split("public boolean jumpToLatestOutput()", 1)[1].split("public int getTopRow", 1)[0]
+        self.assertIn("mTopRow = 0", tail)
+        for guard in ("isSelectingText()", "isAlternateBufferActive()", "isMouseTrackingActive()"):
+            self.assertIn(guard, tail)
+        self.assertNotIn("write(", tail)
+        source = VIEW.split("public boolean jumpToLatestOutput", 1)[1].split("private TerminalView normalViewport", 1)[0]
+        self.assertIn("viewportGeneration++", source)
+        self.assertNotIn("write(", source)
         self.assertIn("isAlternateBufferActive", jump)
         self.assertNotIn("write(", jump)
 

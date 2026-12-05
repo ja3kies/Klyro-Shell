@@ -242,6 +242,7 @@ fun TerminalPane(
         }
     }
     var showToolsMenu by remember(session) { mutableStateOf(false) }
+    var visibleTerminalLinks by remember(session) { mutableStateOf<List<String>?>(null) }
     var showWorkspaceSheet by remember(session) { mutableStateOf(false) }
     var showCommandPalette by remember(session) { mutableStateOf(false) }
     val currentProject = workspaces.firstOrNull { it.id == selectedWorkspaceId }?.displayName ?: "General"
@@ -715,6 +716,18 @@ fun TerminalPane(
                     showToolsMenu = false
                     showCommandPalette = true
                 }
+                KlyroMenuItem(stringResource(R.string.terminal_visible_links), R.drawable.hugeicons_arrow_up_right_01,
+                    enabled = session.emulator != null) {
+                    showToolsMenu = false
+                    visibleTerminalLinks = viewClient.visibleWebLinks(session)
+                }
+                KlyroMenuItem(stringResource(R.string.terminal_latest_output), R.drawable.hugeicons_arrow_down_02,
+                    enabled = session.emulator != null) {
+                    showToolsMenu = false
+                    if (!viewClient.jumpToLatestOutput(session)) {
+                        Toast.makeText(context, R.string.terminal_latest_unavailable, Toast.LENGTH_SHORT).show()
+                    }
+                }
                 KlyroMenuItem(stringResource(R.string.transcript_export_action), R.drawable.hugeicons_download_01,
                     enabled = session.emulator != null && !transcriptExport.active) {
                     showToolsMenu = false
@@ -1117,14 +1130,18 @@ fun TerminalPane(
             }
         }
         fun jumpToScrollEdge(oldest: Boolean) {
+            if (!oldest) {
+                viewClient.jumpToLatestOutput(session)
+                return
+            }
             val view = activeTerminalView ?: return
             val emulator = view.getCurrentSession()?.emulator ?: return
             if (view.getCurrentSession() !== session || emulator.isAlternateBufferActive ||
                 view.isSelectingText()) return
             val history = emulator.screen.activeTranscriptRows
-            view.setTopRow(if (oldest) -history else 0)
+            view.setTopRow(-history)
             view.invalidate()
-            if (oldest && history > 0) Toast.makeText(context,
+            if (history > 0) Toast.makeText(context,
                 "Oldest retained terminal output", Toast.LENGTH_SHORT).show()
         }
         val escapeKey: @Composable RowScope.() -> Unit = {
@@ -1369,6 +1386,14 @@ fun TerminalPane(
     }
 
     KlyroTranscriptExportDialog(transcriptExport)
+    visibleTerminalLinks?.let { links ->
+        KlyroTerminalLinksDialog(links, onDismiss = { visibleTerminalLinks = null }) { url ->
+            visibleTerminalLinks = null
+            if (!viewClient.openVisibleWebLink(session, url)) {
+                Toast.makeText(context, R.string.terminal_link_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     // The native More item opens this in-app Select all action.
     // Selection is performed on a native read-only text surface, without

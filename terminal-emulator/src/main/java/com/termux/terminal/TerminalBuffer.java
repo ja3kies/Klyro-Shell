@@ -144,15 +144,26 @@ public final class TerminalBuffer {
     public static final class LogicalLineHit {
         public final String text;
         public final int offset;
+        public final int rowEndOffset;
 
-        LogicalLineHit(String text, int offset) {
+        LogicalLineHit(String text, int offset, int rowEndOffset) {
             this.text = text;
             this.offset = offset;
+            this.rowEndOffset = rowEndOffset;
         }
     }
 
     /** Do not scan the whole transcript or recover a truncated URL on the UI thread. */
     public LogicalLineHit getLogicalLineHit(int column, int row) {
+        return getLogicalLineHit(column, row, false);
+    }
+
+    /** Hidden cell contents must not be exposed or opened as web links. */
+    public LogicalLineHit getLogicalLineLinkHit(int column, int row) {
+        return getLogicalLineHit(column, row, true);
+    }
+
+    private LogicalLineHit getLogicalLineHit(int column, int row, boolean forLinks) {
         final int firstAvailable = -getActiveTranscriptRows();
         if (column < 0 || column >= mColumns || row < firstAvailable || row >= mScreenRows) return null;
         final int maxRows = 64;
@@ -172,6 +183,7 @@ public final class TerminalBuffer {
 
         StringBuilder text = new StringBuilder();
         int offset = -1;
+        int rowEndOffset = -1;
         for (int i = first; i <= last; i++) {
             TerminalRow line = mLines[externalToInternalRow(i)];
             int length = i == last ? line.endOfText() : line.getSpaceUsed();
@@ -180,10 +192,21 @@ public final class TerminalBuffer {
                 int index = line.findStartOfColumn(column);
                 if (index >= length) return null;
                 offset = text.length() + index;
+                rowEndOffset = text.length() + length;
             }
+            int lineStart = text.length();
             text.append(line.mText, 0, length);
+            if (forLinks) {
+                for (int c = 0; c < mColumns; c++) {
+                    if ((TextStyle.decodeEffect(line.getStyle(c)) & TextStyle.CHARACTER_ATTRIBUTE_INVISIBLE) == 0) continue;
+                    int from = line.findStartOfColumn(c);
+                    int to = Math.min(length, line.findStartOfColumn(c + 1));
+                    // Use a non-delimiting control unit: never turn a partial URL into a new link.
+                    for (int pos = from; pos < to; pos++) text.setCharAt(lineStart + pos, '\0');
+                }
+            }
         }
-        return new LogicalLineHit(text.toString(), offset);
+        return new LogicalLineHit(text.toString(), offset, rowEndOffset);
     }
 
     public String getWordAtLocation(int x, int y) {
