@@ -1,8 +1,15 @@
 # Stable Klyro‑Shell : décision et preuves
 
 **NO-GO** tant que les preuves physiques et la revue des dépendances restent incomplètes.
-Le lot Preview `0.4.24-dev.1970.1` (CI `47054675066`) n’est pas le candidat Stable publié.
-La variante release signée est un artefact séparé du même build.
+La Preview publique `0.4.24-dev.2145.1` (CI `47568459251`) est la base
+d’intégration retenue, pas une Stable. Sa variante release signée n’est
+pas débogable, utilise le certificat Klyro et passe le contrôle ELF 16 Kio
+(7 bibliothèques sur 7). Son SBOM compte 90 composants. Elle porte le même
+code Android que la Preview et un nom de préversion : elle ne doit pas être
+publiée ni présentée comme une mise à niveau depuis cette Preview.
+Le candidat à qualifier aura un code supérieur à la dernière Preview
+distribuée. Nom envisagé pour le premier tag Stable : `v0.4.24`, à confirmer
+seulement une fois le contenu gelé et les critères de publication satisfaits.
 
 ## Canal et publication
 
@@ -17,7 +24,9 @@ La variante release signée est un artefact séparé du même build.
   Conserver l’artefact exact : relancer le job de publication, pas le build signé.
 - Le SBOM de la variante release combine les modules Maven résolus par Gradle et
   les fichiers natifs vérifiés dans le ZIP signé. Il est lié par SHA-256 à l’APK
-  signé. Les marqueurs `.version` seuls sont un inventaire partiel. Le SBOM n’est
+  signé. Au moment de publier, la CI vérifie aussi que le SBOM désigne
+  l’application, la version et l’empreinte approuvées. Les marqueurs
+  `.version` seuls sont un inventaire partiel. Le SBOM n’est
   ni un scan de vulnérabilités ni un inventaire des paquets installés par l’utilisateur.
 
 ## Conditions du GO

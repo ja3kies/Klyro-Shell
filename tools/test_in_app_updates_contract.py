@@ -40,7 +40,10 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('test "$GITHUB_SHA" = "$APPROVED_SHA"', stable)
         self.assertIn('test "$GITHUB_SHA" = "$(git rev-parse origin/main)"', stable)
         self.assertIn("vars.KLYRO_STABLE_APPROVED_APK_SHA256", stable)
-        self.assertIn('test "$ACTUAL_SHA256" = "$APPROVED_APK_SHA256"', stable)
+        verifier = 'tools/stable_candidate.py --verify-publication release-assets'
+        self.assertIn(verifier, stable)
+        self.assertIn('"$GITHUB_REF_NAME" "$GITHUB_SHA" "$APPROVED_APK_SHA256"', stable)
+        self.assertLess(stable.index(verifier), stable.index('gh release create'))
         self.assertIn("name: klyro-shell-stable-candidate", stable)
         self.assertNotIn("name: klyro-shell-debug", stable)
 
@@ -187,7 +190,10 @@ class InAppUpdateContractTest(unittest.TestCase):
     def test_stable_release_matches_main_tip_and_approved_apk_digest(self):
         self.assertIn('test "$GITHUB_SHA" = "$(git rev-parse origin/main)"', WORKFLOW)
         self.assertIn('klyro-shell.apk', WORKFLOW)
-        self.assertIn('test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"', WORKFLOW)
+        verifier = (ROOT / "tools/stable_candidate.py").read_text()
+        self.assertIn('apk_sha256(apk) != approved_digest', verifier)
+        self.assertIn('update.get("apkSha256") != approved_digest', verifier)
+        self.assertIn('hashes != [approved_digest]', verifier)
         self.assertIn('contents: write', WORKFLOW)
 
 
