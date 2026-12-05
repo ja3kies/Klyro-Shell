@@ -33,4 +33,8 @@ class KlyroSessionNamesTest {
         assertEquals(listOf(6L to "Development", 8L to "Session 2"),
             KlyroSessionNames.display(original.drop(1)))
     }
+    @Test fun reorderNeverChangesDefaultOrCustomNames() {
+        assertEquals(listOf(9L to "Session 3", 2L to "Session 1", 5L to "Editor"),
+            KlyroSessionNames.display(listOf(9L to null, 2L to null, 5L to "Editor")))
+    }
 }

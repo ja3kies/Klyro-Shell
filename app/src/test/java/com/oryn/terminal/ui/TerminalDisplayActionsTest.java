@@ -35,4 +35,42 @@ public class TerminalDisplayActionsTest {
     @Test public void bracketedPasteModeAndStdinAreUntouched(){feed("\033[?2004h");TerminalDisplayActions.clearEmulator(e);e.paste("hello");assertEquals("\033[200~hello\033[201~",new String(output.input.toByteArray(),StandardCharsets.UTF_8));}
     @Test public void saturatedHistoryPurgesOnlyHistory(){for(int i=0;i<300;i++)feed("line\r\n");assertTrue(e.getScreen().getActiveTranscriptRows()>0);String before=screen();TerminalDisplayActions.clearEmulator(e);assertEquals(0,e.getScreen().getActiveTranscriptRows());assertEquals(before,screen());}
     @Test public void clearIsIsolatedAndResizeStillWorks(){TerminalEmulator other=new TerminalEmulator(new Output(),40,5,100,null);byte[] b="other".getBytes(StandardCharsets.UTF_8);other.append(b,b.length);TerminalDisplayActions.clearEmulator(e);e.resize(20,8);assertEquals(20,e.mColumns);assertEquals("other",other.getScreen().getTranscriptText());}
+
+    @Test public void shellClearRemovesOldOutputWithoutSendingControlL() {
+        feed("old output\r\nklyro ~ $ echo \"kept\"");
+        int col = e.getCursorCol();
+        assertEquals(TerminalDisplayActions.ClearResult.SCREEN_AND_SCROLLBACK,
+                TerminalDisplayActions.clearEmulator(e, true));
+        assertFalse(screen().contains("old output"));
+        assertTrue(screen().startsWith("klyro ~ $ echo \"kept\""));
+        assertEquals(0, e.getCursorRow());
+        assertEquals(col, e.getCursorCol());
+        assertEquals(0, output.input.size());
+    }
+
+    @Test public void shellClearKeepsPendingWrapAndContinuesTyping() {
+        feed("old output\r\n" + "x".repeat(40));
+        TerminalDisplayActions.clearEmulator(e, true);
+        assertEquals(0, e.getCursorRow());
+        assertEquals(39, e.getCursorCol());
+        feed("é");
+        assertEquals(1, e.getCursorRow());
+        assertEquals(1, e.getCursorCol());
+        assertTrue(e.getScreen().getLineWrap(0));
+        assertEquals("x".repeat(40) + "é", screen().replace("\n", ""));
+    }
+
+    @Test public void shellClearKeepsWrappedEditAndRefusesFullScreenApps() {
+        feed("old output\r\nklyro ~ $ " + "x".repeat(55));
+        String input = screen().substring(screen().indexOf("klyro"));
+        TerminalDisplayActions.clearEmulator(e, true);
+        assertEquals(input.stripTrailing(), screen().stripTrailing());
+        assertEquals(1, e.getCursorRow());
+        assertTrue(e.getScreen().getLineWrap(0));
+        assertFalse(e.getScreen().getLineWrap(1));
+        feed("\033[?1049hprogram");
+        String before = screen();
+        assertEquals(TerminalDisplayActions.ClearResult.UNAVAILABLE, TerminalDisplayActions.clearEmulator(e, true));
+        assertEquals(before, screen());
+    }
 }

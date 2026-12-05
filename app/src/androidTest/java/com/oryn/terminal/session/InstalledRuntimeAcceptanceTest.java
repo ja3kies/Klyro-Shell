@@ -7,6 +7,8 @@ import com.oryn.terminal.core.OrynPaths;
 import com.oryn.terminal.termux.TermuxBootstrapInstaller;
 import com.termux.terminal.TerminalSession;
 import org.junit.Test;
+import java.io.File;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Map;
@@ -20,6 +22,10 @@ import static org.junit.Assume.assumeTrue;
  * Does not read user startup profiles or send input to an existing session. */
 public class InstalledRuntimeAcceptanceTest {
     private void runIsolated(String body) throws Exception {
+        runIsolated(null, body);
+    }
+
+    private void runIsolated(String workspaceName, String body) throws Exception {
         assumeTrue("Requires explicit runtime acceptance opt-in on a dedicated device",
                 "true".equals(InstrumentationRegistry.getArguments().getString("klyroRuntimeAcceptance")));
         Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -29,7 +35,7 @@ public class InstalledRuntimeAcceptanceTest {
         assertTrue("Complete first-install setup before runtime acceptance", manager.isRuntimeInstalled());
         OrynPaths paths = manager.getPaths();
         ArrayList<String> command = new ArrayList<>(Arrays.asList(
-                new TermuxBootstrapInstaller(paths).buildLoginCommand()));
+                new TermuxBootstrapInstaller(paths).buildLoginCommand(workspaceName)));
         assertEquals("--login", command.remove(command.size() - 1));
         command.addAll(Arrays.asList("--noprofile", "--norc", "-c", "set -e; " + body + "; printf '\\nKLYRO_ACCEPTANCE_DONE\\n'"));
         Map<String,String> host = TerminalSessionManager.buildHostEnvironment(paths);
@@ -81,6 +87,23 @@ public class InstalledRuntimeAcceptanceTest {
                 "read -r value < 'space é/file 😀'; test \"$value\" = 'hello 😀'; " +
                 "printf '#!%s/bin/bash\\nprintf executable' \"$PREFIX\" > script; chmod 700 script; " +
                 "test \"$(./script)\" = executable; apt --version >/dev/null; pkg list-installed >/dev/null");
+    }
+
+    @Test public void projectShellStartsInItsFolderWithHomeUnchanged() throws Exception {
+        assumeTrue("Requires explicit runtime acceptance opt-in on a dedicated device",
+                "true".equals(InstrumentationRegistry.getArguments().getString("klyroRuntimeAcceptance")));
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        OrynPaths paths = new TerminalSessionManager(app).getPaths();
+        File projects = new File(paths.getHome(), "projects");
+        Files.createDirectories(projects.toPath());
+        File project = Files.createTempDirectory(projects.toPath(), "klyro-test-").toFile();
+        try {
+            String workspaceName = "projects/" + project.getName();
+            runIsolated(workspaceName, "test \"$(pwd -P)\" = \"$HOME/" + workspaceName + "\"; " +
+                    "test \"$HOME\" = /data/data/com.termux/files/home");
+        } finally {
+            Files.delete(project.toPath());
+        }
     }
 
     @Test public void installedEssentialDeveloperToolsExecute() throws Exception {

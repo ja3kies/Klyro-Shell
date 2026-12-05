@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PKG = "com.klyro.shell"
-HOME_ACTION = ("Launch Bash", "Return to terminal")
+HOME_ACTION = ("Open terminal", "Resume session", "View saved output", "Launch Bash", "Return to terminal")
 HOME_MARKERS = ("KLYRO", "RUNTIME STATUS", "Plugins", "Settings")
 # Explicit screen transitions derived from the Pixel 9 XML evidence.
 SETTINGS_ROOT = ("Settings", "Appearance", "Keyboard", "Storage", "Privacy")

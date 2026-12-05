@@ -1,23 +1,34 @@
 package com.oryn.terminal.ui;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.Toast;
 
+import androidx.compose.runtime.MutableIntState;
+import androidx.compose.runtime.SnapshotIntStateKt;
+
+import com.oryn.terminal.R;
+import com.termux.terminal.TerminalBuffer;
+import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
+import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
 /** Minimal input/gesture bridge for Termux's terminal view, with Oryn-owned modifier state. */
 public final class OrynTerminalViewClient implements TerminalViewClient {
     private final Context context;
     private volatile View terminalView;
-    private volatile boolean controlDown;
-    private volatile boolean altDown;
-    private volatile boolean shiftDown;
-    private volatile boolean fnDown;
+    private static final int CTRL = 1, ALT = 2, SHIFT = 4, FN = 8;
+    // Termux reads these on the UI thread; the dock observes the same snapshot.
+    private final MutableIntState modifiers = SnapshotIntStateKt.mutableIntStateOf(0);
 
     public OrynTerminalViewClient(Context context) {
         this.context = context.getApplicationContext();
@@ -27,7 +38,11 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
 
     /** A stale AndroidView must not detach a newer view of the same PTY. */
     public void detachViewIfCurrent(View oldView) {
-        if (terminalView == oldView) terminalView = null;
+        if (terminalView == oldView) {
+            terminalView = null;
+            pendingTopRow = 0;
+            viewportGeneration++;
+        }
     }
 
     public void invalidateTerminal() {
@@ -35,15 +50,23 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
         if (view != null) view.postInvalidate();
     }
 
-    public void setControlDown(boolean value) { controlDown = value; }
-    public void setAltDown(boolean value) { altDown = value; }
-    public void setShiftDown(boolean value) { shiftDown = value; }
-    public void setFnDown(boolean value) { fnDown = value; }
+    private void setModifier(int key, boolean down) {
+        final int current = modifiers.getIntValue();
+        modifiers.setIntValue(down ? current | key : current & ~key);
+    }
 
-    public boolean isControlDown() { return controlDown; }
-    public boolean isAltDown() { return altDown; }
-    public boolean isShiftDown() { return shiftDown; }
-    public boolean isFnDown() { return fnDown; }
+    private boolean hasModifier(int key) { return (modifiers.getIntValue() & key) != 0; }
+
+    public void setControlDown(boolean value) { setModifier(CTRL, value); }
+    public void setAltDown(boolean value) { setModifier(ALT, value); }
+    public void setShiftDown(boolean value) { setModifier(SHIFT, value); }
+    public void setFnDown(boolean value) { setModifier(FN, value); }
+    public void releaseModifiers() { modifiers.setIntValue(0); }
+
+    public boolean isControlDown() { return hasModifier(CTRL); }
+    public boolean isAltDown() { return hasModifier(ALT); }
+    public boolean isShiftDown() { return hasModifier(SHIFT); }
+    public boolean isFnDown() { return hasModifier(FN); }
 
     private int textSizePx = 0;
 
@@ -76,15 +99,47 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
 
     @Override
     public void onSingleTapUp(MotionEvent event) {
+        View view = terminalView;
+        if (view instanceof TerminalView && openTappedWebLink((TerminalView) view, event)) return;
         InputMethodManager manager = (InputMethodManager)
                 context.getSystemService(Context.INPUT_METHOD_SERVICE);
-        View view = terminalView;
         if (view != null) {
             view.requestFocus();
             if (manager != null) {
                 manager.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
             }
         }
+    }
+
+    private boolean openTappedWebLink(TerminalView view, MotionEvent event) {
+        // Preserve mouse buttons and alternate-screen apps; only handle normal screen touch taps.
+        if (!view.isAttachedToWindow() || !view.isShown() || view.isSelectingText()
+                || event.isFromSource(InputDevice.SOURCE_MOUSE)
+                || event.getX() < 0 || event.getX() >= view.getWidth()
+                || event.getY() < 0 || event.getY() >= view.getHeight()) return false;
+        TerminalSession session = view.getCurrentSession();
+        TerminalEmulator emulator = session == null ? null : session.getEmulator();
+        if (emulator == null || emulator.isMouseTrackingActive() || emulator.isAlternateBufferActive()) return false;
+
+        int[] cell = view.getColumnAndRow(event, true);
+        int top = view.getTopRow();
+        if (cell[1] < top || cell[1] >= top + emulator.mRows) return false;
+        TerminalBuffer.LogicalLineHit hit = emulator.getScreen().getLogicalLineHit(cell[0], cell[1]);
+        String url = hit == null ? null : KlyroTerminalLinks.at(hit.text, hit.offset);
+        if (url == null) return false;
+
+        Intent browse = new Intent(Intent.ACTION_VIEW, Uri.parse(url).normalizeScheme())
+                .addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(browse);
+        } catch (ActivityNotFoundException | SecurityException failure) {
+            Toast.makeText(context, R.string.terminal_link_unavailable, Toast.LENGTH_SHORT).show();
+        }
+        return true;
+    }
+
+    @Override public int[] getWebLinkRanges(String logicalLine) {
+        return KlyroTerminalLinks.ranges(logicalLine);
     }
 
     @Override public boolean shouldBackButtonBeMappedToEscape() { return false; }
@@ -95,17 +150,43 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
     @Override public boolean onKeyDown(int keyCode, KeyEvent event, TerminalSession session) { return false; }
     @Override public boolean onKeyUp(int keyCode, KeyEvent event) { return false; }
     @Override public boolean onLongPress(MotionEvent event) { return false; }
-    @Override public boolean readControlKey() { return controlDown; }
-    @Override public boolean readAltKey() { return altDown; }
-    @Override public boolean readShiftKey() { return shiftDown; }
-    @Override public boolean readFnKey() { return fnDown; }
+    @Override public boolean readControlKey() { return isControlDown(); }
+    @Override public boolean readAltKey() { return isAltDown(); }
+    @Override public boolean readShiftKey() { return isShiftDown(); }
+    @Override public boolean readFnKey() { return isFnDown(); }
 
     @Override
     public boolean onCodePoint(int codePoint, boolean ctrlDown, TerminalSession session) {
+        // TerminalView has already captured Ctrl/Alt and resolved Shift/Fn for this
+        // key. Let it send the current chord (including Ctrl+C) exactly once.
+        releaseModifiers();
         return false;
     }
 
-    @Override public void onEmulatorSet() { }
+    private int pendingTopRow;
+    private int viewportGeneration;
+
+    @Override public void onEmulatorSet() {
+        if (!(terminalView instanceof TerminalView)) return;
+        TerminalView view = (TerminalView) terminalView;
+        TerminalSession session = view.getCurrentSession();
+        if (session == null || session.getEmulator() == null) return;
+        int top = view.getTopRow() < 0 ? view.getTopRow() : pendingTopRow;
+        pendingTopRow = !session.getEmulator().isAlternateBufferActive()
+                ? session.getEmulator().getScreen().mapViewportAfterResize(top) : 0;
+        final int generation = ++viewportGeneration;
+        // Termux invokes this callback just before resetting its viewport.
+        if (pendingTopRow < 0) view.post(() -> {
+            if (generation != viewportGeneration) return;
+            int row = pendingTopRow;
+            pendingTopRow = 0;
+            if (terminalView == view && view.getCurrentSession() == session
+                    && view.getTopRow() == 0 && !session.getEmulator().isAlternateBufferActive()) {
+                view.setTopRow(Math.max(row, -session.getEmulator().getScreen().getActiveTranscriptRows()));
+                view.invalidate();
+            }
+        });
+    }
     @Override public void logError(String tag, String message) { Log.e(tag, message); }
     @Override public void logWarn(String tag, String message) { Log.w(tag, message); }
     @Override public void logInfo(String tag, String message) { Log.i(tag, message); }

@@ -16,7 +16,7 @@ class RuntimeWarningActionContract(unittest.TestCase):
 
     def test_warning_visibility_and_dismissal_contract_are_preserved(self):
         self.assertIn("var warningNoteDismissed by rememberSaveable(session, runtimeHasWarnings)", PANE)
-        self.assertIn("runtimeHasWarnings && sessionFailureMessage == null && !warningNoteDismissed", PANE)
+        self.assertIn("runtimeHasWarnings && finishedMessage == null && !warningNoteDismissed", PANE)
 
 
 if __name__ == "__main__":

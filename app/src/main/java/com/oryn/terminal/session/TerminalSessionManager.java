@@ -237,13 +237,19 @@ public final class TerminalSessionManager {
             String name,
             com.termux.terminal.TerminalSessionClient client
     ) throws IOException {
+        return startBash(name, client, null);
+    }
+
+    public com.termux.terminal.TerminalSession startBash(
+            String name, com.termux.terminal.TerminalSessionClient client, String workspaceName
+    ) throws IOException {
         if (!isRuntimeInstalled()) {
             throw new IOException("Klyro's private bootstrap and complete PRoot runtime are required.");
         }
 
         if (client == null) throw new IllegalArgumentException("TerminalSessionClient is required.");
         // Use the maintained Termux PTY + VT terminal engine, but only Oryn-owned paths.
-        String[] command = bootstrap.buildLoginCommand();
+        String[] command = bootstrap.buildLoginCommand(workspaceName);
         // JNI calls execvp(cmd, argv): argv[0] must name the executable, not the first option.
         String[] args = buildTerminalArgv(command);
         Map<String, String> hostEnvironment = buildHostEnvironment(paths);
@@ -259,7 +265,7 @@ public final class TerminalSessionManager {
                         paths.getRoot().getAbsolutePath(),
                         args,
                         environment,
-                        5000,
+                        com.termux.terminal.TerminalEmulator.KLYRO_TRANSCRIPT_ROWS,
                         client
                 );
         String displayName = KlyroWorkspaceCatalog.cleanName(name);
@@ -297,6 +303,17 @@ public final class TerminalSessionManager {
         environment.put("LANG", "en_US.UTF-8");
         environment.put("LC_ALL", "en_US.UTF-8");
         return Collections.unmodifiableMap(environment);
+    }
+
+    /** Builds a headless package-manager process for the catalog; never writes into a PTY. */
+    public ProcessBuilder newCatalogPackageProcess(
+            com.oryn.terminal.plugins.KlyroPackageIndexPolicy.Operation operation, String value, String version
+    ) throws IOException {
+        ProcessBuilder builder = new ProcessBuilder(bootstrap.buildPackageCommand(operation, value, version));
+        builder.directory(paths.getRoot());
+        builder.environment().clear();
+        builder.environment().putAll(buildHostEnvironment(paths));
+        return builder.redirectErrorStream(true);
     }
 
     public OrynPaths getPaths() {

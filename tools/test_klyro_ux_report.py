@@ -43,7 +43,7 @@ class SheetEvidenceTests(unittest.TestCase):
 
     def test_exact_source_excerpt_without_guessing(self):
         with tempfile.TemporaryDirectory() as folder:
-            source = Path(folder) / review.MAIN
+            source = Path(folder) / review.HOME_DESTINATIONS
             source.parent.mkdir(parents=True)
             source.write_text(
                 'fun app() {\n'
@@ -114,7 +114,7 @@ class SheetEvidenceTests(unittest.TestCase):
         self.assertEqual(issues[0]["label"], "Custom accent (+)")
         self.assertEqual(issues[0]["source_match"], "inferred-from-position-and-code")
         self.assertEqual(issues[0]["source"]["status"], "FOUND")
-        self.assertIn('onClickLabel = "Choose custom accent"', issues[0]["source"]["code"])
+        self.assertIn('contentDescription = stringResource(R.string.appearance_custom_accent)', issues[0]["source"]["code"])
 
     def test_back_route_maps_to_actual_compose_backhandler(self):
         root = Path(__file__).resolve().parents[1]

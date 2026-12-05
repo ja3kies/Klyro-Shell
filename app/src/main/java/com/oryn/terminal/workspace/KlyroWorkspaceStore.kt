@@ -6,36 +6,100 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * Persists project names and the selected project. PTY processes and tab IDs
- * deliberately stay in the live SessionViewModel; they never survive process death.
+ * Persists project names and selected project. PTYs and tab IDs deliberately
+ * stay in live session state; they never survive process death.
+ *
+ * Reads remain fail-closed. Writes are synchronous and failures are exposed;
+ * callers must not report a workspace change as saved when [writeFailed] is set.
  */
-class KlyroWorkspaceStore(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences(
+class KlyroWorkspaceStore internal constructor(private val prefs: android.content.SharedPreferences) {
+    constructor(context: Context) : this(context.applicationContext.getSharedPreferences(
         "klyro_workspaces_v1", Context.MODE_PRIVATE
-    )
-    private val catalog = KlyroWorkspaceCatalog.decode(
-        prefs.getString("records", ""),
-        prefs.getString("active", KlyroWorkspaceCatalog.GENERAL)
-    )
+    ))
+
+    var readFailed by mutableStateOf(false)
+        private set
+    var writeFailed by mutableStateOf(false)
+        private set
+    var lastError by mutableStateOf<String?>(null)
+        private set
+
+    private val rawRecords: String? = runCatching {
+        prefs.getString("records", "") ?: ""
+    }.getOrNull()
+    private val rawActive: String = runCatching {
+        prefs.getString("active", KlyroWorkspaceCatalog.GENERAL) ?: KlyroWorkspaceCatalog.GENERAL
+    }.getOrDefault(KlyroWorkspaceCatalog.GENERAL)
+    private var persistedRecords = rawRecords ?: ""
+    private var persistedActive = rawActive
+    private var catalog = KlyroWorkspaceCatalog.decode(rawRecords ?: "", rawActive)
 
     var entries: List<KlyroWorkspaceCatalog.Entry> by mutableStateOf(catalog.entries().toList())
         private set
-
     var activeId by mutableStateOf(catalog.activeId())
         private set
 
-    private fun persist() {
-        entries = catalog.entries().toList()
-        activeId = catalog.activeId()
-        prefs.edit().putString("records", catalog.encode())
-            .putString("active", activeId).apply()
+    init {
+        readFailed = rawRecords == null
+        lastError = if (readFailed) "Workspace data could not be read; it was not overwritten." else null
     }
 
-    fun create(name: String): String? = catalog.create(name)?.also { persist() }
-    fun rename(id: String, name: String): Boolean =
-        catalog.rename(id, name).also { if (it) persist() }
-    fun delete(id: String): Boolean =
-        catalog.delete(id).also { if (it) persist() }
-    fun select(id: String): Boolean =
-        catalog.select(id).also { if (it) persist() }
+    private fun persist(candidate: KlyroWorkspaceCatalog): Boolean {
+        val candidateRecords = candidate.encode()
+        val candidateActive = candidate.activeId()
+        val saved = try {
+            prefs.edit().putString("records", candidateRecords)
+                .putString("active", candidateActive).commit()
+        } catch (e: Exception) {
+            lastError = e.message ?: "Workspace could not be saved."
+            false
+        }
+        writeFailed = !saved
+        if (saved) {
+            lastError = null
+            persistedRecords = candidateRecords
+            persistedActive = candidateActive
+            catalog = candidate
+            entries = catalog.entries().toList()
+            activeId = catalog.activeId()
+        } else {
+            if (lastError == null) lastError = "Workspace could not be saved. Check it is still listed before retrying."
+            runCatching {
+                prefs.edit().putString("records", persistedRecords)
+                    .putString("active", persistedActive).commit()
+            }
+        }
+        return saved
+    }
+
+    fun create(name: String): String? {
+        if (readFailed) return null
+        val candidate = copyCatalog()
+        val id = candidate.create(name) ?: return null
+        return if (persist(candidate)) id else null
+    }
+
+    fun rename(id: String, name: String): Boolean {
+        if (readFailed) return false
+        val candidate = copyCatalog()
+        return candidate.rename(id, name) && persist(candidate)
+    }
+
+    fun delete(id: String): Boolean {
+        if (readFailed) return false
+        val candidate = copyCatalog()
+        return candidate.delete(id) && persist(candidate)
+    }
+
+    fun contains(id: String): Boolean = !readFailed && catalog.contains(id)
+
+    fun existingOrGeneral(id: String): String = id.takeIf(::contains) ?: KlyroWorkspaceCatalog.GENERAL
+
+    fun select(id: String): Boolean {
+        if (readFailed) return false
+        val candidate = copyCatalog()
+        return candidate.select(id) && persist(candidate)
+    }
+
+    private fun copyCatalog() = KlyroWorkspaceCatalog.decode(catalog.encode(), catalog.activeId())
 }

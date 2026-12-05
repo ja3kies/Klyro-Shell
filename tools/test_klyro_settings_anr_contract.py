@@ -24,15 +24,18 @@ class SettingsAnrContracts(unittest.TestCase):
         self.assertNotIn('val diagnosticReport = KlyroHealthReport.format(', MAIN)
 
     def test_status_bar_side_effect_only_runs_when_palette_changes(self):
-        effect = MAIN.split('SideEffect {\n                if (appliedTerminalPalette != palette)', 1)[1].split(
-            'CompositionLocalProvider(', 1)[0]
-        self.assertIn('window.decorView.setBackgroundColor', effect)
-        self.assertIn('WindowInsetsControllerCompat(', effect)
-        self.assertIn('appliedTerminalPalette = palette', effect)
+        effect = MAIN.split('SideEffect {\n                if (appliedTerminalPalette != palette || appliedTerminalPackId', 1)[1]
+        effect = effect.split('CompositionLocalProvider(', 1)[0]
+        terminal, app = effect.split('if (appliedTerminalPalette != palette) {', 1)
+        self.assertIn('KlyroTerminalPalette.apply(', terminal)
+        self.assertNotIn('window.decorView.setBackgroundColor', terminal)
+        self.assertIn('window.decorView.setBackgroundColor', app)
+        self.assertIn('WindowInsetsControllerCompat(', app)
+        self.assertIn('appliedTerminalPalette = palette', app)
 
     def test_selector_does_not_read_entire_scrollback_per_output_revision(self):
-        area = PANE.split('val canSelect = remember(session, outputRevision, terminalActionRevision)', 1)[1].split(
-            'TerminalExtraKey(\n                "ALL"', 1)[0]
+        area = PANE.split('val canSelect by remember(session, outputRevision, terminalActionRevision)', 1)[1].split(
+            'val escapeKey:', 1)[0]
         self.assertIn('screen.activeTranscriptRows > 0', area)
         self.assertIn('screen.getSelectedText(', area)
         self.assertNotIn('transcriptText', area)
@@ -45,12 +48,9 @@ class SettingsAnrContracts(unittest.TestCase):
         self.assertIn('withContext(Dispatchers.IO)', section)
         self.assertIn('KlyroBrandChoice.confirmedSelection(context)', section)
 
-    def test_home_launcher_identity_binder_lookup_runs_on_io(self):
-        section = MAIN.split('var homeLauncherIcon by remember(context)', 1)[1].split(
-            '// Settings must remain available', 1)[0]
-        self.assertIn('LaunchedEffect(showHomeSettings)', section)
-        self.assertIn('withContext(Dispatchers.IO)', section)
-        self.assertIn('KlyroBrandChoice.selected(context)', section)
+    def test_home_avatar_needs_no_launcher_identity_binder_lookup(self):
+        self.assertNotIn("KlyroBrandChoice.selected(context)", MAIN)
+        self.assertIn("HomeSessionSurface(", MAIN)
 
     def test_launcher_switch_package_manager_calls_run_on_io(self):
         section = SETTINGS.split('enabled = !brandUpdating && !brandChecking', 1)[1].split(

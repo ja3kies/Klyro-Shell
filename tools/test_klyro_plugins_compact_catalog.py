@@ -9,7 +9,12 @@ COMPONENTS = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroUiComponents.k
 
 class PluginCompactCatalogTest(unittest.TestCase):
     def test_header_does_not_repeat_screen_type(self):
-        self.assertIn('Text("Plugins", fontSize = 24.sp', CODE)
+        self.assertIn('Text(title, fontSize = 24.sp', CODE)
+        entry = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroInstallablePluginsPage.kt").read_text()
+        self.assertIn('Text("Plugins", style = MaterialTheme.typography.headlineMedium, color = colors.foreground', entry)
+        self.assertNotIn('Text("Details")', entry)
+        self.assertNotIn('Text("Shortcuts")', entry)
+        self.assertIn('CatalogRow(entry, status, !busy)', entry)
         self.assertNotIn('"LOCAL EXTENSIONS"', CODE)
         self.assertIn(
             'Offline packs · commands run only when you choose.',
@@ -17,7 +22,7 @@ class PluginCompactCatalogTest(unittest.TestCase):
         )
 
     def test_catalog_has_compact_scannable_cards(self):
-        catalog = CODE.split('KlyroPluginManager.bundled.forEach { plugin ->', 1)[1].split(
+        catalog = CODE.rsplit('visible.forEachIndexed { index, plugin ->', 1)[1].split(
             'Surface(color = colors.chrome,', 1
         )[0]
         self.assertIn('KlyroExplorePluginCard(', catalog)
@@ -25,11 +30,13 @@ class PluginCompactCatalogTest(unittest.TestCase):
             'private fun PluginHeading(', 1
         )[0]
         self.assertIn('PluginHeading(', card)
-        self.assertIn('"${plugin.commands.size} commands"', card)
+        self.assertIn('KlyroCounts.of(plugin.commands.size, "command")', card)
         self.assertIn('Modifier.weight(1f)', card)
         self.assertNotIn('commands · Offline', card)
-        self.assertIn('OutlinedButton(', card)
-        self.assertIn('contentDescription = if (isInstalled)', card)
+        self.assertIn('KlyroSecondaryButton(', card)
+        self.assertIn('Text("Installed", color = colors.foreground', card)
+        self.assertIn('Text("Review")', card)
+        self.assertNotIn('enabled && !isInstalled', card)
         self.assertIn('"Review and add ${plugin.name}"', card)
         self.assertIn('pendingBundledId = plugin.id', catalog)
         self.assertNotIn('ButtonDefaults.buttonColors(containerColor = colors.accent', catalog)

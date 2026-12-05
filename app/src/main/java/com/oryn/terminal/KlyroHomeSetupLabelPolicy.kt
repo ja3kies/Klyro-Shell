@@ -1,5 +1,9 @@
 package com.oryn.terminal
 
+internal enum class KlyroHomeSetupLabel {
+    INSTALLING, VERIFYING, BLOCKED_BY_SESSION, RECHECK, VERIFY, RETRY_PROOT, INSTALL_PROOT, RETRY_SETUP, SETUP
+}
+
 /** Labels must describe what onInstall actually does; no implied cleanup or repair. */
 internal object KlyroHomeSetupLabelPolicy {
     fun label(
@@ -9,15 +13,15 @@ internal object KlyroHomeSetupLabelPolicy {
         bootstrapInstalled: Boolean,
         hasDiagnostics: Boolean,
         hasSessions: Boolean
-    ): String = when {
-        installing -> "Installing environment…"
-        verifying -> "Checking Bash…"
-        hasSessions && !runtimeInstalled -> "Close sessions to install runtime"
-        runtimeInstalled && hasDiagnostics -> "Recheck environment"
-        runtimeInstalled -> "Verify environment"
-        bootstrapInstalled && hasDiagnostics -> "Retry PRoot installation"
-        bootstrapInstalled -> "Install PRoot runtime"
-        hasDiagnostics -> "Retry private environment setup"
-        else -> "Install private environment"
+    ): KlyroHomeSetupLabel = when {
+        installing -> KlyroHomeSetupLabel.INSTALLING
+        verifying -> KlyroHomeSetupLabel.VERIFYING
+        hasSessions && !runtimeInstalled -> KlyroHomeSetupLabel.BLOCKED_BY_SESSION
+        runtimeInstalled && hasDiagnostics -> KlyroHomeSetupLabel.RECHECK
+        runtimeInstalled -> KlyroHomeSetupLabel.VERIFY
+        bootstrapInstalled && hasDiagnostics -> KlyroHomeSetupLabel.RETRY_PROOT
+        bootstrapInstalled -> KlyroHomeSetupLabel.INSTALL_PROOT
+        hasDiagnostics -> KlyroHomeSetupLabel.RETRY_SETUP
+        else -> KlyroHomeSetupLabel.SETUP
     }
 }

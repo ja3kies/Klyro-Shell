@@ -17,7 +17,9 @@ class UXFivePriorities(unittest.TestCase):
         cls.terminal = (UI / "TerminalPane.kt").read_text()
 
     def test_shared_actions_have_button_semantics(self):
-        self.assertIn(".clickable(enabled = enabled, role = Role.Button", self.shared)
+        self.assertIn(".clickable(interactionSource = pressSource,", self.shared)
+        self.assertIn("enabled = enabled, role = Role.Button", self.shared)
+        self.assertIn("indication = androidx.compose.foundation.LocalIndication.current", self.shared)
         self.assertIn('if (!enabled) stateDescription = "Unavailable"', self.shared)
 
     def test_shared_actions_expose_subtitle_to_screen_readers(self):
@@ -33,16 +35,16 @@ class UXFivePriorities(unittest.TestCase):
         self.assertIn("Maximum 32 characters.", self.sessions)
 
     def test_session_rename_rejects_blank_inputs(self):
-        self.assertIn("value.text.trim().isNotBlank()", self.sessions)
+        self.assertIn("cleanedName.isNotBlank()", self.sessions)
 
-    def test_shell_selection_has_role_and_hit_target(self):
-        self.assertIn('onClickLabel = if (launchingBash) "Starting Bash…"', self.sessions)
-        self.assertIn('else if (canStartBash) "Start a Bash terminal"', self.sessions)
-        self.assertIn('canStartBash: Boolean = true', self.sessions)
-        self.assertIn(".heightIn(min = KlyroUiMetrics.minTouch)", self.sessions)
+    def test_new_terminal_skips_the_one_option_shell_chooser(self):
+        self.assertNotIn("KlyroChooseShellSheet", self.sessions + self.terminal)
+        self.assertIn('KlyroActionRow("New terminal"', self.sessions)
+        self.assertIn("onNewTerminal", self.sessions)
+        self.assertIn("canCreateSession = tabs.size < 8 && !launchingBash", self.terminal)
 
     def test_search_can_be_cleared(self):
-        self.assertIn('Text("Clear")', self.palette)
+        self.assertIn('R.drawable.hugeicons_cancel_circle), "Clear search"', self.palette)
         self.assertIn('query = ""; info = null', self.palette)
 
     def test_no_results_has_escape(self):
@@ -62,7 +64,7 @@ class UXFivePriorities(unittest.TestCase):
         self.assertIn("Workspaces unavailable", self.workspaces)
 
     def test_workspace_name_length_visible(self):
-        self.assertIn("characters remaining", self.workspaces)
+        self.assertIn("KlyroCounts.remainingCharacters(", self.workspaces)
 
     def test_workspace_invalid_save_is_disabled(self):
         self.assertIn("val canSave = editorText.trim().isNotEmpty()", self.workspaces)
@@ -77,9 +79,9 @@ class UXFivePriorities(unittest.TestCase):
 
     def test_settings_back_returns_to_root(self):
         self.assertIn('BackHandler(', self.settings)
-        self.assertIn(') { onDismiss() }', self.settings)
+        self.assertIn(') { navigateBack() }', self.settings)
         route = self.settings.split("fun navigateBack()", 1)[1].split("BackHandler(", 1)[0]
-        self.assertIn('section != "home" -> section = "home"', route)
+        self.assertIn('KlyroSettingsBackPolicy.sectionForBack(section)', route)
         self.assertIn('else -> onDismiss()', route)
 
     def test_settings_back_does_not_override_dialogs(self):
@@ -87,7 +89,7 @@ class UXFivePriorities(unittest.TestCase):
         self.assertIn('showColorPicker -> showColorPicker = false', route)
         self.assertIn('showFontLicense -> showFontLicense = false', route)
         self.assertIn('showHugeiconsLicense -> showHugeiconsLicense = false', route)
-        self.assertIn('section != "home" -> section = "home"', route)
+        self.assertIn('KlyroSettingsBackPolicy.sectionForBack(section)', route)
 
     def test_launcher_action_uses_verified_os_state(self):
         self.assertIn("KlyroBrandChoice.isVerifiedSelection(context, choice)", self.settings)
@@ -98,7 +100,7 @@ class UXFivePriorities(unittest.TestCase):
         self.assertIn("liveRegion = LiveRegionMode.Polite", self.shared)
 
     def test_bundled_add_only_opens_confirmation(self):
-        section = self.plugins.split('KlyroPluginManager.bundled.forEach', 1)[1].split('pendingBundledId?.let', 1)[0]
+        section = self.plugins.rsplit('visible.forEachIndexed', 1)[1].split('pendingBundledId?.let', 1)[0]
         self.assertIn('pendingBundledId = plugin.id', section)
         self.assertNotIn('manager.installBundled(plugin.id)', section)
 
@@ -135,9 +137,9 @@ class UXFivePriorities(unittest.TestCase):
         self.assertIn('KlyroInlineNotice(', self.plugins)
         self.assertIn('liveRegion = LiveRegionMode.Polite', self.shared)
 
-    def test_contextual_all_behavior_unchanged(self):
-        self.assertIn('description = if (canSelect) "Select terminal output; hold to paste clipboard"', self.terminal)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, true)", self.terminal)
+    def test_dedicated_paste_and_selection_actions(self):
+        self.assertIn('TerminalExtraKey("SELECT", description = "Select terminal output"', self.terminal)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", self.terminal)
 
 
 if __name__ == "__main__":

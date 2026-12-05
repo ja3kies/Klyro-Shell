@@ -3,36 +3,33 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/terminal"
-MAIN = (ROOT / "MainActivity.kt").read_text(encoding="utf-8")
+DESTINATIONS = (ROOT / "ui/KlyroHomeDestinations.kt").read_text(encoding="utf-8")
 SETTINGS = (ROOT / "ui/KlyroSettingsSheet.kt").read_text(encoding="utf-8")
 
 class RobotAccessibleRoutesTests(unittest.TestCase):
-    def test_home_plugin_semantics_remain_stable(self):
-        start = MAIN.index('onClickLabel = "Open Klyro plugins"')
-        fragment = MAIN[start:start + 180]
-        self.assertIn('contentDescription = "Plugins"', fragment)
-
-    def test_home_settings_semantics_remain_stable(self):
-        start = MAIN.index('onClickLabel = "Open Klyro settings"')
-        fragment = MAIN[start:start + 220]
-        self.assertIn('contentDescription = "Settings"', fragment)
+    def test_home_route_text_and_button_semantics_remain_stable(self):
+        for title, action in (("Plugins", "Open Klyro plugins"), ("Settings", "Open Klyro settings")):
+            with self.subTest(title=title):
+                start = DESTINATIONS.index(f'HomeDestination("{title}"')
+                self.assertIn(f'"{action}"', DESTINATIONS[start:start + 155])
+        self.assertIn('Text(title, style = MaterialTheme.typography.titleSmall)', DESTINATIONS)
+        self.assertIn('clickable(role = Role.Button, onClickLabel = onClickLabel', DESTINATIONS)
 
     def test_settings_section_tiles_merge_both_visible_labels(self):
-        function = SETTINGS.split("private fun SettingsBentoTile(", 1)[1]
+        function = SETTINGS.split("private fun SettingsRowLink(", 1)[1]
         fragment = function.split("private fun ", 1)[0]
-        self.assertIn('Text(title', fragment)
-        self.assertIn('Text(subtitle', fragment)
+        self.assertIn('label = title', fragment)
+        self.assertIn('subtitle = subtitle', fragment)
+        self.assertIn('KlyroActionRow(', fragment)
         self.assertNotIn('contentDescription = title', fragment)
-        self.assertIn('clickable(role = Role.Button', fragment)
-        self.assertIn('onClickLabel = "Open " + title', fragment)
 
     def test_icon_only_custom_accent_has_accessible_semantic_description(self):
-        anchor = 'onClickLabel = "Choose custom accent"'
+        anchor = 'contentDescription = stringResource(R.string.appearance_custom_accent)'
         self.assertIn(anchor, SETTINGS)
-        scope = SETTINGS.split(anchor, 1)[1].split('Icon(painterResource(R.drawable.hugeicons_plus_sign)', 1)[0]
-        self.assertIn('.semantics {', scope)
-        self.assertIn('contentDescription = "Choose custom accent"', scope)
-        self.assertIn('showColorPicker = true', scope)
+        scope = SETTINGS.split(anchor, 1)[0].rsplit("IconButton(", 1)[1]
+        self.assertIn("showColorPicker = true", scope)
+        self.assertIn("Modifier.size(KlyroUiMetrics.minTouch)", scope)
+        self.assertIn("R.drawable.hugeicons_plus_sign", scope)
 
     def test_settings_close_and_back_actions_exist(self):
         self.assertIn('Text("Close")', SETTINGS)

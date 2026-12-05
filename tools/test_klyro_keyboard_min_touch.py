@@ -1,13 +1,35 @@
-"""The extra-key row must scroll rather than shrink below minimum touch size."""
+"""Keys fit without scrolling when possible; narrow widths preserve touch targets."""
 from pathlib import Path
 import unittest
-S=(Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal/ui/TerminalPane.kt").read_text()
-class KeyTouchSizeTest(unittest.TestCase):
- def test_noncompact_touch_targets_have_minimum_width(self):
-  self.assertIn(".coerceIn(48.dp, 56.dp)",S)
-  self.assertNotIn(".coerceIn(40.dp, 56.dp)",S)
-  self.assertIn('Row(modifier = Modifier.fillMaxWidth()\n                    .horizontalScroll(rememberScrollState()),\n                    horizontalArrangement = Arrangement.spacedBy(4.dp)) { firstRow() }',S)
- def test_compact_shortcut_row_still_scrolls(self):
-  self.assertIn('val keyWidth = if (compact) 48.dp',S)
-  self.assertIn('.horizontalScroll(rememberScrollState())',S)
-if __name__=="__main__":unittest.main()
+
+
+class KeyLayoutTest(unittest.TestCase):
+    def test_rows_fit_and_page_switch_is_explicit(self):
+        root = Path(__file__).resolve().parents[1]
+        pane = (root / "app/src/main/java/com/oryn/terminal/ui/TerminalPane.kt").read_text()
+        keyboard = pane.split("// Portrait: two fixed rows", 1)[1].split(
+            "HorizontalPager(state = keyboardPager", 1)[0]
+        self.assertNotIn("horizontalScroll", keyboard)
+        self.assertIn("userScrollEnabled = true", pane)
+        self.assertEqual(pane.count("modifier = Modifier.weight(1f), darkChrome"), 15)
+        self.assertIn("terminalLayout.compactToolbar &&", pane)
+        self.assertIn("maxWidth >= 736.dp || adaptiveToolbarActive", pane)
+        self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", pane)
+        # The hidden dot row is gone: the tab strip now owns a labelled,
+        # always-visible switch between terminal keys and pinned commands.
+        switch = (root / "app/src/main/java/com/oryn/terminal/ui/"
+                  "KlyroKeyboardModeSwitch.kt").read_text()
+        self.assertNotIn("KlyroKeyboardModeSwitch(", pane)
+        self.assertIn("terminal-keyboard-mode-switch", switch)
+        self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", switch)
+        self.assertIn("role = Role.Tab", switch)
+        self.assertIn('"Show pinned commands"', switch)
+        self.assertIn('"Show terminal keys"', switch)
+        # The label names the page currently shown, so TalkBack never
+        # announces "Keys, selected" while the pinned page is visible.
+        self.assertIn('val visibleLabel = if (pinnedVisible) "Pinned" else "Keys"', switch)
+        self.assertIn('contentDescription = "Keyboard page: $pageDescription"', switch)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,72 @@
+name: Klyro Android emulator robot
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Android build run containing signed ARM64 artifacts
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  emulator:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools emulator platforms;android-36 build-tools;36.0.0 system-images;android-35;default;arm64-v8a
+      - name: Download signed app and instrumentation artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.build_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh run view "$RUN_ID" -R "${{ github.repository }}" --json conclusion --jq '.conclusion' | grep -qx success
+          mkdir -p "$RUNNER_TEMP/klyro-app" "$RUNNER_TEMP/klyro-tests" "$RUNNER_TEMP/klyro-evidence"
+          gh run download "$RUN_ID" -R "${{ github.repository }}" -n klyro-shell-debug -D "$RUNNER_TEMP/klyro-app"
+          gh run download "$RUN_ID" -R "${{ github.repository }}" -n klyro-shell-tests -D "$RUNNER_TEMP/klyro-tests"
+          test -n "$(find "$RUNNER_TEMP/klyro-app" -maxdepth 1 -name 'klyro-shell.apk' -type f -print -quit)"
+          test -n "$(find "$RUNNER_TEMP/klyro-tests" -maxdepth 1 -name '*.apk' -type f -print -quit)"
+      - name: Run instrumentation, smoke interactions, screenshots and UI hierarchy
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: arm64-v8a
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 300
+          emulator-options: -no-window -gpu host -noaudio -no-boot-anim -no-snapshot -verbose
+          script: |
+            set -euo pipefail
+            evidence="$RUNNER_TEMP/klyro-evidence"
+            mkdir -p "$evidence"
+            app_apk=$(find "$RUNNER_TEMP/klyro-app" -maxdepth 1 -name 'klyro-shell.apk' -type f | head -n 1)
+            test_apk=$(find "$RUNNER_TEMP/klyro-tests" -maxdepth 1 -name '*.apk' -type f | head -n 1)
+            adb install -r "$app_apk"
+            adb install -r "$test_apk"
+            adb shell am instrument -w com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$evidence/instrumentation.txt"
+            ! grep -q 'FAILURES!!!' "$evidence/instrumentation.txt"
+            grep -q 'OK (' "$evidence/instrumentation.txt"
+            python3 tools/klyro_ui_robot.py --mode smoke --output "$evidence/robot" --source-root app/src/main/java
+            adb shell input keyevent KEYCODE_WAKEUP || true
+            adb shell uiautomator dump /sdcard/klyro-window.xml
+            adb pull /sdcard/klyro-window.xml "$evidence/klyro-window.xml"
+            adb exec-out screencap -p > "$evidence/klyro-screenshot.png"
+            test -s "$evidence/klyro-screenshot.png"
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: klyro-emulator-evidence
+          path: ${{ runner.temp }}/klyro-evidence/
+          if-no-files-found: error
+          retention-days: 14

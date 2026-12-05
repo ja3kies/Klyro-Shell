@@ -33,4 +33,21 @@ public class SessionDispatchTest {
     @Test public void malformedUtf16CannotReachConsumer(){assertFalse(paste(1L,1L,true,"bad\ud800"));assertTrue(sent.isEmpty());}
     @Test public void invisibleNewlineCannotReachConsumer(){assertFalse(paste(1L,1L,true,"echo\u2028rm"));assertTrue(sent.isEmpty());}
     @Test public void byteLimitAppliesBeforeConsumer(){assertFalse(paste(1L,1L,true,"😀".repeat(20000)));assertTrue(sent.isEmpty());}
+
+    @Test public void paletteCannotInsertMultilineOrTabTemplates() {
+        for (String template : Arrays.asList("pwd\n", "pwd\r", "cd\t")) {
+            assertFalse(TerminalActionPolicy.insertCommandIfCurrent(1L, 1L, true, template, sent::add));
+        }
+        assertTrue(sent.isEmpty());
+    }
+    @Test public void paletteRequiresAvailablePromptAndMatchingSession() {
+        assertFalse(TerminalActionPolicy.insertCommandIfCurrent(1L, 1L, false, "pwd", sent::add));
+        assertFalse(TerminalActionPolicy.insertCommandIfCurrent(1L, 2L, true, "pwd", sent::add));
+        assertTrue(sent.isEmpty());
+        assertTrue(TerminalActionPolicy.insertCommandIfCurrent(1L, 1L, true, "pwd", sent::add));
+        assertEquals(Arrays.asList("pwd"), sent);
+    }
+    @Test public void paletteReportsRejectedDeliveryWithoutSubmitting() {
+        assertFalse(TerminalActionPolicy.insertCommandIfCurrent(1L, 1L, true, "pwd", text -> false));
+    }
 }

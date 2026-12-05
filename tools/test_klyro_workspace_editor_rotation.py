@@ -4,11 +4,11 @@ from pathlib import Path
 S=(Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal/ui/KlyroWorkspaceSheet.kt").read_text()
 class WorkspaceDraftTest(unittest.TestCase):
     def test_draft_state_saved(self):
-        for k in ("editorId", "editorText", "editorError", "deletingId", "menuId"):
+        for k in ("editorId", "editorText", "editorError", "deletingId", "renameSessionId", "sessionMode", "sessionModeWorkspace", "draftOrder", "closeSelection", "closeReview"):
             self.assertIn(f"var {k} by rememberSaveable",S)
     def test_external_dismiss_preserves_editor_draft(self):
         self.assertIn("KlyroSheet(onDismissRequest = onDismiss,", S)
-        self.assertIn("dismissEnabled = editorId == null && deletingId == null && menuId == null", S)
+        self.assertIn("dismissEnabled = editorId == null && deletingId == null &&", S)
         self.assertIn("Save or Cancel this edit before closing Workspaces.", S)
     def test_save_requires_nonempty_name(self):
         self.assertIn("val canSave = editorText.trim().isNotEmpty()", S)

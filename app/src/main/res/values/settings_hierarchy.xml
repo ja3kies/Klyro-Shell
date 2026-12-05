@@ -1,0 +1,14 @@
+<resources>
+    <string name="settings_modifiers_heading">Modifier keys</string>
+    <string name="settings_layout_heading">Terminal layout</string>
+    <string name="settings_layout_help">These options are optional and off by default.</string>
+    <string name="settings_access_heading">Folder access</string>
+    <string name="settings_transfers_heading">File transfers</string>
+    <string name="settings_local_data_heading">Private data</string>
+    <string name="settings_permissions_heading">Permissions</string>
+    <string name="settings_environment_heading">Terminal environment</string>
+    <string name="settings_reports_heading">Reports</string>
+    <string name="settings_build_heading">Installed version</string>
+    <string name="settings_credits_heading">Licences and credits</string>
+    <string name="settings_release_channel_heading">Release channel</string>
+</resources>

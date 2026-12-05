@@ -1,0 +1,9 @@
+<resources>
+    <string name="workspace_folder_hint">Utilise projects/Oryn pour démarrer les nouvelles sessions dans ce dossier.</string>
+    <string name="workspace_folder_unavailable">Dossier %1$s introuvable ou inaccessible. Vérifie son nom dans Klyro ou renomme l’espace de travail.</string>
+    <string name="workspace_changed_during_launch">L’espace de travail a changé. Réessaie d’ouvrir la session.</string>
+    <plurals name="workspace_project_sessions">
+        <item quantity="one">Projet · %1$d session</item>
+        <item quantity="other">Projet · %1$d sessions</item>
+    </plurals>
+</resources>

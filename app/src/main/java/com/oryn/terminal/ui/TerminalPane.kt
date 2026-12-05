@@ -1,26 +1,35 @@
 package com.oryn.terminal.ui
 
 import android.content.ClipData
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import android.content.Intent
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.graphics.Typeface
 import android.os.SystemClock
-import android.widget.EditText
+import android.widget.TextView
 import android.widget.Toast
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
@@ -31,6 +40,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.conflate
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +57,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,6 +75,9 @@ import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.res.painterResource
 import com.oryn.terminal.R
 import androidx.compose.material3.OutlinedTextField
@@ -68,15 +87,25 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -85,9 +114,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.liveRegion
@@ -99,8 +130,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.sp
@@ -110,6 +143,14 @@ import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import com.oryn.terminal.core.OrynPaths
 import com.oryn.terminal.plugins.KlyroPluginManager
+import com.oryn.terminal.plugins.KlyroTerminalPacks
+import com.oryn.terminal.plugins.TerminalPackKey
+import com.oryn.terminal.plugins.KlyroPluginCommand
+import com.oryn.terminal.plugins.KlyroDevToolsCatalog
+import com.oryn.terminal.plugins.KlyroDevToolsDiscovery
+import com.oryn.terminal.plugins.KlyroDevToolsStore
+import com.oryn.terminal.plugins.KlyroDevToolFavoritesStore
+import com.oryn.terminal.plugins.KlyroDevToolFavoriteScope
 import java.io.File
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
@@ -123,6 +164,9 @@ private data class JobActivityUi(
     val sample: KlyroJobProbe.Sample,
     val detectedAtElapsedMs: Long
 )
+
+private fun KlyroJobProbe.Sample.sameStatusAs(other: KlyroJobProbe.Sample): Boolean =
+    state == other.state && shellPid == other.shellPid && foregroundGroup == other.foregroundGroup
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -148,8 +192,8 @@ fun TerminalPane(
     onSelectWorkspace: (String) -> Unit,
     onCreateWorkspace: (String) -> Boolean,
     onRenameWorkspace: (String, String) -> Boolean,
-    onDeleteWorkspace: (String) -> Unit,
-    onAssignWorkspace: (Long, String) -> Unit,
+    onDeleteWorkspace: (String) -> Boolean,
+    onAssignWorkspace: (Long, String) -> Boolean,
     diagnosticReport: String,
     onRecheck: () -> Unit,
     currentSessionId: () -> Long?,
@@ -170,51 +214,55 @@ fun TerminalPane(
     onClose: () -> Unit,
     runtimeHasWarnings: Boolean = false,
     verifyingRuntime: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onReorderWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
+    onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false }
 ) {
     val ui = LocalKlyroColors.current
+    val terminalPacks = rememberTerminalPackState()
+    val terminalCanvas = KlyroTerminalPalette.canvas(ui, terminalPacks.theme)
     // TerminalView stays dark for ANSI contrast; only surrounding chrome changes.
     val TerminalBackground = ui.background
     val TerminalSurface = ui.chrome
     val TerminalAccent = ui.accent
     val TerminalText = ui.foreground
     val TerminalMuted = ui.muted
+    val frameMotif by rememberTerminalFrameMotif()
     val inactiveTabSurface = ui.key
     fun write(target: TerminalSession, value: String) {
         TerminalActionPolicy.runIfCurrent(activeTabId, currentSessionId(), target.isRunning()) {
             writeToRunningSession(target, value)
+            viewClient.releaseModifiers()
         }
     }
     fun sendCodePointIfRunning(target: TerminalSession, codePoint: Int) {
         TerminalActionPolicy.runIfCurrent(activeTabId, currentSessionId(), target.isRunning()) {
             sendCodePointToRunningSession(target, codePoint)
+            viewClient.releaseModifiers()
         }
     }
     var showToolsMenu by remember(session) { mutableStateOf(false) }
     var showWorkspaceSheet by remember(session) { mutableStateOf(false) }
     var showCommandPalette by remember(session) { mutableStateOf(false) }
-    val currentProject = workspaces.firstOrNull { it.id == selectedWorkspaceId }?.name ?: "General"
+    val currentProject = workspaces.firstOrNull { it.id == selectedWorkspaceId }?.displayName ?: "General"
     val activeSession = tabs.firstOrNull { it.first == activeTabId }
     var showTerminalSettings by remember(session) { mutableStateOf(false) }
     var initialSettingsSection by remember(session) { mutableStateOf("home") }
     var sessionSheetId by remember(session) { mutableStateOf<Long?>(null) }
     var renameDialogId by remember(session) { mutableStateOf<Long?>(null) }
-    var shellChooserSourceId by remember(session) { mutableStateOf<Long?>(null) }
-    // A session can be closed while its sheet/rename/chooser is open.
-    LaunchedEffect(tabs, sessionSheetId, renameDialogId, shellChooserSourceId) {
+    // A session can be closed while its sheet or rename dialog is open.
+    LaunchedEffect(tabs, sessionSheetId, renameDialogId) {
         val availableIds = tabs.map { it.first }.toSet()
         if (sessionSheetId != null && sessionSheetId !in availableIds) sessionSheetId = null
         if (renameDialogId != null && renameDialogId !in availableIds) renameDialogId = null
-        if (shellChooserSourceId != null && shellChooserSourceId !in availableIds) {
-            shellChooserSourceId = null
-        }
     }
     // Clearing the emulator locally does not emit a PTY onTextChanged event.
     // Force the smart Select/Paste button to observe its fresh transcript.
     var terminalActionRevision by remember(session) { mutableStateOf(0) }
     var selectedOutput by remember(session) { mutableStateOf<String?>(null) }
     var selectedOutputTruncated by remember(session) { mutableStateOf(false) }
-    var outputSelectionView by remember(session) { mutableStateOf<EditText?>(null) }
+    var selectedOutputPage by remember(session) { mutableStateOf(0) }
+    val transcriptExport = remember { KlyroTranscriptExportState() }
     val context = LocalContext.current
     LaunchedEffect(activeTabId) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.TERMINAL, activeTabId ?: 0)
@@ -222,41 +270,78 @@ fun TerminalPane(
     val clipboardManager = remember(context) {
         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     }
+    val pinnedStore = remember(context) { KlyroPinnedCommandStore(context) }
+    val pinnedWorkspaceId = activeTabId?.let(tabWorkspaces::get) ?: KlyroWorkspaceCatalog.GENERAL
+    LaunchedEffect(workspaces) {
+        pinnedStore.removeMissingWorkspaces(workspaces.map { it.id }.toSet())
+    }
+    val pinnedWorkspaceName = workspaces.firstOrNull { it.id == pinnedWorkspaceId }?.displayName ?: "General"
+    val keyboardPager = rememberPagerState(pageCount = { 2 })
+    val keyboardPagerScope = rememberCoroutineScope()
+    val keyboardMotionEnabled = com.oryn.terminal.rememberHomeMotionEnabled()
+    var keyboardDockExpanded by rememberSaveable { mutableStateOf(true) }
+    val keyboardDockGlass = rememberTerminalDockGlass()
+    val compactDock = rememberTerminalDockCompact()
+    fun selectDockPage(page: Int) {
+        keyboardDockExpanded = true
+        keyboardPagerScope.launch {
+            if (keyboardMotionEnabled) keyboardPager.animateScrollToPage(page)
+            else keyboardPager.scrollToPage(page)
+        }
+    }
     var clipboardAvailable by remember(session) {
         mutableStateOf(ClipboardTextReader.hasPlainText(clipboardManager))
     }
     val lifecycleOwner = context as? LifecycleOwner
     var tabJobActivity by remember { mutableStateOf<Map<Long, JobActivityUi>>(emptyMap()) }
-    var activityElapsedMs by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
+    var recentOutputTabIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var detailsElapsedMs by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
+    val latestOutputTimes by rememberUpdatedState(lastOutputElapsedMs)
+    val openDetailsId by rememberUpdatedState(sessionSheetId)
+    LaunchedEffect(sessionSheetId) {
+        if (sessionSheetId != null) detailsElapsedMs = SystemClock.elapsedRealtime()
+    }
 
     LaunchedEffect(jobSessions, lifecycleOwner) {
-        while (true) {
-            // No /proc polling while the app is backgrounded. Sampling uses the
-            // IO dispatcher so terminal rendering and typing never block.
-            val foreground = lifecycleOwner?.lifecycle?.currentState
-                ?.isAtLeast(Lifecycle.State.RESUMED) != false
-            if (foreground) {
+        // Expire old output badges even when there is no remaining process to sample.
+        tabJobActivity = tabJobActivity.filterKeys { it in jobSessions }
+        recentOutputTabIds = recentOutputTabIds.filterTo(mutableSetOf()) { it in jobSessions }
+        if (jobSessions.isEmpty()) return@LaunchedEffect
+        suspend fun monitorJobs() {
+            while (true) {
                 val measured = withContext(Dispatchers.IO) {
                     jobSessions.mapValues { (_, terminal) -> KlyroJobProbe.sample(terminal) }
                 }
                 val now = SystemClock.elapsedRealtime()
                 val previous = tabJobActivity
-                tabJobActivity = measured.mapValues { (tabId, sample) ->
+                val next = measured.mapValues { (tabId, sample) ->
                     val old = previous[tabId]
-                    val sameJob = sample.hasForegroundJob() &&
-                        old?.sample?.hasForegroundJob() == true &&
-                        old.sample.shellPid == sample.shellPid &&
-                        old.sample.foregroundGroup == sample.foregroundGroup
-                    JobActivityUi(sample, if (sameJob) old!!.detectedAtElapsedMs else now)
+                    if (old != null && old.sample.sameStatusAs(sample)) {
+                        old
+                    } else {
+                        JobActivityUi(sample, now)
+                    }
                 }
-                activityElapsedMs = now
+                // Compose sees no state change if successive samples are equivalent.
+                tabJobActivity = next
+                val outputs = latestOutputTimes
+                recentOutputTabIds = jobSessions.keys.filterTo(mutableSetOf()) { id ->
+                    val lastOutput = outputs[id] ?: 0L
+                    KlyroJobProbe.recentOutput(lastOutput, now)
+                }
+                if (next[openDetailsId]?.sample?.hasForegroundJob() == true) {
+                    detailsElapsedMs = now
+                }
+                delay(1_400L)
             }
-            delay(if (foreground) 1_400L else 3_500L)
+        }
+        val lifecycle = lifecycleOwner?.lifecycle
+        if (lifecycle == null) monitorJobs() else {
+            // Resume samples immediately and cancel polling entirely in the background.
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { monitorJobs() }
         }
     }
-    fun recentOutput(id: Long): Boolean = KlyroJobProbe.recentOutput(
-        lastOutputElapsedMs[id] ?: 0L, activityElapsedMs
-    )
+    fun recentOutput(id: Long): Boolean = id in recentOutputTabIds
     // Keep TalkBack descriptions stable during duration ticks.
     fun activitySpeech(id: Long): String = if (id in finishedTabIds) "Session ended" else
         KlyroJobProbe.statusLabel(tabJobActivity[id]?.sample, recentOutput(id))
@@ -266,7 +351,7 @@ fun TerminalPane(
         val result = activitySpeech(id)
         return if (uiState?.sample?.hasForegroundJob() == true) {
             "$result · " + KlyroJobProbe.elapsedLabel(
-                uiState.detectedAtElapsedMs, activityElapsedMs
+                uiState.detectedAtElapsedMs, detailsElapsedMs
             )
         } else result
     }
@@ -298,6 +383,10 @@ fun TerminalPane(
     }
     var pendingMultilinePaste by remember(session) { mutableStateOf<TerminalPasteReview?>(null) }
     fun pasteClipboard() {
+        if (pendingMultilinePaste != null) {
+            Toast.makeText(context, "Finish reviewing the current paste first", Toast.LENGTH_SHORT).show()
+            return
+        }
         val emulator = session.emulator
         if (!session.isRunning() || emulator == null) {
             Toast.makeText(context, "Terminal unavailable; start or reopen a session to paste",
@@ -331,6 +420,8 @@ fun TerminalPane(
             if (request.tabId != activeTabId || request.tabId != currentSessionId()) {
                 Toast.makeText(context, "Paste not sent — session changed",
                     Toast.LENGTH_SHORT).show()
+            } else if (pendingMultilinePaste != null) {
+                Toast.makeText(context, "Finish reviewing the current paste first", Toast.LENGTH_SHORT).show()
             } else if (!session.isRunning() || emulator == null) {
                 Toast.makeText(context, "Terminal unavailable; paste cancelled",
                     Toast.LENGTH_SHORT).show()
@@ -373,8 +464,8 @@ fun TerminalPane(
     LaunchedEffect(terminalTypeface, activeTerminalView) {
         activeTerminalView?.setTypeface(terminalTypeface)
     }
-    LaunchedEffect(ui.terminal, activeTerminalView) {
-        activeTerminalView?.setBackgroundColor(ui.terminal.toArgb())
+    LaunchedEffect(terminalCanvas, activeTerminalView) {
+        activeTerminalView?.setBackgroundColor(terminalCanvas.toArgb())
         activeTerminalView?.invalidate()
     }
     fun changeTerminalFont(size: Float) {
@@ -402,11 +493,13 @@ fun TerminalPane(
     LaunchedEffect(diagnosticImeBottom) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.IME, diagnosticImeBottom.toLong())
     }
-    // Query changes are debounced. The mutable PTY buffer is read on the UI
-    // thread after the delay, and only the most recent 300 matches are kept.
+    // Debounce query edits, but sample output revisions at a bounded cadence.
+    // Restarting the debounce for each PTY write starves search during continuous output.
+    val latestOutputRevision by rememberUpdatedState(outputRevision)
+    // The mutable PTY buffer is still read only on the UI thread.
     LaunchedEffect(
         showTranscriptSearch, transcriptQuery, findMatchCase, searchPage,
-        outputRevision, session
+        session
     ) {
         if (!showTranscriptSearch || transcriptQuery.isBlank()) {
             searchSnapshot = null
@@ -415,27 +508,32 @@ fun TerminalPane(
         }
         searchingTranscript = true
         delay(170)
-        val emulator = session.emulator
-        val snapshot = if (emulator == null) null else TranscriptSearch.scanPage(
-            emulator.screen, emulator.mColumns, emulator.mRows,
-            transcriptQuery, findMatchCase, searchPage
-        )
-        val previous = if (searchSnapshot?.pageFromNewest == searchPage) {
-            searchSnapshot?.newest?.getOrNull(searchIndex)
-        } else null
-        searchIndex = when {
-            snapshot == null -> 0
-            searchIndex == Int.MAX_VALUE -> snapshot.newest.lastIndex.coerceAtLeast(0)
-            previous != null -> TranscriptSearch.nearestIndex(
-                snapshot.newest, previous.row, previous.logicalOffset
+        // Idle search has no polling wakeups. Conflate bursts to keep the newest
+        // revision (including the trailing update) without restarting the scan loop.
+        snapshotFlow { latestOutputRevision }.conflate().collect {
+            val emulator = session.emulator
+            val snapshot = if (emulator == null) null else TranscriptSearch.scanPage(
+                emulator.screen, emulator.mColumns, emulator.mRows,
+                transcriptQuery, findMatchCase, searchPage
             )
-            else -> 0
+            val previous = if (searchSnapshot?.pageFromNewest == searchPage) {
+                searchSnapshot?.newest?.getOrNull(searchIndex)
+            } else null
+            searchIndex = when {
+                snapshot == null -> 0
+                searchIndex == Int.MAX_VALUE -> snapshot.newest.lastIndex.coerceAtLeast(0)
+                previous != null -> TranscriptSearch.nearestIndex(
+                    snapshot.newest, previous.row, previous.logicalOffset
+                )
+                else -> 0
+            }
+            if (snapshot != null && snapshot.pageFromNewest != searchPage) {
+                searchPage = snapshot.pageFromNewest
+            }
+            searchSnapshot = snapshot
+            searchingTranscript = false
+            delay(170)
         }
-        if (snapshot != null && snapshot.pageFromNewest != searchPage) {
-            searchPage = snapshot.pageFromNewest
-        }
-        searchSnapshot = snapshot
-        searchingTranscript = false
     }
     LaunchedEffect(pendingSearch, session, activeTerminalView) {
         val targetRow = pendingSearch ?: return@LaunchedEffect
@@ -455,6 +553,7 @@ fun TerminalPane(
             lastHeight = view.height
         }
         // A detached/closed PTY must never receive a deferred scroll or focus.
+        var found = false
         if (view.isAttachedToWindow && currentSessionId() == activeTabId && view.getCurrentSession() === session) {
             session.emulator?.let { emulator ->
                 val result = TranscriptSearch.scanPage(
@@ -465,6 +564,7 @@ fun TerminalPane(
                     TranscriptSearch.nearestIndex(result.newest, targetRow, targetOffset)
                 )
                 if (selected != null) {
+                    found = true
                     com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SCROLL, selected.row.toLong())
                     view.setTopRow(TranscriptSearch.topRow(
                         selected.row, emulator.mRows, emulator.screen.activeTranscriptRows
@@ -472,6 +572,9 @@ fun TerminalPane(
                     view.invalidate()
                 }
             }
+        }
+        if (!found && currentSessionId() == activeTabId) {
+            Toast.makeText(context, "Search result is no longer available", Toast.LENGTH_SHORT).show()
         }
         // Focus restoration belongs to the modal-aware effect below. Never
         // steal focus from a new dialog opened while the IME was resizing.
@@ -482,27 +585,30 @@ fun TerminalPane(
             sessionSheetId = id
         }
     }
-    var controlActive by remember(viewClient) { mutableStateOf(viewClient.isControlDown()) }
-    var altActive by remember(viewClient) { mutableStateOf(viewClient.isAltDown()) }
-    var shiftActive by remember(viewClient) { mutableStateOf(viewClient.isShiftDown()) }
-    var fnActive by remember(viewClient) { mutableStateOf(viewClient.isFnDown()) }
+    val controlActive = viewClient.isControlDown()
+    val altActive = viewClient.isAltDown()
+    val shiftActive = viewClient.isShiftDown()
+    val fnActive = viewClient.isFnDown()
     var endSessionTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(tabs, endSessionTargetId) {
+        if (endSessionTargetId != null && tabs.none { it.first == endSessionTargetId }) endSessionTargetId = null
+    }
     val showEndSessionConfirmation = endSessionTargetId != null
     var warningNoteDismissed by rememberSaveable(session, runtimeHasWarnings) { mutableStateOf(false) }
 
     LaunchedEffect(
         activeTabId, activeTerminalView, sessionSheetId, renameDialogId,
-        shellChooserSourceId, showWorkspaceSheet, showCommandPalette,
+        showWorkspaceSheet, showCommandPalette, showToolsMenu,
         showTerminalSettings, showTranscriptSearch, showEndSessionConfirmation,
-        selectedOutput, pendingMultilinePaste
+        selectedOutput, pendingMultilinePaste, transcriptExport.active
     ) {
         if (sessionSheetId == null && renameDialogId == null &&
-            shellChooserSourceId == null && !showWorkspaceSheet &&
-            !showCommandPalette && !showTerminalSettings &&
+            !showWorkspaceSheet &&
+            !showCommandPalette && !showToolsMenu && !showTerminalSettings &&
             !showTranscriptSearch && !showEndSessionConfirmation &&
-            selectedOutput == null && pendingMultilinePaste == null
+            selectedOutput == null && pendingMultilinePaste == null && !transcriptExport.active
         ) {
-            activeTerminalView?.let { view ->
+            activeTerminalView?.takeIf { it.isAttachedToWindow && it.getCurrentSession() === session && currentSessionId() == activeTabId }?.let { view ->
                 view.isFocusableInTouchMode = true
                 view.requestFocus()
             }
@@ -513,14 +619,24 @@ fun TerminalPane(
         enabled = !showEndSessionConfirmation && !showToolsMenu &&
             !showTerminalSettings && !showTranscriptSearch &&
             !showWorkspaceSheet && !showCommandPalette &&
-            pendingMultilinePaste == null && selectedOutput == null &&
-            sessionSheetId == null && renameDialogId == null && shellChooserSourceId == null
+            pendingMultilinePaste == null && selectedOutput == null && !transcriptExport.active &&
+            sessionSheetId == null && renameDialogId == null
     ) {
-        endSessionTargetId = activeTabId
+        onReturnHome()
     }
 
+    var showSessionDrawer by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-    val compact = maxHeight < 300.dp
+    val adaptiveToolbar = fontPreferences.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, false)
+    val terminalLayout = KlyroTerminalLayoutPolicy.resolve(
+        imeBottomPx = ime.getBottom(density),
+        maxHeightDp = maxHeight.value,
+        fontScale = density.fontScale,
+        adaptiveHeader = fontPreferences.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_HEADER, false),
+        adaptiveToolbar = adaptiveToolbar,
+        sessionDrawerEnabled = fontPreferences.getBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, false)
+    )
+    val compact = terminalLayout.compactHeader
     fun selectTerminalOutput(expectedSelection: Boolean) {
         // Honor the action shown at touch-down, not a different action caused
         // by terminal output changing between composition and the tap.
@@ -531,7 +647,7 @@ fun TerminalPane(
         val snapshot = session.emulator?.screen?.getTranscriptTail(TerminalActionPolicy.MAX_SELECTION_UTF16_UNITS)
         val output = snapshot?.text.orEmpty()
         if (TerminalActionPolicy.hasCopyableOutput(output)) {
-            outputSelectionView = null
+            selectedOutputPage = 0
             selectedOutputTruncated = snapshot?.truncated == true
             selectedOutput = TerminalActionPolicy.selectionTail(output)
         } else {
@@ -540,73 +656,189 @@ fun TerminalPane(
         }
     }
     // Never reduce key targets below Android's 48dp minimum: scroll narrow rows.
-    val keyWidth = if (compact) 48.dp else ((maxWidth - 36.dp) / 7).coerceIn(48.dp, 56.dp)
-    val canSendKeys = session.isRunning() && session.emulator != null
-    LaunchedEffect(canSendKeys, viewClient, outputRevision) {
+    val adaptiveToolbarActive = adaptiveToolbar &&
+        (terminalLayout.keyboardOpen || density.fontScale >= 1.3f)
+    val singleKeyRow = terminalLayout.compactToolbar &&
+        (maxWidth >= 736.dp || adaptiveToolbarActive)
+    val canSendKeys = session.isRunning() && session.emulator != null && activeTabId !in finishedTabIds
+    LaunchedEffect(canSendKeys, viewClient) {
         // Clear sticky modifiers when a PTY exits while a key is held.
-        if (!canSendKeys) {
-            controlActive = false; altActive = false
-            shiftActive = false; fnActive = false
-            viewClient.setControlDown(false); viewClient.setAltDown(false)
-            viewClient.setShiftDown(false); viewClient.setFnDown(false)
-        }
+        if (!canSendKeys) viewClient.releaseModifiers()
     }
+    val toolsMenuMaxWidth = maxWidth - KlyroUiMetrics.spaceXl
+    val toolsMenuMaxHeight = maxHeight - KlyroUiMetrics.minTouch
     val toolsMenu: @Composable () -> Unit = {
-            Box {
-                TextButton(
-                    onClick = { showToolsMenu = true },
-                    modifier = Modifier.size(KlyroUiMetrics.minTouch)
-                ) {
-                    Icon(painterResource(R.drawable.hugeicons_more_vertical),
-                        contentDescription = "More actions", tint = TerminalMuted,
-                        modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
+        Box {
+            IconButton(
+                onClick = { showToolsMenu = !showToolsMenu },
+                modifier = Modifier.size(KlyroUiMetrics.minTouch).semantics {
+                    stateDescription = if (showToolsMenu) "Expanded" else "Collapsed"
+                },
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = if (showToolsMenu) ui.key else Color.Transparent
+                )
+            ) {
+                Icon(painterResource(R.drawable.hugeicons_more_vertical),
+                    contentDescription = "More actions",
+                    tint = if (showToolsMenu) TerminalText else TerminalMuted,
+                    modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
+            }
+            KlyroAnchoredMenu(
+                title = "Terminal actions",
+                expanded = showToolsMenu,
+                onDismissRequest = { showToolsMenu = false },
+                modifier = Modifier.semantics { testTag = "terminal-actions-menu" },
+                maxWidth = toolsMenuMaxWidth,
+                maxHeight = toolsMenuMaxHeight
+            ) {
+                if (activeSession != null) {
+                    val workspaceId = tabWorkspaces[activeSession.first] ?: KlyroWorkspaceCatalog.GENERAL
+                    val workspace = workspaces.firstOrNull { it.id == workspaceId }?.displayName ?: "General"
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(ui.tile)
+                            .semantics { testTag = "terminal-actions-context" }
+                            .padding(horizontal = KlyroUiMetrics.spaceLg, vertical = KlyroUiMetrics.spaceSm),
+                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+                    ) {
+                        Text(activeSession.second,
+                            modifier = Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold, color = ui.foreground,
+                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(if (activeSession.first in finishedTabIds) "$workspace · Session ended" else workspace,
+                            style = MaterialTheme.typography.bodySmall, color = ui.muted,
+                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
                 }
-                DropdownMenu(
-                    expanded = showToolsMenu,
-                    onDismissRequest = { showToolsMenu = false },
-                    modifier = Modifier.width(KlyroUiMetrics.menuWidth),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                        KlyroUiMetrics.controlCorner
-                    ),
-                    containerColor = ui.sheet
-                ) {
-                    if (activeSession != null) {
-                        KlyroMenuItem("Manage active session", R.drawable.hugeicons_terminal) {
-                            showToolsMenu = false
-                            openSessionSheet(activeSession.first)
-                        }
+                KlyroMenuItem("Command Palette", R.drawable.hugeicons_search_01, emphasized = true) {
+                    showToolsMenu = false
+                    showCommandPalette = true
+                }
+                KlyroMenuItem(stringResource(R.string.transcript_export_action), R.drawable.hugeicons_download_01,
+                    enabled = session.emulator != null && !transcriptExport.active) {
+                    showToolsMenu = false
+                    val snapshot = session.emulator?.screen
+                        ?.getTranscriptTail(KlyroTranscriptExportPolicy.MAX_UTF16_UNITS)
+                    if (!transcriptExport.offer(snapshot)) {
+                        Toast.makeText(context, R.string.transcript_export_empty, Toast.LENGTH_SHORT).show()
                     }
-                    KlyroMenuItem("Command Palette", R.drawable.hugeicons_search_01) {
-                        showToolsMenu = false
-                        showCommandPalette = true
-                    }
-                    KlyroMenuItem("Workspaces", R.drawable.hugeicons_grid2x2) {
-                        showToolsMenu = false
-                        showWorkspaceSheet = true
-                    }
-                    KlyroMenuItem("Settings", R.drawable.hugeicons_settings_01) {
-                        showToolsMenu = false
-                        initialSettingsSection = "home"
-                        showTerminalSettings = true
-                    }
-                    KlyroMenuItem("Paste clipboard", R.drawable.hugeicons_clipboard_paste) {
-                        showToolsMenu = false
-                        pasteClipboard()
-                    }
-                    KlyroMenuItem("Home", R.drawable.hugeicons_home_03) {
-                        showToolsMenu = false
-                        onReturnHome()
-                    }
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceXs, horizontal = KlyroUiMetrics.spaceLg),
+                    color = ui.muted.copy(alpha = .24f)
+                )
+                KlyroMenuItem("Workspaces", R.drawable.hugeicons_grid2x2) {
+                    showToolsMenu = false
+                    showWorkspaceSheet = true
+                }
+                KlyroMenuItem("Settings", R.drawable.hugeicons_settings_01) {
+                    showToolsMenu = false
+                    initialSettingsSection = "home"
+                    showTerminalSettings = true
+                }
+                KlyroMenuItem("Home", R.drawable.hugeicons_home_03) {
+                    showToolsMenu = false
+                    onReturnHome()
                 }
             }
+        }
     }
     val tabStripScroll = rememberScrollState()
     val selectedTabRequester = remember { BringIntoViewRequester() }
-    LaunchedEffect(activeTabId, tabs, compact) {
-        // Real tab widths vary with titles, activity badges and accessibility font scaling.
-        if (activeTabId != null && tabs.any { it.first == activeTabId }) {
+    val inlineSessionCount = KlyroTerminalLayoutPolicy.inlineSessionCount(
+        tabs.size, maxWidth.value, density.fontScale, terminalLayout
+    )
+    val inlineTabs = tabs.take(inlineSessionCount)
+    val overflowTabs = tabs.drop(inlineSessionCount)
+    val lifecycleState = lifecycleOwner?.lifecycle?.currentStateFlow?.collectAsState()
+    val headerMotion = keyboardMotionEnabled && lifecycleState?.value?.isAtLeast(Lifecycle.State.RESUMED) == true
+    val framePhase = rememberTerminalFramePhase(frameMotif.shouldAnimate(
+        started = lifecycleState?.value?.isAtLeast(Lifecycle.State.STARTED) == true,
+        paneVisible = true, // TerminalPane is removed when Home or Plugins is displayed.
+        motionEnabled = keyboardMotionEnabled
+    ))
+    val frameAnchor = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val frameScene = remember(frameMotif, framePhase, TerminalAccent, TerminalText, TerminalBackground) {
+        TerminalFrameScene(frameMotif, framePhase,
+            androidx.compose.ui.graphics.lerp(TerminalAccent, TerminalText, .12f), TerminalBackground, frameAnchor)
+    }
+    val rainline = rememberKlyroRainlinePhase(headerMotion && tabs.any { compactActivity(it.first) == "JOB" })
+    LaunchedEffect(activeTabId, overflowTabs, compact) {
+        if (activeTabId != null && overflowTabs.any { it.first == activeTabId }) {
             withFrameNanos { }
             selectedTabRequester.bringIntoView()
+        }
+    }
+    val sessionTab: @Composable (Pair<Long, String>, Modifier) -> Unit = { (id, tabTitle), tabModifier ->
+        KlyroTerminalSessionTab(
+            title = tabTitle,
+            workspaceName = workspaces.firstOrNull {
+                it.id == (tabWorkspaces[id] ?: KlyroWorkspaceCatalog.GENERAL)
+            }?.name ?: "General",
+            active = id == activeTabId,
+            activityTag = compactActivity(id),
+            activityAnnouncement = activitySpeech(id),
+            showUnreadOutput = id in tabsWithUnreadOutput,
+            modifier = tabModifier,
+            motionEnabled = headerMotion,
+            rainlinePhase = rainline,
+            onSelect = { onSelectTab(id) },
+            onManage = { openSessionSheet(id) }
+        )
+    }
+    val newSession: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clickable(
+                    enabled = tabs.size < 8 && !launchingBash,
+                    role = Role.Button,
+                    onClickLabel = if (launchingBash) "Starting Bash…"
+                        else if (tabs.size < 8) "New terminal" else
+                        "Maximum 8 terminal sessions",
+                    onClick = onNewTab
+                )
+                .semantics {
+                    contentDescription = if (launchingBash) "Starting Bash…"
+                        else if (tabs.size < 8) "New terminal" else
+                        "Maximum 8 terminal sessions"
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                modifier = Modifier.size(38.dp),
+                // A translucent affordance, distinct from the active tab.
+                color = if (tabs.size < 8 && !launchingBash) TerminalAccent.copy(alpha = 0.14f) else inactiveTabSurface,
+                contentColor = if (tabs.size < 8 && !launchingBash) TerminalAccent else TerminalMuted,
+                shape = androidx.compose.foundation.shape.CircleShape,
+                border = null
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (launchingBash) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp), strokeWidth = 2.dp,
+                            color = TerminalAccent)
+                    } else if (tabs.size < 8) {
+                        Icon(painterResource(R.drawable.hugeicons_plus_sign),
+                            contentDescription = null,
+                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                    } else {
+                        Text("8/8", fontSize = 10.sp, color = TerminalMuted,
+                            fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+    }
+    val drawerButton: @Composable () -> Unit = {
+        if (terminalLayout.sessionDrawerEnabled) {
+            Box(
+                modifier = Modifier.size(KlyroUiMetrics.minTouch)
+                    .clickable(role = Role.Button, onClickLabel = "Open session drawer") { showSessionDrawer = true }
+                    .semantics { contentDescription = "Open session drawer" },
+                contentAlignment = Alignment.Center
+            ) { Icon(painterResource(R.drawable.hugeicons_terminal), null, modifier = Modifier.size(20.dp)) }
         }
     }
     Column(
@@ -614,165 +846,140 @@ fun TerminalPane(
             .fillMaxSize()
             .background(TerminalBackground)
     ) {
-        if (!compact) {
-            Box(
-                modifier = Modifier.fillMaxWidth()
-                    .background(TerminalSurface)
-                    .heightIn(min = 52.dp)
-                    .padding(horizontal = 10.dp)
-            ) {
-                Text(
-                    "TERMINAL",
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    color = TerminalMuted,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.sp
-                )
-                Surface(
-                    modifier = Modifier.align(Alignment.Center)
-                        .widthIn(max = 160.dp)
-                        .heightIn(min = KlyroUiMetrics.minTouch)
-                        .clickable(
-                            onClickLabel = "Choose workspace",
-                            role = Role.Button,
-                            onClick = { showWorkspaceSheet = true }
-                        )
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = "Workspace: $currentProject"
-                        },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                        KlyroUiMetrics.controlCorner
-                    ),
-                    color = inactiveTabSurface
+        // Header chrome remains distinct from the terminal output and dock.
+        Column(Modifier.fillMaxWidth().background(TerminalSurface)) {
+            if (!compact) {
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(min = KlyroUiMetrics.compactRow)
+                        .padding(horizontal = KlyroUiMetrics.spaceSm),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            currentProject,
-                            modifier = Modifier.weight(1f, fill = false).widthIn(max = 118.dp),
-                            color = TerminalText,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                        Icon(
-                            painter = painterResource(R.drawable.hugeicons_chevron_right),
-                            contentDescription = null,
-                            modifier = Modifier.rotate(90f).size(16.dp),
-                            tint = TerminalMuted
-                        )
+                    Box(Modifier.weight(1f)) {
+                        Surface(
+                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                .clickable(
+                                    onClickLabel = "Choose workspace",
+                                    role = Role.Button,
+                                    onClick = { showWorkspaceSheet = true }
+                                )
+                                .semantics(mergeDescendants = true) {
+                                    contentDescription = "Workspace: $currentProject"
+                                },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                                KlyroUiMetrics.controlCorner
+                            ),
+                            color = Color.Transparent
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = if (inlineSessionCount == 2) KlyroUiMetrics.spaceXs else KlyroUiMetrics.spaceMd,
+                                    vertical = KlyroUiMetrics.spaceXs
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (inlineSessionCount == 0) Icon(
+                                    painterResource(R.drawable.hugeicons_grid2x2),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall),
+                                    tint = TerminalMuted
+                                )
+                                Text(
+                                    currentProject,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    color = TerminalText,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                Icon(
+                                    painter = painterResource(R.drawable.hugeicons_chevron_right),
+                                    contentDescription = null,
+                                    modifier = Modifier.rotate(90f).size(KlyroUiMetrics.spaceLg),
+                                    tint = TerminalMuted
+                                )
+                            }
+                        }
                     }
-                }
-                Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                    inlineTabs.forEachIndexed { index, tab ->
+                        key(tab.first) {
+                            if (index > 0) Spacer(Modifier.width(KlyroUiMetrics.spaceXs))
+                            sessionTab(tab, Modifier.weight(1f).then(
+                                if (index == 1 && tabs.size < 8 && !launchingBash)
+                                    Modifier.sessionAddCutout(TerminalSurface) else Modifier
+                            ))
+                        }
+                    }
+                    drawerButton()
+                    newSession()
                     toolsMenu()
                 }
             }
-        }
 
-        // The new-session action remains reachable even with 8 horizontally scrolling tabs.
-        Row(
-            modifier = Modifier.fillMaxWidth().background(TerminalSurface),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Pin the menu beside the tab scroller so the active tab can never
-            // scroll the only visible route to session management off-screen.
-            if (compact) toolsMenu()
-            Row(
-                modifier = Modifier.weight(1f)
-                    .horizontalScroll(tabStripScroll)
-                    .selectableGroup()
-                    .padding(start = 10.dp, top = 2.dp, bottom = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
+            // With more than two sessions, use a single rail for every tab.
+            // Plus and the overflow menu remain in the header.
+            AnimatedVisibility(
+                visible = overflowTabs.isNotEmpty(),
+                // Animate the drawing, not the height: don't ask the PTY to
+                // reflow its rows over multiple animation frames.
+                enter = if (headerMotion) {
+                    val settle = tween<IntOffset>(160, easing = LinearOutSlowInEasing)
+                    fadeIn(tween(145), initialAlpha = .76f) +
+                        slideInVertically(settle) { fullHeight -> -fullHeight / 13 }
+                } else EnterTransition.None,
+                exit = ExitTransition.None
             ) {
-                tabs.forEach { (id, tabTitle) ->
-                val active = id == activeTabId
-                val activityTag = compactActivity(id)
-                KlyroTerminalSessionTab(
-                    title = tabTitle,
-                    workspaceName = workspaces.firstOrNull {
-                        it.id == (tabWorkspaces[id] ?: KlyroWorkspaceCatalog.GENERAL)
-                    }?.name ?: "General",
-                    active = active,
-                    activityTag = activityTag,
-                    activityAnnouncement = activitySpeech(id),
-                    showUnreadOutput = id in tabsWithUnreadOutput,
-                    modifier = if (active) Modifier.bringIntoViewRequester(selectedTabRequester)
-                        else Modifier,
-                    onSelect = { onSelectTab(id) },
-                    onManage = { openSessionSheet(id) }
-                )
-            }
-            }
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clickable(
-                        enabled = tabs.size < 8 && !launchingBash,
-                        role = Role.Button,
-                        onClickLabel = if (launchingBash) "Starting Bash…"
-                            else if (tabs.size < 8) "New terminal" else
-                            "Maximum 8 terminal sessions",
-                        onClick = onNewTab
-                    )
-                    .semantics {
-                        contentDescription = if (launchingBash) "Starting Bash…"
-                            else if (tabs.size < 8) "New terminal" else
-                            "Maximum 8 terminal sessions"
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    modifier = Modifier.size(38.dp),
-                    // A translucent affordance, distinct from the active tab.
-                    color = if (tabs.size < 8 && !launchingBash) TerminalAccent.copy(alpha = 0.14f) else inactiveTabSurface,
-                    contentColor = if (tabs.size < 8 && !launchingBash) TerminalAccent else TerminalMuted,
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    border = if (tabs.size < 8 && !launchingBash) androidx.compose.foundation.BorderStroke(
-                        1.dp, TerminalAccent.copy(alpha = 0.25f)
-                    ) else null
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceSm),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (launchingBash) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp), strokeWidth = 2.dp,
-                                color = TerminalAccent)
-                        } else if (tabs.size < 8) {
-                            Icon(painterResource(R.drawable.hugeicons_plus_sign),
-                                contentDescription = null,
-                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                        } else {
-                            Text("8/8", fontSize = 10.sp, color = TerminalMuted,
-                                fontWeight = FontWeight.Medium)
+                    if (compact) toolsMenu()
+                    Row(
+                        modifier = Modifier.weight(1f)
+                            .sessionOverflowIndicator(tabStripScroll, TerminalAccent)
+                            .horizontalScroll(tabStripScroll)
+                            .selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        overflowTabs.forEach { (id, tabTitle) ->
+                            key(id) {
+                                sessionTab(id to tabTitle, if (id == activeTabId)
+                                    Modifier.bringIntoViewRequester(selectedTabRequester) else Modifier)
+                            }
                         }
+                    }
+                    if (compact) {
+                        drawerButton()
+                        newSession()
                     }
                 }
             }
         }
 
-        if (sessionFailureMessage != null) {
+        val finishedMessage = sessionFailureMessage ?: if (activeTabId in finishedTabIds)
+            "Session finished. Output is retained until you close this tab." else null
+        if (finishedMessage != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
-                color = ui.dangerContainer,
+                color = if (sessionFailureMessage != null) ui.dangerContainer else ui.tile,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.controlCorner)
             ) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        sessionFailureMessage,
-                        color = ui.danger,
+                        finishedMessage,
+                        color = if (sessionFailureMessage != null) ui.danger else ui.foreground,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(
                         onClick = onReturnHome,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
@@ -785,11 +992,12 @@ fun TerminalPane(
                     ) {
                         Text("Close tab", color = TerminalText, fontSize = 12.sp)
                     }
+                    }
                 }
             }
         }
 
-        if (runtimeHasWarnings && sessionFailureMessage == null && !warningNoteDismissed) {
+        if (runtimeHasWarnings && finishedMessage == null && !warningNoteDismissed) {
             KlyroTerminalRuntimeWarningBanner(
                 onReviewDiagnostics = {
                     initialSettingsSection = "diagnostics"
@@ -805,7 +1013,7 @@ fun TerminalPane(
             modifier = Modifier.fillMaxWidth().weight(1f)
                 .padding(horizontal = 8.dp, vertical = 2.dp)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-                .background(ui.terminal)
+                .background(terminalCanvas)
         ) {
         key(session) {
         AndroidView(
@@ -813,7 +1021,7 @@ fun TerminalPane(
             modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
             factory = { context ->
                 TerminalView(context, null).apply {
-                    // TerminalView (JitPack 0.118.0) is final. The upstream
+                    // TerminalView is final. The upstream
                     // floating ActionMode's More calls showContextMenu().
                     // Register a real Android context-menu item; do not
                     // subclass the terminal or replace its selection engine.
@@ -827,7 +1035,7 @@ fun TerminalPane(
                     setTerminalViewClient(viewClient)
                     setTextSize(terminalTextSizePx)
                     setTypeface(terminalTypeface)
-                    setBackgroundColor(ui.terminal.toArgb())
+                    setBackgroundColor(terminalCanvas.toArgb())
                     isFocusable = true
                     isFocusableInTouchMode = true
                     sessionClient.attachView(this)
@@ -865,38 +1073,10 @@ fun TerminalPane(
         }
 
         // Portrait: two fixed rows; compact height: one scrollable row to preserve PTY height.
-        val firstRow: @Composable () -> Unit = {
-            TerminalExtraKey("ESC", keyWidth = keyWidth, darkChrome = darkChrome,
-                enabled = canSendKeys) { sendCodePointIfRunning(session, 27) }
-            TerminalExtraKey("TAB", keyWidth = keyWidth, darkChrome = darkChrome,
-                enabled = canSendKeys) { sendCodePointIfRunning(session, 9) }
-            TerminalExtraKey("CTRL", active = controlActive, keyWidth = keyWidth, darkChrome = darkChrome,
-                enabled = canSendKeys) {
-                controlActive = !controlActive
-                viewClient.setControlDown(controlActive)
-            }
-            TerminalExtraKey("ALT", active = altActive, keyWidth = keyWidth, darkChrome = darkChrome,
-                enabled = canSendKeys) {
-                altActive = !altActive
-                viewClient.setAltDown(altActive)
-            }
-            TerminalExtraKey("SHIFT", active = shiftActive, keyWidth = keyWidth, darkChrome = darkChrome,
-                enabled = canSendKeys) {
-                shiftActive = !shiftActive
-                viewClient.setShiftDown(shiftActive)
-            }
-            TerminalExtraKey("FN", active = fnActive, keyWidth = keyWidth, darkChrome = darkChrome,
-                enabled = canSendKeys) {
-                fnActive = !fnActive
-                viewClient.setFnDown(fnActive)
-            }
-            // Avoid materializing the ENTIRE scrollback on every PTY output
-            // revision. pkg/apt may print thousands of lines; previously each
-            // UI recomposition copied and trimmed up to 50k transcript rows
-            // on the main thread, causing noticeable freezes when opening
-            // Settings or returning to the terminal. Only the visible screen
-            // needs to be scanned unless older scrollback already exists.
-            val canSelect = remember(session, outputRevision, terminalActionRevision) {
+        // A collapsed dock never asks for selection state. Its page content is
+        // mounted lazily; defer even the bounded visible-screen snapshot until then.
+        val canSelect by remember(session, outputRevision, terminalActionRevision) {
+            lazy(LazyThreadSafetyMode.NONE) {
                 session.emulator?.let { emulator ->
                     val screen = emulator.screen
                     screen.activeTranscriptRows > 0 ||
@@ -906,55 +1086,22 @@ fun TerminalPane(
                         )
                 } ?: false
             }
-            TerminalExtraKey(
-                "ALL",
-                description = if (canSelect) "Select terminal output; hold to paste clipboard"
-                    else "Paste clipboard",
-                glyph = if (canSelect) R.drawable.hugeicons_clipboard_list
-                    else R.drawable.hugeicons_clipboard_paste,
-                keyWidth = keyWidth, darkChrome = darkChrome,
-                iconCaption = if (canSelect) "SELECT" else "PASTE",
-                tone = if (canSelect) KlyroShortcutTone.SELECT else KlyroShortcutTone.PASTE,
-                active = selectedOutput != null,
-                // Do not disable Paste based on cached clipboard access.
-                // Android may publish the clipboard after an IME/Activity focus
-                // transition; validate actual content only at tap time.
-                enabled = TerminalActionPolicy.canUseSmartKey(canSelect, canSendKeys),
-                longClickDescription = "Paste clipboard",
-                onLongClick = {
-                    selectTerminalOutput(TerminalActionPolicy.shouldSelect(canSelect, true))
-                }
-            ) {
-                selectTerminalOutput(TerminalActionPolicy.shouldSelect(canSelect, false))
-            }
         }
-        val secondRow: @Composable () -> Unit = {
-            TerminalExtraKey("←", description = "Left arrow", arrow = "left", keyWidth = keyWidth, darkChrome = darkChrome, enabled = canSendKeys,
-                longClickDescription = "Go to start of line",
-                onLongClick = { write(session, TerminalNavigationPolicy.horizontalLongPress(false,
-                    session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive)) }
-            ) { write(session, TerminalNavigationPolicy.arrow('D', controlActive, altActive, shiftActive)) }
-            TerminalExtraKey("↑", description = "Up arrow", arrow = "up", keyWidth = keyWidth, darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('A', controlActive, altActive, shiftActive)) }
-            TerminalExtraKey("↓", description = "Down arrow", arrow = "down", keyWidth = keyWidth, darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('B', controlActive, altActive, shiftActive)) }
-            TerminalExtraKey("→", description = "Right arrow", arrow = "right", keyWidth = keyWidth, darkChrome = darkChrome, enabled = canSendKeys,
-                longClickDescription = "Go to end of line",
-                onLongClick = { write(session, TerminalNavigationPolicy.horizontalLongPress(true,
-                    session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive)) }
-            ) { write(session, TerminalNavigationPolicy.arrow('C', controlActive, altActive, shiftActive)) }
-            TerminalExtraKey("END", description = "Go to end of line",
-                keyWidth = keyWidth, darkChrome = darkChrome, enabled = canSendKeys) {
-                write(session, TerminalNavigationPolicy.horizontalLongPress(true,
-                    session.emulator?.isAlternateBufferActive == true,
-                    controlActive, altActive, shiftActive))
-            }
-            TerminalExtraKey("FIND", description = "Find in terminal output", keyWidth = keyWidth, darkChrome = darkChrome) {
-                // Keep the previous query for successive searches in this session.
-                searchIndex = 0
-                showTranscriptSearch = true
-            }
-            TerminalExtraKey("CLEAR", description = "Clear scrollback; preserve current screen and input", glyph = R.drawable.hugeicons_eraser,
-                keyWidth = keyWidth, darkChrome = darkChrome, enabled = session.emulator != null) {
-                when (TerminalDisplayActions.clearSafely(session)) {
+        fun toggleDockShift() { viewClient.setShiftDown(!viewClient.isShiftDown()) }
+        fun toggleDockFn() { viewClient.setFnDown(!viewClient.isFnDown()) }
+        fun findDockOutput() { searchIndex = 0; showTranscriptSearch = true }
+        fun clearDockOutput() {
+            keyboardPagerScope.launch {
+                val sample = withContext(Dispatchers.IO) { KlyroJobProbe.sample(session) }
+                if (currentSessionId() != activeTabId || !session.isRunning()) return@launch
+                when (TerminalDisplayActions.clearSafely(
+                    session, sample.state == KlyroJobProbe.State.SHELL_FOREGROUND
+                )) {
+                    TerminalDisplayActions.ClearResult.SCREEN_AND_SCROLLBACK -> {
+                        terminalActionRevision++
+                        activeTerminalView?.setTopRow(0)
+                        activeTerminalView?.invalidate()
+                    }
                     TerminalDisplayActions.ClearResult.SCROLLBACK_ONLY -> {
                         terminalActionRevision++
                         activeTerminalView?.setTopRow(0)
@@ -963,52 +1110,298 @@ fun TerminalPane(
                             "Scrollback cleared; current program and input preserved",
                             Toast.LENGTH_SHORT).show()
                     }
-                    TerminalDisplayActions.ClearResult.UNAVAILABLE -> {
-                        Toast.makeText(context,
-                            "Clear unavailable in full-screen programs or a closed terminal",
-                            Toast.LENGTH_SHORT).show()
-                    }
+                    TerminalDisplayActions.ClearResult.UNAVAILABLE -> Toast.makeText(context,
+                        "Clear unavailable in full-screen programs or a closed terminal",
+                        Toast.LENGTH_SHORT).show()
                 }
             }
         }
-        if (compact) {
-            Row(
-                modifier = Modifier.fillMaxWidth().background(TerminalSurface)
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                firstRow()
-                secondRow()
+        fun jumpToScrollEdge(oldest: Boolean) {
+            val view = activeTerminalView ?: return
+            val emulator = view.getCurrentSession()?.emulator ?: return
+            if (view.getCurrentSession() !== session || emulator.isAlternateBufferActive ||
+                view.isSelectingText()) return
+            val history = emulator.screen.activeTranscriptRows
+            view.setTopRow(if (oldest) -history else 0)
+            view.invalidate()
+            if (oldest && history > 0) Toast.makeText(context,
+                "Oldest retained terminal output", Toast.LENGTH_SHORT).show()
+        }
+        val escapeKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("ESC", modifier = Modifier.weight(1f), darkChrome = darkChrome,
+                enabled = canSendKeys) { sendCodePointIfRunning(session, 27) }
+        }
+        val tabKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("TAB", modifier = Modifier.weight(1f), darkChrome = darkChrome,
+                enabled = canSendKeys) { sendCodePointIfRunning(session, 9) }
+        }
+        val ctrlKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("CTRL", active = controlActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
+                enabled = canSendKeys) {
+                viewClient.setControlDown(!viewClient.isControlDown())
             }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth().background(TerminalSurface)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(modifier = Modifier.fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) { firstRow() }
-                Row(modifier = Modifier.fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) { secondRow() }
+        }
+        val altKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("ALT", active = altActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
+                enabled = canSendKeys) {
+                viewClient.setAltDown(!viewClient.isAltDown())
             }
+        }
+        val shiftKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("SHIFT", active = shiftActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
+                enabled = canSendKeys) {
+                toggleDockShift()
+            }
+        }
+        val fnKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("FN", active = fnActive, modifier = Modifier.weight(1f), darkChrome = darkChrome,
+                enabled = canSendKeys) {
+                toggleDockFn()
+            }
+        }
+        val pasteKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("PASTE", description = "Paste clipboard",
+                modifier = Modifier.weight(1f), darkChrome = darkChrome,
+                enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null && nativePasteRequest == null) {
+                pasteClipboard()
+            }
+        }
+        val selectKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("SELECT", description = "Select terminal output", active = selectedOutput != null,
+                glyph = R.drawable.klyro_select_output,
+                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSelect) {
+                selectTerminalOutput(expectedSelection = true)
+            }
+        }
+        val leftKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("←", description = "Left arrow", glyph = R.drawable.hugeicons_arrow_left_02, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
+                longClickDescription = "Go to start of line",
+                onLongClick = { write(session, TerminalNavigationPolicy.horizontalLongPress(false,
+                    session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive)) }
+            ) { write(session, TerminalNavigationPolicy.arrow('D', controlActive, altActive, shiftActive)) }
+        }
+        val upKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("↑", description = "Up arrow", glyph = R.drawable.hugeicons_arrow_up_02, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('A', controlActive, altActive, shiftActive)) }
+        }
+        val downKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("↓", description = "Down arrow", glyph = R.drawable.hugeicons_arrow_down_02, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) { write(session, TerminalNavigationPolicy.arrow('B', controlActive, altActive, shiftActive)) }
+        }
+        val rightKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("→", description = "Right arrow", glyph = R.drawable.hugeicons_arrow_right_02, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
+                longClickDescription = "Go to end of line",
+                onLongClick = { write(session, TerminalNavigationPolicy.horizontalLongPress(true,
+                    session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive)) }
+            ) { write(session, TerminalNavigationPolicy.arrow('C', controlActive, altActive, shiftActive)) }
+        }
+        val lineEndKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("END", description = "Go to end of line",
+                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys,
+                longClickDescription = "Return to live terminal output",
+                onLongClick = { jumpToScrollEdge(oldest = false) }) {
+                write(session, TerminalNavigationPolicy.horizontalLongPress(true,
+                    session.emulator?.isAlternateBufferActive == true,
+                    controlActive, altActive, shiftActive))
+            }
+        }
+        val findKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("FIND", description = "Find in terminal output", active = showTranscriptSearch,
+                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSelect) {
+                // Keep the previous query for successive searches in this session.
+                findDockOutput()
+            }
+        }
+        val clearKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("CLEAR", description = "Clear terminal screen at shell; otherwise clear scrollback", glyph = R.drawable.hugeicons_eraser,
+                cautionOnPress = true, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys && session.emulator?.isAlternateBufferActive != true &&
+                    (canSelect || (session.emulator?.screen?.activeTranscriptRows ?: 0) > 0)) {
+                clearDockOutput()
+            }
+        }
+        val homeKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("HOME", description = "Go to start of line",
+                modifier = Modifier.weight(1f), enabled = canSendKeys,
+                longClickDescription = "Go to oldest retained output",
+                onLongClick = { jumpToScrollEdge(oldest = true) }) {
+                write(session, TerminalNavigationPolicy.horizontalLongPress(false,
+                    session.emulator?.isAlternateBufferActive == true, controlActive, altActive, shiftActive))
+            }
+        }
+        val pageUpKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("PGUP", description = "Page up", modifier = Modifier.weight(1f), enabled = canSendKeys,
+                longClickDescription = "Go to oldest retained output",
+                onLongClick = { jumpToScrollEdge(oldest = true) }) {
+                write(session, TerminalNavigationPolicy.page(false, controlActive, altActive, shiftActive))
+            }
+        }
+        val pageDownKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("PGDN", description = "Page down", modifier = Modifier.weight(1f), enabled = canSendKeys,
+                longClickDescription = "Return to live terminal output",
+                onLongClick = { jumpToScrollEdge(oldest = false) }) {
+                write(session, TerminalNavigationPolicy.page(true, controlActive, altActive, shiftActive))
+            }
+        }
+        val packRows = remember(terminalPacks.keys) { KlyroTerminalPacks.keyRows(terminalPacks.keys) }
+        val renderPackKey: @Composable RowScope.(TerminalPackKey) -> Unit = { key ->
+            when (key) {
+                TerminalPackKey.ESC -> escapeKey()
+                TerminalPackKey.TAB -> tabKey()
+                TerminalPackKey.CTRL -> ctrlKey()
+                TerminalPackKey.ALT -> altKey()
+                TerminalPackKey.HOME -> homeKey()
+                TerminalPackKey.END -> lineEndKey()
+                TerminalPackKey.SELECT -> selectKey()
+                TerminalPackKey.SHIFT -> shiftKey()
+                TerminalPackKey.FN -> fnKey()
+                TerminalPackKey.LEFT -> leftKey()
+                TerminalPackKey.UP -> upKey()
+                TerminalPackKey.DOWN -> downKey()
+                TerminalPackKey.RIGHT -> rightKey()
+                TerminalPackKey.CLEAR -> clearKey()
+            }
+        }
+        val firstRow: @Composable RowScope.() -> Unit = {
+            packRows[0].forEach { key -> renderPackKey(key) }
+        }
+        val secondRow: @Composable RowScope.() -> Unit = {
+            packRows[1].forEach { key -> renderPackKey(key) }
+        }
+        KlyroTerminalKeyDock(
+            expanded = keyboardDockExpanded,
+            selectedPage = keyboardPager.currentPage,
+            motionEnabled = keyboardMotionEnabled,
+            onToggle = { keyboardDockExpanded = !keyboardDockExpanded },
+            onSelectPage = ::selectDockPage,
+            glassEnabled = keyboardDockGlass,
+            frameScene = frameScene,
+            compact = compactDock,
+            wideRow = singleKeyRow,
+            pageProgress = { keyboardPager.currentPage + keyboardPager.currentPageOffsetFraction }
+        ) {
+        HorizontalPager(state = keyboardPager, userScrollEnabled = true, modifier = Modifier.fillMaxWidth(),
+            beyondViewportPageCount = 1, verticalAlignment = Alignment.CenterVertically) { page ->
+            if (page == 1) {
+                Column(Modifier.fillMaxWidth().heightIn(min = 96.dp)
+                    .drawBehind {
+                        val x = size.width / 2f
+                        drawLine(ui.muted.copy(alpha = .22f),
+                            androidx.compose.ui.geometry.Offset(x, 6.dp.toPx()),
+                            androidx.compose.ui.geometry.Offset(x, size.height - 6.dp.toPx()),
+                            strokeWidth = 1.dp.toPx())
+                    }.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 4.dp)) {
+                    // Measure both headings on one row so the actions align even when text wraps.
+                    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top) {
+                        Text("Extra keys", color = ui.muted, style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
+                        Text("Pinned commands", color = ui.muted, style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        KlyroTerminalKeyRow(keyCount = 2) { pageUpKey(); pageDownKey() }
+                        KlyroTerminalKeyRow(keyCount = 2) { findKey(); pasteKey() }
+                    }
+                    Column(Modifier.weight(1f)) {
+                KlyroPinnedCommandBar(
+                    store = pinnedStore, workspaceId = pinnedWorkspaceId,
+                    workspaceName = pinnedWorkspaceName, compact = false, splitDock = true,
+                    canExecute = canSendKeys && session.emulator?.isAlternateBufferActive != true &&
+                        pendingMultilinePaste == null && nativePasteRequest == null &&
+                        tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true,
+                    targetSessionId = activeTabId,
+                    onExecute = execute@{ item ->
+                        val emulator = session.emulator
+                        val expected = activeTabId
+                        if (expected == null || expected in finishedTabIds || currentSessionId() != expected || !session.isRunning() ||
+                            emulator == null || emulator.isAlternateBufferActive ||
+                            pendingMultilinePaste != null || nativePasteRequest != null ||
+                            tabJobActivity[expected]?.sample?.hasForegroundJob() == true ||
+                            (item.workspaceId != null && item.workspaceId != pinnedWorkspaceId) ||
+                            pinnedStore.commands.none { it == item }) {
+                            Toast.makeText(context, "Return to the current Bash prompt first.", Toast.LENGTH_SHORT).show()
+                            return@execute
+                        }
+                        val accepted = if (item.runImmediately)
+                            TerminalActionPolicy.runCommandIfCurrent(expected, currentSessionId(),
+                                currentSessionId() == expected && session.isRunning(),
+                                item.command) { emulator.submitPasteWithResult(it) }
+                        else emulator.insertPinnedCommandWithResult(item.command)
+                        if (!accepted) {
+                            Toast.makeText(context, if (item.runImmediately) "Command could not be queued. Try again."
+                                else "Not inserted. Multiline or tabbed commands need bracketed paste; check your Bash prompt.",
+                                Toast.LENGTH_SHORT).show()
+                        } else if (!item.runImmediately) {
+                            Toast.makeText(context, "Command inserted; press Enter to run", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
+                    }
+                    }
+                }
+            } else if (singleKeyRow) {
+                KlyroTerminalKeyRow(keyCount = 14) {
+                    firstRow()
+                    secondRow()
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().heightIn(min = 96.dp), verticalArrangement = Arrangement.Center) {
+                    KlyroTerminalKeyRow(keyCount = 7) { firstRow() }
+                    KlyroTerminalKeyRow(keyCount = 7) { secondRow() }
+                }
+            }
+        }
         }
     }
 
+    KlyroSessionDrawer(
+        open = showSessionDrawer && terminalLayout.sessionDrawerEnabled,
+        tabs = tabs,
+        activeTabId = activeTabId,
+        finishedTabIds = finishedTabIds,
+        unreadTabIds = tabsWithUnreadOutput,
+        onSelectTab = onSelectTab,
+        onNewTerminal = onNewTab,
+        onDismiss = { showSessionDrawer = false }
+    )
+
     }
+
+    KlyroTranscriptExportDialog(transcriptExport)
 
     // The native More item opens this in-app Select all action.
     // Selection is performed on a native read-only text surface, without
     // accidentally sending selected content to the running Bash session.
     selectedOutput?.let { output ->
         val truncated = selectedOutputTruncated
-        val visibleOutput = output
+        val canCopySession = TerminalActionPolicy.canCopySession(output, truncated)
+        val pages = remember(output) { TerminalActionPolicy.selectionPages(output) }
+        val selectionPageIndex = selectedOutputPage.coerceIn(0, maxOf(0, pages.lastIndex))
+        val visibleOutput = remember(output, selectionPageIndex) {
+            pages.getOrNull(selectionPageIndex)?.let { output.substring(it.start, it.end) }.orEmpty()
+        }
+        fun goToPage(index: Int) {
+            if (index !in pages.indices) return
+            selectedOutputPage = index
+        }
         fun closeSelection() {
-            outputSelectionView = null
             selectedOutput = null
             selectedOutputTruncated = false
+        }
+        fun copySession() {
+            if (!canCopySession) return
+            val copied = runCatching {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                    as? ClipboardManager ?: error("Clipboard unavailable")
+                clipboard.setPrimaryClip(ClipData.newPlainText("Klyro terminal", output))
+            }.isSuccess
+            Toast.makeText(context,
+                if (copied) context.getString(R.string.terminal_selection_session_copied)
+                else context.getString(R.string.terminal_selection_clipboard_unavailable),
+                Toast.LENGTH_SHORT
+            ).show()
+            if (copied) closeSelection()
         }
         KlyroModalTheme {
         AlertDialog(
@@ -1024,77 +1417,57 @@ fun TerminalPane(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
+                    if (!canCopySession && visibleOutput.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.terminal_selection_session_too_large),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     if (visibleOutput.isEmpty()) {
                         Text("No output available to select.")
                     } else {
+                        if (pages.size > 1) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { goToPage(selectionPageIndex + 1) },
+                                    enabled = selectionPageIndex < pages.lastIndex) { Text("Older") }
+                                Text("${selectionPageIndex + 1} / ${pages.size}",
+                                    modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    style = MaterialTheme.typography.labelMedium)
+                                TextButton(onClick = { goToPage(selectionPageIndex - 1) },
+                                    enabled = selectionPageIndex > 0) { Text("Newer") }
+                            }
+                        }
+                        key(selectionPageIndex) {
                         AndroidView(
-                            modifier = Modifier.fillMaxWidth().height(244.dp),
+                            modifier = Modifier.fillMaxWidth().height(244.dp)
+                                .semantics { testTag = "terminal-selection-page" },
                             factory = { activityContext ->
-                                EditText(activityContext).apply {
-                                    setText(visibleOutput)
-                                    setTextIsSelectable(true)
-                                    // Select and copy, but never edit the transcript preview.
-                                    keyListener = null
-                                    setShowSoftInputOnFocus(false)
-                                    setHorizontallyScrolling(false)
-                                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
-                                    // Selection preview shares the current terminal ink,
-                                    // including light mode; no isolated black subpanel.
-                                    setTextColor(ui.terminalInk.toArgb())
-                                    setBackgroundColor(ui.terminal.toArgb())
-                                    typeface = android.graphics.Typeface.MONOSPACE
-                                    setPadding(12, 8, 12, 8)
-                                    outputSelectionView = this
-                                    post {
-                                        if (isAttachedToWindow) {
-                                            requestFocus()
-                                            selectAll()
-                                        }
-                                    }
+                                KlyroSelectionPreview(activityContext).apply {
+                                    textView.setText(visibleOutput, TextView.BufferType.SPANNABLE)
+                                    textView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+                                    textView.typeface = android.graphics.Typeface.MONOSPACE
                                 }
                             },
                             update = { view ->
-                                // React to theme changes without replacing selection or transcript.
-                                view.setTextColor(ui.terminalInk.toArgb())
-                                view.setBackgroundColor(ui.terminal.toArgb())
+                                // Theme changes do not replace the transcript or its selection.
+                                view.setInk(ui.terminalInk.toArgb())
+                                view.textView.setBackgroundColor(ui.terminal.toArgb())
                             }
                         )
+                        }
                     }
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = visibleOutput.isNotEmpty(),
-                    onClick = {
-                        val view = outputSelectionView
-                        // The AndroidView may still be attaching on the first
-                        // frame of the dialog. In that case Copy must still
-                        // work, using the bounded transcript snapshot.
-                        val value = view?.text?.toString() ?: visibleOutput
-                        val start = (view?.selectionStart ?: 0).coerceIn(0, value.length)
-                        val end = (view?.selectionEnd ?: 0).coerceIn(0, value.length)
-                        val left = minOf(start, end)
-                        val right = maxOf(start, end)
-                        val hasSelection = left < right
-                        val selection = if (hasSelection) value.substring(left, right) else value
-                        val copied = runCatching {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
-                                as? ClipboardManager ?: error("Clipboard unavailable")
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Klyro terminal", selection))
-                        }.isSuccess
-                        Toast.makeText(
-                            context,
-                            if (copied) {
-                                if (hasSelection) "Selection copied" else "All visible output copied"
-                            } else "Clipboard unavailable",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        if (copied) closeSelection()
-                    }
-                ) { Text("Copy selection") }
+                    enabled = canCopySession,
+                    onClick = { copySession() },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                ) { Text(stringResource(R.string.terminal_selection_copy_session)) }
             },
             dismissButton = {
-                TextButton(onClick = { closeSelection() }) { Text("Close") }
+                TextButton(onClick = { closeSelection() },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Close") }
             }
         )
         }
@@ -1118,16 +1491,7 @@ fun TerminalPane(
                 terminalFontSp = KlyroTerminalFonts.DEFAULT_SIZE
                 fontPreferences.edit().remove("font_size_sp").apply()
             },
-            onResetModifiers = {
-                controlActive = false
-                altActive = false
-                shiftActive = false
-                fnActive = false
-                viewClient.setControlDown(false)
-                viewClient.setAltDown(false)
-                viewClient.setShiftDown(false)
-                viewClient.setFnDown(false)
-            },
+            onResetModifiers = viewClient::releaseModifiers,
             activeModifiers = buildSet {
                 if (controlActive) add("Ctrl")
                 if (altActive) add("Alt")
@@ -1212,10 +1576,11 @@ fun TerminalPane(
                         Toast.makeText(context, "Paste not sent — session changed or input busy",
                             Toast.LENGTH_SHORT).show()
                     }
-                }) { Text("Paste all ${review.lineCount} lines") }
+                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Paste all ${review.lineCount} lines") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingMultilinePaste = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingMultilinePaste = null },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
         }
@@ -1243,9 +1608,11 @@ fun TerminalPane(
                     sessionSheetId = null
                     renameDialogId = id
                 },
-                onChooseShell = {
+                onNewTerminal = {
                     sessionSheetId = null
-                    shellChooserSourceId = id
+                    // Bash is the only verified shell in Klyro's private runtime;
+                    // don't insert an extra one-item sheet before creating it.
+                    if (tabs.size < 8 && !launchingBash) onNewTab()
                 },
                 canCreateSession = tabs.size < 8 && !launchingBash,
                 launchingBash = launchingBash,
@@ -1273,21 +1640,6 @@ fun TerminalPane(
             )
         }
     }
-    shellChooserSourceId?.let { sourceId ->
-        KlyroChooseShellSheet(
-            onBack = {
-                shellChooserSourceId = null
-                sessionSheetId = sourceId
-            },
-            onNewBash = {
-                shellChooserSourceId = null
-                onNewTab()
-            },
-            canStartBash = tabs.size < 8 && !launchingBash,
-            launchingBash = launchingBash
-        )
-    }
-
     if (showTranscriptSearch) {
         val findContentMax = if (LocalConfiguration.current.screenHeightDp < 700)
             KlyroUiMetrics.findDialogCompactMax else KlyroUiMetrics.findDialogContentMax
@@ -1313,7 +1665,7 @@ fun TerminalPane(
             shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
             containerColor = ui.sheet,
             onDismissRequest = { showTranscriptSearch = false },
-            title = { Text("Find in terminal", style = MaterialTheme.typography.titleLarge, maxLines = 1) },
+            title = { Text("Find in terminal", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = findContentMax)
@@ -1323,13 +1675,15 @@ fun TerminalPane(
                     OutlinedTextField(
                         value = transcriptQuery,
                         onValueChange = {
-                            transcriptQuery = it.take(128)
+                            transcriptQuery = com.oryn.terminal.core.KlyroTextLimit.takeCodePoints(it, 128)
                             searchIndex = 0
                             searchPage = 0
                             searchSnapshot = null
                         },
                         label = { Text("Find text") },
                         modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                         singleLine = true,
                         trailingIcon = {
                             if (transcriptQuery.isNotEmpty()) {
@@ -1338,7 +1692,7 @@ fun TerminalPane(
                                     searchIndex = 0
                                     searchPage = 0
                                     searchSnapshot = null
-                                }) {
+                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                                     Text("Clear")
                                 }
                             }
@@ -1363,7 +1717,8 @@ fun TerminalPane(
                             transcriptQuery.isBlank() -> "Enter text to search"
                             searchingTranscript -> "Searching terminal output…"
                             emulator == null -> "Terminal output unavailable"
-                            snapshot == null || snapshot.totalCount == 0 -> "No matches"
+                            snapshot == null -> "Searching terminal output…"
+                            snapshot.totalCount == 0 -> "No matches"
                             else -> "Match ${snapshot.firstOrdinal + position + 1} of ${snapshot.totalCount}"
                         },
                         color = ui.foreground,
@@ -1490,9 +1845,9 @@ fun TerminalPane(
                         TextButton(onClick = {
                             transcriptQuery = ""; searchIndex = 0
                             searchPage = 0; searchSnapshot = null
-                        }) { Text("Clear search") }
+                        }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Clear search") }
                     }
-                    if (transcriptQuery.length >= 128) {
+                    if (com.oryn.terminal.core.KlyroTextLimit.codePointCount(transcriptQuery) >= 128) {
                         Text("Search text limit reached (128 characters)",
                             color = ui.muted, style = MaterialTheme.typography.bodySmall)
                     }
@@ -1517,7 +1872,8 @@ fun TerminalPane(
                 ) { Text("Go to line") }
             },
             dismissButton = {
-                TextButton(onClick = { showTranscriptSearch = false }) { Text("Cancel") }
+                TextButton(onClick = { showTranscriptSearch = false },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
         }
@@ -1528,42 +1884,186 @@ fun TerminalPane(
             entries = workspaces,
             selectedId = selectedWorkspaceId,
             tabs = tabs,
+            finishedTabIds = finishedTabIds,
             tabWorkspaces = tabWorkspaces,
             activeTabId = activeTabId,
             onSelectProject = onSelectWorkspace,
             onCreateProject = onCreateWorkspace,
             onRenameProject = onRenameWorkspace,
             onDeleteProject = onDeleteWorkspace,
-            onAssignCurrentTab = { workspaceId ->
-                val expected = activeTabId
-                TerminalActionPolicy.runIfCurrent(expected, currentSessionId(), session.isRunning()) {
-                    expected?.let { onAssignWorkspace(it, workspaceId) }
-                }
-            },
+            onAssignCurrentTab = onAssignWorkspace,
             onSwitchTab = onSelectTab,
             onRenameTab = onRenameTab,
             onCloseTab = onCloseTab,
+            onReorderWorkspaceSessions = onReorderWorkspaceSessions,
+            onCloseWorkspaceSessions = onCloseWorkspaceSessions,
             onDismiss = { showWorkspaceSheet = false }
         )
     }
 
     if (showCommandPalette) {
-        val privatePrefix = remember(context) {
+        val privateRoot = remember(context) {
             runCatching {
                 OrynPaths(context.filesDir,
-                    File(context.applicationInfo.nativeLibraryDir)).prefix
+                    File(context.applicationInfo.nativeLibraryDir))
             }.getOrNull()
+        }
+        val privatePrefix = privateRoot?.prefix
+        val privateHome = privateRoot?.home
+        val pluginManager = remember(context) { KlyroPluginManager(context) }
+        val devToolStore = remember(context) { KlyroDevToolsStore(context) }
+        val devToolFavoritesStore = remember(context) { KlyroDevToolFavoritesStore(context) }
+        var devToolRevision by remember(devToolStore) { mutableStateOf(0) }
+        var devToolEntries by remember(devToolStore) { mutableStateOf(devToolStore.allEntries()) }
+        var devToolAvailableIds by remember(devToolStore) { mutableStateOf<Set<String>>(emptySet()) }
+        var devToolError by remember(devToolStore) { mutableStateOf<String?>(null) }
+        LaunchedEffect(devToolStore, devToolRevision, privatePrefix, privateHome) {
+            val computed = withContext(Dispatchers.IO) {
+                runCatching {
+                    val discovery = KlyroDevToolsDiscovery.discoverKlyroPrivateHome(privateHome, privatePrefix)
+                    val baseEntries = devToolStore.allEntries()
+                    val baseIds = baseEntries.mapTo(hashSetOf()) { it.id }
+                    val entries = baseEntries + discovery.commands.filter { it.id !in baseIds }
+                    val prefixes = listOfNotNull(privatePrefix, privateHome)
+                    val available = entries.filter { entry ->
+                        KlyroDevToolsCatalog.isAvailable(entry, prefixes, discovery.availableCommandNames)
+                    }.map { it.id }.toSet()
+                    Triple(entries, available, discovery.warnings + listOfNotNull(devToolStore.lastError))
+                }
+            }
+            computed.onSuccess { (entries, available, warnings) ->
+                devToolEntries = entries
+                devToolAvailableIds = available
+                // Skipped paths are expected during safe discovery, not a catalog failure.
+                devToolError = devToolStore.lastError ?: warnings.firstOrNull {
+                    !it.startsWith("Ignored ") && !it.endsWith("availability not claimed")
+                }?.take(240)
+                if (warnings.isNotEmpty()) android.util.Log.d("KlyroDevTools", "Discovery notices: ${warnings.size}")
+            }.onFailure { e ->
+                devToolEntries = devToolStore.allEntries()
+                devToolAvailableIds = emptySet()
+                devToolError = (e.message ?: "Developer-tool discovery failed").take(240)
+            }
+        }
+
+        val pluginScope = rememberCoroutineScope()
+        var pluginRevision by remember(pluginManager) { mutableStateOf(0) }
+        var activePluginCommands by remember(pluginManager) { mutableStateOf<List<KlyroPluginCommand>>(emptyList()) }
+        var pluginRegistryNotice by remember(pluginManager) { mutableStateOf<String?>("Loading plugins…") }
+        var pluginRegistryFailed by remember(pluginManager) { mutableStateOf(false) }
+        DisposableEffect(pluginManager) {
+            val stopObserving = pluginManager.observeRegistry {
+                pluginScope.launch { pluginRevision += 1 }
+            }
+            // Register before reading to avoid missing a concurrent registry update.
+            pluginRevision += 1
+            onDispose { stopObserving() }
+        }
+        LaunchedEffect(pluginManager, pluginRevision) {
+            val result = withContext(Dispatchers.IO) { runCatching { pluginManager.activeCommands() } }
+            activePluginCommands = result.getOrDefault(emptyList())
+            pluginRegistryFailed = result.isFailure
+            pluginRegistryNotice = if (result.isFailure) "Saved plugins could not be loaded. Built-in commands remain available." else null
         }
         KlyroCommandPalette(
             installedPrefix = privatePrefix,
-            pluginCommands = remember(context) { KlyroPluginManager(context).activeCommands() },
+            pluginCommands = activePluginCommands,
+            pluginRegistryNotice = pluginRegistryNotice,
+            pluginRegistryFailed = pluginRegistryFailed,
+            onRetryPlugins = { pluginRevision += 1 },
+isPluginCommandActive = pluginManager::isActiveCommand,
+            devToolEntries = devToolEntries,
+            devToolAvailableIds = devToolAvailableIds,
+            devToolFavoriteIds = devToolFavoritesStore.favorites.global.toSet(),
+            devToolWorkspaceFavoriteIds = devToolFavoritesStore.favorites.workspace[pinnedWorkspaceId].orEmpty().toSet(),
+            devToolWorkspaceId = pinnedWorkspaceId,
+            devToolWorkspaceName = pinnedWorkspaceName,
+            onToggleDevToolFavorite = { id, scope ->
+                val ok = devToolFavoritesStore.toggle(id, scope, pinnedWorkspaceId)
+                if (!ok) Toast.makeText(context, "Could not save developer-tool favorite.", Toast.LENGTH_SHORT).show()
+            },
+            onDevToolUnavailableFeedback = { entry ->
+                Toast.makeText(context,
+                    "${entry.template.substringBefore(' ')} was not found in Klyro. A command definition is not an installed executable.",
+                    Toast.LENGTH_LONG).show()
+            },
+            onInsertDevTool = { entry, argument ->
+                val snippet = entry.buildCommand(argument)
+                val emulator = session.emulator
+                val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds &&
+                    emulator != null && !emulator.isAlternateBufferActive &&
+                    pendingMultilinePaste == null && nativePasteRequest == null &&
+                    tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
+                if (snippet != null && KlyroDevToolsCatalog.isSafeTemplate(entry.template) &&
+                    entry.id in devToolAvailableIds && promptAvailable) {
+                    TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
+                        emulator.insertPinnedCommandWithResult(it)
+                    }
+                } else {
+                    Toast.makeText(context,
+                        "Not inserted: command unavailable, invalid, or Bash prompt not ready.",
+                        Toast.LENGTH_SHORT).show()
+                    false
+                }
+            },
+            onRunDevTool = { entry, argument ->
+                val snippet = entry.buildCommand(argument)
+                val emulator = session.emulator
+                val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds &&
+                    emulator != null && !emulator.isAlternateBufferActive &&
+                    pendingMultilinePaste == null && nativePasteRequest == null &&
+                    tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
+                if (snippet != null && KlyroDevToolsCatalog.isSafeTemplate(entry.template) &&
+                    entry.id in devToolAvailableIds && promptAvailable) {
+                    val accepted = TerminalActionPolicy.runCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
+                        emulator.submitPasteWithResult(it)
+                    }
+                    if (!accepted) Toast.makeText(context, "Command could not be queued. Nothing was executed.", Toast.LENGTH_SHORT).show()
+                    accepted
+                } else {
+                    Toast.makeText(context,
+                        "Cannot run: command unavailable, invalid, or terminal not at a ready prompt.",
+                        Toast.LENGTH_LONG).show()
+                    false
+                }
+            },
+            onImportDevTools = { uri ->
+                try {
+                    val imported = devToolStore.importManifest(context, uri)
+                    devToolRevision += 1
+                    Toast.makeText(context, "Imported ${imported.size} developer commands.", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    devToolError = e.message?.take(240) ?: "Import failed; existing commands were not changed."
+                    Toast.makeText(context, devToolError, Toast.LENGTH_LONG).show()
+                }
+            },
+            onExportDevTools = { uri ->
+                try {
+                    devToolStore.exportCustom(context, uri)
+                    Toast.makeText(context, "Custom commands exported.", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    devToolError = e.message?.take(240) ?: "Export failed."
+                    Toast.makeText(context, devToolError, Toast.LENGTH_LONG).show()
+                }
+            },
+            devToolReadFailed = devToolStore.readFailed,
+            devToolErrorMessage = devToolError,
+            onRetryDevTools = {
+                devToolError = null
+                devToolRevision += 1
+            },
             onInsert = { snippet ->
                 // A curated command is pasted, never submitted with Enter.
                 // Full-screen applications retain their own keyboard focus.
                 val emulator = session.emulator
-                if (session.isRunning() && emulator != null &&
-                    !emulator.isAlternateBufferActive) {
-                    TerminalActionPolicy.pasteIfCurrent(activeTabId, currentSessionId(), session.isRunning(), snippet) { emulator.pasteWithResult(it) }
+                val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds &&
+                    emulator != null && !emulator.isAlternateBufferActive &&
+                    pendingMultilinePaste == null && nativePasteRequest == null &&
+                    tabJobActivity[activeTabId]?.sample?.hasForegroundJob() != true
+                if (promptAvailable) {
+                    TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet) {
+                        emulator.insertPinnedCommandWithResult(it)
+                    }
                 } else {
                     Toast.makeText(context,
                         "Return to the Bash prompt before inserting a command.",
@@ -1576,39 +2076,23 @@ fun TerminalPane(
     }
 
     if (showEndSessionConfirmation) {
-        KlyroModalTheme {
-        AlertDialog(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
-            containerColor = ui.sheet,
-            onDismissRequest = { endSessionTargetId = null },
-            title = { Text("Close ${tabs.firstOrNull { it.first == endSessionTargetId }?.second ?: "session"}?") },
-            text = { Text(if (session.isRunning())
-                "This will stop the running shell and its child processes."
-                else "The shell has exited. Closing this tab discards its retained output.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    val expected = endSessionTargetId
-                    endSessionTargetId = null
-                    if (expected != null && expected == currentSessionId() &&
-                        tabs.any { it.first == expected }) {
-                        onCloseTab(expected)
-                    } else {
-                        Toast.makeText(context, "Session changed; close cancelled",
-                            Toast.LENGTH_SHORT).show()
-                    }
-                }) {
-                    if (session.isRunning()) Text("End session", color = ui.danger, fontWeight = FontWeight.SemiBold)
-                    else Text("Close finished tab", color = ui.danger, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { endSessionTargetId = null }) {
-                    Text("Keep session")
+        val targetName = tabs.firstOrNull { it.first == endSessionTargetId }?.second ?: "session"
+        KlyroCloseSessionDialog(
+            sessionName = targetName,
+            sessionRunning = session.isRunning(),
+            onDismiss = { endSessionTargetId = null },
+            onConfirm = {
+                val expected = endSessionTargetId
+                endSessionTargetId = null
+                if (expected != null && expected == currentSessionId() && tabs.any { it.first == expected }) {
+                    onCloseTab(expected)
+                } else {
+                    Toast.makeText(context, "Session changed; close cancelled", Toast.LENGTH_SHORT).show()
                 }
             }
         )
-        }
     }
+
 }
 
 internal enum class ShortcutState { ACTIVE, HOLD, INACTIVE, DEFAULT }
@@ -1751,14 +2235,14 @@ internal fun TerminalExtraKey(
     active: Boolean = false,
     enabled: Boolean = true,
     description: String? = null,
-    labelSize: androidx.compose.ui.unit.TextUnit = 12.sp,
+    labelSize: androidx.compose.ui.unit.TextUnit = 11.sp,
     glyph: Int? = null,
-    arrow: String? = null,
-    keyWidth: androidx.compose.ui.unit.Dp = 52.dp,
+    modifier: Modifier = Modifier.width(52.dp),
     darkChrome: Boolean = true,
     longClickDescription: String? = null,
     iconCaption: String? = null,
     tone: KlyroShortcutTone = KlyroShortcutTone.NEUTRAL,
+    cautionOnPress: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
@@ -1766,9 +2250,26 @@ internal fun TerminalExtraKey(
     val tooltipOffset = with(LocalDensity.current) { (-60).dp.roundToPx() }
     val interaction = remember { MutableInteractionSource() }
     val held by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    var activation by remember { mutableStateOf(0) }
+    var recentPress by remember { mutableStateOf(false) }
+    LaunchedEffect(activation) {
+        if (activation == 0) return@LaunchedEffect
+        delay(150)
+        recentPress = false
+    }
+    var holdHint by remember { mutableStateOf(false) }
+    LaunchedEffect(held, enabled) {
+        holdHint = false
+        if (held && enabled) {
+            delay(400)
+            holdHint = true
+        }
+    }
+    val engaged = held || recentPress
     val keyState = when {
         !enabled -> ShortcutState.INACTIVE
-        held -> ShortcutState.HOLD
+        engaged -> ShortcutState.HOLD
         active -> ShortcutState.ACTIVE
         else -> ShortcutState.DEFAULT
     }
@@ -1782,13 +2283,41 @@ internal fun TerminalExtraKey(
             KlyroShortcutTone.NEUTRAL -> "Ready"
         }
     }
-    // Neutral shortcuts by default. SELECT is a subtle accent, PASTE is a
-    // neutral tile with its own outline: neither is a warning state.
-    val visuals = KlyroShortcutTonePolicy.resolve(colors, tone, keyState)
-    val stateInk = visuals.ink
-    val stateBackground = visuals.background
-    val stateBorder = if (tone == KlyroShortcutTone.PASTE)
-        BorderStroke(1.dp, colors.muted.copy(alpha = .24f)) else null
+    // Only persistent modifier states receive accent; actions remain neutral.
+    val restingKeyState = when {
+        !enabled -> ShortcutState.INACTIVE
+        active -> ShortcutState.ACTIVE
+        else -> ShortcutState.DEFAULT
+    }
+    val visuals = KlyroShortcutTonePolicy.resolve(colors, tone, restingKeyState)
+    val flat = LocalTerminalDockFlat.current
+    val motion = LocalTerminalDockMotion.current
+    val baseKeyBackground = if (flat && (!enabled || !active)) Color.Transparent else visuals.background
+    val cautionHeld = cautionOnPress && held && holdHint && enabled
+    val stateInk by androidx.compose.animation.animateColorAsState(
+        targetValue = when {
+            cautionHeld -> colors.warningInk
+            !enabled -> colors.muted.copy(alpha = .52f)
+            active -> colors.accent
+            else -> visuals.ink
+        },
+        animationSpec = if (motion && !cautionHeld) androidx.compose.animation.core.tween(140)
+            else androidx.compose.animation.core.snap(), label = "keyInk"
+    )
+    val stateBackground by androidx.compose.animation.animateColorAsState(
+        targetValue = if (cautionHeld) colors.warningContainer
+            else if (enabled && engaged) colors.foreground.copy(alpha = KLYRO_TOUCH_PRESS_ALPHA)
+                .compositeOver(baseKeyBackground)
+            else baseKeyBackground,
+        animationSpec = if (motion && !cautionHeld) androidx.compose.animation.core.tween(140) else androidx.compose.animation.core.snap(),
+        label = "keyTone"
+    )
+    val keyScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (held && enabled) .98f else 1f,
+        animationSpec = if (motion) androidx.compose.animation.core.spring(dampingRatio = .82f, stiffness = 750f)
+            else androidx.compose.animation.core.snap(), label = "keyPress"
+    )
+    val stateBorder = if (focused && enabled) BorderStroke(1.dp, colors.accent) else null
     val keyContents: @Composable () -> Unit = {
         if (glyph != null) {
             Column(
@@ -1798,7 +2327,7 @@ internal fun TerminalExtraKey(
                 Icon(
                     painter = painterResource(glyph),
                     contentDescription = null,
-                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall),
+                    modifier = Modifier.size(18.dp),
                     tint = stateInk
                 )
                 if (iconCaption != null) {
@@ -1807,78 +2336,16 @@ internal fun TerminalExtraKey(
                         maxLines = 1, color = stateInk)
                 }
             }
-        } else if (arrow != null) {
-            // Thin chevrons, inspired by the reference terminal keyboard.
-            Canvas(modifier = Modifier.width(22.dp).height(22.dp)) {
-                val w = size.width
-                val h = size.height
-                val tip = when (arrow) {
-                    "left" -> androidx.compose.ui.geometry.Offset(w * .32f, h * .50f)
-                    "right" -> androidx.compose.ui.geometry.Offset(w * .68f, h * .50f)
-                    "up" -> androidx.compose.ui.geometry.Offset(w * .50f, h * .32f)
-                    else -> androidx.compose.ui.geometry.Offset(w * .50f, h * .68f)
-                }
-                val ends = when (arrow) {
-                    "left" -> listOf(
-                        androidx.compose.ui.geometry.Offset(w * .63f, h * .20f),
-                        androidx.compose.ui.geometry.Offset(w * .63f, h * .80f)
-                    )
-                    "right" -> listOf(
-                        androidx.compose.ui.geometry.Offset(w * .37f, h * .20f),
-                        androidx.compose.ui.geometry.Offset(w * .37f, h * .80f)
-                    )
-                    "up" -> listOf(
-                        androidx.compose.ui.geometry.Offset(w * .20f, h * .63f),
-                        androidx.compose.ui.geometry.Offset(w * .80f, h * .63f)
-                    )
-                    else -> listOf(
-                        androidx.compose.ui.geometry.Offset(w * .20f, h * .37f),
-                        androidx.compose.ui.geometry.Offset(w * .80f, h * .37f)
-                    )
-                }
-                ends.forEach { end ->
-                    drawLine(
-                        color = stateInk, start = end, end = tip,
-                        strokeWidth = 1.75.dp.toPx(),
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round
-                    )
-                }
-            }
         } else {
-            Text(label, fontSize = labelSize, fontFamily = FontFamily.Monospace)
+            Text(label, color = stateInk, fontSize = labelSize, fontWeight = FontWeight.Medium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
-    Box(contentAlignment = Alignment.Center) {
-    if (onLongClick == null) {
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier
-                .heightIn(min = 50.dp)
-                .width(keyWidth)
-                .semantics {
-                    contentDescription = description ?: label
-                    stateDescription = spokenState
-                },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.controlCorner),
-            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
-            interactionSource = interaction,
-            border = stateBorder,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = stateBackground,
-                contentColor = stateInk,
-                disabledContainerColor = stateBackground,
-                disabledContentColor = stateInk
-            )
-        ) {
-            keyContents()
-        }
-    } else {
-        // Own the full gesture for long-press keys: Button's internal click handler
-        // would otherwise double-send a short arrow after the long press.
-        val shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.controlCorner)
-        Surface(
-            modifier = Modifier.heightIn(min = 50.dp).width(keyWidth)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+    Box(modifier.heightIn(min = KlyroUiMetrics.minTouch), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .heightIn(min = KlyroUiMetrics.minTouch)
                 .clip(shape)
                 .combinedClickable(
                     interactionSource = interaction,
@@ -1886,27 +2353,44 @@ internal fun TerminalExtraKey(
                     enabled = enabled,
                     role = Role.Button,
                     onClickLabel = description ?: label,
-                    onLongClickLabel = longClickDescription ?: "Long press",
+                    onLongClickLabel = longClickDescription,
                     onLongClick = onLongClick,
-                    onClick = onClick
+                    onClick = {
+                        // A quick tap must be perceptible even when the press arrives and ends
+                        // before the next rendered frame. This is acknowledgment, not success.
+                        if (enabled) {
+                            recentPress = true
+                            activation++
+                            onClick()
+                        }
+                    }
                 )
                 .semantics {
                     contentDescription = description ?: label
                     stateDescription = spokenState
-                },
-            shape = shape,
-            border = stateBorder,
-            color = stateBackground,
-            contentColor = stateInk
+                }
+                .padding(vertical = if (flat) 2.dp else 4.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-                keyContents()
+            Surface(
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (flat) 32.dp else 40.dp)
+                    .graphicsLayer { scaleX = keyScale; scaleY = keyScale },
+                shape = shape, color = stateBackground,
+                contentColor = stateInk, border = stateBorder
+            ) {
+                Box(Modifier.padding(horizontal = 1.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center) {
+                    keyContents()
+                    if (active && enabled) {
+                        Box(Modifier.align(Alignment.BottomCenter).size(width = 10.dp, height = 2.dp)
+                            .background(colors.accent, androidx.compose.foundation.shape.RoundedCornerShape(50)))
+                    }
+                }
             }
         }
-    }
     // A brief, visible action hint helps sighted users discover shortcuts.
     // Non-focusable popup does not interrupt the held touch gesture or PTY.
-    if (held && enabled) {
+    if (held && enabled && holdHint) {
         Popup(
             alignment = Alignment.TopCenter,
             offset = IntOffset(0, tooltipOffset),
@@ -1927,6 +2411,24 @@ internal fun TerminalExtraKey(
     }
 }
 
+private fun Modifier.sessionAddCutout(surface: Color) = drawWithContent {
+    drawContent()
+    // Softly mask just the trailing edge, following the chrome in both themes.
+    val width = 12.dp.toPx().coerceAtMost(size.width)
+    if (width > 0f) {
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val left = if (rtl) 0f else size.width - width
+        drawRect(
+            brush = Brush.horizontalGradient(
+                if (rtl) listOf(surface, Color.Transparent) else listOf(Color.Transparent, surface),
+                startX = left, endX = left + width
+            ),
+            topLeft = Offset(left, 0f),
+            size = androidx.compose.ui.geometry.Size(width, size.height)
+        )
+    }
+}
+
 private fun writeToRunningSession(session: TerminalSession, value: String) {
     // Buttons may race PTY exit after the last Compose recomposition.
     if (value.isEmpty() || !session.isRunning() || session.emulator == null) return
@@ -1937,4 +2439,21 @@ private fun writeToRunningSession(session: TerminalSession, value: String) {
 private fun sendCodePointToRunningSession(session: TerminalSession, codePoint: Int) {
     if (!session.isRunning() || session.emulator == null) return
     session.writeCodePoint(false, codePoint)
+}
+
+// This ornament neither consumes gestures nor changes terminal geometry while scrolling.
+private fun Modifier.sessionOverflowIndicator(scroll: ScrollState, ink: Color): Modifier = drawBehind {
+    val maxValue = scroll.maxValue
+    val inset = KlyroUiMetrics.spaceSm.toPx()
+    val track = size.width - 2 * inset
+    if (maxValue in 1 until Int.MAX_VALUE && track > 0f) {
+        val thumb = (track * size.width / (size.width + maxValue))
+            .coerceIn(minOf(KlyroUiMetrics.spaceXl.toPx(), track), track)
+        val fraction = (scroll.value.toFloat() / maxValue).coerceIn(0f, 1f)
+        val position = if (layoutDirection == LayoutDirection.Rtl) 1f - fraction else fraction
+        val y = size.height - 1.5.dp.toPx()
+        val left = inset + (track - thumb) * position
+        drawLine(ink.copy(alpha = 0.62f), Offset(left, y), Offset(left + thumb, y),
+            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+    }
 }

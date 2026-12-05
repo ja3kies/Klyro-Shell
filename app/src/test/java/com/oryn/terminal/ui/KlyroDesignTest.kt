@@ -64,6 +64,7 @@ class KlyroDesignTest {
                 assertTrue("$id/$dark foreground", contrast(colors.foreground, colors.chrome) >= 4.5)
                 assertTrue("$id/$dark selected text", contrast(colors.onAccent, colors.accent) >= 4.5)
                 assertTrue("$id/$dark keys", contrast(colors.foreground, colors.key) >= 4.5)
+                assertTrue("$id/$dark accent on controls", contrast(colors.accent, colors.key) >= 4.5)
             }
         }
     }
@@ -115,16 +116,17 @@ class KlyroDesignTest {
         }
     }
 
-    @Test fun selectedAccentChangesAllSurfaceRoles() {
+    @Test fun selectedAccentChangesActionsWithoutTintingBaseSurfaces() {
         for (dark in listOf(false, true)) {
             val a = KlyroColors.create(dark, "mint")
             val b = KlyroColors.create(dark, "violet")
-            assertTrue(a.background != b.background)
-            assertTrue(a.chrome != b.chrome)
-            assertTrue(a.terminal != b.terminal)
-            assertTrue(a.key != b.key)
-            assertTrue(a.sheet != b.sheet)
-            assertTrue(a.tile != b.tile)
+            assertEquals(a.background, b.background)
+            assertEquals(a.chrome, b.chrome)
+            assertEquals(a.terminal, b.terminal)
+            assertEquals(a.key, b.key)
+            assertEquals(a.sheet, b.sheet)
+            assertEquals(a.tile, b.tile)
+            assertTrue(a.accent != b.accent)
         }
     }
 
@@ -170,6 +172,7 @@ class KlyroDesignTest {
         assertEquals("system", KlyroTerminalFonts.normalize(null))
         assertEquals("system", KlyroTerminalFonts.normalize("invalid"))
         assertEquals("jetbrains", KlyroTerminalFonts.normalize("jetbrains"))
-        assertEquals(2, KlyroTerminalFonts.options.size)
+        assertEquals("source-code-pro", KlyroTerminalFonts.normalize("source-code-pro"))
+        assertEquals(setOf("system", "jetbrains", "source-code-pro"), KlyroTerminalFonts.options.map { it.id }.toSet())
     }
 }

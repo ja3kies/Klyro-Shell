@@ -20,7 +20,7 @@ class FreezeReportsUiTest {
         store = com.oryn.terminal.diagnostics.FreezeReportStore(directory)
         id = "${System.currentTimeMillis()}-uitest-${System.nanoTime()}"
         store.write(id, "state=UI_RECOVERED duration_ms=6500")
-        ui.setContent { MaterialTheme { FreezeReportsPane { store } } }
+        ui.setContent { MaterialTheme { FreezeReportsPane(storeProvider = { store }) } }
         ui.waitUntil(5000) { ui.onAllNodesWithTag("freeze-report-$id").fetchSemanticsNodes().isNotEmpty() }
     }
     @After fun removeOwnReport() { directory.walkBottomUp().forEach { it.delete() } }

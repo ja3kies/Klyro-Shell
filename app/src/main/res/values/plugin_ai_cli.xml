@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugin_packages_ai_cli">AI CLI tools</string>
+    <string name="plugin_package_codex_description">Coding agent for the terminal.</string>
+    <string name="plugin_package_aichat_description">Chat with several AI providers from the terminal.</string>
+    <string name="plugin_packages_ai_cli_provider">After installing, run %1$s in the terminal. Configure the provider in the tool; an account or API key may be required.</string>
+</resources>

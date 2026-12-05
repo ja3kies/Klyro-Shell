@@ -1,0 +1,153 @@
+package com.oryn.terminal.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasSetTextAction
+import com.oryn.terminal.LocalKlyroMotionEnabled
+import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+class KlyroWorkspaceProtectedActionsUiTest {
+    @get:Rule val ui = createComposeRule()
+
+    @Test fun editAndDeleteAreDirectAndDeletionRequiresConfirmation() {
+        val entries = mutableStateOf(listOf(
+            KlyroWorkspaceCatalog.Entry(KlyroWorkspaceCatalog.GENERAL, "General"),
+            KlyroWorkspaceCatalog.Entry("fixture", "projects/Oryn")
+        ))
+        var deleteCalls = 0
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroWorkspaceSheet(
+                        entries = entries.value,
+                        selectedId = "fixture",
+                        tabs = emptyList(),
+                        tabWorkspaces = emptyMap(),
+                        activeTabId = null,
+                        onSelectProject = {},
+                        onCreateProject = { false },
+                        onRenameProject = { id, name ->
+                            entries.value = entries.value.map {
+                                if (it.id == id) KlyroWorkspaceCatalog.Entry(id, name) else it
+                            }
+                            true
+                        },
+                        onDeleteProject = { id ->
+                            deleteCalls++
+                            entries.value = entries.value.filterNot { it.id == id }
+                            true
+                        },
+                        onAssignCurrentTab = { _, _ -> false },
+                        onSwitchTab = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        ui.onNodeWithContentDescription("Edit General").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Delete General").assertDoesNotExist()
+        ui.onNodeWithText("Oryn").assertIsDisplayed()
+        ui.onNodeWithText("projects/Oryn").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Edit Oryn").assertIsDisplayed().performClick()
+        ui.onNodeWithText("projects/Oryn").assertIsDisplayed()
+        ui.onNode(hasSetTextAction()).performTextReplacement("Renamed")
+        ui.onNodeWithText("Save").performClick()
+        ui.onNodeWithContentDescription("Delete Renamed").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Delete Renamed?").assertIsDisplayed()
+        ui.onNodeWithText("Cancel").performClick()
+        ui.runOnIdle { assertEquals(0, deleteCalls) }
+        ui.onNodeWithContentDescription("Delete Renamed").performClick()
+        ui.onNodeWithText("Delete", substring = false).performClick()
+        ui.runOnIdle {
+            assertEquals(1, deleteCalls)
+            assertEquals(listOf(KlyroWorkspaceCatalog.GENERAL), entries.value.map { it.id })
+        }
+    }
+
+    @Test fun longPressOpensTheSameEditorWithReducedMotionButGeneralCannotBeEdited() {
+        var selectCalls = 0
+        val hasLongClick = SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+        ui.setContent {
+            CompositionLocalProvider(
+                LocalKlyroColors provides KlyroColors.create(false, "lime"),
+                LocalKlyroMotionEnabled provides false
+            ) {
+                MaterialTheme {
+                    KlyroWorkspaceSheet(
+                        entries = listOf(
+                            KlyroWorkspaceCatalog.Entry(KlyroWorkspaceCatalog.GENERAL, "General"),
+                            KlyroWorkspaceCatalog.Entry("fixture", "Project")
+                        ),
+                        selectedId = KlyroWorkspaceCatalog.GENERAL,
+                        tabs = emptyList(),
+                        tabWorkspaces = emptyMap(),
+                        activeTabId = null,
+                        onSelectProject = { selectCalls++ },
+                        onCreateProject = { false },
+                        onRenameProject = { _, _ -> false },
+                        onDeleteProject = { false },
+                        onAssignCurrentTab = { _, _ -> false },
+                        onSwitchTab = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        ui.onNodeWithText("General").assert(!hasLongClick)
+        ui.onNodeWithText("Project").assert(hasLongClick)
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        ui.onNodeWithText("Rename workspace").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Cancel").performScrollTo().performClick()
+        ui.onNodeWithText("Rename workspace").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Edit Project").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithContentDescription("Delete Project").performScrollTo().assertIsDisplayed()
+        ui.runOnIdle { assertEquals(0, selectCalls) }
+    }
+
+    @Test fun movingUsesTheVisibleTabAndReportsRejectedRequests() {
+        var requested: Pair<Long, String>? = null
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme {
+                    KlyroWorkspaceSheet(
+                        entries = listOf(KlyroWorkspaceCatalog.Entry("fixture", "Project")),
+                        selectedId = "fixture",
+                        tabs = listOf(7L to "Bash"),
+                        tabWorkspaces = mapOf(7L to KlyroWorkspaceCatalog.GENERAL),
+                        activeTabId = 7L,
+                        onSelectProject = {},
+                        onCreateProject = { false },
+                        onRenameProject = { _, _ -> false },
+                        onDeleteProject = { false },
+                        onAssignCurrentTab = { tabId, workspaceId ->
+                            requested = tabId to workspaceId
+                            false
+                        },
+                        onSwitchTab = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        ui.onNodeWithText("Move current session here").performScrollTo().performClick()
+        ui.onNodeWithText("Session or workspace changed. Try again.").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Current terminal moved to Project.").assertDoesNotExist()
+        ui.runOnIdle { assertEquals(7L to "fixture", requested) }
+    }
+
+}

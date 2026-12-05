@@ -154,14 +154,14 @@ class ModalLifecycleUiTest {
         host { close -> KlyroWorkspaceSheet(entries = listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,
             onSelectProject = {}, onCreateProject = { true }, onRenameProject = { _,_ -> true },
-            onDeleteProject = {}, onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = close) }
+            onDeleteProject = { true }, onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {}, onDismiss = close) }
         swipeAway(); assertRemovedAndTapUnderlying()
     }
     @Test fun workspaceDraftRejectsSwipeUntilExplicitCancel() {
         host { close -> KlyroWorkspaceSheet(entries = listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,
             onSelectProject = {}, onCreateProject = { true }, onRenameProject = { _,_ -> true },
-            onDeleteProject = {}, onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = close) }
+            onDeleteProject = { true }, onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {}, onDismiss = close) }
         ui.onNodeWithText("New").performClick()
         ui.onNodeWithText("Workspace name").performTextInput("Unsaved draft")
         swipeAway()
@@ -172,7 +172,7 @@ class ModalLifecycleUiTest {
     @Test fun sessionActionsSwipeDoesNotCloseSession() {
         var terminated=0
         host { close -> KlyroSessionSheet(sessionId=42,sessionName="Fixture",isActive=true,
-            onDismiss=close,onRename={},onChooseShell={},onActivate={},onCloseSession={terminated++}) }
+            onDismiss=close,onRename={},onNewTerminal={},onActivate={},onCloseSession={terminated++}) }
         swipeAway(); assertRemovedAndTapUnderlying(); assertEquals(0,terminated)
     }
     @Test fun paletteGuideSwipeClosesWholePalette() {
@@ -286,7 +286,7 @@ class ModalLifecycleUiTest {
     @Test fun sessionConfirmationCancelThenSwipeNeverTerminates() {
         var terminated=0
         host { close -> KlyroSessionSheet(sessionId=42,sessionName="Fixture",isActive=true,
-            onDismiss=close,onRename={},onChooseShell={},onActivate={},onCloseSession={terminated++}) }
+            onDismiss=close,onRename={},onNewTerminal={},onActivate={},onCloseSession={terminated++}) }
         ui.onNodeWithContentDescription("Close terminal").performClick()
         ui.onNodeWithText("Keep session").performClick()
         swipeAway(); assertRemovedAndTapUnderlying();assertEquals(0,terminated)
@@ -341,8 +341,8 @@ class ModalLifecycleUiTest {
     @Test fun imeBackPreservesDraftThenCancelAllowsRealDismiss() {
         host { close -> KlyroWorkspaceSheet(entries=listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId="general",tabs=emptyList(),tabWorkspaces=emptyMap(),activeTabId=null,
-            onSelectProject={},onCreateProject={true},onRenameProject={_,_->true},onDeleteProject={},
-            onAssignCurrentTab={},onSwitchTab={},onDismiss=close) }
+            onSelectProject={},onCreateProject={true},onRenameProject={_,_->true},onDeleteProject={true},
+            onAssignCurrentTab={ _, _ -> false },onSwitchTab={},onDismiss=close) }
         ui.onNodeWithText("New").performClick()
         ui.onNodeWithText("Workspace name").performClick()
         try {

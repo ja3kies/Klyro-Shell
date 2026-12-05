@@ -1,0 +1,8 @@
+<resources>
+    <string name="home_tilt_maze_title">Infinite maze</string>
+    <string name="home_tilt_maze_description">Tilt the phone to guide the ball</string>
+    <string name="home_tilt_maze_left">Move left</string>
+    <string name="home_tilt_maze_right">Move right</string>
+    <string name="home_tilt_maze_up">Move up</string>
+    <string name="home_tilt_maze_down">Move down</string>
+</resources>

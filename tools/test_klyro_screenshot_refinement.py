@@ -8,16 +8,20 @@ PLUGINS = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroPluginsPage.kt").
 
 
 class ScreenshotRefinementTest(unittest.TestCase):
-    def test_home_uses_workspace_context_instead_of_architecture_badge(self):
-        identity = HOME.split('Text("KLYRO"', 1)[1].split('// Keep the terminal action', 1)[0]
-        self.assertIn('homeWorkspaceName', identity)
+    def test_home_avoids_repeating_workspace_context_in_brand(self):
+        identity = HOME.split('// One scrollable dashboard', 1)[1].split('// A live', 1)[0]
+        self.assertNotIn('homeWorkspaceName', identity)
+        self.assertIn("HomeSessionSurface(", identity)
+        self.assertNotIn('"Android terminal"', identity)
+        self.assertIn('KlyroHomeRecentSessionCard(recentSession, recentDirectory, homeWorkspaceName)', HOME)
         self.assertNotIn('"ARM64"', identity)
         self.assertIn('val calmHomeReady =', HOME)
-        self.assertIn('if (calmHomeReady) screenChrome else ui.sheet', HOME)
+        self.assertIn('stringResource(R.string.home_environment_ready)', HOME)
 
     def test_plugin_tabs_use_selection_outline_instead_of_primary_action_fill(self):
         self.assertIn('border = if (selected) BorderStroke', PLUGINS)
-        self.assertIn('color = if (selected) colors.sheet else colors.key', PLUGINS)
+        self.assertIn('val tabColor by animateColorAsState(if (selected) colors.sheet else colors.key', PLUGINS)
+        self.assertIn('color = tabColor', PLUGINS)
         self.assertIn('selectableGroup()', PLUGINS)
 
     def test_catalog_card_adapts_instead_of_squeezing_action_beside_large_text(self):

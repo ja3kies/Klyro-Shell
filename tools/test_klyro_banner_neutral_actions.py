@@ -8,7 +8,7 @@ class TerminalBannerActionColorsTest(unittest.TestCase):
         self.assertIn('Text("Dismiss", color = ui.foreground)',S)
         self.assertIn("val TerminalText = ui.foreground",S)
         self.assertIn("color = ui.warningContainer",S)
-        self.assertIn("color = ui.dangerContainer",S)
+        self.assertIn("color = if (sessionFailureMessage != null) ui.dangerContainer else ui.tile",S)
         self.assertIn('Text("Review diagnostics")',S)
         self.assertIn("containerColor = ui.accent",S)
         self.assertIn("contentColor = ui.onAccent",S)

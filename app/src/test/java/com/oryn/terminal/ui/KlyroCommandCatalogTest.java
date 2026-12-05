@@ -69,4 +69,45 @@ public class KlyroCommandCatalogTest {
         assertTrue(KlyroCommandCatalog.search("x".repeat(97)).isEmpty());
         assertFalse(KlyroCommandCatalog.search("bash built-ins").isEmpty());
     }
+
+    @Test public void commandAvailabilityRejectsDirectoriesAndDanglingLinks() throws Exception {
+        java.nio.file.Path root = java.nio.file.Files.createTempDirectory("klyro-catalog-invalid");
+        java.nio.file.Path bin = java.nio.file.Files.createDirectory(root.resolve("bin"));
+        java.nio.file.Path pkg = bin.resolve("pkg");
+        KlyroCommandCatalog.Entry entry = KlyroCommandCatalog.search("pkg upgrade").get(0);
+        try {
+            java.nio.file.Files.createDirectory(pkg);
+            assertFalse(KlyroCommandCatalog.isInstalled(entry, root.toFile()));
+            java.nio.file.Files.delete(pkg);
+            java.nio.file.Files.createSymbolicLink(pkg, bin.resolve("missing-target"));
+            assertFalse(KlyroCommandCatalog.isInstalled(entry, root.toFile()));
+            java.nio.file.Files.createFile(bin.resolve("missing-target"));
+            assertTrue(KlyroCommandCatalog.isInstalled(entry, root.toFile()));
+        } finally {
+            java.nio.file.Files.deleteIfExists(pkg);
+            java.nio.file.Files.deleteIfExists(bin.resolve("missing-target"));
+            java.nio.file.Files.deleteIfExists(bin);
+            java.nio.file.Files.deleteIfExists(root);
+        }
+    }
+
+    @Test public void commandSearchCountsUnicodeCodePointsConsistently() {
+        String emoji = "\uD83D\uDD27";
+        String query = emoji.repeat(KlyroCommandSearch.MAX_QUERY_LENGTH);
+        assertTrue(KlyroCommandSearch.matches(query, query, ""));
+        assertFalse(KlyroCommandSearch.matches(query + emoji, query + emoji, ""));
+    }
+
+    @Test public void searchAcceptsUnicodeWordSeparators() {
+        assertTrue(KlyroCommandSearch.matches("git\u00a0status", "git status", ""));
+        assertTrue(KlyroCommandSearch.matches("git\u202fstatus", "git status", ""));
+        assertTrue(KlyroCommandSearch.matches("\u2003\u00a0", "pwd", ""));
+        assertEquals("git status", KlyroCommandCatalog.search("git\u00a0status").get(0).command);
+    }
+
+    @Test public void oversizedBlankQueriesDoNotBypassTheBudget() {
+        String query = " ".repeat(KlyroCommandSearch.MAX_QUERY_LENGTH + 1);
+        assertFalse(KlyroCommandSearch.matches(query, "pwd", ""));
+        assertTrue(KlyroCommandCatalog.search(query).isEmpty());
+    }
 }

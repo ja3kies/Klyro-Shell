@@ -17,25 +17,31 @@ internal sealed interface InstallAction {
 
 /** Validates the APK locally before the Android package installer receives it. */
 internal object KlyroUpdateInstaller {
-    fun install(context: Context, file: File, candidate: KlyroUpdateCandidate): InstallAction {
-        if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}")))
-            return InstallAction.PermissionRequired
-        }
-        validate(context, file, candidate)
+    private fun openInstaller(context: Context, file: File) {
         val uri = FileProvider.getUriForFile(context,
             "${context.packageName}.updates", file)
         context.startActivity(Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         })
+    }
+
+    suspend fun install(context: Context, file: File, candidate: KlyroUpdateCandidate): InstallAction {
+        // Hashing and package inspection must not block the Settings touch path.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { validate(context, file, candidate) }
+        if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}")))
+            return InstallAction.PermissionRequired
+        }
+        openInstaller(context, file)
         return InstallAction.Started
     }
 
     @Suppress("DEPRECATION")
     fun validate(context: Context, file: File, candidate: KlyroUpdateCandidate) {
-        if (!file.isFile || file.length() !in 1..KlyroUpdatePolicy.MAX_APK_BYTES) {
+        if (!UpdateCachePolicy.isPrivateApk(context.cacheDir, file) ||
+            file.length() !in 1..KlyroUpdatePolicy.MAX_APK_BYTES) {
             throw UpdateException("Downloaded APK is missing or outside the size limit")
         }
         candidate.expectedDigest?.takeIf { !candidate.isArchive }?.let { expected ->
@@ -70,12 +76,4 @@ internal object KlyroUpdateInstaller {
 
     private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
         .digest(bytes).joinToString("") { "%02x".format(it) }
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(32 * 1024)
-            while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
 }

@@ -6,8 +6,9 @@ class LiveSelectionPaletteTest(unittest.TestCase):
     def test_selection_recolors_existing_android_view(self):
         part=S.split('title = { Text("Select terminal output") }',1)[1].split('confirmButton = {',1)[0]
         self.assertIn("update = { view ->",part)
-        self.assertIn("view.setTextColor(ui.terminalInk.toArgb())",part)
-        self.assertIn("view.setBackgroundColor(ui.terminal.toArgb())",part)
-        self.assertNotIn("view.setText(",part)
-        self.assertIn("keyListener = null",part)
+        self.assertIn("view.setInk(ui.terminalInk.toArgb())",part)
+        self.assertIn("view.textView.setBackgroundColor(ui.terminal.toArgb())",part)
+        self.assertNotIn("view.textView.setText(",part)
+        self.assertIn("KlyroSelectionPreview(activityContext)",part)
+        self.assertNotIn("selectAll()",part)
 if __name__=="__main__": unittest.main()

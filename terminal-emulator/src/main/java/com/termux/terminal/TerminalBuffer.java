@@ -46,20 +46,33 @@ public final class TerminalBuffer {
     /** Snapshot only a bounded suffix; never allocate the entire scrollback before trimming. */
     public TranscriptText getTranscriptTail(int limit) {
         if (limit <= 0) throw new IllegalArgumentException("Positive text limit required");
-        int first = mScreenRows - 1;
+        final int oldest = -mActiveTranscriptRows;
+        int last = mScreenRows - 1;
+        // The fixed-height viewport is padded with empty rows; they are not output.
+        while (last >= 0 && mLines[externalToInternalRow(last)].isBlank()) last--;
+        if (last < oldest) return new TranscriptText("", false);
+
+        int first = last;
         long units = 0;
-        while (first >= -mActiveTranscriptRows) {
-            units += mLines[externalToInternalRow(first)].getSpaceUsed() + 1L;
+        while (first >= oldest) {
+            TerminalRow row = mLines[externalToInternalRow(first)];
+            // Match selection semantics: retain every cell on a wrapped row, but
+            // do not spend the text budget on the unused columns of hard lines.
+            units += row.mLineWrap ? row.getSpaceUsed() : row.endOfText();
+            if (first < last && !row.mLineWrap) units++;
             if (units >= limit) break;
             first--;
         }
-        first = Math.max(first, -mActiveTranscriptRows);
-        String text = getSelectedText(0, first, mColumns, mScreenRows - 1);
-        boolean truncated = first > -mActiveTranscriptRows || text.length() > limit;
-        int start = Math.max(0, text.length() - limit);
-        if (start > 0 && Character.isLowSurrogate(text.charAt(start)) &&
+        first = Math.max(first, oldest);
+        String text = getSelectedText(0, first, mColumns, last);
+        int start = 0, end = text.length();
+        while (end > 0 && text.charAt(end - 1) == '\n') end--;
+        while (start < end && text.charAt(start) == '\n') start++;
+        boolean truncated = first > oldest || end - start > limit;
+        start = Math.max(start, end - limit);
+        if (start > 0 && start < end && Character.isLowSurrogate(text.charAt(start)) &&
                 Character.isHighSurrogate(text.charAt(start - 1))) start++;
-        return new TranscriptText(text.substring(start), truncated);
+        return new TranscriptText(text.substring(start, end), truncated);
     }
 
     public String getTranscriptText() {
@@ -125,6 +138,52 @@ public final class TerminalBuffer {
                 && row < selY2 && row < mScreenRows - 1) builder.append('\n');
         }
         return builder.toString();
+    }
+
+    /** Text of one soft-wrapped line, with the tapped cell mapped to a UTF-16 offset. */
+    public static final class LogicalLineHit {
+        public final String text;
+        public final int offset;
+
+        LogicalLineHit(String text, int offset) {
+            this.text = text;
+            this.offset = offset;
+        }
+    }
+
+    /** Do not scan the whole transcript or recover a truncated URL on the UI thread. */
+    public LogicalLineHit getLogicalLineHit(int column, int row) {
+        final int firstAvailable = -getActiveTranscriptRows();
+        if (column < 0 || column >= mColumns || row < firstAvailable || row >= mScreenRows) return null;
+        final int maxRows = 64;
+        final int maxUnits = 8192;
+        int first = row;
+        int last = row;
+        while (first > firstAvailable && getLineWrap(first - 1)) {
+            if (last - first + 1 == maxRows) return null;
+            first--;
+        }
+        while (last < mScreenRows - 1 && getLineWrap(last)) {
+            if (last - first + 1 == maxRows) return null;
+            last++;
+        }
+        // At an open wrap at the end of the screen, a suffix may not be here yet.
+        if (getLineWrap(last)) return null;
+
+        StringBuilder text = new StringBuilder();
+        int offset = -1;
+        for (int i = first; i <= last; i++) {
+            TerminalRow line = mLines[externalToInternalRow(i)];
+            int length = i == last ? line.endOfText() : line.getSpaceUsed();
+            if (length > maxUnits - text.length()) return null;
+            if (i == row) {
+                int index = line.findStartOfColumn(column);
+                if (index >= length) return null;
+                offset = text.length() + index;
+            }
+            text.append(line.mText, 0, length);
+        }
+        return new LogicalLineHit(text.toString(), offset);
     }
 
     public String getWordAtLocation(int x, int y) {
@@ -214,6 +273,19 @@ public final class TerminalBuffer {
         mLines[externalToInternalRow(row)].mLineWrap = false;
     }
 
+    private int previousHistoryRows;
+    private int resizeShift;
+    private int[] reflowRows;
+
+    /** Translate a scrolled viewport row from the immediately preceding geometry. */
+    public int mapViewportAfterResize(int topRow) {
+        if (topRow >= 0) return 0;
+        int previous = Math.max(-previousHistoryRows, topRow);
+        int mapped = reflowRows == null ? previous - resizeShift
+                : reflowRows[previous + previousHistoryRows];
+        return Math.max(-mActiveTranscriptRows, Math.min(0, mapped));
+    }
+
     /**
      * Resize the screen which this transcript backs. Currently, this only works if the number of columns does not
      * change or the rows expand (that is, it only works when shrinking the number of rows).
@@ -223,6 +295,9 @@ public final class TerminalBuffer {
      * @param cursor     An int[2] containing the (column, row) cursor location.
      */
     public void resize(int newColumns, int newRows, int newTotalRows, int[] cursor, long currentStyle, boolean altScreen) {
+        previousHistoryRows = mActiveTranscriptRows;
+        reflowRows = null;
+        resizeShift = 0;
         // newRows > mTotalRows should not normally happen since mTotalRows is TRANSCRIPT_ROWS (10000):
         if (newColumns == mColumns && newRows <= mTotalRows) {
             // Fast resize where just the rows changed.
@@ -246,6 +321,7 @@ public final class TerminalBuffer {
                     shiftDownOfTopRow = actualShift;
                 }
             }
+            resizeShift = shiftDownOfTopRow;
             mScreenFirstRow += shiftDownOfTopRow;
             mScreenFirstRow = (mScreenFirstRow < 0) ? (mScreenFirstRow + mTotalRows) : (mScreenFirstRow % mTotalRows);
             mTotalRows = newTotalRows;
@@ -256,7 +332,7 @@ public final class TerminalBuffer {
             // Copy away old state and update new:
             TerminalRow[] oldLines = mLines;
             mLines = new TerminalRow[newTotalRows];
-            for (int i = 0; i < newTotalRows; i++)
+            for (int i = 0; i < newRows; i++)
                 mLines[i] = new TerminalRow(newColumns, currentStyle);
 
             final int oldActiveTranscriptRows = mActiveTranscriptRows;
@@ -276,6 +352,9 @@ public final class TerminalBuffer {
 
             int currentOutputExternalRow = 0;
             int currentOutputExternalColumn = 0;
+            int reflowScrolls = 0;
+            // Only historical rows can be the top of a scrolled viewport.
+            if (oldActiveTranscriptRows != 0) reflowRows = new int[oldActiveTranscriptRows + 1];
 
             // Loop over every character in the initial state.
             // Blank lines should be skipped only if at end of transcript (just as is done in the "fast" resize), so we
@@ -290,6 +369,9 @@ public final class TerminalBuffer {
                 boolean cursorAtThisRow = externalOldRow == oldCursorRow;
                 // The cursor may only be on a non-null line, which we should not skip:
                 if (oldLine == null || (!(!newCursorPlaced && cursorAtThisRow)) && oldLine.isBlank()) {
+                    if (reflowRows != null && externalOldRow < 0)
+                        reflowRows[externalOldRow + oldActiveTranscriptRows] =
+                                currentOutputExternalRow + reflowScrolls + skippedBlankLines;
                     skippedBlankLines++;
                     continue;
                 } else if (skippedBlankLines > 0) {
@@ -297,6 +379,7 @@ public final class TerminalBuffer {
                     for (int i = 0; i < skippedBlankLines; i++) {
                         if (currentOutputExternalRow == mScreenRows - 1) {
                             scrollDownOneLine(0, mScreenRows, currentStyle);
+                            reflowScrolls++;
                         } else {
                             currentOutputExternalRow++;
                         }
@@ -312,12 +395,12 @@ public final class TerminalBuffer {
                     lastNonSpaceIndex = oldLine.getSpaceUsed();
                     if (cursorAtThisRow) justToCursor = true;
                 } else {
-                    for (int i = 0; i < oldLine.getSpaceUsed(); i++)
-                        // NEWLY INTRODUCED BUG! Should not index oldLine.mStyle with char indices
-                        if (oldLine.mText[i] != ' '/* || oldLine.mStyle[i] != currentStyle */)
-                            lastNonSpaceIndex = i + 1;
+                    lastNonSpaceIndex = oldLine.endOfText();
                 }
 
+                int historyIndex = reflowRows != null && externalOldRow < 0
+                        ? externalOldRow + oldActiveTranscriptRows : -1;
+                if (historyIndex >= 0) reflowRows[historyIndex] = currentOutputExternalRow + reflowScrolls;
                 int currentOldCol = 0;
                 long styleAtCol = 0;
                 for (int i = 0; i < lastNonSpaceIndex; i++) {
@@ -334,12 +417,15 @@ public final class TerminalBuffer {
                         if (currentOutputExternalRow == mScreenRows - 1) {
                             if (newCursorPlaced) newCursorRow--;
                             scrollDownOneLine(0, mScreenRows, currentStyle);
+                            reflowScrolls++;
                         } else {
                             currentOutputExternalRow++;
                         }
                         currentOutputExternalColumn = 0;
                     }
 
+                    if (i == (Character.isSupplementaryCodePoint(codePoint) ? 1 : 0) && historyIndex >= 0)
+                        reflowRows[historyIndex] = currentOutputExternalRow + reflowScrolls;
                     int offsetDueToCombiningChar = ((displayWidth <= 0 && currentOutputExternalColumn > 0) ? 1 : 0);
                     int outputColumn = currentOutputExternalColumn - offsetDueToCombiningChar;
                     setChar(outputColumn, currentOutputExternalRow, codePoint, styleAtCol);
@@ -360,11 +446,16 @@ public final class TerminalBuffer {
                     if (currentOutputExternalRow == mScreenRows - 1) {
                         if (newCursorPlaced) newCursorRow--;
                         scrollDownOneLine(0, mScreenRows, currentStyle);
+                        reflowScrolls++;
                     } else {
                         currentOutputExternalRow++;
                     }
                     currentOutputExternalColumn = 0;
                 }
+            }
+
+            if (reflowRows != null) {
+                for (int i = 0; i < oldActiveTranscriptRows; i++) reflowRows[i] -= reflowScrolls;
             }
 
             cursor[0] = newCursorColumn;
@@ -461,9 +552,12 @@ public final class TerminalBuffer {
             throw new IllegalArgumentException(
                 "Illegal arguments! blockSet(" + sx + ", " + sy + ", " + w + ", " + h + ", " + val + ", " + mColumns + ", " + mScreenRows + ")");
         }
-        for (int y = 0; y < h; y++)
+        final boolean eraseThroughEnd = w > 0 && sx + w == mColumns && val == ' ';
+        for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++)
                 setChar(sx + x, sy + y, val, style);
+            if (eraseThroughEnd) clearLineWrap(sy + y);
+        }
     }
 
     public TerminalRow allocateFullLineIfNecessary(int row) {
@@ -501,7 +595,7 @@ public final class TerminalBuffer {
                 } else {
                     effect &= ~bits;
                 }
-                line.mStyle[x] = TextStyle.encode(foreColor, backColor, effect);
+                line.setStyle(x, TextStyle.encode(foreColor, backColor, effect));
             }
         }
     }

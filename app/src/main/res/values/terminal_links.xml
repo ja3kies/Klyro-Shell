@@ -1,0 +1,3 @@
+<resources>
+    <string name="terminal_link_unavailable">No app could open this link.</string>
+</resources>

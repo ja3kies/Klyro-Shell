@@ -18,8 +18,8 @@ class ThreeMajorUiRegressions(unittest.TestCase):
         self.assertIn("onClick = ::navigateBack", header)
         self.assertIn('Text("Close")', header)
         self.assertIn(".weight(1f, fill = false)", header)
-        self.assertIn(".verticalScroll(remember(section)", header)
-        self.assertLess(header.index('Text("Close")'), header.index(".verticalScroll(remember(section)"))
+        self.assertIn(".verticalScroll(rememberScrollState())", header)
+        self.assertLess(header.index('Text("Close")'), header.index(".verticalScroll(rememberScrollState())"))
         self.assertIn(".navigationBarsPadding()", header)
         self.assertIn(".imePadding()", header)
 
@@ -35,7 +35,7 @@ class ThreeMajorUiRegressions(unittest.TestCase):
 
     def test_palette_search_has_ime_action_and_keyboard_safe_list(self):
         self.assertIn("FocusRequester()", PALETTE)
-        self.assertIn("LaunchedEffect(showingGuide)", PALETTE)
+        self.assertIn("LaunchedEffect(showingGuide, managingCommandPacks)", PALETTE)
         self.assertIn("focusRequester(searchFocus)", PALETTE)
         self.assertIn("ImeAction.Search", PALETTE)
         self.assertIn("keyboardActions = KeyboardActions(", PALETTE)
@@ -48,11 +48,13 @@ class ThreeMajorUiRegressions(unittest.TestCase):
         region = PANE.split('val tabStripScroll = rememberScrollState()', 1)[1].split(
             'if (sessionFailureMessage != null)', 1)[0]
         self.assertIn(".horizontalScroll(tabStripScroll)", region)
-        self.assertIn("tabs.forEach { (id, tabTitle) ->", region)
+        self.assertIn("overflowTabs.forEach { (id, tabTitle) ->", region)
         self.assertIn('onClick = onNewTab', region)
         self.assertIn("Modifier.weight(1f)", region)
-        self.assertLess(region.index('tabs.forEach { (id, tabTitle) ->'),
-                        region.index('onClick = onNewTab'))
+        rail = region.split('.horizontalScroll(tabStripScroll)', 1)[1].split('if (compact) {', 1)[0]
+        self.assertNotIn('newSession()', rail)
+        self.assertIn('newSession()', region.split('if (compact) {', 1)[1])
+        self.assertIn('newSession()', region.split('// With more than two sessions', 1)[0])
         self.assertIn('enabled = tabs.size < 8 && !launchingBash', region)
         self.assertIn('contentDescription = if (launchingBash) "Starting Bash…"', region)
         self.assertIn('else if (tabs.size < 8) "New terminal"', region)

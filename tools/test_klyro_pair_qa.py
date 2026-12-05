@@ -5,7 +5,7 @@ real UI interaction.
 """
 from pathlib import Path
 import unittest
-from klyro_version_contract import assert_supported_klyro_version
+from tools.klyro_version_contract import assert_supported_klyro_version
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app/src/main/java/com/oryn/terminal"
@@ -14,16 +14,17 @@ APP = ROOT / "app/src/main/java/com/oryn/terminal"
 class KlyroPairQaTest(unittest.TestCase):
     def test_close_requires_explicit_confirmation(self):
         session = (APP / "ui/KlyroSessionSheets.kt").read_text()
-        self.assertIn('title = { Text("Close ', session)
-        self.assertIn('Text("Keep session")', session)
-        self.assertIn('onDismissRequest = { closeTargetId = null }', session)
+        dialog = (APP / "ui/KlyroCloseSessionDialog.kt").read_text()
+        self.assertIn('title = { Text("Close ', dialog)
+        self.assertIn('Text("Keep session")', dialog)
+        self.assertIn('onDismiss = { closeTargetId = null }', session)
         self.assertIn('TerminalActionPolicy.runIfCurrent(expected, sessionId, true, onCloseSession)', session)
         self.assertIn('onDismissRequest = onDismiss, dismissEnabled = !confirmClose', session)
 
     def test_terminal_transient_ui_is_scoped_by_session(self):
         pane = (APP / "ui/TerminalPane.kt").read_text()
-        for name in ("sessionSheetId", "renameDialogId", "shellChooserSourceId",
-                     "pendingMultilinePaste", "outputSelectionView"):
+        for name in ("sessionSheetId", "renameDialogId",
+                     "pendingMultilinePaste", "selectedOutput", "selectedOutputPage"):
             self.assertIn(f"var {name} by remember(session)", pane)
         for name in ("showTranscriptSearch",
                      "transcriptQuery", "findMatchCase", "searchIndex"):
@@ -41,11 +42,14 @@ class KlyroPairQaTest(unittest.TestCase):
 
     def test_import_export_share_bounded_safe_rules(self):
         main = (APP / "MainActivity.kt").read_text()
-        self.assertGreaterEqual(main.count("KlyroFileSafety.verifyDestination("), 2)
-        self.assertGreaterEqual(main.count("KlyroFileSafety.copyLimited("), 3)
+        self.assertEqual(main.count("KlyroFileSafety.importFile("), 2)
+        self.assertIn("ActivityResultContracts.OpenDocument()", main)
+        self.assertIn("ActivityResultContracts.OpenDocumentTree()", main)
         self.assertIn("KlyroFileSafety.exportFile(", main)
         safety = (APP / "KlyroFileSafety.kt").read_text()
         self.assertIn("verifyExportSource(home, it)", safety)
+        self.assertIn("copyLimited(input, output, maxBytes, onWritten, checkCancelled)", safety)
+        self.assertIn("return commitImport(temporary, directory, name, checkCancelled)", safety)
         self.assertIn("MAX_COLLISIONS = 1000", safety)
         self.assertIn("Files.isSymbolicLink", safety)
 

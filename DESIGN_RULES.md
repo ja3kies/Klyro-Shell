@@ -12,11 +12,13 @@ Klyro design system and adapt its patterns instead of introducing a second UI.
 - Type: Material 3 typographic hierarchy for chrome; terminal uses the existing
   JetBrains Mono / System Mono selection. Distinguish headline, group label,
   control label and secondary information.
-- Icon family: existing Hugeicons drawable set for navigation/action glyphs.
-  Exception to third-party ui-android skill's Material Symbols default: Klyro
-  has an already-established cohesive Hugeicons family and should not switch
-  families without a reviewed migration. Text-only glyphs (plus, arrows, >_)
-  are restricted to clear terminal meanings and accessible labeled controls.
+- Icon family: all application-owned navigation and action icons must use
+  reviewed MIT Hugeicons vectors (https://github.com/hugeicons/hugeicons).
+  Vendor the original geometry as Android vectors, retain attribution and
+  update the provenance test for additions. Do not hand-draw substitutes.
+  Brand marks, illustrations, platform-owned indicators, and literal terminal
+  key labels are not functional icon-library assets. Animate the verified
+  vector rather than replacing it with a custom glyph.
 - Accent: user-selected Lime/Cyan/Coral/Orchid/Custom. Accent highlights focus,
   selection and primary actions, not every background. Light and dark palettes
   must preserve contrast via KlyroColors.
@@ -29,6 +31,10 @@ Klyro design system and adapt its patterns instead of introducing a second UI.
   list max 420dp; scroll internally instead of occupying more than the viewport.
 - Keyboard-open sheets use imePadding, and edge-to-edge is handled by the
   root app and Material 3 sheets. No extra hardcoded top status bar padding.
+- Secondary actions use the shared tonal button, with no decorative gray ring.
+  Keep borders only when they convey selection, keyboard focus, a meaningful
+  input boundary, or the boundary of a color preview. Press feedback is distinct
+  from persistent selection and unavailable actions remain visually muted.
 - Do not force large full-width CTAs for selection operations. Use semantic
   segmented controls, accent swatches, slider, list rows and contextual menus.
 - Dialogs are reserved for destructive confirmations, short rename inputs or

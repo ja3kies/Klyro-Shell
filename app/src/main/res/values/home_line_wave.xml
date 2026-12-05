@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_line_wave_title">Line wave</string>
+    <string name="home_line_wave_description">A slow wave of fine vertical lines</string>
+</resources>
