@@ -20,5 +20,6 @@ and repeatable practice from [Duolingo](https://blog.duolingo.com/ways-to-practi
 not their branding, streaks or paywalls. Role definitions are aligned with the
 [official MCP introduction](https://modelcontextprotocol.io/docs/getting-started/intro).
 
-This experiment should not be promoted into the cumulative Preview. Validate
-both tracks, exercise feedback, navigation back to Home and local resume.
+The lesson entry was combined into the cumulative 2145.1 Preview after the
+Android checks for navigation from Home and local resume. Retest both tracks,
+exercise feedback, navigation back to Home and saved progress on the RC.

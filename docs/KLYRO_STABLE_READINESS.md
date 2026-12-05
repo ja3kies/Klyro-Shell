@@ -50,6 +50,7 @@ Les sources et les empreintes des archives sont consignées dans
 [`SOURCE-PROVENANCE.txt`](../third_party/termux-runtime/SOURCE-PROVENANCE.txt).
 La génération du SBOM refuse une notice manquante ou modifiée. Les recettes
 consultées sont épinglées à une révision, mais cela ne démontre pas qu’elles
-correspondent exactement au build Termux distribué. La divergence entre
-la recette libtalloc et le texte de licence de la source reste à résoudre
-avant diffusion Stable.
+correspondent exactement au build Termux distribué. Le paquet signé libtalloc pointe vers le texte GPL-3.0 fourni par
+Termux ; le texte LGPL de la source est différent. Les deux notices sont
+conservées, sans conclure que cela suffit à établir la licence applicable
+ou que toutes les obligations de distribution sont remplies.
