@@ -87,6 +87,11 @@ import com.oryn.terminal.ui.KlyroModalTheme
 import com.oryn.terminal.ui.KlyroSecondaryButton
 import com.oryn.terminal.ui.KlyroUiMetrics
 import com.oryn.terminal.ui.KlyroSettingsSheet
+import com.oryn.terminal.ui.KlyroInstalledUpdateSheet
+import com.oryn.terminal.ui.rememberUpdateForeground
+import com.oryn.terminal.updates.KlyroVersion
+import com.oryn.terminal.updates.UpdateReleaseInfo
+import com.oryn.terminal.updates.UpdateReleaseJournal
 import com.oryn.terminal.ui.KlyroWorkspaceSheet
 import com.oryn.terminal.ui.KlyroTerminalFonts
 import com.oryn.terminal.ui.KlyroHomeLayoutPolicy
@@ -1370,6 +1375,9 @@ private fun OrynTerminalApp(
     // Preserve the plugin route across rotation; navigating back never stops a PTY.
     var showPlugins by rememberSaveable { mutableStateOf(false) }
     var showHomeSettings by rememberSaveable { mutableStateOf(false) }
+    var showHistoryFromHome by rememberSaveable { mutableStateOf(false) }
+    var installedReleaseNotes by remember { mutableStateOf<UpdateReleaseInfo?>(null) }
+    val releaseJournal = remember(context) { UpdateReleaseJournal(context) }
     var showHomeWorkspaces by rememberSaveable { mutableStateOf(false) }
     // Keep the saveable position alive when Plugins or Terminal replaces Home.
     val homeScrollState = rememberScrollState()
@@ -1390,6 +1398,8 @@ private fun OrynTerminalApp(
             homeFontSize = KlyroTerminalFonts.normalizeSize(homeFontPrefs.getFloat("font_size_sp", KlyroTerminalFonts.DEFAULT_SIZE))
             homeFontFamily = KlyroTerminalFonts.normalize(
                 homeFontPrefs.getString("font_family", "system"))
+        } else {
+            showHistoryFromHome = false
         }
     }
     val homeModifiers = buildSet {
@@ -1484,8 +1494,17 @@ private fun OrynTerminalApp(
     val homeMaze = rememberHomeTiltMaze()
     val homeVisible = !showPlugins &&
         !(session != null && sessionClient != null && viewClient != null)
+    val idleHome = homeVisible && !showHomeSettings && !showHomeWorkspaces &&
+        !showRepairConfirmation && !installing && !verifyingRuntime && !launchingBash
+    val updateForeground = rememberUpdateForeground()
+    LaunchedEffect(idleHome, updateForeground) {
+        if (idleHome && updateForeground && installedReleaseNotes == null) {
+            installedReleaseNotes = releaseJournal.takeInstalledNotes(
+                KlyroVersion(BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME))
+        }
+    }
     val mascotEnabled = rememberHomeMascotEnabled()
-    val greeting = rememberHomeGreeting(homeVisible && !showHomeSettings && !showHomeWorkspaces && !showRepairConfirmation, mascotEnabled)
+    val greeting = rememberHomeGreeting(idleHome && installedReleaseNotes == null, mascotEnabled)
     val bannerHeight = KlyroHomeLayoutPolicy.coverHeightDp(
         LocalConfiguration.current.screenHeightDp
     ).dp
@@ -1908,10 +1927,22 @@ private fun OrynTerminalApp(
             )
         }
     }
+    installedReleaseNotes?.takeIf { idleHome }?.let { release ->
+        CompositionLocalProvider(LocalHomePatternVisibility provides homePatternVisibility) {
+            KlyroInstalledUpdateSheet(release,
+                onHistory = {
+                    installedReleaseNotes = null
+                    showHistoryFromHome = true
+                    showHomeSettings = true
+                },
+                onDismiss = { installedReleaseNotes = null })
+        }
+    }
     if (showHomeSettings) {
         CompositionLocalProvider(LocalHomePatternVisibility provides homePatternVisibility) {
         KlyroSettingsSheet(
-            initialSection = "home",
+            initialSection = if (showHistoryFromHome) "updates" else "home",
+            initialUpdateHistory = showHistoryFromHome,
             fromHome = true,
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,

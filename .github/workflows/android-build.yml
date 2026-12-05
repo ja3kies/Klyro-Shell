@@ -489,12 +489,80 @@ jobs:
             release-assets/klyro-shell.apk release-assets/klyro-update.json release-assets/klyro-sbom.cdx.json \
             --title "$GITHUB_REF_NAME" --generate-notes
 
+  update-navigation-ux-ui:
+    name: Exercise update and workspace interactions on Android
+    if: github.ref_name == 'experiment/update-and-navigation-ux-20261205'
+    needs: debug-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools emulator platforms;android-36 build-tools;36.0.0 ndk;27.0.12077973 cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.4.1"
+          cache-read-only: true
+      - name: Assemble the isolated x86_64 UI test variant
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          # Never modify the ABI filters of the published ARM64 APK.
+          sed -i 's/"arm64-v8a"/"x86_64"/' app/build.gradle.kts
+          sed -i "s/'arm64-v8a'/'x86_64'/" terminal-emulator/build.gradle
+          sed -i 's/APP_ABI := arm64-v8a/APP_ABI := x86_64/' terminal-emulator/src/main/jni/Application.mk
+          gradle :app:assembleDebug :app:assembleDebugAndroidTest
+          cat > "$RUNNER_TEMP/klyro-update-navigation-test.sh" <<'BASH'
+          set -euo pipefail
+          out="$RUNNER_TEMP/klyro-update-navigation-evidence"
+          mkdir -p "$out"
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          base=app/src/androidTest/java/com/oryn/terminal/ui
+          expected="$(cat "$base/KlyroUpdateExperienceUiTest.kt" "$base/KlyroWorkspaceProtectedActionsUiTest.kt" | grep -c '@Test')"
+          test "$expected" -ge 5
+          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroUpdateExperienceUiTest,com.oryn.terminal.ui.KlyroWorkspaceProtectedActionsUiTest' \
+            com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
+          ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
+          grep -Fq "OK ($expected tests)" "$out/instrumentation.txt"
+          for appearance in light dark; do
+            adb exec-out run-as com.klyro.shell cat "files/update-notes-$appearance.png" > "$out/update-notes-$appearance.png"
+            test -s "$out/update-notes-$appearance.png"
+          done
+          BASH
+      - name: Run UI tests on Android 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 360
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash "$RUNNER_TEMP/klyro-update-navigation-test.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klyro-update-navigation-evidence
+          path: ${{ runner.temp }}/klyro-update-navigation-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
   publish-preview:
     if: >-
-      github.ref_type == 'branch' &&
+      !cancelled() && github.ref_type == 'branch' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.debug-apk.outputs.preview_signed == 'true' &&
-      needs.debug-apk.result == 'success'
+      needs.debug-apk.result == 'success' &&
+      (github.ref_name != 'experiment/update-and-navigation-ux-20261205' || needs.update-navigation-ux-ui.result == 'success')
     strategy:
       fail-fast: false
       matrix:
@@ -502,7 +570,7 @@ jobs:
     concurrency:
       group: preview-publish-${{ matrix.scope == 'global' && 'global' || github.ref }}
       cancel-in-progress: false
-    needs: debug-apk
+    needs: [debug-apk, update-navigation-ux-ui]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -589,7 +657,7 @@ jobs:
 
   promote-cumulative-preview:
     needs: publish-preview
-    if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' && github.ref_name != 'integration/senior-release-20261121'
+    if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' && github.ref_name != 'integration/senior-release-20261121' && !startsWith(github.ref_name, 'experiment/')
     runs-on: ubuntu-latest
     permissions:
       contents: write

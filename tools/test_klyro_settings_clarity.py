@@ -11,7 +11,7 @@ class SettingsClarity(unittest.TestCase):
     def test_selected_section_header_is_fixed_and_scroll_is_kept_per_route(self):
         self.assertIn('testTag("klyro-settings-heading")', SHEET)
         heading = SHEET.index('testTag("klyro-settings-heading")')
-        scrolling = SHEET.index('.verticalScroll(rememberScrollState())')
+        scrolling = SHEET.index('.verticalScroll(if (section == "updates" && showingUpdateHistory)')
         self.assertLess(heading, scrolling)
         self.assertIn('sectionContentState.SaveableStateProvider(section)', SHEET)
         self.assertIn('BackHandler(enabled = canDismissSheet) { navigateBack() }', SHEET)
@@ -37,10 +37,12 @@ class SettingsClarity(unittest.TestCase):
 
     def test_updates_has_one_primary_action_per_idle_state(self):
         self.assertIn('if (!busy)', UPDATES)
-        self.assertIn('Recheck available version', UPDATES)
-        self.assertIn('Retry check', UPDATES)
-        self.assertIn('Cancel download', UPDATES)
-        self.assertIn('if (downloaded) "Install update" else "Download update"', UPDATES)
+        self.assertIn("R.string.updates_recheck_label", UPDATES)
+        self.assertIn("R.string.updates_retry", UPDATES)
+        self.assertIn("R.string.updates_cancel", UPDATES)
+        self.assertIn("canInstall && downloaded -> R.string.updates_install", UPDATES)
+        self.assertIn("canInstall -> R.string.updates_download", UPDATES)
+        self.assertEqual(1, UPDATES.split("private fun UpdateStatus", 1)[0].count("UpdatePrimaryButton("))
 
 
 if __name__ == "__main__":

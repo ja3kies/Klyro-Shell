@@ -37,8 +37,14 @@ class SettingsRefinement(unittest.TestCase):
 
     def test_settings_sections_have_actionable_subheadings(self):
         for label in ("modifiers", "layout", "access", "transfers", "local_data",
-                      "permissions", "environment", "reports", "build", "credits", "release_channel"):
+                      "permissions", "environment", "reports", "build", "credits"):
             self.assertIn(f"KlyroSectionHeading(stringResource(R.string.settings_{label}_heading)", S)
+
+    def test_updates_uses_labelled_channels_without_a_redundant_subheading(self):
+        updates = (UI / "KlyroUpdateCenter.kt").read_text()
+        self.assertIn("R.string.updates_channel_a11y", updates)
+        self.assertIn("SingleChoiceSegmentedButtonRow", updates)
+        self.assertNotIn("KlyroSectionHeading(stringResource(R.string.settings_release_channel_heading)", S)
 
     def test_same_responsive_layout_serves_all_choice_groups(self):
         self.assertGreaterEqual(S.count('KlyroSettingsChoiceGrid('), 4)
@@ -97,7 +103,7 @@ class SettingsRefinement(unittest.TestCase):
     def test_diagnostics_title_precedes_report_navigation(self):
         diagnostics = S.split('"diagnostics" -> {', 1)[1].split('"about" -> {', 1)[0]
         header = S.split('sectionContentState.SaveableStateProvider(section)', 1)[0]
-        self.assertIn('KlyroSheetTitle(settingsSectionTitle(section)', header)
+        self.assertIn('KlyroSheetTitle(settingsSectionTitle(section, showingUpdateHistory)', header)
         self.assertIn('"diagnostics" -> "Diagnostics"', S)
         self.assertLess(diagnostics.index('KlyroEnvironmentVerdict'),
                         diagnostics.index('SettingsRowLink("Freeze reports"'))

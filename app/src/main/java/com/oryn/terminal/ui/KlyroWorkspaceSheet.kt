@@ -1,5 +1,7 @@
 package com.oryn.terminal.ui
 
+import android.os.Build
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -63,14 +65,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -88,6 +89,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -176,7 +178,7 @@ internal fun KlyroWorkspaceSheet(
     val density = LocalDensity.current
     val sessionGapPx = with(density) { KlyroUiMetrics.spaceMd.toPx() }
     val edgeZonePx = with(density) { 44.dp.toPx() }
-    val haptics = LocalHapticFeedback.current
+    val view = LocalView.current
     fun clearSessionMode() {
         sessionMode = WorkspaceSessionMode.Browse
         sessionModeWorkspace = null
@@ -203,8 +205,15 @@ internal fun KlyroWorkspaceSheet(
             (draftOrder.lastIndex - active.startIndex + .5f) * active.pitch
         )
         drag = active.copy(distance = distance, pointerY = active.pointerY + pointerDelta)
-        moveSession(active.id, KlyroWorkspaceOrder.dragTarget(active.startIndex, distance,
-            active.pitch, draftOrder.size))
+        if (moveSession(active.id, KlyroWorkspaceOrder.dragTarget(active.startIndex, distance,
+                active.pitch, draftOrder.size))) {
+            // A tick acknowledges a new slot, not grabbing the handle or moving within one slot.
+            // Deliberately use the platform setting and do not request any visual feedback.
+            val tick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+                HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
+            else HapticFeedbackConstants.CLOCK_TICK
+            view.performHapticFeedback(tick)
+        }
     }
     val motionEnabled = rememberHomeMotionEnabled()
     // Restore the staggered launcher-style card motion from 1b4cca2c, not the
@@ -626,6 +635,12 @@ internal fun KlyroWorkspaceSheet(
                                             style = MaterialTheme.typography.labelMedium, maxLines = 1)
                                     }
                                     if (isEditingSessions) {
+                                        val reorderLabel = stringResource(R.string.workspace_session_reorder, sessionName)
+                                        val positionLabel = stringResource(
+                                            R.string.workspace_session_position, index + 1, orderedTabs.size
+                                        )
+                                        val moveUpLabel = stringResource(R.string.workspace_session_move_up)
+                                        val moveDownLabel = stringResource(R.string.workspace_session_move_down)
                                         IconButton(
                                             onClick = { renameSessionId = id },
                                             enabled = !orderChangedExternally,
@@ -646,7 +661,6 @@ internal fun KlyroWorkspaceSheet(
                                                                 drag = WorkspaceSessionDrag(id, from,
                                                                     rowHeightPx + sessionGapPx,
                                                                     handleTopPx + touch.y, draftOrder)
-                                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                             }
                                                         },
                                                         onDragEnd = { if (drag?.id == id) drag = null },
@@ -668,13 +682,14 @@ internal fun KlyroWorkspaceSheet(
                                                 } else Modifier)
                                                 .focusable(enabled = canDrag)
                                                 .semantics {
-                                                    contentDescription = "Reorder " + sessionName
+                                                    contentDescription = reorderLabel
+                                                    stateDescription = positionLabel
                                                     customActions = if (!canDrag) emptyList() else buildList {
-                                                        if (index > 0) add(CustomAccessibilityAction("Move up") {
-                                                            moveSession(id, draftOrder.indexOf(id) - 1)
+                                                        if (index > 0) add(CustomAccessibilityAction(moveUpLabel) {
+                                                            drag == null && moveSession(id, draftOrder.indexOf(id) - 1)
                                                         })
-                                                        if (index < orderedTabs.lastIndex) add(CustomAccessibilityAction("Move down") {
-                                                            moveSession(id, draftOrder.indexOf(id) + 1)
+                                                        if (index < orderedTabs.lastIndex) add(CustomAccessibilityAction(moveDownLabel) {
+                                                            drag == null && moveSession(id, draftOrder.indexOf(id) + 1)
                                                         })
                                                     }
                                                 },

@@ -57,7 +57,9 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn("github.ref_type == 'branch'", preview)
         self.assertIn("github.event_name == 'push'", preview)
         self.assertIn("github.event_name == 'workflow_dispatch'", preview)
-        self.assertIn("needs: debug-apk", preview)
+        self.assertIn("needs: [debug-apk, update-navigation-ux-ui]", preview)
+        self.assertIn("needs.update-navigation-ux-ui.result == 'success'", preview)
+        self.assertIn("!startsWith(github.ref_name, 'experiment/')", WORKFLOW)
         self.assertIn("scope: [branch, global]", preview)
         self.assertIn('tag="preview-latest"', preview)
         self.assertIn('CONSOLIDATED_BRANCH="integration/senior-release-20261121"', preview)
@@ -81,8 +83,8 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('sourceBranch = manifest.optString("branch")', REPO)
         self.assertIn("publishedBranch.isBlank()", REPO)
         self.assertNotIn("Source branch: $source", SETTINGS)
-        self.assertIn('Text("Changes in this build"', CENTER)
-        self.assertIn("may not contain all installed features", CENTER)
+        self.assertIn("UpdateReleaseNotes(candidate.releaseInfo())", CENTER)
+        self.assertIn("R.string.updates_switch_preview", CENTER)
 
     def test_preview_release_uses_user_facing_notes_from_exact_build(self):
         self.assertIn("python3 tools/preview_release_notes.py", WORKFLOW)
@@ -95,9 +97,9 @@ class InAppUpdateContractTest(unittest.TestCase):
     def test_expired_preview_has_separate_message_and_recovery_action(self):
         self.assertIn('connection.responseCode in setOf(404, 410)', REPO)
         self.assertIn('stalePreview = true', REPO)
-        self.assertIn('Retry check', CENTER)
+        self.assertIn("R.string.updates_retry", CENTER)
         self.assertIn('candidate != null && !stale', CENTER)
-        self.assertIn('if (isUpdateBusy() || updateStalePreview)', SETTINGS)
+        self.assertIn('if (isUpdateBusy() || updateStalePreview || candidate.partialCheck)', SETTINGS)
 
     def test_channel_switch_is_disabled_during_update_operations(self):
         self.assertIn('enabled = !busy', CENTER)
@@ -144,7 +146,27 @@ class InAppUpdateContractTest(unittest.TestCase):
 
     def test_update_check_channel_and_install_actions_share_busy_guard(self):
         self.assertIn('fun isUpdateBusy() = updateChecking || updateDownloading || updateInstalling', SETTINGS)
-        self.assertIn('if (isUpdateBusy() || updateStalePreview) return@action', SETTINGS)
+        self.assertIn('if (isUpdateBusy() || updateStalePreview || candidate.partialCheck) return@action', SETTINGS)
+
+    def test_latest_assets_must_be_uploaded_under_the_release(self):
+        self.assertIn('asset.optString("state") == "uploaded"', REPO)
+        self.assertIn('releases/download/$tag/$filename', REPO)
+        self.assertIn('if (latest.published()?.partialCheck != true)', SETTINGS)
+
+    def test_post_install_receipt_is_consumed_only_on_idle_foreground_home(self):
+        main = (ROOT / "app/src/main/java/com/oryn/terminal/MainActivity.kt").read_text()
+        journal = (ROOT / "app/src/main/java/com/oryn/terminal/updates/UpdateReleaseJournal.kt").read_text()
+        self.assertIn('if (idleHome && updateForeground && installedReleaseNotes == null)', main)
+        self.assertIn('takeInstalledNotes(', main)
+        self.assertIn('completedUpdate(previous, candidate, installed', journal)
+        self.assertIn('store.edit().remove(PENDING).putLong(PRESENTED, installed.code)', journal)
+
+    def test_history_is_separate_from_install_sources(self):
+        self.assertIn('fun stableHistory(): List<UpdateReleaseInfo>', REPO)
+        self.assertIn('if (section != "updates" || !showingUpdateHistory)', SETTINGS)
+        self.assertIn('updateJournal.observed(updateChannel)', SETTINGS)
+        self.assertIn('if (updateHistoryLoading)', SETTINGS)
+        self.assertNotIn('check(releaseHistory', SETTINGS)
 
     def test_file_provider_is_confined_to_update_cache(self):
         self.assertIn('android:exported="false"', MANIFEST)

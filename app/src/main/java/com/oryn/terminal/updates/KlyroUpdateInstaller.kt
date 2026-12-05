@@ -26,7 +26,12 @@ internal object KlyroUpdateInstaller {
         })
     }
 
-    suspend fun install(context: Context, file: File, candidate: KlyroUpdateCandidate): InstallAction {
+    suspend fun install(
+        context: Context,
+        file: File,
+        candidate: KlyroUpdateCandidate,
+        beforeHandoff: () -> Unit = {}
+    ): InstallAction {
         // Hashing and package inspection must not block the Settings touch path.
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { validate(context, file, candidate) }
         if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
@@ -34,6 +39,7 @@ internal object KlyroUpdateInstaller {
                 Uri.parse("package:${context.packageName}")))
             return InstallAction.PermissionRequired
         }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { beforeHandoff() }
         openInstaller(context, file)
         return InstallAction.Started
     }
@@ -58,7 +64,9 @@ internal object KlyroUpdateInstaller {
         }
         val candidateCode = if (Build.VERSION.SDK_INT >= 28)
             candidateInfo.longVersionCode else candidateInfo.versionCode.toLong()
-        if (candidateCode != candidate.version.code) throw UpdateException("APK version does not match the update metadata")
+        if (candidateCode != candidate.version.code || candidateInfo.versionName != candidate.version.name) {
+            throw UpdateException("APK version does not match the update metadata")
+        }
         val installed = context.packageManager.getPackageInfo(context.packageName, flags)
         val installedCode = if (Build.VERSION.SDK_INT >= 28)
             installed.longVersionCode else installed.versionCode.toLong()

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -88,12 +90,6 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
 internal data class KlyroWorkspaceReport(val name: String, val total: Int, val finished: Int)
-private data class PackageSearch(
-    val query: String,
-    val revision: Int,
-    val results: List<KlyroInstallable>,
-    val failed: Boolean = false
-)
 
 private enum class AiReference(val label: String, val url: String, val description: Int, val provider: Boolean = false) {
     ANTIGRAVITY("Antigravity CLI", "https://antigravity.google/docs/cli/getting-started?app=antigravity",
@@ -145,8 +141,11 @@ internal fun KlyroInstallablePluginsPage(
     var query by rememberSaveable { mutableStateOf("") }
     var extensionFilter by rememberSaveable { mutableStateOf<ExtensionSection?>(null) }
     var snapshot by remember { mutableStateOf<KlyroPackageSnapshot?>(null) }
-    var search by remember { mutableStateOf<PackageSearch?>(null) }
+    var packageSearch by remember { mutableStateOf(PackageCatalogSearch()) }
+    var searchAttempt by remember { mutableStateOf(0) }
     var lookupFailed by remember { mutableStateOf(false) }
+    var snapshotReadRevision by remember { mutableStateOf(-1) }
+    var readingSnapshot by remember { mutableStateOf(false) }
     var candidate by remember { mutableStateOf<KlyroPackageIndexPolicy.Candidate?>(null) }
     var candidateReady by remember { mutableStateOf(false) }
     var reportEnabled by remember { mutableStateOf(false) }
@@ -167,40 +166,54 @@ internal fun KlyroInstallablePluginsPage(
     val activeQuery = query.trim()
     val queryValid = KlyroPackageIndexPolicy.searchPattern(activeQuery) != null
     val index = snapshot?.index
+    val checkingSnapshot = readingSnapshot || snapshotReadRevision != revision
+    val canSearchIndex = !lookupFailed && !checkingSnapshot && index?.searchable == true
+    val request = PackageCatalogSearch.Request(activeQuery, revision, searchAttempt)
 
     LaunchedEffect(runtime, revision) {
         reportEnabled = withContext(Dispatchers.IO) { runCatching(runtime::extensionEnabled).getOrDefault(false) }
     }
     LaunchedEffect(runtime, packages, revision, runtimeChanging, busy) {
-        if (!packages || runtimeChanging || busy) return@LaunchedEffect
-        snapshot = null
-        lookupFailed = false
+        if (runtimeChanging) {
+            snapshot = null
+            packageSearch = PackageCatalogSearch()
+            snapshotReadRevision = -1
+            lookupFailed = false
+            return@LaunchedEffect
+        }
+        if (!packages || busy) return@LaunchedEffect
+        readingSnapshot = true
         try {
             snapshot = runInterruptible(Dispatchers.IO, runtime::snapshot)
+            lookupFailed = false
+            snapshotReadRevision = revision
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             lookupFailed = true
+            snapshotReadRevision = revision
+        } finally {
+            readingSnapshot = false
         }
     }
-    LaunchedEffect(runtime, activeQuery, index, packages, installedOnly, revision, runtimeChanging, busy) {
-        if (!packages || installedOnly || !queryValid || index?.searchable != true || runtimeChanging || busy) return@LaunchedEffect
-        search = null
+    LaunchedEffect(runtime, request, canSearchIndex, packages, installedOnly, queryValid, runtimeChanging, busy) {
+        if (!packages || installedOnly || !queryValid || !canSearchIndex || runtimeChanging || busy ||
+            packageSearch.completed(request)) return@LaunchedEffect
         delay(300)
         try {
-            val result = runInterruptible(Dispatchers.IO) { runtime.search(activeQuery) }
-            search = PackageSearch(activeQuery, revision, result)
+            val result = runInterruptible(Dispatchers.IO) { runtime.search(request.query) }
+            packageSearch = packageSearch.succeed(request, result)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            search = PackageSearch(activeQuery, revision, emptyList(), failed = true)
+            packageSearch = packageSearch.fail(request)
         }
     }
-    LaunchedEffect(runtime, selected, index, revision, busy) {
+    LaunchedEffect(runtime, selected, canSearchIndex, revision, busy, runtimeChanging) {
         val entry = selected
         candidate = null
         candidateReady = false
-        if (entry?.kind != InstallableKind.PACKAGE || index?.searchable != true || busy) return@LaunchedEffect
+        if (entry?.kind != InstallableKind.PACKAGE || !canSearchIndex || busy || runtimeChanging) return@LaunchedEffect
         try {
             candidate = runInterruptible(Dispatchers.IO) { runtime.candidate(entry.id) }
         } catch (cancelled: CancellationException) {
@@ -270,20 +283,28 @@ internal fun KlyroInstallablePluginsPage(
         }
     }
 
-    val normalizedSearch = search?.takeIf { it.query == activeQuery && it.revision == revision }
+    val indexResults = packageSearch.resultsFor(request).takeIf { queryValid && !runtimeChanging }
+    val searchFailed = packageSearch.failed(request)
+    val searchingIndex = packages && !installedOnly && !busy && !runtimeChanging && queryValid &&
+        canSearchIndex && !packageSearch.completed(request)
+    val hasPreviousResults = indexResults?.isNotEmpty() == true &&
+        (!canSearchIndex || !packageSearch.fresh(request))
+    val trustedInstalled = snapshot?.installed.orEmpty().takeIf {
+        !checkingSnapshot && !lookupFailed && !runtimeChanging
+    }.orEmpty()
     val extensions = remember { KlyroInstallableCatalog.extensions }
     val entries = if (packages) {
         if (installedOnly) snapshot?.installed.orEmpty().keys.sorted().map { id ->
             KlyroInstallableCatalog.featured.firstOrNull { it.id == id } ?: KlyroInstallableCatalog.pkg(id)
-        } else if (activeQuery.isNotEmpty() && index?.searchable == true) {
-            normalizedSearch?.results.orEmpty()
+        } else if (indexResults != null) {
+            indexResults
         } else {
             KlyroInstallableCatalog.featured
         }
     } else extensions
     val filtered = entries.filter { entry ->
         val localMatch = activeQuery.isEmpty() || "${entry.id} ${entry.name} ${entry.description}".contains(activeQuery, true)
-        val searchMatch = packages && !installedOnly && index?.searchable == true && queryValid
+        val searchMatch = packages && !installedOnly && indexResults != null
         val categoryMatch = packages || extensionFilter == null || ExtensionSection.forId(entry.id) == extensionFilter
         categoryMatch && (searchMatch || localMatch) && (!installedOnly || packages || entry.id in packs.installed ||
             (entry.id == "workspace-report" && reportEnabled))
@@ -376,9 +397,10 @@ internal fun KlyroInstallablePluginsPage(
                 }
             }
         }
-        if (packages) item {
+        if (packages) item("package-index-status") {
             val message = when {
                 runtimeChanging -> "Private Termux setup is in progress."
+                checkingSnapshot -> stringResource(R.string.plugin_index_checking)
                 lookupFailed -> "Private Termux could not be read."
                 index == PackageIndexStatus.RUNTIME_UNAVAILABLE -> "Set up Private Termux before installing packages."
                 index == PackageIndexStatus.MISSING -> "No local APT index yet. Refresh to see available packages."
@@ -386,24 +408,51 @@ internal fun KlyroInstallablePluginsPage(
                 index == PackageIndexStatus.OFFLINE_INDEX -> "Offline. Searching the local APT index."
                 index == PackageIndexStatus.STALE -> "The local APT index may be out of date."
                 index == PackageIndexStatus.UNTRUSTED_OR_UNAVAILABLE -> "The APT index could not be authenticated or read."
-                index == null -> "Checking the local APT index…"
                 installedOnly && snapshot?.versionsVerified == false -> "Installed versions could not be verified."
                 else -> null
             }
-            message?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+            val searchStatus = when {
+                installedOnly || !queryValid || runtimeChanging -> null
+                checkingSnapshot && hasPreviousResults -> stringResource(R.string.plugin_search_updating)
+                lookupFailed && hasPreviousResults -> stringResource(R.string.plugin_search_previous)
+                !canSearchIndex && hasPreviousResults -> stringResource(R.string.plugin_search_index_unavailable)
+                !canSearchIndex -> null
+                searchFailed && hasPreviousResults -> stringResource(R.string.plugin_search_failed_previous)
+                searchFailed -> stringResource(R.string.plugin_search_failed_local)
+                searchingIndex && hasPreviousResults -> stringResource(R.string.plugin_search_updating)
+                searchingIndex -> stringResource(R.string.plugin_search_in_progress)
+                else -> null
+            }
+            val status = searchStatus ?: message
+            status?.let {
+                Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = if (canSearchIndex && searchFailed && !installedOnly) colors.warningInk else colors.muted,
+                    style = MaterialTheme.typography.bodySmall)
+            }
             if (index != PackageIndexStatus.RUNTIME_UNAVAILABLE && !runtimeChanging) {
                 val refreshNotice = stringResource(R.string.plugin_index_refreshed)
                 TextButton(onClick = { perform(packageWrite = true) { runtime.refresh(); refreshNotice } },
-                    enabled = !busy && index != PackageIndexStatus.OFFLINE_INDEX && index != PackageIndexStatus.OFFLINE_NO_INDEX) { Text(stringResource(R.string.plugin_refresh_index), color = colors.accent) }
+                    enabled = !busy && !checkingSnapshot &&
+                        index != PackageIndexStatus.OFFLINE_INDEX && index != PackageIndexStatus.OFFLINE_NO_INDEX) {
+                    Text(stringResource(R.string.plugin_refresh_index), color = colors.accent)
+                }
+            }
+            if (packageSearch.showsRetry(request) && !installedOnly && canSearchIndex && !runtimeChanging) {
+                TextButton(onClick = { searchAttempt++ }, enabled = searchFailed && !busy,
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    Text(stringResource(R.string.plugin_search_retry), color = colors.accent)
+                }
             }
             if (!installedOnly && activeQuery.isNotEmpty() && !queryValid) {
                 Text("Use at least two characters from a package name.", color = colors.muted)
             }
-            if (!installedOnly && normalizedSearch?.failed == true)
-                Text("Package search failed. Try refreshing the index.", color = colors.warningInk)
+            Box(Modifier.fillMaxWidth().height(KlyroUiMetrics.spaceXs)) {
+                if (searchingIndex || (checkingSnapshot && !runtimeChanging && !busy)) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.accent)
+                }
+            }
         }
-        if ((busy && packageWork == null) || (packages && index == null && !lookupFailed && !runtimeChanging) ||
-            (packages && !installedOnly && queryValid && index?.searchable == true && normalizedSearch == null)) {
+        if (busy && packageWork == null) {
             item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.accent) }
         }
         notice?.let { value -> item {
@@ -415,10 +464,10 @@ internal fun KlyroInstallablePluginsPage(
                     stringResource(R.string.plugin_extensions_no_matching_installed)
                 !packages && installedOnly -> "No extensions installed."
                 !packages -> "No matching extensions."
-                installedOnly && snapshot?.versionsVerified == true -> "No matching installed packages."
+                installedOnly && !checkingSnapshot && !lookupFailed && snapshot?.versionsVerified == true ->
+                    "No matching installed packages."
                 installedOnly -> null
-                normalizedSearch?.failed == true -> null
-                normalizedSearch != null -> "No packages match this name."
+                canSearchIndex && packageSearch.fresh(request) -> "No packages match this name."
                 else -> null
             }
             text?.let { Text(it, color = colors.muted) }
@@ -431,7 +480,7 @@ internal fun KlyroInstallablePluginsPage(
                         color = colors.foreground)
                 }
                 items(aiPackages, key = { "${it.kind}:${it.id}" }) { entry ->
-                    val status = snapshot?.installed?.get(entry.id)?.let { "Installed · $it" }
+                    val status = trustedInstalled[entry.id]?.let { "Installed · $it" }
                     val display = entry.copy(description = when (entry.id) {
                         "codex" -> stringResource(R.string.plugin_package_codex_description)
                         "aichat" -> stringResource(R.string.plugin_package_aichat_description)
@@ -457,13 +506,12 @@ internal fun KlyroInstallablePluginsPage(
                         R.drawable.hugeicons_terminal, null, !busy) { selectedReference = provider }
                 }
             }
-            if (generalPackages.isNotEmpty() && !installedOnly &&
-                (activeQuery.isEmpty() || index?.searchable != true)) item {
+            if (generalPackages.isNotEmpty() && !installedOnly && activeQuery.isEmpty()) item("featured-packages") {
                 Text("Featured", style = MaterialTheme.typography.titleSmall, color = colors.foreground,
                     modifier = Modifier.semantics { heading() })
             }
             items(generalPackages, key = { "${it.kind}:${it.id}" }) { entry ->
-                val status = snapshot?.installed?.get(entry.id)?.let { "Installed · $it" }
+                val status = trustedInstalled[entry.id]?.let { "Installed · $it" }
                 CatalogRow(entry, status, !busy) { showEntry(entry) }
             }
         } else {
@@ -612,8 +660,8 @@ internal fun KlyroInstallablePluginsPage(
     selected?.takeIf { packageWork == null }?.let { entry ->
         val packKind = KlyroTerminalPacks.kind(entry.id)
         val active = entry.id == packs.theme || entry.id == packs.keys
-        val installed = if (packages) snapshot?.installed?.get(entry.id) else null
-        val readyCandidate = candidate?.takeIf { it.id == entry.id }
+        val installed = if (packages) trustedInstalled[entry.id] else null
+        val readyCandidate = candidate?.takeIf { it.id == entry.id && canSearchIndex }
         val packageCanInstall = entry.kind == InstallableKind.PACKAGE && readyCandidate != null &&
             installed == null && snapshot?.versionsVerified == true && index != PackageIndexStatus.OFFLINE_INDEX &&
             !runtimeChanging && !busy
@@ -636,7 +684,7 @@ internal fun KlyroInstallablePluginsPage(
                                 modifier = Modifier.semantics { heading() },
                                 color = colors.foreground, style = MaterialTheme.typography.titleSmall)
                             val packageDetails = readyCandidate?.let { "Available v${it.version} · ${it.source}" }
-                                ?: if (index?.searchable == true && !candidateReady) "Checking the available version…"
+                                ?: if (checkingSnapshot || (canSearchIndex && !candidateReady)) "Checking the available version…"
                                 else "Not verified in the active package index."
                             Text(packageDetails,
                                 color = if (readyCandidate == null && candidateReady) colors.warningInk else colors.foreground,

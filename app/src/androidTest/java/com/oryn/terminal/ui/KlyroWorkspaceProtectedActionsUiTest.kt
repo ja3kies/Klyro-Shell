@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -150,4 +151,42 @@ class KlyroWorkspaceProtectedActionsUiTest {
         ui.runOnIdle { assertEquals(7L to "fixture", requested) }
     }
 
+    @Test fun reorderActionsAnnouncePositionAndStopAtBoundaries() {
+        var saved: List<Long>? = null
+        ui.setContent {
+            CompositionLocalProvider(
+                LocalKlyroColors provides KlyroColors.create(false, "lime"),
+                LocalKlyroMotionEnabled provides false
+            ) {
+                MaterialTheme {
+                    KlyroWorkspaceSheet(
+                        entries = listOf(KlyroWorkspaceCatalog.Entry("fixture", "Project")),
+                        selectedId = "fixture",
+                        tabs = listOf(1L to "Bash", 2L to "Fish", 3L to "Zsh"),
+                        tabWorkspaces = mapOf(1L to "fixture", 2L to "fixture", 3L to "fixture"),
+                        activeTabId = 1L,
+                        onSelectProject = {},
+                        onCreateProject = { false },
+                        onRenameProject = { _, _ -> false },
+                        onDeleteProject = { false },
+                        onAssignCurrentTab = { _, _ -> false },
+                        onSwitchTab = {},
+                        onReorderWorkspaceSessions = { _, order -> saved = order; true },
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        ui.onNodeWithText("Edit", substring = false).performScrollTo().performClick()
+        val handle = ui.onNodeWithContentDescription("Reorder Bash").performScrollTo()
+        handle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Position 1 of 3"))
+        val actions = handle.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Move down"), actions.map { it.label })
+        ui.runOnIdle { assertTrue(actions.single().action()) }
+        handle.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Position 2 of 3"))
+        assertEquals(listOf("Move up", "Move down"),
+            handle.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label })
+        ui.onNodeWithText("Done").performScrollTo().performClick()
+        ui.runOnIdle { assertEquals(listOf(2L, 1L, 3L), saved) }
+    }
 }
