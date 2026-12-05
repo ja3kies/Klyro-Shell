@@ -587,6 +587,57 @@ jobs:
               --title "$title" --notes-file release-assets/preview-notes.txt
           fi
 
+  settings-experiment-ui:
+    name: Exercise settings actions on Android
+    if: github.ref_name == 'experiment/settings-action-hierarchy-20261205'
+    needs: debug-apk
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools emulator platforms;android-36 build-tools;36.0.0 system-images;android-35;default;arm64-v8a
+      - uses: actions/download-artifact@v4
+        with:
+          name: klyro-shell-debug-key
+          path: klyro-app
+      - uses: actions/download-artifact@v4
+        with:
+          name: klyro-shell-tests-debug-key
+          path: klyro-tests
+      - name: Run settings interactions and capture both themes
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: arm64-v8a
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 360
+          emulator-options: -no-window -gpu host -noaudio -no-boot-anim -no-snapshot
+          script: |
+            set -euo pipefail
+            out="$RUNNER_TEMP/settings-evidence"
+            mkdir -p "$out"
+            adb install -r klyro-app/app-debug.apk
+            adb install -r klyro-tests/app-debug-androidTest.apk
+            ns=com.oryn.terminal.ui
+            classes="$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy"
+            adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
+            ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
+            grep -q 'OK (9 tests)' "$out/instrumentation.txt"
+            for theme in light dark; do
+              adb exec-out run-as com.klyro.shell cat "files/settings-$theme.png" > "$out/settings-$theme.png"
+              test -s "$out/settings-$theme.png"
+            done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: settings-experiment-evidence
+          path: ${{ runner.temp }}/settings-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
   promote-cumulative-preview:
     needs: publish-preview
     # Experimental branches publish a branch-specific APK only, even when a fast-forward is possible.

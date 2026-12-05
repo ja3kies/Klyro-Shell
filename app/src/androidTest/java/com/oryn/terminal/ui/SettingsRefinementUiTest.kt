@@ -10,10 +10,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHasClickAction
@@ -28,6 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -264,6 +267,30 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Diagnostic report").performScrollTo().performClick()
         ui.onNodeWithText("Copy").assertDoesNotExist()
         ui.onNodeWithTag("klyro-settings-heading").assertIsDisplayed()
+    }
+
+    @Test fun captureDiagnosticActionHierarchy() {
+        val dark = mutableStateOf(false)
+        ui.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(dark.value, "cyan")) {
+                    Fixture("diagnostics", report = "KLYRO HEALTH SNAPSHOT\nBash verification in current app state: PASS")
+                }
+            }
+        }
+        fun capture(theme: String) {
+            val bitmap = ui.onNodeWithTag("klyro-modal-sheet").captureToImage().asAndroidBitmap()
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            context.openFileOutput("settings-$theme.png", android.content.Context.MODE_PRIVATE).use {
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        ui.onNodeWithText("Diagnostic report").assertIsDisplayed()
+        capture("light")
+        ui.runOnIdle { dark.value = true }
+        ui.onNodeWithText("Diagnostic report").performClick()
+        ui.onNodeWithText("Copy").performScrollTo().assertIsDisplayed()
+        capture("dark")
     }
 
     @Test fun updateCheckHasNoDuplicateActionOnceItIsRunning() {
