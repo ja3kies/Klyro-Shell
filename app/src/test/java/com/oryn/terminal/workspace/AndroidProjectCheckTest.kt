@@ -28,6 +28,44 @@ class AndroidProjectCheckTest {
             AndroidProjectCheck.check(home, prefix, "projects/Oryn"))
     }
 
+    @Test fun detectsTermuxOpenJdkWithVirtualAlternatives() {
+        val home = tmp.newFolder("home")
+        val prefix = tmp.newFolder("prefix")
+        val project = put(home, "projects/Oryn/settings.gradle.kts").parentFile
+        put(project, "app/build.gradle.kts", "android {\n    compileSdk = 35\n}")
+        val markers = File(home, "java-was-run")
+        val javaBin = "lib/jvm/java-17-openjdk/bin"
+        val prefixBin = File(prefix, "bin").apply { mkdir() }
+        val dpkgAlternatives = File(prefix, "etc/alternatives").apply { mkdirs() }
+        val virtualPrefix = "/data/data/com.termux/files/usr"
+        for (command in listOf("java", "javac")) {
+            put(prefix, "$javaBin/$command", "#!/bin/sh\ntouch '${markers.path}'\n").setExecutable(true)
+            Files.createSymbolicLink(File(prefixBin, command).toPath(),
+                File("$virtualPrefix/etc/alternatives/$command").toPath())
+            Files.createSymbolicLink(File(dpkgAlternatives, command).toPath(),
+                File("$virtualPrefix/$javaBin/$command").toPath())
+        }
+
+        val result = AndroidProjectCheck.check(home, prefix, "projects/Oryn")
+        assertTrue("The packaged JDK should count even if host-side alternatives cannot resolve", result.jdk)
+        assertEquals(35, result.compileSdk)
+        assertFalse("Finding Java must not report a missing SDK as installed", result.platform)
+        assertFalse("Diagnostic must not execute Java or Javac", markers.exists())
+    }
+
+    @Test fun doesNotReportIncompleteOrExternalTermuxJdk() {
+        val home = tmp.newFolder("home")
+        val prefix = tmp.newFolder("prefix")
+        val outside = tmp.newFolder("outside")
+        put(home, "p/settings.gradle")
+        val dir = "lib/jvm/java-17-openjdk/bin"
+        put(prefix, "$dir/java").setExecutable(true)
+        assertFalse(AndroidProjectCheck.check(home, prefix, "p").jdk)
+        val external = put(outside, "javac").apply { setExecutable(true) }
+        Files.createSymbolicLink(File(prefix, "$dir/javac").toPath(), external.toPath())
+        assertFalse(AndroidProjectCheck.check(home, prefix, "p").jdk)
+    }
+
     @Test fun doesNotGuessDynamicOrConflictingSdkAndChecksWrapperCompleteness() {
         val home = tmp.newFolder("home")
         val prefix = tmp.newFolder("prefix")

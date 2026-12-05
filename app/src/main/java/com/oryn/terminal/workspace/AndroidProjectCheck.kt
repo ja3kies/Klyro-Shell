@@ -3,6 +3,7 @@ package com.oryn.terminal.workspace
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE
 
 /** Read-only snapshot of an explicitly named directory in Klyro's private runtime. */
 internal object AndroidProjectCheck {
@@ -49,7 +50,7 @@ internal object AndroidProjectCheck {
             wrapper = exists("gradlew") && exists("gradle/wrapper/gradle-wrapper.properties") &&
                 exists("gradle/wrapper/gradle-wrapper.jar"),
             gradle = executable(prefix, "gradle"),
-            jdk = executable(prefix, "java") && executable(prefix, "javac"),
+            jdk = packagedJdk(prefix) || (executable(prefix, "java") && executable(prefix, "javac")),
             compileSdk = sdk,
             platform = sdk != null && roots.any { regular(it, "platforms/android-$sdk/android.jar") != null }
         )
@@ -82,6 +83,18 @@ internal object AndroidProjectCheck {
             if (size <= MAX_TEXT) String(bytes, 0, size, Charsets.UTF_8) else null
         }
     }.getOrNull()
+
+    private fun packagedJdk(prefix: File): Boolean = listOf(17, 21).any { version ->
+        // Termux alternatives can point at the guest prefix, which the app-side
+        // file check cannot resolve. Inspect the packaged files without starting Java.
+        val bin = "lib/jvm/java-$version-openjdk/bin"
+        listOf("java", "javac").all { name ->
+            regular(prefix, "$bin/$name")?.let { file ->
+                runCatching { OWNER_EXECUTE in Files.getPosixFilePermissions(file.toPath(), NOFOLLOW_LINKS) }
+                    .getOrDefault(false)
+            } == true
+        }
+    }
 
     private fun executable(prefix: File, name: String): Boolean = runCatching {
         val target = File(prefix, "bin/$name").canonicalFile
