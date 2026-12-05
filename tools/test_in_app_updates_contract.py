@@ -61,6 +61,7 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn("needs: [debug-apk, update-navigation-ux-ui, settings-experiment-ui, learning-experiment-ui]", publish_job)
         cumulative_condition = publish_job.split("github.ref_name != 'experiment/cumulative-preview-20261205'", 1)[1]
         cumulative_condition = cumulative_condition.split("strategy:", 1)[0]
+        self.assertIn("github.ref_name != 'integration/senior-release-20261121'", cumulative_condition)
         for job in ("update-navigation-ux-ui", "settings-experiment-ui", "learning-experiment-ui"):
             self.assertIn(f"needs.{job}.result == 'success'", cumulative_condition)
         self.assertIn("!startsWith(github.ref_name, 'experiment/')", WORKFLOW)

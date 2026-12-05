@@ -491,7 +491,7 @@ jobs:
 
   update-navigation-ux-ui:
     name: Exercise update and workspace interactions on Android
-    if: github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205'
+    if: github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -565,7 +565,8 @@ jobs:
       (github.ref_name != 'experiment/update-and-navigation-ux-20261205' || needs.update-navigation-ux-ui.result == 'success') &&
       (github.ref_name != 'experiment/settings-action-hierarchy-20261205' || needs.settings-experiment-ui.result == 'success') &&
       (github.ref_name != 'experiment/home-learning-20261205' || needs.learning-experiment-ui.result == 'success') &&
-      (github.ref_name != 'experiment/cumulative-preview-20261205' ||
+      ((github.ref_name != 'experiment/cumulative-preview-20261205' &&
+      github.ref_name != 'integration/senior-release-20261121') ||
       (needs.update-navigation-ux-ui.result == 'success' && needs.settings-experiment-ui.result == 'success' &&
       needs.learning-experiment-ui.result == 'success'))
     strategy:
@@ -662,7 +663,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205'
+    if: github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -729,7 +730,7 @@ jobs:
 
   learning-experiment-ui:
     name: Exercise the learning entry and resume flow
-    if: github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205'
+    if: github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30

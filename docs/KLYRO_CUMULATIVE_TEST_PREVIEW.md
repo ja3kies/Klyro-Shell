@@ -1,12 +1,12 @@
-# Cumulative test Preview
+# Cumulative Preview
 
-Use `experiment/cumulative-preview-20261205` as the single Klyro APK handoff
-while reviewing the December settings, updater, workspace, catalogue and
-learning changes. Combine compatible, validated work there before handing out
-a build. Keep branch-specific APKs for isolated investigation, not as the
-default user handoff. A larger run number alone does not establish ancestry.
+Use `integration/senior-release-20261121` for the Preview shown in
+**Settings → App updates → Preview**. Combine compatible, validated changes
+there instead of handing out competing APKs. Keep experiment-specific builds
+for isolated investigation, not as the default. A larger run number on a
+different branch does not establish ancestry.
 
-The signed ARM64 build is separate from the Android x86_64 UI test builds.
-Publishing this test APK requires the settings, updates/workspaces and
-learning UI suites to pass on the same commit, in addition to the signed
-build. This test branch cannot advance the global Preview or Stable.
+The global Preview requires the signed ARM64 build plus the settings,
+updates/workspaces and learning UI suites on Android x86_64 from that same
+commit. The experiment branch remains isolated and cannot publish to the
+global channel. Stable stays separate.
