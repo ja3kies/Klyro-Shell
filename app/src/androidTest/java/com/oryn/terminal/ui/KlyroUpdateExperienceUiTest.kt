@@ -54,6 +54,10 @@ class KlyroUpdateExperienceUiTest {
                 }
             }
         }
+        compose.onNodeWithText(context.getString(R.string.updates_installed_build, "0.4.0"))
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.updates_whats_new, build.version.name))
+            .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Restore the scroll bar").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Drag to older output.").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText(text(R.string.updates_download)).assertCountEquals(1)

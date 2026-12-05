@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,8 @@ internal fun KlyroHomeDestinations(
     onWorkspaces: () -> Unit,
     onPlugins: () -> Unit,
     onSettings: () -> Unit,
-    workspaceSessions: HomeWorkspaceSessionCounts = HomeWorkspaceSessionCounts(0, 0)
+    workspaceSessions: HomeWorkspaceSessionCounts = HomeWorkspaceSessionCounts(0, 0),
+    onLearn: (() -> Unit)? = null
 ) {
     val ui = LocalKlyroColors.current
     val inProgress = workspaceSessions.open.takeIf { it > 0 }?.let {
@@ -70,10 +72,14 @@ internal fun KlyroHomeDestinations(
                 // sizes or split-screen widths can make the controls unreadable.
                 if (KlyroHomeLayoutPolicy.stackDestinations(
                         maxWidth.value, LocalConfiguration.current.screenHeightDp, LocalDensity.current.fontScale
-                    )) {
+                    ) || (onLearn != null && maxWidth < 420.dp)) {
                     Column {
                         HomeDestination("Plugins", R.drawable.hugeicons_puzzle,
                             "Open Klyro plugins", onPlugins, Modifier.fillMaxWidth())
+                        if (onLearn != null) HomeDestination(
+                            stringResource(R.string.learn_title), R.drawable.hugeicons_clipboard_list,
+                            stringResource(R.string.learn_open), onLearn, Modifier.fillMaxWidth()
+                        )
                         HomeDestination("Settings", R.drawable.hugeicons_settings_01,
                             "Open Klyro settings", onSettings, Modifier.fillMaxWidth())
                     }
@@ -81,6 +87,10 @@ internal fun KlyroHomeDestinations(
                     Row {
                         HomeDestination("Plugins", R.drawable.hugeicons_puzzle,
                             "Open Klyro plugins", onPlugins, Modifier.weight(1f))
+                        if (onLearn != null) HomeDestination(
+                            stringResource(R.string.learn_title), R.drawable.hugeicons_clipboard_list,
+                            stringResource(R.string.learn_open), onLearn, Modifier.weight(1f)
+                        )
                         HomeDestination("Settings", R.drawable.hugeicons_settings_01,
                             "Open Klyro settings", onSettings, Modifier.weight(1f))
                     }

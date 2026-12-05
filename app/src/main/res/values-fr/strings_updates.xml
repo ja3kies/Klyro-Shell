@@ -46,7 +46,7 @@
     <string name="updates_no_browser">Aucun navigateur n’a pu ouvrir ce lien.</string>
     <string name="updates_post_done">Terminé</string>
     <string name="updates_close">Fermer</string>
-    <string name="updates_back">Retour</string>
+    <string name="updates_back">Retour aux mises à jour</string>
     <string name="updates_installer_permission">Autorise les installations depuis Klyro dans Android, puis reviens appuyer sur Installer.</string>
     <string name="updates_installer_handoff">Confirme dans Android. Klyro ne sera à jour qu’après l’installation.</string>
     <string name="updates_cancelled">Téléchargement annulé. Tu peux réessayer.</string>

@@ -57,8 +57,12 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn("github.ref_type == 'branch'", preview)
         self.assertIn("github.event_name == 'push'", preview)
         self.assertIn("github.event_name == 'workflow_dispatch'", preview)
-        self.assertIn("needs: [debug-apk, update-navigation-ux-ui]", preview)
-        self.assertIn("needs.update-navigation-ux-ui.result == 'success'", preview)
+        publish_job = preview.split("\n  settings-experiment-ui:", 1)[0]
+        self.assertIn("needs: [debug-apk, update-navigation-ux-ui, settings-experiment-ui, learning-experiment-ui]", publish_job)
+        cumulative_condition = publish_job.split("github.ref_name != 'experiment/cumulative-preview-20261205'", 1)[1]
+        cumulative_condition = cumulative_condition.split("strategy:", 1)[0]
+        for job in ("update-navigation-ux-ui", "settings-experiment-ui", "learning-experiment-ui"):
+            self.assertIn(f"needs.{job}.result == 'success'", cumulative_condition)
         self.assertIn("!startsWith(github.ref_name, 'experiment/')", WORKFLOW)
         self.assertIn("scope: [branch, global]", preview)
         self.assertIn('tag="preview-latest"', preview)

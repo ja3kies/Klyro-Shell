@@ -305,8 +305,10 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn(".verticalScroll(rememberScrollState())", settings)
         self.assertLess(settings.index('testTag("klyro-settings-heading")'),
                         settings.index("sectionContentState.SaveableStateProvider(section)"))
-        self.assertIn("KlyroSheetTitle(settingsSectionTitle(section)", settings)
-        self.assertIn("R.string.settings_back_to_diagnostics else R.string.settings_back_to_settings", settings)
+        self.assertIn("KlyroSheetTitle(settingsSectionTitle(section, showingUpdateHistory)", settings)
+        self.assertIn('section == "freeze" -> R.string.settings_back_to_diagnostics', settings)
+        self.assertIn("else -> R.string.settings_back_to_settings", settings)
+        self.assertIn('section == "updates" && showingUpdateHistory -> R.string.updates_back', settings)
         self.assertNotIn("prominent = true", settings)
         self.assertIn('R.drawable.hugeicons_palette', settings)
         self.assertIn('R.drawable.hugeicons_keyboard', settings)

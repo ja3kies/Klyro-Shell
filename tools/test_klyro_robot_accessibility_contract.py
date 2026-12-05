@@ -33,7 +33,9 @@ class RobotAccessibleRoutesTests(unittest.TestCase):
 
     def test_settings_close_and_back_actions_exist(self):
         self.assertIn('Text("Close")', SETTINGS)
-        self.assertIn("R.string.settings_back_to_diagnostics else R.string.settings_back_to_settings", SETTINGS)
+        self.assertIn('section == "freeze" -> R.string.settings_back_to_diagnostics', SETTINGS)
+        self.assertIn("else -> R.string.settings_back_to_settings", SETTINGS)
+        self.assertIn('section == "updates" && showingUpdateHistory -> R.string.updates_back', SETTINGS)
         scope = SETTINGS.split("onClick = ::navigateBack,", 1)[1].split("KlyroSheetTitle", 1)[0]
         self.assertIn("contentDescription = stringResource", scope)
         self.assertIn("Modifier.size(KlyroUiMetrics.minTouch)", scope)

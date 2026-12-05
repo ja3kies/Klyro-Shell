@@ -46,7 +46,7 @@
     <string name="updates_no_browser">No browser could open this link.</string>
     <string name="updates_post_done">Done</string>
     <string name="updates_close">Close</string>
-    <string name="updates_back">Back</string>
+    <string name="updates_back">Back to App updates</string>
     <string name="updates_installer_permission">Allow installs from Klyro in Android settings, then return and tap Install.</string>
     <string name="updates_installer_handoff">Confirm in Android. Klyro is not updated until installation succeeds.</string>
     <string name="updates_cancelled">Download cancelled. You can try again.</string>
