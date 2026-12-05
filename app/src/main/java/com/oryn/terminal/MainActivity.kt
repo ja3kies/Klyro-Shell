@@ -87,7 +87,6 @@ import com.oryn.terminal.ui.KlyroModalTheme
 import com.oryn.terminal.ui.KlyroSecondaryButton
 import com.oryn.terminal.ui.KlyroUiMetrics
 import com.oryn.terminal.ui.KlyroSettingsSheet
-import com.oryn.terminal.ui.KlyroAndroidProjectDialog
 import com.oryn.terminal.ui.KlyroWorkspaceSheet
 import com.oryn.terminal.ui.KlyroTerminalFonts
 import com.oryn.terminal.ui.KlyroHomeLayoutPolicy
@@ -119,6 +118,7 @@ import com.oryn.terminal.core.KlyroHealthReport
 import com.oryn.terminal.core.KlyroTextLimit
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import com.oryn.terminal.workspace.KlyroWorkspaceStore
+import com.oryn.terminal.workspace.WorkspaceStartDirectory
 import com.oryn.terminal.termux.ProotRuntimeInstaller
 import com.oryn.terminal.termux.TermuxBootstrapInstaller
 import com.oryn.terminal.termux.KlyroStorageCommandBridge
@@ -1206,6 +1206,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val targetWorkspaceId = workspaceStore.activeId
+        val workspaceName = workspaceStore.entries.firstOrNull { it.id == targetWorkspaceId }?.name
         bashLaunchInProgress = true
         lifecycleScope.launch {
             val tabId = terminalState.reserveTabId()
@@ -1216,7 +1217,7 @@ class MainActivity : ComponentActivity() {
                 // Private directory and PRoot path resolution belongs on IO.
                 val newSession = withContext(Dispatchers.IO) {
                     val manager = TerminalSessionManager(applicationContext)
-                    manager.startBash("Bash", newSessionClient)
+                    manager.startBash("Bash", newSessionClient, workspaceName)
                 }
                 // Recheck because setup or another entry point can run while IO prepares Bash.
                 if (runtimeMutationInProgress()) {
@@ -1227,6 +1228,10 @@ class MainActivity : ComponentActivity() {
                 if (terminalState.sessions.size >= 8) {
                     Toast.makeText(this@MainActivity,
                         "Maximum of 8 sessions. Close one to continue.", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                if (workspaceStore.entries.firstOrNull { it.id == targetWorkspaceId }?.name != workspaceName) {
+                    Toast.makeText(this@MainActivity, R.string.workspace_changed_during_launch, Toast.LENGTH_SHORT).show()
                     return@launch
                 }
                 KlyroTerminalPalette.apply(activePalette, terminalState.sessions.map { it.session }, appliedTerminalPackId)
@@ -1242,6 +1247,10 @@ class MainActivity : ComponentActivity() {
                     KlyroSessionService.stopIfEmpty(this@MainActivity)
                 }
                 throw cancelled
+            } catch (missing: WorkspaceStartDirectory.Unavailable) {
+                Toast.makeText(this@MainActivity,
+                    getString(R.string.workspace_folder_unavailable, missing.projectPath),
+                    Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
                 if (attached) {
                     terminalState.closeTab(tabId)
@@ -1362,9 +1371,6 @@ private fun OrynTerminalApp(
     var showPlugins by rememberSaveable { mutableStateOf(false) }
     var showHomeSettings by rememberSaveable { mutableStateOf(false) }
     var showHomeWorkspaces by rememberSaveable { mutableStateOf(false) }
-    var showProjectCheck by rememberSaveable { mutableStateOf(false) }
-    var projectFolder by rememberSaveable { mutableStateOf("") }
-    var projectPackage by rememberSaveable { mutableStateOf<String?>(null) }
     // Keep the saveable position alive when Plugins or Terminal replaces Home.
     val homeScrollState = rememberScrollState()
     // Settings must remain available even before Bash can start.
@@ -1405,12 +1411,12 @@ private fun OrynTerminalApp(
         .replaceFirstChar { it.titlecase() }
     val calmHomeReady = badge.severity == KlyroRuntimeBadgeSeverity.READY &&
         technicalErrorDetails == null && homeStatus.terminalFailure == null
-    val homeWorkspaceName = workspaces.firstOrNull { it.id == selectedWorkspaceId }?.name ?: "General"
+    val homeWorkspaceName = workspaces.firstOrNull { it.id == selectedWorkspaceId }?.displayName ?: "General"
     val workspaceSessions = remember(selectedWorkspaceId, tabs, tabWorkspaces, finishedTabIds) {
         homeWorkspaceSessionCounts(selectedWorkspaceId, tabs, tabWorkspaces, finishedTabIds)
     }
     val recentSession = homeRecentSession(activeTabId, tabs, tabWorkspaces,
-        workspaces.associate { it.id to it.name }, finishedTabIds)
+        workspaces.associate { it.id to it.displayName }, finishedTabIds)
     val recentPty = recentSession?.let { jobSessions[it.id] }
     var recentDirectory by remember(recentSession?.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(session, showPlugins, recentSession?.id, recentPty) {
@@ -1479,7 +1485,7 @@ private fun OrynTerminalApp(
     val homeVisible = !showPlugins &&
         !(session != null && sessionClient != null && viewClient != null)
     val mascotEnabled = rememberHomeMascotEnabled()
-    val greeting = rememberHomeGreeting(homeVisible && !showHomeSettings && !showHomeWorkspaces && !showProjectCheck && !showRepairConfirmation, mascotEnabled)
+    val greeting = rememberHomeGreeting(homeVisible && !showHomeSettings && !showHomeWorkspaces && !showRepairConfirmation, mascotEnabled)
     val bannerHeight = KlyroHomeLayoutPolicy.coverHeightDp(
         LocalConfiguration.current.screenHeightDp
     ).dp
@@ -1491,7 +1497,7 @@ private fun OrynTerminalApp(
             KlyroHomePixelCover(bannerHeight, screenChrome,
                 animate = (!showHomeSettings && !showHomeWorkspaces) || homePatternVisibility.shouldAnimate,
                 onBoundsChanged = { homePatternVisibility.coverBounds = it },
-                mazeVisible = !showHomeSettings && !showHomeWorkspaces && !showProjectCheck && !showRepairConfirmation,
+                mazeVisible = !showHomeSettings && !showHomeWorkspaces && !showRepairConfirmation,
                 maze = homeMaze)
         }
         Surface(
@@ -1508,14 +1514,7 @@ private fun OrynTerminalApp(
                 report = KlyroWorkspaceReport(homeWorkspaceName, workspaceSessions.size,
                     workspaceSessions.count { (id, _) -> id in finishedTabIds }),
                 runtimeChanging = installing || verifyingRuntime,
-                entryPackage = projectPackage,
-                onBack = {
-                    showPlugins = false
-                    if (projectPackage != null) {
-                        projectPackage = null
-                        showProjectCheck = true
-                    }
-                }
+                onBack = { showPlugins = false }
             )
         } else if (session != null && sessionClient != null && viewClient != null) {
             TerminalPane(
@@ -1905,24 +1904,9 @@ private fun OrynTerminalApp(
                 onSwitchTab = ::resumeHomeTab, onRenameTab = onRenameTab, onCloseTab = onCloseTab,
                 onReorderWorkspaceSessions = onReorderWorkspaceSessions,
                 onCloseWorkspaceSessions = onCloseWorkspaceSessions,
-                onPrepareProject = {
-                    showHomeWorkspaces = false
-                    showProjectCheck = true
-                },
                 onDismiss = { showHomeWorkspaces = false }
             )
         }
-    }
-    if (showProjectCheck && homeVisible) {
-        KlyroAndroidProjectDialog(
-            folder = projectFolder, onFolderChange = { projectFolder = it },
-            onDismiss = { showProjectCheck = false; showHomeWorkspaces = true },
-            onPackage = { id ->
-                projectPackage = id
-                showProjectCheck = false
-                showPlugins = true
-            }
-        )
     }
     if (showHomeSettings) {
         CompositionLocalProvider(LocalHomePatternVisibility provides homePatternVisibility) {

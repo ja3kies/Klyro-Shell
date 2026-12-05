@@ -27,7 +27,7 @@ class KlyroWorkspaceProtectedActionsUiTest {
     @Test fun editAndDeleteAreDirectAndDeletionRequiresConfirmation() {
         val entries = mutableStateOf(listOf(
             KlyroWorkspaceCatalog.Entry(KlyroWorkspaceCatalog.GENERAL, "General"),
-            KlyroWorkspaceCatalog.Entry("fixture", "Project")
+            KlyroWorkspaceCatalog.Entry("fixture", "projects/Oryn")
         ))
         var deleteCalls = 0
         ui.setContent {
@@ -61,7 +61,10 @@ class KlyroWorkspaceProtectedActionsUiTest {
         }
         ui.onNodeWithContentDescription("Edit General").assertDoesNotExist()
         ui.onNodeWithContentDescription("Delete General").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Edit Project").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Oryn").assertIsDisplayed()
+        ui.onNodeWithText("projects/Oryn").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Edit Oryn").assertIsDisplayed().performClick()
+        ui.onNodeWithText("projects/Oryn").assertIsDisplayed()
         ui.onNode(hasSetTextAction()).performTextReplacement("Renamed")
         ui.onNodeWithText("Save").performClick()
         ui.onNodeWithContentDescription("Delete Renamed").assertIsDisplayed().performClick()

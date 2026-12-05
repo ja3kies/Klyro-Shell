@@ -22,6 +22,16 @@ public final class KlyroWorkspaceCatalog {
         public final String id;
         public final String name;
         public Entry(String id, String name) { this.id = id; this.name = name; }
+
+        /** Persist and edit the full path; present the last component as the label. */
+        public String getDisplayName() {
+            String path = getProjectPath();
+            return path == null ? name : path.substring(path.lastIndexOf('/') + 1);
+        }
+
+        public String getProjectPath() {
+            return name.startsWith("projects/") && !name.endsWith("/") ? name : null;
+        }
     }
 
     private final List<Entry> entries = new ArrayList<>();

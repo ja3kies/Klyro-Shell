@@ -238,7 +238,13 @@ public final class TermuxBootstrapInstaller {
      * paths are destinations inside Oryn's rootfs, not host filesystem paths.
      */
     public String[] buildLoginCommand() throws IOException {
-        return buildCommand(null);
+        return buildLoginCommand(null);
+    }
+
+    public String[] buildLoginCommand(String workspaceName) throws IOException {
+        String cwd = com.oryn.terminal.workspace.WorkspaceStartDirectory.resolve(
+                paths.getHome(), OrynPaths.TERMUX_VIRTUAL_HOME, workspaceName);
+        return buildCommand(null, cwd);
     }
 
     /** Builds the same isolated login path with a one-shot marker for startup verification. */
@@ -246,7 +252,7 @@ public final class TermuxBootstrapInstaller {
         if (marker == null || !marker.matches("[A-Z0-9_]{1,64}")) {
             throw new IllegalArgumentException("A safe verification marker is required.");
         }
-        return buildCommand(marker);
+        return buildCommand(marker, OrynPaths.TERMUX_VIRTUAL_HOME);
     }
 
     /** Reuse the private Termux argv; never source the shell profile or evaluate catalog input. */
@@ -293,7 +299,7 @@ public final class TermuxBootstrapInstaller {
         return command.toArray(new String[0]);
     }
 
-    private String[] buildCommand(String verificationMarker) throws IOException {
+    private String[] buildCommand(String verificationMarker, String workingDirectory) throws IOException {
         if (!isInstalled()) throw new IOException("Klyro bootstrap is not installed.");
         if (!paths.isProotInstalled()) {
             throw new IOException("Klyro's APK-native PRoot runtime is not installed yet.");
@@ -325,7 +331,7 @@ public final class TermuxBootstrapInstaller {
         args.add("-b");
         args.add(paths.getHome().getAbsolutePath() + ":" + home);
         args.add("-w");
-        args.add(home);
+        args.add(workingDirectory);
         args.add("/usr/bin/env");
         args.add("-i");
         args.add("HOME=" + home);

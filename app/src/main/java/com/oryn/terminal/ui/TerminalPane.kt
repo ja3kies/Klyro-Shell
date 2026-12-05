@@ -244,7 +244,7 @@ fun TerminalPane(
     var showToolsMenu by remember(session) { mutableStateOf(false) }
     var showWorkspaceSheet by remember(session) { mutableStateOf(false) }
     var showCommandPalette by remember(session) { mutableStateOf(false) }
-    val currentProject = workspaces.firstOrNull { it.id == selectedWorkspaceId }?.name ?: "General"
+    val currentProject = workspaces.firstOrNull { it.id == selectedWorkspaceId }?.displayName ?: "General"
     val activeSession = tabs.firstOrNull { it.first == activeTabId }
     var showTerminalSettings by remember(session) { mutableStateOf(false) }
     var initialSettingsSection by remember(session) { mutableStateOf("home") }
@@ -275,7 +275,7 @@ fun TerminalPane(
     LaunchedEffect(workspaces) {
         pinnedStore.removeMissingWorkspaces(workspaces.map { it.id }.toSet())
     }
-    val pinnedWorkspaceName = workspaces.firstOrNull { it.id == pinnedWorkspaceId }?.name ?: "General"
+    val pinnedWorkspaceName = workspaces.firstOrNull { it.id == pinnedWorkspaceId }?.displayName ?: "General"
     val keyboardPager = rememberPagerState(pageCount = { 2 })
     val keyboardPagerScope = rememberCoroutineScope()
     val keyboardMotionEnabled = com.oryn.terminal.rememberHomeMotionEnabled()
@@ -693,7 +693,7 @@ fun TerminalPane(
             ) {
                 if (activeSession != null) {
                     val workspaceId = tabWorkspaces[activeSession.first] ?: KlyroWorkspaceCatalog.GENERAL
-                    val workspace = workspaces.firstOrNull { it.id == workspaceId }?.name ?: "General"
+                    val workspace = workspaces.firstOrNull { it.id == workspaceId }?.displayName ?: "General"
                     Column(
                         modifier = Modifier.fillMaxWidth()
                             .background(ui.tile)

@@ -80,6 +80,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -117,7 +118,6 @@ internal fun KlyroWorkspaceSheet(
     @Suppress("UNUSED_PARAMETER") onCloseTab: (Long) -> Unit = {},
     onReorderWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
     onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
-    onPrepareProject: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val c = LocalKlyroColors.current
@@ -340,8 +340,8 @@ internal fun KlyroWorkspaceSheet(
                                     .combinedClickable(enabled = !sessionModeActive, interactionSource = pressSource,
                                         indication = androidx.compose.foundation.LocalIndication.current,
                                         role = Role.RadioButton,
-                                        onClickLabel = "Select workspace " + entry.name,
-                                        onLongClickLabel = if (canEdit) "Edit " + entry.name else null,
+                                        onClickLabel = "Select workspace " + entry.displayName,
+                                        onLongClickLabel = if (canEdit) "Edit " + entry.displayName else null,
                                         onLongClick = if (canEdit) {
                                             { editProject(entry.id, entry.name) }
                                         } else null,
@@ -366,7 +366,7 @@ internal fun KlyroWorkspaceSheet(
                                     horizontalAlignment = Alignment.Start
                                 ) {
                                     Text(
-                                        entry.name, modifier = Modifier.fillMaxWidth(),
+                                        entry.displayName, modifier = Modifier.fillMaxWidth(),
                                         textAlign = TextAlign.Start,
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.titleSmall,
@@ -374,7 +374,9 @@ internal fun KlyroWorkspaceSheet(
                                         maxLines = 1, overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        if (count == 1) "1 session" else count.toString() + " sessions",
+                                        text = if (entry.projectPath != null) {
+                                            pluralStringResource(R.plurals.workspace_project_sessions, count, count)
+                                        } else if (count == 1) "1 session" else count.toString() + " sessions",
                                         modifier = Modifier.fillMaxWidth(),
                                         textAlign = TextAlign.Start,
                                         style = MaterialTheme.typography.labelSmall,
@@ -391,7 +393,7 @@ internal fun KlyroWorkspaceSheet(
                                     modifier = Modifier.size(KlyroUiMetrics.minTouch)
                                 ) {
                                     Icon(painterResource(R.drawable.hugeicons_pen_01),
-                                        contentDescription = "Edit " + entry.name,
+                                        contentDescription = "Edit " + entry.displayName,
                                         tint = c.foreground,
                                         modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
                                 }
@@ -401,7 +403,7 @@ internal fun KlyroWorkspaceSheet(
                                     modifier = Modifier.size(KlyroUiMetrics.minTouch)
                                 ) {
                                     Icon(painterResource(R.drawable.hugeicons_trash),
-                                        contentDescription = "Delete " + entry.name,
+                                        contentDescription = "Delete " + entry.displayName,
                                         tint = c.danger,
                                         modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
                                 }
@@ -450,13 +452,17 @@ internal fun KlyroWorkspaceSheet(
                                     editorError = null
                                 },
                                 label = { Text("Workspace name") },
+                                placeholder = { Text("projects/Oryn") },
                                 singleLine = true,
                                 isError = editorError != null,
                                 supportingText = {
-                                    Text(KlyroCounts.remainingCharacters(
-                                        KlyroWorkspaceCatalog.MAX_NAME_CHARS -
-                                            editorText.codePointCount(0, editorText.length)
-                                    ))
+                                    Column {
+                                        Text(stringResource(R.string.workspace_folder_hint))
+                                        Text(KlyroCounts.remainingCharacters(
+                                            KlyroWorkspaceCatalog.MAX_NAME_CHARS -
+                                                editorText.codePointCount(0, editorText.length)
+                                        ))
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth().bringIntoViewRequester(editorBringIntoView).focusRequester(editorFocus),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -493,12 +499,6 @@ internal fun KlyroWorkspaceSheet(
                     }
                 }
 
-                if (onPrepareProject != null && !sessionModeActive && canChangeSessionMode && renameSessionId == null) {
-                    TextButton(onClick = onPrepareProject,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text(stringResource(R.string.project_check_title))
-                    }
-                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Sessions", fontWeight = FontWeight.SemiBold,
                         color = c.foreground, style = MaterialTheme.typography.titleSmall,
@@ -718,7 +718,7 @@ internal fun KlyroWorkspaceSheet(
                 }
                 assignmentSucceeded?.let { succeeded ->
                     if (succeeded) {
-                        KlyroInlineNotice("Current terminal moved to ${selected.name}.")
+                        KlyroInlineNotice("Current terminal moved to ${selected.displayName}.")
                     } else {
                         KlyroInlineNotice("Session or workspace changed. Try again.", isError = true)
                     }
@@ -790,7 +790,7 @@ internal fun KlyroWorkspaceSheet(
             val target = entries.firstOrNull {
                 it.id == id && it.id != KlyroWorkspaceCatalog.GENERAL
             }
-            val name = target?.name ?: "workspace"
+            val name = target?.displayName ?: "workspace"
             AlertDialog(
                 onDismissRequest = { deletingId = null },
                 shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),

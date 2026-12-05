@@ -246,8 +246,8 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn("CornerRadius(track / 2f)", picker)
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
         self.assertNotIn("KlyroMenuItem(", workspace)
-        self.assertIn('contentDescription = "Edit " + entry.name', workspace)
-        self.assertIn('contentDescription = "Delete " + entry.name', workspace)
+        self.assertIn('contentDescription = "Edit " + entry.displayName', workspace)
+        self.assertIn('contentDescription = "Delete " + entry.displayName', workspace)
         self.assertIn('contentDescription = "Edit session " + sessionName', workspace)
         self.assertIn('Text(if (allSelected) "Deselect all" else "Select all")', workspace)
         self.assertIn('closeReview = selectedToClose.toLongArray()', workspace)
@@ -290,8 +290,8 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         # Selection and direct Edit/Delete are independent TalkBack targets.
         self.assertEqual(workspace.count('onClickLabel = "Select workspace "'), 1)
         self.assertIn("role = Role.RadioButton", workspace)
-        self.assertIn('contentDescription = "Edit " + entry.name', workspace)
-        self.assertIn('contentDescription = "Delete " + entry.name', workspace)
+        self.assertIn('contentDescription = "Edit " + entry.displayName', workspace)
+        self.assertIn('contentDescription = "Delete " + entry.displayName', workspace)
         self.assertIn('if (!themeMode.startsWith("mono-"))', settings)
 
     def test_adversarial_visual_semantics_and_screen_readability(self):

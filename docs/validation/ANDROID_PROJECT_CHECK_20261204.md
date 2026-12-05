@@ -1,5 +1,6 @@
 # Android project check (Preview)
 
+> Historical Preview record. The dialog was later replaced by [project workspaces](WORKSPACE_PROJECT_DIRECTORY.md).
 Open **Home → Workspaces → Prepare project**. Enter a directory relative to Klyro's private home; for example, `projects/Oryn`. Select **Check**.
 
 - In Klyro, not in the separate Termux app, look for a Gradle settings/build file, wrapper script, wrapper JAR and wrapper properties. A complete wrapper does not require the global Gradle package. A wrapper is not run or trusted merely because its files exist.
