@@ -162,6 +162,7 @@ internal fun KlyroInstallablePluginsPage(
     var packageFailure by remember { mutableStateOf<KlyroPackageFailure?>(null) }
     var failedPackage by remember { mutableStateOf<KlyroInstallable?>(null) }
     var showReport by rememberSaveable { mutableStateOf(false) }
+    val gradle = category == GRADLE_CATALOG_TAB
     val packages = category == InstallableKind.PACKAGE.name
     val activeQuery = query.trim()
     val queryValid = KlyroPackageIndexPolicy.searchPattern(activeQuery) != null
@@ -331,17 +332,21 @@ internal fun KlyroInstallablePluginsPage(
                 }
             }
         }
-        item {
+        item("catalog-tabs") {
+            KlyroCatalogTabs(category, !busy) { next ->
+                category = next
+                query = ""
+                notice = null
+            }
+        }
+        if (gradle) {
+            item("gradle-catalog") { KlyroGradleCatalog() }
+            return@LazyColumn
+        }
+        item("legacy-catalog-search") {
             Row(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
                 CatalogFilter("Explore", !installedOnly, !busy) { installedOnly = false }
                 CatalogFilter("Installed", installedOnly, !busy) { installedOnly = true }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                InstallableKind.entries.forEach { kind ->
-                    CatalogFilter(kind.label, category == kind.name, !busy) {
-                        if (category != kind.name) { category = kind.name; query = ""; notice = null }
-                    }
-                }
             }
             OutlinedTextField(
                 value = query,
@@ -726,7 +731,7 @@ internal fun KlyroInstallablePluginsPage(
 }
 
 @Composable
-private fun CatalogFilter(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun CatalogFilter(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val colors = LocalKlyroColors.current
     FilterChip(
         selected = selected, enabled = enabled, onClick = onClick, label = { Text(label) },
