@@ -11,6 +11,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.oryn.terminal.R
@@ -37,7 +42,20 @@ internal fun KlyroTerminalLinksDialog(
                         links.forEach { url ->
                             TextButton(
                                 onClick = { onOpen(url) },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = KlyroUiMetrics.minTouch)
+                                    .onPreviewKeyEvent { event ->
+                                        when (event.key) {
+                                            Key.Enter, Key.NumPadEnter -> {
+                                                if (event.type == KeyEventType.KeyUp &&
+                                                    !event.nativeKeyEvent.isCanceled
+                                                ) onOpen(url)
+                                                true
+                                            }
+                                            else -> false
+                                        }
+                                    }
                             ) { Text(url) }
                         }
                     }

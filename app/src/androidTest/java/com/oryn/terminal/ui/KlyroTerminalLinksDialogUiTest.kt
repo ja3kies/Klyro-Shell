@@ -24,15 +24,19 @@ class KlyroTerminalLinksDialogUiTest {
         instrumentation.setInTouchMode(false)
         try {
             val link = "https://example.test/docs"
-            var opened: String? = null
+            val opened = mutableListOf<String>()
             compose.setContent {
-                KlyroTerminalLinksDialog(listOf(link), onDismiss = {}) { opened = it }
+                KlyroTerminalLinksDialog(listOf("https://example.test/other", link), onDismiss = {}) {
+                    opened.add(it)
+                }
             }
             val destination = compose.onNodeWithText(link).assertIsDisplayed().assertHasClickAction()
             destination.performSemanticsAction(SemanticsActions.RequestFocus)
             destination.assertIsFocused()
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_A)
+            compose.runOnIdle { assertEquals(emptyList<String>(), opened) }
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
-            compose.runOnIdle { assertEquals(link, opened) }
+            compose.runOnIdle { assertEquals(listOf(link), opened) }
         } finally {
             instrumentation.resetInTouchMode()
         }
