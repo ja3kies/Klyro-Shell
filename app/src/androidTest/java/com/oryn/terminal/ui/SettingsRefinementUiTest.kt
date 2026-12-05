@@ -235,7 +235,8 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Advanced appearance").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Launcher icon B · Default").performScrollTo()
         ui.onNodeWithText("Appearance").assertIsDisplayed()
-        ui.onNodeWithText("Settings").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Back to Settings").assertIsDisplayed().assertWidthIsAtLeast(48.dp)
+        ui.onNodeWithText("Settings").assertDoesNotExist()
         ui.onNodeWithText("Close").assertIsDisplayed()
     }
 
@@ -247,7 +248,7 @@ class SettingsRefinementUiTest {
         }
         ui.onNodeWithText("Appearance").performClick()
         ui.onNodeWithText("App theme").assertIsDisplayed()
-        ui.onNodeWithText("Settings").performClick()
+        ui.onNodeWithContentDescription("Back to Settings").performClick()
         ui.onNodeWithText("Appearance").assertIsDisplayed()
         ui.onNodeWithText("Close").performClick()
         ui.runOnIdle { assertEquals(1, closes) }

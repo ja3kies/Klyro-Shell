@@ -11,7 +11,9 @@ Klyro design system and adapt its patterns instead of introducing a second UI.
   Do not place literal color values inside new composables.
 - Type: Material 3 typographic hierarchy for chrome; terminal uses the existing
   JetBrains Mono / System Mono selection. Distinguish headline, group label,
-  control label and secondary information.
+  control label and secondary information. Prefer one screen title without a
+  redundant eyebrow or parent label. Use a labeled accessibility action for
+  Back and keep real section headings that help users scan the screen.
 - Icon family: all application-owned navigation and action icons must use
   reviewed MIT Hugeicons vectors (https://github.com/hugeicons/hugeicons).
   Vendor the original geometry as Android vectors, retain attribution and

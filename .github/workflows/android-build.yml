@@ -622,10 +622,10 @@ jobs:
             adb install -r klyro-app/app-debug.apk
             adb install -r klyro-tests/app-debug-androidTest.apk
             ns=com.oryn.terminal.ui
-            classes="$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy"
+            classes="$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#labelledBackReturnsToRootAndCloseDismissesExactlyOnce,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy"
             adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
             ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
-            grep -q 'OK (9 tests)' "$out/instrumentation.txt"
+            grep -q 'OK (10 tests)' "$out/instrumentation.txt"
             for theme in light dark; do
               adb exec-out run-as com.klyro.shell cat "files/settings-$theme.png" > "$out/settings-$theme.png"
               test -s "$out/settings-$theme.png"

@@ -11,4 +11,6 @@
     <string name="settings_build_heading">Installed version</string>
     <string name="settings_credits_heading">Licences and credits</string>
     <string name="settings_release_channel_heading">Release channel</string>
+    <string name="settings_back_to_settings">Back to Settings</string>
+    <string name="settings_back_to_diagnostics">Back to Diagnostics</string>
 </resources>

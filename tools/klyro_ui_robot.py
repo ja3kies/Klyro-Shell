@@ -566,12 +566,14 @@ class Robot:
         return restored if count_unchanged else None
 
     def back_to_settings(self, current, page):
-        """Use the labeled internal return; system Back closes the entire sheet."""
+        """Use the labeled return; fallback supports older installed test builds."""
         if not active():
             self.record_blocked("Back to Settings: " + page, current,
                                 "Klyro no longer in foreground")
             return None
-        target = self.find(current, "Settings")
+        target = self.find(current, "Back to Settings")
+        if target is None:
+            target = self.find(current, "Settings")
         if target is None:
             self.record_blocked("Back to Settings: " + page, current,
                                 "Internal Settings return is not visible; no system Back attempted")

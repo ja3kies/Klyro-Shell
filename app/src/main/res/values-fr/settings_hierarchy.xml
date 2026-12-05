@@ -11,4 +11,6 @@
     <string name="settings_build_heading">Version installée</string>
     <string name="settings_credits_heading">Licences et crédits</string>
     <string name="settings_release_channel_heading">Canal de mise à jour</string>
+    <string name="settings_back_to_settings">Retour aux réglages</string>
+    <string name="settings_back_to_diagnostics">Retour aux diagnostics</string>
 </resources>

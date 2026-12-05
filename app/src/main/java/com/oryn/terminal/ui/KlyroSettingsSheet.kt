@@ -317,24 +317,20 @@ internal fun KlyroSettingsSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    if (section == "home") {
-                        KlyroSheetTitle("Settings", modifier = Modifier.weight(1f).testTag("klyro-settings-heading"))
-                    } else {
-                        TextButton(
+                    if (section != "home") {
+                        IconButton(
                             onClick = ::navigateBack,
-                            modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = colors.foreground
-                            )
+                            modifier = Modifier.size(KlyroUiMetrics.minTouch),
+                            colors = IconButtonDefaults.iconButtonColors(contentColor = colors.foreground)
                         ) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(painterResource(R.drawable.hugeicons_arrow_left_01),
-                                    contentDescription = null, tint = colors.muted,
-                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                                Text(if (section == "freeze") "Diagnostics" else "Settings")
-                            }
+                            Icon(painterResource(R.drawable.hugeicons_arrow_left_01),
+                                contentDescription = stringResource(if (section == "freeze")
+                                    R.string.settings_back_to_diagnostics else R.string.settings_back_to_settings),
+                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                         }
                     }
+                    KlyroSheetTitle(settingsSectionTitle(section),
+                        modifier = Modifier.weight(1f).testTag("klyro-settings-heading"))
                     TextButton(onClick = onDismiss, enabled = canDismissSheet,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                         colors = ButtonDefaults.textButtonColors(
@@ -342,9 +338,6 @@ internal fun KlyroSettingsSheet(
                         )) {
                         Text("Close")
                     }
-                }
-                if (section != "home") {
-                    KlyroSheetTitle(settingsSectionTitle(section), modifier = Modifier.testTag("klyro-settings-heading"))
                 }
                 // Restore each section's scroll when returning from another route or activity recreation.
                 sectionContentState.SaveableStateProvider(section) {

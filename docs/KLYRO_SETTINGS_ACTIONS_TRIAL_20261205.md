@@ -28,7 +28,7 @@ theme swatches, local data and preference behavior stay in place.
 
 | Surface | Keep | Change in this trial |
 | --- | --- | --- |
-| Settings root and header | Labeled Close and Back; icon + label rows for destinations, not cards or a menu. | Back and Close use neutral ink, so they stop competing with the page's main action. |
+| Settings root and header | Labeled Close; icon + label rows for destinations, not cards or a menu. | Back sits next to the single screen title with an accessible destination; no parent-name surtitre. Neutral Close remains visible. |
 | Appearance: app and home | Theme and illustration previews, visible swatches, add color, Edit/Done and reset during edit mode; switch for boolean settings. Font and animation reset stay text near the value because a reset icon is ambiguous. Retain recovery text for launcher icon check. | Accent cadence replaces a modal launcher with a row displaying the current state and a short anchored single-choice menu. Help appears in the menu before any choice is made. |
 | Appearance: terminal | Installed theme chooser and its dialog actions, cursor/layout choices and sliders. Visually distinctive themes remain previews. | Dock pattern gets the same full-width current-value disclosure; its menu and choices are unchanged. |
 | Keyboard | Keep visible active modifiers, a labeled Release action and switches for adaptive layout. A release must not hide behind an overflow when keys are stuck. | No control changes. |

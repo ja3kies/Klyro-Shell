@@ -218,7 +218,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertEqual(shared.count("ModalBottomSheet("), 1)
         self.assertEqual(shared.count("DropdownMenuItem("), 1)
         self.assertIn("internal fun KlyroSheetTitle(", shared)
-        for page, expected in (("KlyroSettingsSheet.kt", 2),
+        for page, expected in (("KlyroSettingsSheet.kt", 1),
                                ("KlyroCommandPalette.kt", 1),
                                ("KlyroWorkspaceSheet.kt", 1),
                                ("KlyroSessionSheets.kt", 1)):
@@ -305,7 +305,8 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn(".verticalScroll(rememberScrollState())", settings)
         self.assertLess(settings.index('testTag("klyro-settings-heading")'),
                         settings.index("sectionContentState.SaveableStateProvider(section)"))
-        self.assertIn('Text(if (section == "freeze") "Diagnostics" else "Settings")', settings)
+        self.assertIn("KlyroSheetTitle(settingsSectionTitle(section)", settings)
+        self.assertIn("R.string.settings_back_to_diagnostics else R.string.settings_back_to_settings", settings)
         self.assertNotIn("prominent = true", settings)
         self.assertIn('R.drawable.hugeicons_palette', settings)
         self.assertIn('R.drawable.hugeicons_keyboard', settings)
