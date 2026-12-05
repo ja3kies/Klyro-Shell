@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -113,9 +111,19 @@ class KlyroUpdateExperienceUiTest {
             compose.runOnIdle { theme.value = dark }
             compose.waitForIdle()
             val name = if (dark) "dark" else "light"
-            val image = compose.onNodeWithTag("klyro-modal-sheet").captureToImage().asAndroidBitmap()
-            context.openFileOutput("update-notes-$name.png", android.content.Context.MODE_PRIVATE).use {
-                check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            compose.onNodeWithText(context.getString(R.string.updates_whats_new, release.name))
+                .assertIsDisplayed()
+            // The modal owns a separate Android window. PixelCopy on the activity's node
+            // can return the scrim and the sheet edge instead of the visible content.
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            automation.waitForIdle(500, 5_000)
+            val image = checkNotNull(automation.takeScreenshot())
+            try {
+                context.openFileOutput("update-notes-$name.png", android.content.Context.MODE_PRIVATE).use {
+                    check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+            } finally {
+                image.recycle()
             }
         }
         compose.onNodeWithText(text(R.string.updates_post_done)).performClick()
