@@ -1,6 +1,7 @@
 package com.oryn.terminal
 
 import android.content.SharedPreferences
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -130,7 +132,24 @@ internal fun HomeSessionSurface(
     val displayMillis = homeGreetingDisplayMillis()
     var manualGreeting by remember(enabled) { mutableStateOf<HomeGreeting?>(null) }
     var tapVersion by remember(enabled) { mutableIntStateOf(0) }
-    val visibleGreeting = if (enabled) manualGreeting ?: greeting else null
+    val canRun = enabled && motion
+    val bursts = remember(canRun) { HomeMascotTapBurst() }
+    var running by remember(canRun) { mutableStateOf(false) }
+    var returningWelcome by remember(enabled) { mutableStateOf(false) }
+    var dismissedAutomatic by remember(enabled) { mutableStateOf<HomeGreeting?>(null) }
+    val runProgress = remember(canRun) { Animatable(0f) }
+    LaunchedEffect(running) {
+        if (running) {
+            runProgress.snapTo(0f)
+            runProgress.animateTo(1f, tween(HOME_MASCOT_ESCAPE_MS, easing = LinearEasing))
+            running = false
+            runProgress.snapTo(0f)
+        }
+    }
+    LaunchedEffect(greeting) { if (greeting == null) dismissedAutomatic = null }
+    val visibleGreeting = if (enabled && !running) {
+        manualGreeting ?: greeting.takeUnless { it == dismissedAutomatic }
+    } else null
     // Keep the text stable through dismissal. A tap only extends an already visible greeting.
     var lastGreeting by remember { mutableStateOf(HomeGreeting.RETURN) }
     SideEffect { if (visibleGreeting != null) lastGreeting = visibleGreeting }
@@ -173,13 +192,28 @@ internal fun HomeSessionSurface(
                 val smiling by remember(greetingProgress) {
                     derivedStateOf { greetingProgress.value in 0.15f..0.83f }
                 }
-                val tap = if (enabled) {
+                val palette = remember(ui.accentId, ui.accent, hasError) {
+                    // Use the dark variant of the selected accent against the dark portrait.
+                    val accent = if (ui.accentId.startsWith("mono-")) ui.accent
+                    else KlyroColors.create(dark = true, accentId = ui.accentId).accent
+                    KlyroMascotPalette(accent, hasError = hasError)
+                }
+                val tap = if (enabled && !running) {
                     val description = stringResource(R.string.home_mascot_description)
                     Modifier.semantics { contentDescription = description }.clickable(
                         role = Role.Button,
                         onClickLabel = stringResource(R.string.home_mascot_say_hello)
                     ) {
-                        manualGreeting = visibleGreeting ?: HomeGreeting.RETURN
+                        if (canRun && bursts.record(SystemClock.elapsedRealtime())) {
+                            manualGreeting = null
+                            dismissedAutomatic = greeting
+                            returningWelcome = true
+                            running = true
+                        } else {
+                            manualGreeting = visibleGreeting ?: if (returningWelcome) HomeGreeting.WELCOME
+                                else HomeGreeting.RETURN
+                            returningWelcome = false
+                        }
                         tapVersion++
                     }
                 } else Modifier
@@ -189,33 +223,33 @@ internal fun HomeSessionSurface(
                     contentAlignment = Alignment.Center
                 ) {
                     Image(painterResource(R.drawable.ic_klyro_launcher_background), null, Modifier.matchParentSize())
-                    val palette = remember(ui.accentId, ui.accent, hasError) {
-                        // Use the dark variant of the selected accent against the dark portrait.
-                        val accent = if (ui.accentId.startsWith("mono-")) ui.accent
-                        else KlyroColors.create(dark = true, accentId = ui.accentId).accent
-                        KlyroMascotPalette(accent, hasError = hasError)
+                    if (!running) {
+                        val bodyTint = remember(palette) { ColorFilter.colorMatrix(palette.bodyMatrix()) }
+                        val scale = Modifier.matchParentSize().graphicsLayer { scaleX = 1.36f; scaleY = 1.36f }
+                        Image(painterResource(R.drawable.ic_klyro_ribbon_body), null, scale, colorFilter = bodyTint)
+                        Image(
+                            painterResource(when {
+                                hasError -> R.drawable.ic_klyro_ribbon_error
+                                smiling -> R.drawable.ic_klyro_ribbon_hello
+                                else -> R.drawable.ic_klyro_ribbon_rest
+                            }),
+                            contentDescription = null,
+                            modifier = scale.testTag(when {
+                                hasError -> "home-mascot-error"
+                                smiling -> "home-mascot-greeting"
+                                else -> "home-mascot-resting"
+                            }),
+                            colorFilter = ColorFilter.tint(when {
+                                hasError -> palette.error
+                                smiling -> palette.greeting
+                                else -> palette.rest
+                            })
+                        )
                     }
-                    val bodyTint = remember(palette) { ColorFilter.colorMatrix(palette.bodyMatrix()) }
-                    val scale = Modifier.matchParentSize().graphicsLayer { scaleX = 1.36f; scaleY = 1.36f }
-                    Image(painterResource(R.drawable.ic_klyro_ribbon_body), null, scale, colorFilter = bodyTint)
-                    Image(
-                        painterResource(when {
-                            hasError -> R.drawable.ic_klyro_ribbon_error
-                            smiling -> R.drawable.ic_klyro_ribbon_hello
-                            else -> R.drawable.ic_klyro_ribbon_rest
-                        }),
-                        contentDescription = null,
-                        modifier = scale.testTag(when {
-                            hasError -> "home-mascot-error"
-                            smiling -> "home-mascot-greeting"
-                            else -> "home-mascot-resting"
-                        }),
-                        colorFilter = ColorFilter.tint(when {
-                            hasError -> palette.error
-                            smiling -> palette.greeting
-                            else -> palette.rest
-                        })
-                    )
+                }
+                if (running) {
+                    HomeMascotEscape(diameter, LocalConfiguration.current.screenWidthDp.dp, palette, { runProgress.value },
+                        modifier = Modifier.align(Alignment.TopCenter))
                 }
             }
         }

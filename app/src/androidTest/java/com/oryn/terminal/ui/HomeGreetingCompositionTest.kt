@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.oryn.terminal.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -127,6 +129,55 @@ class HomeGreetingCompositionTest {
         ui.mainClock.advanceTimeBy(300)
         bubble.assertIsDisplayed()
         smile.assertIsDisplayed()
+    }
+
+    @Test fun rapidTapsRunRightReturnFromLeftAndLeaveTheNextGreetingReady() {
+        val hasError = mutableStateOf(false)
+        val animate = mutableStateOf(true)
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            CompositionLocalProvider(
+                LocalKlyroMotionEnabled provides animate.value,
+                LocalKlyroColors provides KlyroColors.create(false, "cyan")
+            ) {
+                HomeSessionSurface(100.dp, true, null, hasError = hasError.value) {}
+            }
+        }
+        val avatar = ui.onNodeWithTag("home-mascot-avatar")
+        val runner = ui.onNodeWithTag("home-mascot-runner", useUnmergedTree = true)
+        val bubble = ui.onNodeWithTag("home-mascot-bubble")
+        val center = avatar.getUnclippedBoundsInRoot().let { (it.left + it.right) / 2f }
+        fun rapidTaps() = avatar.performTouchInput { repeat(4) { click() } }
+        fun runnerCenter() = runner.getUnclippedBoundsInRoot().let { (it.left + it.right) / 2f }
+
+        rapidTaps()
+        ui.mainClock.advanceTimeBy(470)
+        assertTrue(runnerCenter() > center + 40.dp)
+        avatar.assertHasNoClickAction()
+        bubble.assertDoesNotExist()
+        ui.mainClock.advanceTimeBy(410)
+        assertTrue(runnerCenter() < center - 40.dp)
+        ui.mainClock.advanceTimeBy(800)
+        runner.assertDoesNotExist()
+        bubble.assertDoesNotExist()
+        avatar.assertHasClickAction().performClick()
+        ui.mainClock.advanceTimeBy(350)
+        ui.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.home_welcome)).assertIsDisplayed()
+
+        rapidTaps()
+        ui.mainClock.advanceTimeBy(300)
+        runner.assertExists()
+        ui.runOnIdle { hasError.value = true }
+        ui.mainClock.advanceTimeBy(300)
+        runner.assertDoesNotExist()
+        ui.onNodeWithTag("home-mascot-error", useUnmergedTree = true).assertIsDisplayed()
+        ui.runOnIdle { hasError.value = false; animate.value = false }
+        ui.mainClock.advanceTimeBy(300)
+        rapidTaps()
+        ui.mainClock.advanceTimeBy(470)
+        runner.assertDoesNotExist()
+        bubble.assertIsDisplayed()
     }
 
     @Test fun greetingKeepsTextVisibleForAndroidAccessibilityTimeout() {

@@ -12,3 +12,21 @@ internal object HomeGreetingPolicy {
         else -> null
     }
 }
+
+/** One burst, measured on the monotonic event clock; isolated from normal greeting timing. */
+internal class HomeMascotTapBurst {
+    companion object {
+        const val TAPS_REQUIRED = 4
+        const val WINDOW_MS = 1_000L
+    }
+
+    private val taps = ArrayDeque<Long>()
+
+    fun record(timeMillis: Long): Boolean {
+        while (taps.isNotEmpty() && timeMillis - taps.first() > WINDOW_MS) taps.removeFirst()
+        taps.addLast(timeMillis)
+        if (taps.size < TAPS_REQUIRED) return false
+        taps.clear()
+        return true
+    }
+}
