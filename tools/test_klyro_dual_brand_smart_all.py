@@ -21,6 +21,11 @@ class DualBrandSmartAllTest(unittest.TestCase):
             ("com.oryn.terminal.LauncherA", "a"),
             ("com.oryn.terminal.LauncherRibbon", "ribbon"),
         ):
+            mono_alias = aliases[name + "Mono"]
+            self.assertEqual(mono_alias.attrib[ANDROID + "enabled"], "false")
+            self.assertEqual(mono_alias.attrib[ANDROID + "targetActivity"], ".MainActivity")
+            self.assertEqual(mono_alias.attrib[ANDROID + "icon"], f"@mipmap/ic_launcher_brand_{icon}_mono")
+            self.assertEqual(mono_alias.attrib[ANDROID + "roundIcon"], mono_alias.attrib[ANDROID + "icon"])
             alias = aliases[name]
             self.assertEqual(alias.attrib[ANDROID + "targetActivity"], ".MainActivity")
             self.assertEqual(alias.attrib[ANDROID + "icon"], "@mipmap/ic_launcher_brand_" + icon)
@@ -28,7 +33,15 @@ class DualBrandSmartAllTest(unittest.TestCase):
             root = ET.parse(RES / ("mipmap-anydpi-v26/ic_launcher_brand_" + icon + ".xml")).getroot()
             self.assertEqual(root.tag, "adaptive-icon")
             layer = "ic_klyro_launcher_foreground" if icon == "b" else "ic_klyro_brand_" + icon
-            mono = {"b": "ic_klyro_mark_monochrome", "ribbon": "ic_klyro_ribbon_monochrome"}.get(icon, layer)
+            mono = {"b": "ic_klyro_mark_monochrome", "a": "ic_klyro_animal_monochrome",
+                    "ribbon": "ic_klyro_ribbon_monochrome"}[icon]
+            explicit = ET.parse(RES / f"mipmap-anydpi-v26/ic_launcher_brand_{icon}_mono.xml").getroot()
+            self.assertEqual(explicit.find("background").get(ANDROID + "drawable"),
+                             "@color/launcher_icon_mono_background")
+            for tag in ("foreground", "monochrome"):
+                self.assertEqual(explicit.find(tag).get(ANDROID + "drawable"), "@drawable/" + mono)
+            silhouette = ET.parse(RES / f"drawable/{mono}.xml").getroot()
+            self.assertEqual({p.get(ANDROID + "fillColor") for p in silhouette.iter("path")}, {"#FFFFFFFF"})
             for tag, drawable in (("foreground", layer), ("monochrome", mono)):
                 self.assertEqual(root.find(tag).attrib[ANDROID + "drawable"], "@drawable/" + drawable)
                 self.assertEqual(ET.parse(RES / f"drawable/{drawable}.xml").getroot().tag,

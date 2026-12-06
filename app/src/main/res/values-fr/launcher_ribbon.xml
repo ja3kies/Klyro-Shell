@@ -11,4 +11,7 @@
     <string name="launcher_icon_check_failed">Impossible de confirmer l’icône actuelle.</string>
     <string name="launcher_icon_retry">Vérifier à nouveau</string>
     <string name="launcher_icon_changed">Icône changée. Ton écran d’accueil peut mettre un instant à s’actualiser.</string>
+    <string name="launcher_icon_color">Couleur</string>
+    <string name="launcher_icon_mono">Monochrome</string>
+    <string name="launcher_icon_mono_label">%1$s, monochrome</string>
 </resources>

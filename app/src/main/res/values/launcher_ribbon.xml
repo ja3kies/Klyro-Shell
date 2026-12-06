@@ -1,4 +1,5 @@
 <resources>
+    <color name="launcher_icon_mono_background">#171717</color>
     <string name="launcher_icon_ribbon">Ribbon K</string>
     <string name="launcher_icon_animal">Animal</string>
     <string name="launcher_icon_page">App icon</string>
@@ -11,4 +12,7 @@
     <string name="launcher_icon_check_failed">Couldn’t confirm the current icon.</string>
     <string name="launcher_icon_retry">Check again</string>
     <string name="launcher_icon_changed">Icon changed. Your home screen may take a moment to refresh.</string>
+    <string name="launcher_icon_color">Color</string>
+    <string name="launcher_icon_mono">Monochrome</string>
+    <string name="launcher_icon_mono_label">%1$s, monochrome</string>
 </resources>

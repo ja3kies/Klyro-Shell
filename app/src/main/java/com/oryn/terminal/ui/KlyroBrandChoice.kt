@@ -10,11 +10,18 @@ object KlyroBrandChoice {
     const val DEFAULT = "b"
     const val ALTERNATIVE = "a"
     const val RIBBON = "ribbon"
+    private const val MONO_SUFFIX = "-mono"
+    fun monochrome(base: String) = base + MONO_SUFFIX
+    fun base(choice: String) = choice.removeSuffix(MONO_SUFFIX)
+    fun isMonochrome(choice: String) = choice.endsWith(MONO_SUFFIX)
 
     private val aliasNames = mapOf(
         DEFAULT to "com.oryn.terminal.LauncherB",
         RIBBON to "com.oryn.terminal.LauncherRibbon",
-        ALTERNATIVE to "com.oryn.terminal.LauncherA"
+        ALTERNATIVE to "com.oryn.terminal.LauncherA",
+        monochrome(DEFAULT) to "com.oryn.terminal.LauncherBMono",
+        monochrome(RIBBON) to "com.oryn.terminal.LauncherRibbonMono",
+        monochrome(ALTERNATIVE) to "com.oryn.terminal.LauncherAMono"
     )
 
     private fun components(context: Context) =

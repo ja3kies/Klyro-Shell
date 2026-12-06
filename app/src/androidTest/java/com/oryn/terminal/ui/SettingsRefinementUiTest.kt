@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrElse
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -306,7 +305,8 @@ class SettingsRefinementUiTest {
     @Test fun launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val before = KlyroBrandChoice.confirmedSelection(context) ?: KlyroBrandChoice.DEFAULT
-        val choice = if (before == KlyroBrandChoice.RIBBON) KlyroBrandChoice.DEFAULT else KlyroBrandChoice.RIBBON
+        val ribbonMono = KlyroBrandChoice.monochrome(KlyroBrandChoice.RIBBON)
+        val choice = if (before == ribbonMono) KlyroBrandChoice.monochrome(KlyroBrandChoice.ALTERNATIVE) else ribbonMono
         val selected = ui.onNodeWithTag("launcher-choice-$choice")
         val status = ui.onNodeWithText(context.getString(R.string.launcher_icon_changed))
         try {
@@ -318,7 +318,7 @@ class SettingsRefinementUiTest {
             status.assertDoesNotExist()
             original.performClick()
             status.assertDoesNotExist()
-            selected.assertIsNotSelected().performClick()
+            selected.performScrollTo().assertIsNotSelected().performClick()
             ui.waitUntil(5_000) { KlyroBrandChoice.confirmedSelection(context) == choice }
             status.performScrollTo().assertIsDisplayed()
             selected.performScrollTo().assertIsSelected().performClick()

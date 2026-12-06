@@ -22,7 +22,8 @@ class PlatformDefensiveBoundary(unittest.TestCase):
         aliases = APP.findall("activity-alias")
         self.assertEqual({a.get(A + "name") for a in aliases},
                          {"com.oryn.terminal.LauncherA", "com.oryn.terminal.LauncherB",
-                          "com.oryn.terminal.LauncherRibbon"})
+                          "com.oryn.terminal.LauncherRibbon", "com.oryn.terminal.LauncherAMono",
+                          "com.oryn.terminal.LauncherBMono", "com.oryn.terminal.LauncherRibbonMono"})
         for alias in aliases:
             with self.subTest(alias=alias.get(A + "name")):
                 self.assertEqual(alias.get(A + "targetActivity"), ".MainActivity")

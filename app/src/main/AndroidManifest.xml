@@ -73,6 +73,45 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name="com.oryn.terminal.LauncherBMono"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Klyro Shell"
+            android:icon="@mipmap/ic_launcher_brand_b_mono"
+            android:roundIcon="@mipmap/ic_launcher_brand_b_mono"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.oryn.terminal.LauncherRibbonMono"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Klyro Shell"
+            android:icon="@mipmap/ic_launcher_brand_ribbon_mono"
+            android:roundIcon="@mipmap/ic_launcher_brand_ribbon_mono"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.oryn.terminal.LauncherAMono"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Klyro Shell"
+            android:icon="@mipmap/ic_launcher_brand_a_mono"
+            android:roundIcon="@mipmap/ic_launcher_brand_a_mono"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <service
             android:name=".KlyroSessionService"
             android:exported="false"
