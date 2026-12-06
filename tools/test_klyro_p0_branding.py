@@ -45,11 +45,11 @@ class LauncherAliasHardening(unittest.TestCase):
         self.assertLess(self.source.index("if (!switched)"), self.source.index(".edit().putString(KEY, choice).apply()"))
 
     def test_old_alias_is_not_repeatedly_switched(self):
-        self.assertIn("KlyroBrandChoice.isVerifiedSelection(context, choice) ||", self.settings)
+        self.assertIn("val alreadySelected = KlyroBrandChoice.isVerifiedSelection(context, choice)", self.settings)
         self.assertIn("enabled = !brandUpdating && !brandChecking", self.settings)
 
     def test_ui_reflects_actual_os_state_after_attempt(self):
-        self.assertIn("succeeded to KlyroBrandChoice.confirmedSelection(context)", self.settings)
+        self.assertIn("Triple(succeeded, KlyroBrandChoice.confirmedSelection(context), !alreadySelected)", self.settings)
         self.assertIn("selectedBrand = actual", self.settings)
         self.assertIn("withContext(Dispatchers.IO)", self.settings)
 
@@ -66,6 +66,13 @@ class LauncherAliasHardening(unittest.TestCase):
         about = self.settings.split('"about" -> {', 1)[1]
         self.assertNotIn('contentDescription = "Klyro Shell logo"', about)
         self.assertNotIn("ic_klyro_brand_a", about)
+
+    def test_ribbon_expression_is_only_triggered_by_a_new_confirmed_choice(self):
+        self.assertIn("ok && changed && motionEnabled && choice == KlyroBrandChoice.RIBBON", self.settings)
+        self.assertIn("actual == KlyroBrandChoice.RIBBON) ribbonWinkEvent += 1", self.settings)
+        gallery = (UI / "KlyroLauncherIconGallery.kt").read_text()
+        self.assertIn("if (ribbonWinkEvent != lastWinkEvent)", gallery)
+        self.assertIn("wink = motionEnabled && ribbonWinks && active", gallery)
 
 
 if __name__ == "__main__":

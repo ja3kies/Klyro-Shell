@@ -271,6 +271,37 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText(title).assertIsDisplayed()
     }
 
+    @Test fun ribbonGalleryWinkOccursOnlyOnceAndRespectsReducedMotion() {
+        val event = mutableStateOf(0)
+        val motion = mutableStateOf(true)
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            MaterialTheme {
+                KlyroLauncherIconGallery(
+                    selectedBrand = KlyroBrandChoice.RIBBON, brandReady = true, enabled = true,
+                    checking = false, updating = false, failed = false,
+                    ribbonWinkEvent = event.value, motionEnabled = motion.value,
+                    onRetry = {}, onChoose = {}
+                )
+            }
+        }
+        val wink = ui.onNodeWithTag("launcher-ribbon-wink", useUnmergedTree = true)
+        ui.onNodeWithTag("launcher-choice-ribbon").assertIsSelected()
+        wink.assertDoesNotExist()
+        ui.runOnIdle { event.value = 1 }
+        ui.mainClock.advanceTimeBy(180)
+        wink.assertIsDisplayed()
+        ui.onNodeWithTag("launcher-choice-ribbon").assertIsSelected()
+        ui.mainClock.advanceTimeBy(600)
+        wink.assertDoesNotExist()
+        ui.runOnIdle { motion.value = false; event.value = 2 }
+        ui.mainClock.advanceTimeBy(180)
+        wink.assertDoesNotExist()
+        ui.runOnIdle { motion.value = true }
+        ui.mainClock.advanceTimeBy(180)
+        wink.assertDoesNotExist()
+    }
+
     @Test fun labelledBackReturnsToRootAndCloseDismissesExactlyOnce() {
         var closes = 0
         val visible = mutableStateOf(true)

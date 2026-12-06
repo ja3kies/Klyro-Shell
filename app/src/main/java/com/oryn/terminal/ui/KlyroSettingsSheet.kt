@@ -223,6 +223,7 @@ internal fun KlyroSettingsSheet(
     var brandChecking by remember { mutableStateOf(true) }
     var brandRevision by remember { mutableStateOf(0) }
     var brandUpdating by remember { mutableStateOf(false) }
+    var ribbonWinkEvent by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val colors = LocalKlyroColors.current
     val motionEnabled = rememberHomeMotionEnabled()
@@ -826,7 +827,10 @@ internal fun KlyroSettingsSheet(
                                 if (brandReady) klyroLauncherIconLabel(selectedBrand)
                                 else stringResource(R.string.launcher_icon_choose),
                                 R.drawable.hugeicons_grid2x2
-                            ) { section = "launcher-icons" }
+                            ) {
+                                ribbonWinkEvent = 0
+                                section = "launcher-icons"
+                            }
                             KlyroAppearanceDisclosure(
                                 expanded = advancedAppearance,
                                 fromHome = fromHome,
@@ -859,22 +863,26 @@ internal fun KlyroSettingsSheet(
                             checking = brandChecking,
                             updating = brandUpdating,
                             failed = brandSwitchError,
+                            ribbonWinkEvent = ribbonWinkEvent,
+                            motionEnabled = motionEnabled,
                             onRetry = { brandRevision += 1 },
                             onChoose = { choice ->
                                 brandUpdating = true
                                 brandSwitchError = false
                                 scope.launch {
                                     try {
-                                        val (ok, actual) = withContext(Dispatchers.IO) {
-                                            val succeeded = runCatching {
-                                                KlyroBrandChoice.isVerifiedSelection(context, choice) ||
-                                                    KlyroBrandChoice.select(context, choice)
+                                        val (ok, actual, changed) = withContext(Dispatchers.IO) {
+                                            val alreadySelected = KlyroBrandChoice.isVerifiedSelection(context, choice)
+                                            val succeeded = alreadySelected || runCatching {
+                                                KlyroBrandChoice.select(context, choice)
                                             }.getOrDefault(false)
-                                            succeeded to KlyroBrandChoice.confirmedSelection(context)
+                                            Triple(succeeded, KlyroBrandChoice.confirmedSelection(context), !alreadySelected)
                                         }
                                         if (actual != null) selectedBrand = actual
                                         brandReady = actual != null
                                         brandSwitchError = !ok || actual == null
+                                        if (ok && changed && motionEnabled && choice == KlyroBrandChoice.RIBBON &&
+                                            actual == KlyroBrandChoice.RIBBON) ribbonWinkEvent += 1
                                     } finally {
                                         brandUpdating = false
                                     }

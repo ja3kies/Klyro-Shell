@@ -118,7 +118,7 @@ class CycleThreeUX(unittest.TestCase):
         self.assertTrue((UI.parents[4] / "res/drawable/hugeicons_tick_01.xml").is_file())
 
     def test_launcher_error_can_recover_on_verified_choice(self):
-        self.assertIn("KlyroBrandChoice.isVerifiedSelection(context, choice) ||", self.settings)
+        self.assertIn("val alreadySelected = KlyroBrandChoice.isVerifiedSelection(context, choice)", self.settings)
         self.assertIn("KlyroBrandChoice.select(context, choice)", self.settings)
         self.assertIn("brandSwitchError = !ok", self.settings)
 

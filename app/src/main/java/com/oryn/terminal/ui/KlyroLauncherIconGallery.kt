@@ -1,5 +1,8 @@
 package com.oryn.terminal.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +20,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,10 +57,26 @@ internal fun KlyroLauncherIconGallery(
     checking: Boolean,
     updating: Boolean,
     failed: Boolean,
+    ribbonWinkEvent: Int,
+    motionEnabled: Boolean,
     onRetry: () -> Unit,
     onChoose: (String) -> Unit
 ) {
     val colors = LocalKlyroColors.current
+    val winkProgress = remember { Animatable(0f) }
+    var lastWinkEvent by remember { mutableStateOf(0) }
+    LaunchedEffect(motionEnabled, ribbonWinkEvent) {
+        winkProgress.snapTo(0f)
+        if (ribbonWinkEvent != lastWinkEvent) {
+            lastWinkEvent = ribbonWinkEvent
+            if (motionEnabled && ribbonWinkEvent > 0) {
+                winkProgress.animateTo(1f, tween(460, easing = LinearEasing))
+            }
+        }
+    }
+    val ribbonWinks by remember(winkProgress) {
+        derivedStateOf { winkProgress.value in 0.10f..0.84f }
+    }
     KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = 272.dp) {
         listOf(KlyroBrandChoice.DEFAULT, KlyroBrandChoice.RIBBON, KlyroBrandChoice.ALTERNATIVE).forEach { choice ->
             val active = brandReady && selectedBrand == choice
@@ -72,7 +97,10 @@ internal fun KlyroLauncherIconGallery(
                         KlyroUiMetrics.selectedBorder, colors.accent,
                         RoundedCornerShape(KlyroUiMetrics.controlCorner)
                     ) else Modifier
-                    KlyroLauncherThumbnail(choice, frame.padding(KlyroUiMetrics.spaceXs))
+                    KlyroLauncherThumbnail(
+                        choice, frame.padding(KlyroUiMetrics.spaceXs),
+                        wink = motionEnabled && ribbonWinks && active && choice == KlyroBrandChoice.RIBBON
+                    )
                     Text(klyroLauncherIconLabel(choice), color = colors.foreground,
                         style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     // Visible selection does not rely on accent alone, and does not cover the artwork.
@@ -104,7 +132,7 @@ internal fun KlyroLauncherIconGallery(
 }
 
 @Composable
-private fun KlyroLauncherThumbnail(choice: String, modifier: Modifier = Modifier) {
+private fun KlyroLauncherThumbnail(choice: String, modifier: Modifier = Modifier, wink: Boolean = false) {
     val size = 68.dp
     val foreground = when (choice) {
         KlyroBrandChoice.RIBBON -> R.drawable.ic_klyro_brand_ribbon
@@ -115,7 +143,14 @@ private fun KlyroLauncherThumbnail(choice: String, modifier: Modifier = Modifier
         contentAlignment = Alignment.Center) {
         Icon(painterResource(R.drawable.ic_klyro_launcher_background), contentDescription = null,
             tint = Color.Unspecified, modifier = Modifier.size(size))
-        Icon(painterResource(foreground), contentDescription = null, tint = Color.Unspecified,
-            modifier = Modifier.size(size))
+        if (wink) {
+            Icon(painterResource(R.drawable.ic_klyro_ribbon_body), contentDescription = null,
+                tint = Color.Unspecified, modifier = Modifier.size(size))
+            Icon(painterResource(R.drawable.ic_klyro_ribbon_hello), contentDescription = null,
+                tint = Color.Unspecified, modifier = Modifier.size(size).testTag("launcher-ribbon-wink"))
+        } else {
+            Icon(painterResource(foreground), contentDescription = null, tint = Color.Unspecified,
+                modifier = Modifier.size(size))
+        }
     }
 }
