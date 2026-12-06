@@ -117,16 +117,7 @@ public final class OrynTerminalSessionClient implements TerminalSessionClient {
                     com.oryn.terminal.diagnostics.FreezeEvents.Code.CURSOR, emulator.getCursorCol(), emulator.getCursorRow());
                 if (emulator != null) com.oryn.terminal.diagnostics.FreezeRecorder.INSTANCE.event(
                     com.oryn.terminal.diagnostics.FreezeEvents.Code.SCROLLBACK, emulator.getScreen().getActiveTranscriptRows(), 0);
-                int top = view.getTopRow();
-                boolean preserve = emulator != null && top < 0 && !emulator.isAlternateBufferActive()
-                        && !view.isSelectingText();
-                int shifted = preserve ? Math.max(-emulator.getScreen().getActiveTranscriptRows(),
-                        top - Math.max(0, emulator.getScrollCounter())) : 0;
                 view.onScreenUpdated();
-                if (preserve) {
-                    view.setTopRow(shifted);
-                    view.invalidate();
-                }
             }
             Runnable observer = outputObserver;
             if (observer != null) observer.run();

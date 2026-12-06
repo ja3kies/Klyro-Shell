@@ -2,6 +2,8 @@ package com.oryn.terminal.ui
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,6 +14,8 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,6 +29,7 @@ import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
+import com.termux.view.TerminalView
 import org.junit.Rule
 import org.junit.Test
 
@@ -128,6 +133,32 @@ class TerminalSessionManagementRouteUiTest {
         ui.onNodeWithText("This session is too large to copy at once. Touch and hold the text to select and copy part of it.")
             .assertIsDisplayed()
     }
+
+    @Test fun liveOutputRemainsOneTapAwayWithoutStealingHistory() =
+        withTerminal(tabCount = 1, minWidthDp = 390f, outputLines = 220) {
+            fun terminal(view: View): TerminalView? =
+                if (view is TerminalView) view else if (view is ViewGroup)
+                    (0 until view.childCount).firstNotNullOfOrNull { terminal(view.getChildAt(it)) }
+                else null
+            val button = ui.onNodeWithTag("terminal-return-to-live")
+            button.assertDoesNotExist()
+            val view = ui.runOnIdle { checkNotNull(terminal(ui.activity.window.decorView)) }
+            ui.runOnIdle {
+                val emulator = view.getCurrentSession().emulator
+                emulator.clearScrollCounter()
+                check(emulator.screen.activeTranscriptRows > 60)
+                view.setTopRow(-25)
+                val before = emulator.screen.getSelectedText(0, view.topRow, emulator.mColumns - 1, view.topRow)
+                val output = "LATER\r\n".encodeToByteArray()
+                emulator.append(output, output.size)
+                view.onScreenUpdated()
+                assertEquals(-26, view.topRow)
+                assertEquals(before, emulator.screen.getSelectedText(0, view.topRow, emulator.mColumns - 1, view.topRow))
+            }
+            button.assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+            ui.runOnIdle { assertEquals(0, view.topRow) }
+            button.assertDoesNotExist()
+        }
 
     private fun openSelection() {
         ui.onNodeWithContentDescription("Select terminal output").performClick()

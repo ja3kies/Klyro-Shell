@@ -2,6 +2,6 @@
     <string name="terminal_link_unavailable">Aucune application n’a pu ouvrir ce lien.</string>
     <string name="terminal_visible_links">Liens à l’écran</string>
     <string name="terminal_visible_links_empty">Aucun lien web disponible sur cet écran du terminal.</string>
-    <string name="terminal_latest_output">Dernière sortie</string>
+    <string name="terminal_latest_output">Revenir à la sortie en direct</string>
     <string name="terminal_latest_unavailable">La dernière sortie est indisponible pendant une sélection ou dans un programme en plein écran.</string>
 </resources>

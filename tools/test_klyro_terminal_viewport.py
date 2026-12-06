@@ -17,9 +17,19 @@ class ViewportWiringTest(unittest.TestCase):
         self.assertIn("view.getTopRow() == 0", VIEW)
 
     def test_pty_refresh_does_not_replace_a_scrolled_view_with_live_output(self):
-        self.assertIn("top - Math.max(0, emulator.getScrollCounter())", SESSION)
-        self.assertIn("!view.isSelectingText()", SESSION)
-        self.assertGreater(SESSION.index("view.setTopRow(shifted)"), SESSION.index("view.onScreenUpdated()"))
+        refresh = NATIVE_VIEW.split("public void onScreenUpdated()", 1)[1].split("public void setTextSize", 1)[0]
+        self.assertIn("Math.max(0, mEmulator.getScrollCounter())", refresh)
+        self.assertIn("!selecting && mTopRow < 0", refresh)
+        self.assertIn("!mEmulator.isAlternateBufferActive() && !mEmulator.isMouseTrackingActive()", refresh)
+        self.assertLess(refresh.index("mTopRow - shift"), refresh.index("setContentDescription(getText())"))
+        self.assertNotIn("view.setTopRow(", SESSION)
+
+    def test_return_to_live_is_contextual_and_has_a_narrow_screen_fallback(self):
+        self.assertIn("readingHistory && maxWidth >= (if (tabs.size == 2) 408.dp else 380.dp)", PANE)
+        self.assertIn("if (!showReturnToLive)", PANE)
+        self.assertIn('testTag("terminal-return-to-live")', PANE)
+        self.assertIn("view.setScrollbackObserver(null)", PANE)
+        self.assertIn("if (reading == scrollbackMode) return;", NATIVE_VIEW)
 
     def test_history_edges_do_not_send_a_command(self):
         jump = PANE.split("fun jumpToScrollEdge", 1)[1].split("val escapeKey", 1)[0]

@@ -37,6 +37,8 @@ import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.textselection.TextSelectionCursorController;
 
+import java.util.function.Consumer;
+
 /** View displaying and interacting with a {@link TerminalSession}. */
 public final class TerminalView extends View {
 
@@ -63,6 +65,8 @@ public final class TerminalView extends View {
 
     /** The top row of text to display. Ranges from -activeTranscriptRows to 0. */
     int mTopRow;
+    private Consumer<Boolean> scrollbackObserver;
+    private boolean scrollbackMode;
     int[] mDefaultSelectors = new int[]{-1,-1,-1,-1};
 
     float mScaleFactor = 1.f;
@@ -409,7 +413,8 @@ public final class TerminalView extends View {
         if (mTopRow < -rowsInHistory) mTopRow = -rowsInHistory;
 
         boolean skipScrolling = false;
-        if (isSelectingText()) {
+        boolean selecting = isSelectingText();
+        if (selecting) {
             // Do not scroll when selecting text.
             int rowShift = mEmulator.getScrollCounter();
             if (-mTopRow + rowShift > rowsInHistory) {
@@ -421,6 +426,14 @@ public final class TerminalView extends View {
                 mTopRow -= rowShift;
                 decrementYTextSelectionCursors(rowShift);
             }
+        }
+
+        if (!selecting && mTopRow < 0 &&
+                !mEmulator.isAlternateBufferActive() && !mEmulator.isMouseTrackingActive()) {
+            // Background output must not steal a history viewport from the reader.
+            int shift = Math.max(0, mEmulator.getScrollCounter());
+            mTopRow = (int) Math.max(-rowsInHistory, (long) mTopRow - shift);
+            skipScrolling = true;
         }
 
         if (!skipScrolling && mTopRow != 0) {
@@ -909,6 +922,7 @@ public final class TerminalView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        reportScrollbackMode();
         if (mEmulator == null) {
             canvas.drawColor(0XFF000000);
         } else {
@@ -952,6 +966,31 @@ public final class TerminalView extends View {
 
     public int getPointY(int cy) {
         return Math.round((cy - mTopRow) * mRenderer.mFontLineSpacing);
+    }
+
+    /** Observe the reading/live transition, not every scroll tick or output frame. */
+    public void setScrollbackObserver(Consumer<Boolean> listener) {
+        scrollbackObserver = listener;
+        scrollbackMode = canReturnToLive();
+        if (listener != null) listener.accept(scrollbackMode);
+    }
+
+    private boolean canReturnToLive() {
+        return mTopRow < 0 && mEmulator != null && !isSelectingText()
+            && !mEmulator.isAlternateBufferActive() && !mEmulator.isMouseTrackingActive();
+    }
+
+    private void reportScrollbackMode() {
+        if (scrollbackObserver == null) return;
+        boolean reading = canReturnToLive();
+        if (reading == scrollbackMode) return;
+        scrollbackMode = reading;
+        // A draw can precede Compose's next frame. Coalesce only mode changes.
+        post(() -> {
+            if (scrollbackObserver != null && scrollbackMode == reading) {
+                scrollbackObserver.accept(reading);
+            }
+        });
     }
 
     /** Return to current output without sending a key or modifying the transcript. */

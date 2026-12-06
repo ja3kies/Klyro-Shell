@@ -514,8 +514,9 @@ jobs:
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           base=app/src/androidTest/java/com/oryn/terminal/ui
           expected="$(cat "$base/KlyroUpdateExperienceUiTest.kt" "$base/KlyroWorkspaceProtectedActionsUiTest.kt" "$base/KlyroTerminalLinksDialogUiTest.kt" | grep -c '@Test')"
+          expected=$((expected + 1))
           test "$expected" -ge 5
-          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroUpdateExperienceUiTest,com.oryn.terminal.ui.KlyroWorkspaceProtectedActionsUiTest,com.oryn.terminal.ui.KlyroTerminalLinksDialogUiTest' \
+          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroUpdateExperienceUiTest,com.oryn.terminal.ui.KlyroWorkspaceProtectedActionsUiTest,com.oryn.terminal.ui.KlyroTerminalLinksDialogUiTest,com.oryn.terminal.ui.TerminalSessionManagementRouteUiTest#liveOutputRemainsOneTapAwayWithoutStealingHistory' \
             com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
           grep -Fq "OK ($expected tests)" "$out/instrumentation.txt"

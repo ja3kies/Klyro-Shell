@@ -108,6 +108,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -445,6 +446,7 @@ fun TerminalPane(
         }
     }
     var activeTerminalView by remember(session) { mutableStateOf<TerminalView?>(null) }
+    var readingHistory by remember(session) { mutableStateOf(false) }
     val fontPreferences = remember(context) {
         context.getSharedPreferences("klyro_terminal_preferences", Context.MODE_PRIVATE)
     }
@@ -639,6 +641,7 @@ fun TerminalPane(
         sessionDrawerEnabled = fontPreferences.getBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, false)
     )
     val compact = terminalLayout.compactHeader
+    val showReturnToLive = readingHistory && maxWidth >= (if (tabs.size == 2) 408.dp else 380.dp)
     fun selectTerminalOutput(expectedSelection: Boolean) {
         // Honor the action shown at touch-down, not a different action caused
         // by terminal output changing between composition and the tap.
@@ -722,11 +725,13 @@ fun TerminalPane(
                     showToolsMenu = false
                     visibleTerminalLinks = viewClient.visibleWebLinks(session)
                 }
-                KlyroMenuItem(stringResource(R.string.terminal_latest_output), R.drawable.hugeicons_arrow_down_02,
-                    enabled = session.emulator != null) {
-                    showToolsMenu = false
-                    if (!viewClient.jumpToLatestOutput(session)) {
-                        Toast.makeText(context, R.string.terminal_latest_unavailable, Toast.LENGTH_SHORT).show()
+                if (!showReturnToLive) {
+                    KlyroMenuItem(stringResource(R.string.terminal_latest_output), R.drawable.hugeicons_arrow_down_02,
+                        enabled = session.emulator != null) {
+                        showToolsMenu = false
+                        if (!viewClient.jumpToLatestOutput(session)) {
+                            Toast.makeText(context, R.string.terminal_latest_unavailable, Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
                 KlyroMenuItem(stringResource(R.string.transcript_export_action), R.drawable.hugeicons_download_01,
@@ -845,6 +850,11 @@ fun TerminalPane(
             }
         }
     }
+    val returnToLive: @Composable () -> Unit = {
+        if (showReturnToLive) {
+            KlyroReturnToLiveButton(tint = TerminalText) { viewClient.jumpToLatestOutput(session) }
+        }
+    }
     val drawerButton: @Composable () -> Unit = {
         if (terminalLayout.sessionDrawerEnabled) {
             Box(
@@ -926,6 +936,7 @@ fun TerminalPane(
                             ))
                         }
                     }
+                    returnToLive()
                     drawerButton()
                     newSession()
                     toolsMenu()
@@ -966,6 +977,7 @@ fun TerminalPane(
                         }
                     }
                     if (compact) {
+                        returnToLive()
                         drawerButton()
                         newSession()
                     }
@@ -1061,6 +1073,7 @@ fun TerminalPane(
                     }
                     attachSession(session)
                     activeTerminalView = this
+                    setScrollbackObserver { readingHistory = it }
                 }
             },
             update = { view ->
@@ -1078,6 +1091,7 @@ fun TerminalPane(
                 // Compose can remove this AndroidView when Klyro is sent home,
                 // switched to another tab, or recreated. Do not keep an old
                 // Activity/View tree pinned by process-owned session clients.
+                view.setScrollbackObserver(null)
                 sessionClient.detachViewIfCurrent(view)
                 viewClient.detachViewIfCurrent(view)
                 if (activeTerminalView === view) activeTerminalView = null
@@ -2482,5 +2496,20 @@ private fun Modifier.sessionOverflowIndicator(scroll: ScrollState, ink: Color): 
         val left = inset + (track - thumb) * position
         drawLine(ink.copy(alpha = 0.62f), Offset(left, y), Offset(left + thumb, y),
             strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+internal fun KlyroReturnToLiveButton(tint: Color, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(KlyroUiMetrics.minTouch).testTag("terminal-return-to-live")
+    ) {
+        Icon(
+            painterResource(R.drawable.hugeicons_arrow_down_02),
+            contentDescription = stringResource(R.string.terminal_latest_output),
+            modifier = Modifier.size(KlyroUiMetrics.glyphSmall),
+            tint = tint
+        )
     }
 }
