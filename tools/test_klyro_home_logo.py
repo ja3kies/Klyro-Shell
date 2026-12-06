@@ -21,19 +21,25 @@ class HomeLogoTest(unittest.TestCase):
         def read(name):
             root = ET.parse(DRAWABLE / (name + ".xml")).getroot()
             return root.find("group")
-        rest = read("ic_klyro_brand_ribbon")
-        for frame in ("ic_klyro_ribbon_hello", "ic_klyro_ribbon_error"):
-            active = read(frame)
-            self.assertEqual(rest.attrib, active.attrib)
-            self.assertEqual(len(rest), len(active))
-            for base, changed in zip(rest, active):
-                name = base.get(A + "name")
-                self.assertEqual(name, changed.get(A + "name"))
-                if name == "terminal_prompt":
-                    self.assertNotEqual(base.get(A + "pathData"), changed.get(A + "pathData"))
-                    self.assertEqual(base.get(A + "fillColor"), changed.get(A + "fillColor"))
-                else:
-                    self.assertEqual(ET.tostring(base), ET.tostring(changed))
+        original = read("ic_klyro_brand_ribbon")
+        body = read("ic_klyro_ribbon_body")
+        self.assertEqual(original.attrib, body.attrib)
+        self.assertEqual(len(body), len(original) - 1)
+        for base, kept in zip(original, body):
+            self.assertEqual(ET.canonicalize(ET.tostring(base), strip_text=True),
+                             ET.canonicalize(ET.tostring(kept), strip_text=True))
+        roles = ["ic_klyro_ribbon_rest", "ic_klyro_ribbon_hello", "ic_klyro_ribbon_error"]
+        prompts = []
+        for role in roles:
+            face = read(role)
+            self.assertEqual(face.attrib, body.attrib)
+            self.assertEqual(len(face), 1)
+            self.assertEqual(face[0].get(A + "name"), "terminal_prompt")
+            prompts.append(face[0].get(A + "pathData"))
+        self.assertEqual(original[-1].get(A + "pathData"), prompts[0])
+        self.assertEqual(len(set(prompts)), 3)
+        self.assertIn("remember(ui.accentId, ui.accent)", MAIN)
+        self.assertIn("hasError -> palette.error", MAIN)
 
     def test_only_confirmed_home_failures_override_the_greeting(self):
         app = (ROOT / "app/src/main/java/com/oryn/terminal/MainActivity.kt").read_text()

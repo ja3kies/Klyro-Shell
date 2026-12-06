@@ -12,7 +12,9 @@ class AccentHierarchyContract(unittest.TestCase):
     def test_home_brand_and_destination_labels_are_neutral(self):
         heading = (APP / "HomeSessionSurface.kt").read_text()
         self.assertIn("color = ui.foreground", heading)
-        self.assertNotIn("ui.accent", heading)
+        labels, portrait = heading.split("val motion = rememberHomeMotionEnabled()", 1)
+        self.assertNotIn("ui.accent", labels)
+        self.assertIn("KlyroMascotPalette(accent)", portrait)
         destinations = (APP / "ui/KlyroHomeDestinations.kt").read_text(encoding="utf-8")
         self.assertIn("contentColor = ui.foreground", destinations)
         self.assertNotIn("ui.accent", destinations)

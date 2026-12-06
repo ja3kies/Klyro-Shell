@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
+import com.oryn.terminal.ui.KlyroColors
 import com.oryn.terminal.ui.KlyroUiMetrics
 import com.oryn.terminal.ui.LocalKlyroColors
 import kotlinx.coroutines.delay
@@ -142,19 +144,32 @@ internal fun HomeSessionSurface(
                     contentAlignment = Alignment.Center
                 ) {
                     Image(painterResource(R.drawable.ic_klyro_launcher_background), null, Modifier.matchParentSize())
+                    val palette = remember(ui.accentId, ui.accent) {
+                        // Use the dark variant of the selected accent against the dark portrait.
+                        val accent = if (ui.accentId.startsWith("mono-")) ui.accent
+                        else KlyroColors.create(dark = true, accentId = ui.accentId).accent
+                        KlyroMascotPalette(accent)
+                    }
+                    val bodyTint = remember(palette) { ColorFilter.colorMatrix(palette.bodyMatrix()) }
+                    val scale = Modifier.matchParentSize().graphicsLayer { scaleX = 1.36f; scaleY = 1.36f }
+                    Image(painterResource(R.drawable.ic_klyro_ribbon_body), null, scale, colorFilter = bodyTint)
                     Image(
                         painterResource(when {
                             hasError -> R.drawable.ic_klyro_ribbon_error
                             smiling -> R.drawable.ic_klyro_ribbon_hello
-                            else -> R.drawable.ic_klyro_brand_ribbon
+                            else -> R.drawable.ic_klyro_ribbon_rest
                         }),
                         contentDescription = null,
-                        modifier = Modifier.fillMaxSize().testTag(when {
+                        modifier = scale.testTag(when {
                             hasError -> "home-mascot-error"
                             smiling -> "home-mascot-greeting"
                             else -> "home-mascot-resting"
+                        }),
+                        colorFilter = ColorFilter.tint(when {
+                            hasError -> palette.error
+                            smiling -> palette.greeting
+                            else -> palette.rest
                         })
-                            .graphicsLayer { scaleX = 1.36f; scaleY = 1.36f }
                     )
                 }
             }
