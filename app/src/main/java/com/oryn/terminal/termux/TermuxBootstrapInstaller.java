@@ -255,6 +255,21 @@ public final class TermuxBootstrapInstaller {
         return buildCommand(null, cwd, sharedPrimary.get());
     }
 
+    /**
+     * Experimental editor launch entry point. The caller must enforce consent and verify
+     * the managed editor installation before calling. Noninteractive and default callers
+     * never inherit a prompt hook.
+     */
+    public String[] buildSuggestionLoginCommand(String workspaceName) throws IOException {
+        String[] login = buildLoginCommand(workspaceName);
+        final String root = OrynPaths.TERMUX_VIRTUAL_PREFIX + "/libexec/klyro-prompt";
+        var args = new java.util.ArrayList<>(java.util.Arrays.asList(login));
+        args.add(args.size() - 2, "PROMPT_COMMAND=unset PROMPT_COMMAND; "
+                + "if [[ -r '" + root + "/start.bash' && ! -L '" + root + "/start.bash' ]]; "
+                + "then builtin source '" + root + "/start.bash'; fi");
+        return args.toArray(new String[0]);
+    }
+
     /** Builds the same isolated login path with a one-shot marker for startup verification. */
     public String[] buildVerificationCommand(String marker) throws IOException {
         if (marker == null || !marker.matches("[A-Z0-9_]{1,64}")) {

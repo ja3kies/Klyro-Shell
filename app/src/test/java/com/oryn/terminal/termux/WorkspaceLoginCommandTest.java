@@ -37,6 +37,13 @@ public class WorkspaceLoginCommandTest {
         assertEquals(OrynPaths.TERMUX_VIRTUAL_HOME, expected.get(directory));
         expected.set(directory, OrynPaths.TERMUX_VIRTUAL_HOME + "/" + workspace);
         assertEquals(expected, Arrays.asList(bootstrap.buildLoginCommand(workspace)));
+        List<String> editor = new ArrayList<>(Arrays.asList(bootstrap.buildSuggestionLoginCommand(workspace)));
+        String firstPrompt = editor.remove(editor.size() - 3);
+        assertTrue(firstPrompt.startsWith("PROMPT_COMMAND=unset PROMPT_COMMAND;"));
+        assertTrue(firstPrompt.contains(OrynPaths.TERMUX_VIRTUAL_PREFIX + "/libexec/klyro-prompt/start.bash"));
+        assertFalse(firstPrompt.contains(workspace));
+        assertEquals(expected, editor);
+        assertFalse(Arrays.stream(bootstrap.buildVerificationCommand("VERIFY")).anyMatch(it -> it.startsWith("PROMPT_COMMAND=")));
     }
 
     private static void marker(File file, boolean executable) throws Exception {

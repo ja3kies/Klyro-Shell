@@ -547,6 +547,7 @@ jobs:
   publish-preview:
     if: >-
       !cancelled() && github.ref_type == 'branch' &&
+      github.ref_name != 'experiment/prompt-suggestions-android-20261206' &&
       github.ref_name != 'experiment/home-mascot-runaway-20261206' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.debug-apk.outputs.preview_signed == 'true' &&
