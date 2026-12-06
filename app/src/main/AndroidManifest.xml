@@ -48,6 +48,19 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
+            android:name="com.oryn.terminal.LauncherRibbon"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Klyro Shell"
+            android:icon="@mipmap/ic_launcher_brand_ribbon"
+            android:roundIcon="@mipmap/ic_launcher_brand_ribbon"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
             android:name="com.oryn.terminal.LauncherA"
             android:enabled="false"
             android:exported="true"

@@ -21,7 +21,8 @@ class PlatformDefensiveBoundary(unittest.TestCase):
     def test_launcher_aliases_exist_and_have_only_launcher_route(self):
         aliases = APP.findall("activity-alias")
         self.assertEqual({a.get(A + "name") for a in aliases},
-                         {"com.oryn.terminal.LauncherA", "com.oryn.terminal.LauncherB"})
+                         {"com.oryn.terminal.LauncherA", "com.oryn.terminal.LauncherB",
+                          "com.oryn.terminal.LauncherRibbon"})
         for alias in aliases:
             with self.subTest(alias=alias.get(A + "name")):
                 self.assertEqual(alias.get(A + "targetActivity"), ".MainActivity")

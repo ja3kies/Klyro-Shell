@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -847,9 +848,10 @@ internal fun KlyroSettingsSheet(
                                     } else if (brandUpdating) {
                                         KlyroInlineNotice("Updating launcher icon…")
                                     }
-                                    KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = appearanceInlineWidth) {
+                                    KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
                                         listOf(
                                             KlyroBrandChoice.DEFAULT to "Neon Obsidian",
+                                            KlyroBrandChoice.RIBBON to stringResource(R.string.launcher_icon_ribbon),
                                             KlyroBrandChoice.ALTERNATIVE to "A · Animal"
                                         ).forEach { (choice, title) ->
                                             Surface(
@@ -896,16 +898,26 @@ internal fun KlyroSettingsSheet(
                                                     horizontalAlignment = Alignment.CenterHorizontally,
                                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
-                                                    Icon(
-                                                        painterResource(
-                                                            if (choice == KlyroBrandChoice.DEFAULT)
-                                                                R.drawable.ic_klyro_launcher_foreground
-                                                            else R.drawable.ic_klyro_brand_a
-                                                        ),
-                                                        contentDescription = null,
-                                                        tint = Color.Unspecified,
-                                                        modifier = Modifier.size(48.dp)
-                                                    )
+                                                    val foreground = when (choice) {
+                                                        KlyroBrandChoice.RIBBON -> R.drawable.ic_klyro_brand_ribbon
+                                                        KlyroBrandChoice.ALTERNATIVE -> R.drawable.ic_klyro_brand_a
+                                                        else -> R.drawable.ic_klyro_launcher_foreground
+                                                    }
+                                                    if (choice == KlyroBrandChoice.RIBBON) {
+                                                        Box(
+                                                            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(painterResource(R.drawable.ic_klyro_launcher_background),
+                                                                contentDescription = null, tint = Color.Unspecified,
+                                                                modifier = Modifier.size(48.dp))
+                                                            Icon(painterResource(foreground), contentDescription = null,
+                                                                tint = Color.Unspecified, modifier = Modifier.size(48.dp))
+                                                        }
+                                                    } else {
+                                                        Icon(painterResource(foreground), contentDescription = null,
+                                                            tint = Color.Unspecified, modifier = Modifier.size(48.dp))
+                                                    }
                                                     Text(title, color = colors.foreground,
                                                         style = MaterialTheme.typography.labelMedium)
                                                 }

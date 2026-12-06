@@ -15,19 +15,38 @@ class DualBrandSmartAllTest(unittest.TestCase):
         aliases = {a.attrib[ANDROID + "name"]: a for a in app.findall("activity-alias")}
         self.assertEqual(aliases["com.oryn.terminal.LauncherB"].attrib[ANDROID + "enabled"], "true")
         self.assertEqual(aliases["com.oryn.terminal.LauncherA"].attrib[ANDROID + "enabled"], "false")
-        for name, icon in (("com.oryn.terminal.LauncherB", "b"), ("com.oryn.terminal.LauncherA", "a")):
+        self.assertEqual(aliases["com.oryn.terminal.LauncherRibbon"].attrib[ANDROID + "enabled"], "false")
+        for name, icon in (
+            ("com.oryn.terminal.LauncherB", "b"),
+            ("com.oryn.terminal.LauncherA", "a"),
+            ("com.oryn.terminal.LauncherRibbon", "ribbon"),
+        ):
             alias = aliases[name]
             self.assertEqual(alias.attrib[ANDROID + "targetActivity"], ".MainActivity")
             self.assertEqual(alias.attrib[ANDROID + "icon"], "@mipmap/ic_launcher_brand_" + icon)
             self.assertIsNotNone(alias.find("intent-filter"))
             root = ET.parse(RES / ("mipmap-anydpi-v26/ic_launcher_brand_" + icon + ".xml")).getroot()
             self.assertEqual(root.tag, "adaptive-icon")
-            layer = "ic_klyro_launcher_foreground" if icon == "b" else "ic_klyro_brand_a"
-            mono = "ic_klyro_mark_monochrome" if icon == "b" else layer
+            layer = "ic_klyro_launcher_foreground" if icon == "b" else "ic_klyro_brand_" + icon
+            mono = {"b": "ic_klyro_mark_monochrome", "ribbon": "ic_klyro_ribbon_monochrome"}.get(icon, layer)
             for tag, drawable in (("foreground", layer), ("monochrome", mono)):
                 self.assertEqual(root.find(tag).attrib[ANDROID + "drawable"], "@drawable/" + drawable)
                 self.assertEqual(ET.parse(RES / f"drawable/{drawable}.xml").getroot().tag,
                                  "vector")
+
+    def test_ribbon_uses_default_background_and_keeps_prompt_in_themed_silhouette(self):
+        adaptive = ET.parse(RES / "mipmap-anydpi-v26/ic_launcher_brand_ribbon.xml").getroot()
+        self.assertEqual(adaptive.find("background").get(ANDROID + "drawable"),
+                         "@drawable/ic_klyro_launcher_background")
+        def paths(drawable):
+            return {p.get(ANDROID + "name"): p for p in
+                    ET.parse(RES / f"drawable/{drawable}.xml").getroot().findall("group/path")}
+        regular, mono = paths("ic_klyro_brand_ribbon"), paths("ic_klyro_ribbon_monochrome")
+        for fold in ("back_fold", "front_ribbon"):
+            self.assertEqual(regular[fold].get(ANDROID + "pathData"), mono[fold].get(ANDROID + "pathData"))
+        outline = " ".join(regular[name].get(ANDROID + "pathData") for name in ("terminal_fold", "terminal_prompt"))
+        self.assertEqual(mono["terminal_fold"].get(ANDROID + "pathData"), outline)
+        self.assertEqual(mono["terminal_fold"].get(ANDROID + "fillType"), "evenOdd")
 
     def test_brand_switch_is_persisted_only_on_success(self):
         source = (SRC / "ui/KlyroBrandChoice.kt").read_text()
@@ -35,8 +54,7 @@ class DualBrandSmartAllTest(unittest.TestCase):
         self.assertIn("PackageManager.DONT_KILL_APP", source)
         self.assertIn("if (!switched)", source)
         self.assertIn("fun selected(context: Context)", source)
-        self.assertIn("getComponentEnabledSetting(a)", source)
-        self.assertIn("getComponentEnabledSetting(b)", source)
+        self.assertIn("aliases.mapValues { (_, component) -> pm.getComponentEnabledSetting(component) }", source)
         self.assertIn("verifiedChoice(context) == choice", source)
 
     def test_selection_and_paste_have_dedicated_actions(self):
