@@ -123,15 +123,16 @@ class SettingsRefinementUiTest {
         val collapse = ui.onNodeWithContentDescription(context.getString(R.string.settings_sheet_collapse))
         val content = ui.onNodeWithTag("klyro-settings-content")
         val heading = ui.onNodeWithTag("klyro-settings-heading")
-        val compact = content.getUnclippedBoundsInRoot().height
+        fun sheetHeight() = content.getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        val compact = sheetHeight()
         expand.assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
         collapse.assertIsDisplayed()
         heading.assertTextEquals("Appearance").assertIsDisplayed()
-        assertTrue(content.getUnclippedBoundsInRoot().height > compact + 36.dp)
+        assertTrue(sheetHeight() > compact + 36.dp)
         collapse.performClick()
         expand.assertIsDisplayed()
         heading.assertTextEquals("Appearance").assertIsDisplayed()
-        assertTrue(content.getUnclippedBoundsInRoot().height <= compact + 1.dp)
+        assertTrue(sheetHeight() <= compact + 1.dp)
         ui.runOnIdle { assertEquals(0, dismissals) }
     }
 
