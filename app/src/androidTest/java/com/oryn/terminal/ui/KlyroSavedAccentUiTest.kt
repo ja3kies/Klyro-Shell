@@ -2,11 +2,14 @@ package com.oryn.terminal.ui
 
 import android.content.Context
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -17,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -143,7 +147,11 @@ class KlyroSavedAccentUiTest {
         ui.runOnIdle { assertEquals("lime", current.value) }
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test fun editingSwatchOffersOnlyHiddenColorsAndReplacesThatExactSlot() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ui.enableAccessibilityChecks()
+        }
         val known = KlyroAccentPalettePreferences(ui.activity)
         val savedId = "custom:#804488CC"
         prefs.edit()
@@ -164,6 +172,9 @@ class KlyroSavedAccentUiTest {
         ui.onNodeWithText("Cancel").performClick()
         ui.onNodeWithTag("accent-edit-use-$savedId").performScrollTo().performClick()
         ui.onNodeWithTag("accent-edit-dialog").assertDoesNotExist()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ui.onNodeWithTag("appearance-accent-rail").tryPerformAccessibilityChecks()
+        }
         ui.runOnIdle {
             assertEquals(savedId, current.value)
             val palette = KlyroAccentPalettePreferences(ui.activity).state

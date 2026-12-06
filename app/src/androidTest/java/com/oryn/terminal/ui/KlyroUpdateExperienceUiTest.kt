@@ -1,5 +1,6 @@
 package com.oryn.terminal.ui
 
+import android.os.Build
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
@@ -10,12 +11,15 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.test.platform.app.InstrumentationRegistry
 import com.oryn.terminal.LocalKlyroMotionEnabled
 import com.oryn.terminal.R
@@ -103,6 +107,40 @@ class KlyroUpdateExperienceUiTest {
         compose.onAllNodesWithText(text(R.string.updates_retry)).assertCountEquals(0)
         compose.onNodeWithText(text(R.string.updates_cancel)).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, cancellations) }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun failedUpdateCheckOffersOneRetryAndKeepsTheRecoveryStateAccessible() {
+        val checking = mutableStateOf(false)
+        val error = mutableStateOf<String?>("Could not reach the update server")
+        var refreshes = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            compose.enableAccessibilityChecks()
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalKlyroMotionEnabled provides false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    KlyroUpdateCenter("0.4.0", UpdateChannel.STABLE, result = null,
+                        checking = checking.value, downloading = false, verifying = false, installing = false,
+                        progress = null, lastChecked = null, downloaded = false, error = error.value,
+                        installMessage = null, stale = false, onChannel = {},
+                        onRefresh = { refreshes++; error.value = null; checking.value = true },
+                        onCancel = {}, onAction = {})
+                }
+            }
+        }
+        val retry = text(R.string.updates_retry)
+        compose.onNodeWithText("Could not reach the update server").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText(retry).assertCountEquals(1)
+        compose.onNodeWithText(retry).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.work_update_check)).performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText(retry).assertCountEquals(0)
+        compose.runOnIdle { assertEquals(1, refreshes); checking.value = false; error.value = "Still offline" }
+        compose.onNodeWithText("Still offline").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText(retry).assertCountEquals(1)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            compose.onNodeWithTag("klyro-update-overview").tryPerformAccessibilityChecks()
+        }
     }
 
     @Test fun previewRequiresAnExplicitOptInAndDisablingHidesAnOldCandidate() {

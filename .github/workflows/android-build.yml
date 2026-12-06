@@ -548,6 +548,7 @@ jobs:
     if: >-
       !cancelled() && github.ref_type == 'branch' &&
       github.ref_name != 'experiment/home-mascot-runaway-20261206' &&
+      github.ref_name != 'experiment/compose-accessibility-20261206' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.debug-apk.outputs.preview_signed == 'true' &&
       needs.debug-apk.result == 'success' &&
@@ -655,7 +656,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -692,10 +693,10 @@ jobs:
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           ns=com.oryn.terminal.ui
-          classes="$ns.KlyroLauncherIconUiTest,$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#labelledBackReturnsToRootAndCloseDismissesExactlyOnce,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy,$ns.SettingsRefinementUiTest#scopedAndDirectStorageActionsStaySeparate,$ns.SettingsRefinementUiTest#launcherIconGalleryHasItsOwnPageAndBackReturnsToAppearance,$ns.SettingsRefinementUiTest#ribbonGalleryWinkOccursOnlyOnceAndRespectsReducedMotion,$ns.SettingsRefinementUiTest#launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess,$ns.KlyroSavedAccentUiTest#editingSwatchOffersOnlyHiddenColorsAndReplacesThatExactSlot,$ns.KlyroAccentSwatchUiTest#allFiveGlyphsMoveInEditModeWithoutMovingTheirTargets,$ns.SettingsRefinementUiTest#longSettingsPageExpandsAndCollapsesInPlace,$ns.InstallablePluginsUiTest#clearFiltersRecoversInstalledThemesWithoutLeavingInstalled,$ns.InstallablePluginsUiTest#failedPackageReadCanBeRetriedLocallyWithoutOfferingIndexRefresh,$ns.ModalLifecycleUiTest#clearingRecentInsertionsDoesNotDismissOrErasePins,$ns.ModalLifecycleUiTest#appearanceSwipeRemovesWindowAndUnderlyingTapExecutes"
+          classes="$ns.KlyroLauncherIconUiTest,$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#labelledBackReturnsToRootAndCloseDismissesExactlyOnce,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy,$ns.SettingsRefinementUiTest#scopedAndDirectStorageActionsStaySeparate,$ns.SettingsRefinementUiTest#launcherIconGalleryHasItsOwnPageAndBackReturnsToAppearance,$ns.SettingsRefinementUiTest#ribbonGalleryWinkOccursOnlyOnceAndRespectsReducedMotion,$ns.SettingsRefinementUiTest#launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess,$ns.KlyroSavedAccentUiTest#editingSwatchOffersOnlyHiddenColorsAndReplacesThatExactSlot,$ns.KlyroUpdateExperienceUiTest#failedUpdateCheckOffersOneRetryAndKeepsTheRecoveryStateAccessible,$ns.KlyroAccentSwatchUiTest#allFiveGlyphsMoveInEditModeWithoutMovingTheirTargets,$ns.SettingsRefinementUiTest#longSettingsPageExpandsAndCollapsesInPlace,$ns.InstallablePluginsUiTest#clearFiltersRecoversInstalledThemesWithoutLeavingInstalled,$ns.InstallablePluginsUiTest#failedPackageReadCanBeRetriedLocallyWithoutOfferingIndexRefresh,$ns.ModalLifecycleUiTest#clearingRecentInsertionsDoesNotDismissOrErasePins,$ns.ModalLifecycleUiTest#appearanceSwipeRemovesWindowAndUnderlyingTapExecutes"
           adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
-          grep -q 'OK (22 tests)' "$out/instrumentation.txt"
+          grep -q 'OK (23 tests)' "$out/instrumentation.txt"
           for theme in light dark; do
             adb exec-out run-as com.klyro.shell cat "files/settings-$theme.png" > "$out/settings-$theme.png"
             test -s "$out/settings-$theme.png"
