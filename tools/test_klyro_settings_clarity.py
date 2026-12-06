@@ -11,9 +11,9 @@ class SettingsClarity(unittest.TestCase):
     def test_selected_section_header_is_fixed_and_scroll_is_kept_per_route(self):
         self.assertIn('testTag("klyro-settings-heading")', SHEET)
         heading = SHEET.index('testTag("klyro-settings-heading")')
-        scrolling = SHEET.index('.verticalScroll(if (section == "updates" && showingUpdateHistory)')
+        scrolling = SHEET.index('.verticalScroll(scroll)')
         self.assertLess(heading, scrolling)
-        self.assertIn('sectionContentState.SaveableStateProvider(section)', SHEET)
+        self.assertIn('sectionContentState.SaveableStateProvider(sizeKey)', SHEET)
         self.assertIn('BackHandler(enabled = canDismissSheet) { navigateBack() }', SHEET)
 
     def test_diagnostics_verdict_leads_and_export_remains_available(self):

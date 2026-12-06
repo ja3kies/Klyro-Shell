@@ -307,10 +307,10 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         drawable = ROOT / "app/src/main/res/drawable"
 
         # A route restores its own body scroll without pushing fixed Back/title out of view.
-        self.assertIn("sectionContentState.SaveableStateProvider(section)", settings)
-        self.assertIn(".verticalScroll(rememberScrollState())", settings)
+        self.assertIn("sectionContentState.SaveableStateProvider(sizeKey)", settings)
+        self.assertIn(".verticalScroll(scroll)", settings)
         self.assertLess(settings.index('testTag("klyro-settings-heading")'),
-                        settings.index("sectionContentState.SaveableStateProvider(section)"))
+                        settings.index(".verticalScroll(scroll)"))
         self.assertIn("KlyroSheetTitle(settingsSectionTitle(section, showingUpdateHistory)", settings)
         self.assertIn('section == "freeze" -> R.string.settings_back_to_diagnostics', settings)
         self.assertIn("else -> R.string.settings_back_to_settings", settings)

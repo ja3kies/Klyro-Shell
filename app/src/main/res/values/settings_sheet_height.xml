@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_sheet_expand">Expand settings sheet</string>
+    <string name="settings_sheet_collapse">Collapse settings sheet</string>
+</resources>

@@ -11,7 +11,7 @@ class SettingsBottomInsets(unittest.TestCase):
         self.assertIn("import androidx.compose.foundation.layout.navigationBarsPadding", SETTINGS)
         fragment = SETTINGS.split('KlyroSheet(onDismissRequest = onDismiss, dismissEnabled = canDismissSheet)', 1)[1]
         self.assertIn('.navigationBarsPadding()', fragment.split('when (section)',1)[0])
-        self.assertIn('.verticalScroll(if (section == "updates" && showingUpdateHistory)', fragment.split('when (section)',1)[0])
+        self.assertIn('.verticalScroll(scroll)', fragment.split('when (section)',1)[0])
 
     def test_long_sheets_start_expanded_without_partial_detent(self):
         sheet = SHARED_SHEETS.split("internal fun KlyroSheet(", 1)[1].split(

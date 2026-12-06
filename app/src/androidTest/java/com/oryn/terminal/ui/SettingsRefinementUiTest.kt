@@ -110,6 +110,31 @@ class SettingsRefinementUiTest {
         }
     }
 
+    @Test fun longSettingsPageExpandsAndCollapsesInPlace() {
+        var dismissals = 0
+        ui.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.65f)) {
+                MaterialTheme { Fixture("appearance", fromHome = true, onDismiss = { dismissals++ }) }
+            }
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val expand = ui.onNodeWithContentDescription(context.getString(R.string.settings_sheet_expand))
+        val collapse = ui.onNodeWithContentDescription(context.getString(R.string.settings_sheet_collapse))
+        val content = ui.onNodeWithTag("klyro-settings-content")
+        val heading = ui.onNodeWithTag("klyro-settings-heading")
+        val compact = content.getUnclippedBoundsInRoot().height
+        expand.assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+        collapse.assertIsDisplayed()
+        heading.assertTextEquals("Appearance").assertIsDisplayed()
+        assertTrue(content.getUnclippedBoundsInRoot().height > compact + 36.dp)
+        collapse.performClick()
+        expand.assertIsDisplayed()
+        heading.assertTextEquals("Appearance").assertIsDisplayed()
+        assertTrue(content.getUnclippedBoundsInRoot().height <= compact + 1.dp)
+        ui.runOnIdle { assertEquals(0, dismissals) }
+    }
+
     @Test fun folderLoadingFailureEmptyAndConnectedAreDistinct() {
         val count = mutableStateOf(-1)
         ui.setContent { MaterialTheme { KlyroFolderAccessSummary(count.value) } }

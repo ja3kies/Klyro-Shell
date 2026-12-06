@@ -13,7 +13,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import com.oryn.terminal.rememberHomeMotionEnabled
 import androidx.compose.ui.semantics.Role
@@ -100,6 +102,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
@@ -391,64 +394,87 @@ internal fun KlyroSettingsSheet(
         if (section == "updates") checkForUpdates()
     }
 
-    // Use actual measured overflow instead of guessing page height from row counts.
     KlyroModalTheme(colors) {
         KlyroSheet(onDismissRequest = onDismiss, dismissEnabled = canDismissSheet) {
-            Column(
-                modifier = Modifier.widthIn(max = KlyroUiMetrics.sheetContentWidth)
-                    .fillMaxWidth()
-                    .heightIn(max = KlyroUiMetrics.sheetContentMax)
-                    .imePadding()
-                    // Keep bottom actions above gesture navigation. On Pixel 9
-                    // the Diagnostics recheck button was partly cropped.
-                    .navigationBarsPadding()
-                    .padding(horizontal = KlyroUiMetrics.sheetGutter)
-                    .padding(bottom = KlyroUiMetrics.spaceXl),
-                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.bentoGridGap)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    if (section != "home") {
-                        IconButton(
-                            onClick = ::navigateBack, enabled = canDismissSheet,
-                            modifier = Modifier.size(KlyroUiMetrics.minTouch),
-                            colors = IconButtonDefaults.iconButtonColors(contentColor = colors.foreground)
-                        ) {
-                            Icon(painterResource(R.drawable.hugeicons_arrow_left_01),
-                                contentDescription = stringResource(when {
-                                    section == "updates" && showingUpdateHistory -> R.string.updates_back
-                                    section == "freeze" -> R.string.settings_back_to_diagnostics
-                                    section == "launcher-icons" -> R.string.launcher_icon_back_to_appearance
-                                    else -> R.string.settings_back_to_settings
-                                }),
-                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                        }
-                    }
-                    KlyroSheetTitle(settingsSectionTitle(section, showingUpdateHistory),
-                        modifier = Modifier.weight(1f).testTag("klyro-settings-heading"))
-                    TextButton(onClick = onDismiss, enabled = canDismissSheet,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = colors.foreground
-                        )) {
-                        if (section == "updates") Text(stringResource(R.string.updates_close))
-                        else Text("Close")
-                    }
-                }
-                // Restore each section's scroll when returning from another route or activity recreation.
-                sectionContentState.SaveableStateProvider(section) {
-                    val sectionScroll = rememberScrollState()
-                    val updateHistoryScroll = rememberScrollState()
+            BoxWithConstraints(Modifier.widthIn(max = KlyroUiMetrics.sheetContentWidth).fillMaxWidth()) {
+                // Both sizes use the same modal, header and scroll state. No second sheet or swipe detent.
+                val available = if (constraints.hasBoundedHeight) maxHeight
+                    else LocalConfiguration.current.screenHeightDp.dp
+                val expandedMax = (available - KlyroUiMetrics.minTouch).coerceAtLeast(0.dp)
+                val compactMax = minOf(expandedMax * .78f, KlyroUiMetrics.sheetContentMax)
+                val sizeKey = if (section == "updates" && showingUpdateHistory) "update-history" else section
+                sectionContentState.SaveableStateProvider(sizeKey) {
+                    var expanded by rememberSaveable { mutableStateOf(false) }
+                    val scroll = rememberScrollState()
+                    val cap by animateDpAsState(
+                        if (expanded) expandedMax else compactMax,
+                        animationSpec = if (motionEnabled) tween(220) else snap(),
+                        label = "settings-height"
+                    )
                     Column(
                         modifier = Modifier.fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .verticalScroll(if (section == "updates" && showingUpdateHistory)
-                                updateHistoryScroll else sectionScroll),
+                            .heightIn(max = cap)
+                            .testTag("klyro-settings-content")
+                            .imePadding()
+                            .navigationBarsPadding()
+                            .padding(horizontal = KlyroUiMetrics.sheetGutter)
+                            .padding(bottom = KlyroUiMetrics.spaceXl),
                         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.bentoGridGap)
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            if (section != "home") {
+                                IconButton(
+                                    onClick = ::navigateBack, enabled = canDismissSheet,
+                                    modifier = Modifier.size(KlyroUiMetrics.minTouch),
+                                    colors = IconButtonDefaults.iconButtonColors(contentColor = colors.foreground)
+                                ) {
+                                    Icon(painterResource(R.drawable.hugeicons_arrow_left_01),
+                                        contentDescription = stringResource(when {
+                                            section == "updates" && showingUpdateHistory -> R.string.updates_back
+                                            section == "freeze" -> R.string.settings_back_to_diagnostics
+                                            section == "launcher-icons" -> R.string.launcher_icon_back_to_appearance
+                                            else -> R.string.settings_back_to_settings
+                                        }),
+                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                                }
+                            }
+                            KlyroSheetTitle(settingsSectionTitle(section, showingUpdateHistory),
+                                modifier = Modifier.weight(1f).testTag("klyro-settings-heading"))
+                            if (expanded || cap > compactMax || (scroll.maxValue in 1 until Int.MAX_VALUE &&
+                                    expandedMax - compactMax >= 40.dp)) {
+                                IconButton(
+                                    onClick = { expanded = !expanded }, enabled = canDismissSheet,
+                                    modifier = Modifier.size(KlyroUiMetrics.minTouch).testTag("klyro-settings-resize"),
+                                    colors = IconButtonDefaults.iconButtonColors(contentColor = colors.foreground)
+                                ) {
+                                    Icon(
+                                        painterResource(if (expanded) R.drawable.hugeicons_arrow_down_02
+                                            else R.drawable.hugeicons_arrow_up_02),
+                                        contentDescription = stringResource(if (expanded) R.string.settings_sheet_collapse
+                                            else R.string.settings_sheet_expand),
+                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                                    )
+                                }
+                            }
+                            TextButton(onClick = onDismiss, enabled = canDismissSheet,
+                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = colors.foreground
+                                )) {
+                                if (section == "updates") Text(stringResource(R.string.updates_close))
+                                else Text("Close")
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .verticalScroll(scroll),
+                            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.bentoGridGap)
+                        ) {
                 when (section) {
                     "home" -> {
                         Column {
@@ -1326,6 +1352,7 @@ internal fun KlyroSettingsSheet(
                         )
                     }
                 }
+                        }
                     }
                 }
             }
