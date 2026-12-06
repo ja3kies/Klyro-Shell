@@ -99,6 +99,33 @@ class ModalLifecycleUiTest {
         assertRemovedAndTapUnderlying()
     }
 
+    @Test fun clearingRecentInsertionsDoesNotDismissOrErasePins() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("klyro_command_quick_access", android.content.Context.MODE_PRIVATE)
+        val beforeRecent = prefs.getString("recent_inserts", null)
+        val beforePins = prefs.getString("pinned", null)
+        val example = KlyroCommandQuickAccess.encode(listOf("pwd"), 1)
+        try {
+            assertTrue(prefs.edit().putString("recent_inserts", example).putString("pinned", example).commit())
+            host { close ->
+                KlyroCommandPalette(installedPrefix = null, pluginCommands = emptyList(),
+                    onInsert = { true }, onDismiss = close)
+            }
+            val clear = ui.onNodeWithText("Clear recent")
+            clear.performClick()
+            clear.assertDoesNotExist()
+            ui.onNodeWithText("Recent insertions cleared.").assertExists()
+            ui.onNodeWithTag("klyro-modal-sheet").assertExists()
+            ui.runOnIdle {
+                assertFalse(prefs.contains("recent_inserts"))
+                assertEquals(example, prefs.getString("pinned", null))
+                assertEquals(0, closes)
+            }
+        } finally {
+            prefs.edit().putString("recent_inserts", beforeRecent).putString("pinned", beforePins).commit()
+        }
+    }
+
     @Test fun appearanceSwipeRemovesWindowAndUnderlyingTapExecutes() = settingsSwipe("Appearance")
     @Test fun keyboardSwipeRemovesWindowAndUnderlyingTapExecutes() = settingsSwipe("Keyboard")
     @Test fun filesSwipeRemovesWindowAndUnderlyingTapExecutes() = settingsSwipe("Storage")

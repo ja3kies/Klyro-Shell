@@ -11,5 +11,5 @@ class SettingsOverlayRotationTest(unittest.TestCase):
         self.assertIn('BackHandler(enabled = canDismissSheet) { navigateBack() }', S)
         self.assertIn('showFontLicense -> showFontLicense = false', S)
         self.assertIn('showHugeiconsLicense -> showHugeiconsLicense = false', S)
-        self.assertIn('KlyroSheet(onDismissRequest = onDismiss, dismissEnabled = canDismissSheet)', S)
+        self.assertIn('KlyroSheet(onDismissRequest = onDismiss, dismissEnabled = canDismissSheet,', S)
 if __name__=="__main__": unittest.main()

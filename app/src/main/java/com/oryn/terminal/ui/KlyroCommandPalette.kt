@@ -146,8 +146,6 @@ internal fun KlyroCommandPalette(
     var pendingCautionId by rememberSaveable { mutableStateOf<String?>(null) }
     var pinnedOnly by rememberSaveable { mutableStateOf(false) }
     var availableOnly by rememberSaveable { mutableStateOf(false) }
-    var confirmClearRecent by rememberSaveable { mutableStateOf(false) }
-    var clearRecentFailed by rememberSaveable { mutableStateOf(false) }
     fun insertCurated(id: String, snippet: String) {
         if (onInsert(snippet)) {
             recordInsertion(id)
@@ -215,7 +213,7 @@ internal fun KlyroCommandPalette(
 
     KlyroModalTheme {
         KlyroSheet(onDismissRequest = onDismiss,
-            dismissEnabled = !managingCommandPacks && pendingCautionCommand == null && !confirmClearRecent) {
+            dismissEnabled = !managingCommandPacks && pendingCautionCommand == null) {
             if (managingCommandPacks) {
                 Box(Modifier.fillMaxWidth().heightIn(max = KlyroUiMetrics.sheetContentMax).imePadding()) {
                     KlyroPluginsPage(onBack = { managingCommandPacks = false },
@@ -371,7 +369,13 @@ internal fun KlyroCommandPalette(
                             verticalAlignment = Alignment.CenterVertically) {
                             Text("Recently inserted · ${recentIds.size}",
                                 color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                            TextButton(onClick = { clearRecentFailed = false; confirmClearRecent = true },
+                            TextButton(onClick = {
+                                val cleared = prefs.edit().remove("recent_inserts").commit()
+                                if (cleared) recentIds = emptyList()
+                                unsafeFeedback = !cleared
+                                info = if (cleared) "Recent insertions cleared." else
+                                    "Couldn’t clear recent insertions. Try again."
+                            },
                                 colors = ButtonDefaults.textButtonColors(
                                     contentColor = colors.foreground
                                 ), modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
@@ -664,40 +668,6 @@ internal fun KlyroCommandPalette(
                         pendingCautionCommand = null
                         pendingCautionId = null
                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text("Cancel")
-                    }
-                }
-            )
-        }
-        if (confirmClearRecent) {
-            AlertDialog(
-                onDismissRequest = { confirmClearRecent = false },
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
-                containerColor = colors.sheet,
-                title = { Text("Clear recent insertions?") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                        Text("Only the recently inserted list is cleared. Running sessions, " +
-                            "Bash history and terminal pinned commands stay unchanged.")
-                        if (clearRecentFailed) KlyroInlineNotice(
-                            "Recent insertions could not be cleared on this device. Try again.",
-                            isError = true
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        if (prefs.edit().remove("recent_inserts").commit()) {
-                            recentIds = emptyList()
-                            confirmClearRecent = false
-                        } else {
-                            clearRecentFailed = true
-                        }
-                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Clear recent") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmClearRecent = false },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                         Text("Cancel")
                     }
                 }

@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,7 +35,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -60,13 +57,13 @@ internal fun KlyroLauncherIconGallery(
     checking: Boolean,
     updating: Boolean,
     failed: Boolean,
+    changed: Boolean,
     ribbonWinkEvent: Int,
     motionEnabled: Boolean,
     onRetry: () -> Unit,
     onChoose: (String) -> Unit
 ) {
     val colors = LocalKlyroColors.current
-    var pendingChoice by remember(selectedBrand, brandReady, enabled) { mutableStateOf<String?>(null) }
     val winkProgress = remember { Animatable(0f) }
     var lastWinkEvent by remember { mutableStateOf(0) }
     LaunchedEffect(motionEnabled, ribbonWinkEvent) {
@@ -89,7 +86,7 @@ internal fun KlyroLauncherIconGallery(
                     .heightIn(min = KlyroUiMetrics.minTouch)
                     .testTag("launcher-choice-$choice")
                     .selectable(selected = active, enabled = enabled, role = Role.RadioButton) {
-                        if (!active && pendingChoice == null) pendingChoice = choice
+                        if (!active) onChoose(choice)
                     },
                 shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                 color = Color.Transparent
@@ -125,6 +122,7 @@ internal fun KlyroLauncherIconGallery(
         checking -> stringResource(R.string.launcher_icon_checking)
         failed && brandReady -> stringResource(R.string.launcher_icon_change_failed)
         failed -> stringResource(R.string.launcher_icon_check_failed)
+        changed -> stringResource(R.string.launcher_icon_changed)
         else -> stringResource(R.string.launcher_icon_home_note)
     }
     Text(statusText, color = if (failed) colors.danger else colors.muted,
@@ -133,47 +131,6 @@ internal fun KlyroLauncherIconGallery(
     if (failed && !brandReady && enabled) {
         TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
             Text(stringResource(R.string.launcher_icon_retry))
-        }
-    }
-    pendingChoice?.let { choice ->
-        val dismiss = { pendingChoice = null }
-        KlyroModalTheme {
-            AlertDialog(
-                onDismissRequest = dismiss,
-                modifier = Modifier.testTag("launcher-icon-confirmation"),
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
-                containerColor = colors.sheet,
-                titleContentColor = colors.foreground,
-                title = {
-                    Text(
-                        stringResource(R.string.launcher_icon_confirm_title),
-                        modifier = Modifier.semantics { heading() }
-                    )
-                },
-                text = {
-                    Text(
-                        stringResource(R.string.launcher_icon_confirm_message, klyroLauncherIconLabel(choice)),
-                        color = colors.foreground
-                    )
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = dismiss,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text(stringResource(R.string.launcher_icon_confirm_cancel)) }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            if (pendingChoice == choice) {
-                                pendingChoice = null
-                                onChoose(choice)
-                            }
-                        },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text(stringResource(R.string.launcher_icon_confirm_apply)) }
-                }
-            )
         }
     }
 }

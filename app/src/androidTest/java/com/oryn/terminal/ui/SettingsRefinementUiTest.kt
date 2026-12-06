@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrElse
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -27,6 +28,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -125,7 +128,9 @@ class SettingsRefinementUiTest {
         val heading = ui.onNodeWithTag("klyro-settings-heading")
         fun sheetHeight() = content.getUnclippedBoundsInRoot().let { it.bottom - it.top }
         val compact = sheetHeight()
-        expand.assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+        ui.onNodeWithTag("klyro-settings-resize").assertDoesNotExist()
+        ui.onNodeWithTag("klyro-settings-handle").assertHasClickAction()
+        expand.assertIsDisplayed().assertHeightIsAtLeast(48.dp).performTouchInput { click() }
         collapse.assertIsDisplayed()
         heading.assertTextEquals("Appearance").assertIsDisplayed()
         assertTrue(sheetHeight() > compact + 36.dp)
@@ -298,46 +303,30 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText(title).assertIsDisplayed()
     }
 
-    @Test fun launcherIconRequiresConfirmationBeforeApplying() {
+    @Test fun launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val selected = mutableStateOf(KlyroBrandChoice.DEFAULT)
-        val requests = mutableListOf<String>()
-        ui.setContent {
-            MaterialTheme {
-                KlyroLauncherIconGallery(
-                    selectedBrand = selected.value, brandReady = true, enabled = true,
-                    checking = false, updating = false, failed = false,
-                    ribbonWinkEvent = 0, motionEnabled = false,
-                    onRetry = {},
-                    onChoose = { requests += it; selected.value = it }
-                )
+        val before = KlyroBrandChoice.confirmedSelection(context) ?: KlyroBrandChoice.DEFAULT
+        val choice = if (before == KlyroBrandChoice.RIBBON) KlyroBrandChoice.DEFAULT else KlyroBrandChoice.RIBBON
+        val selected = ui.onNodeWithTag("launcher-choice-$choice")
+        val status = ui.onNodeWithText(context.getString(R.string.launcher_icon_changed))
+        try {
+            ui.setContent { MaterialTheme { Fixture("launcher-icons") } }
+            val original = ui.onNodeWithTag("launcher-choice-$before")
+            ui.waitUntil(5_000) {
+                original.fetchSemanticsNode().config.getOrElse(SemanticsProperties.Selected) { false }
             }
+            status.assertDoesNotExist()
+            original.performClick()
+            status.assertDoesNotExist()
+            selected.assertIsNotSelected().performClick()
+            ui.waitUntil(5_000) { KlyroBrandChoice.confirmedSelection(context) == choice }
+            status.performScrollTo().assertIsDisplayed()
+            selected.performScrollTo().assertIsSelected().performClick()
+            status.assertExists()
+            ui.onNodeWithTag("launcher-icon-confirmation").assertDoesNotExist()
+        } finally {
+            assertTrue(KlyroBrandChoice.select(context, before))
         }
-        val original = ui.onNodeWithTag("launcher-choice-b")
-        val ribbon = ui.onNodeWithTag("launcher-choice-ribbon")
-        val dialog = ui.onNodeWithTag("launcher-icon-confirmation")
-        val cancel = ui.onNodeWithText(context.getString(R.string.launcher_icon_confirm_cancel))
-        val confirm = ui.onNodeWithText(context.getString(R.string.launcher_icon_confirm_apply))
-
-        original.assertIsSelected().performClick()
-        dialog.assertDoesNotExist()
-        ribbon.assertIsNotSelected().performClick()
-        dialog.assertIsDisplayed()
-        ui.onNodeWithText(context.getString(R.string.launcher_icon_confirm_message,
-            context.getString(R.string.launcher_icon_ribbon))).assertIsDisplayed()
-        ui.runOnIdle { assertTrue(requests.isEmpty()) }
-        cancel.assertHeightIsAtLeast(48.dp).performClick()
-        dialog.assertDoesNotExist()
-        original.assertIsSelected()
-        ribbon.assertIsNotSelected()
-        ui.runOnIdle { assertTrue(requests.isEmpty()) }
-
-        ribbon.performClick()
-        confirm.assertHeightIsAtLeast(48.dp).performClick()
-        dialog.assertDoesNotExist()
-        ribbon.assertIsSelected().performClick()
-        dialog.assertDoesNotExist()
-        ui.runOnIdle { assertEquals(listOf(KlyroBrandChoice.RIBBON), requests) }
     }
 
     @Test fun ribbonGalleryWinkOccursOnlyOnceAndRespectsReducedMotion() {
@@ -348,7 +337,7 @@ class SettingsRefinementUiTest {
             MaterialTheme {
                 KlyroLauncherIconGallery(
                     selectedBrand = KlyroBrandChoice.RIBBON, brandReady = true, enabled = true,
-                    checking = false, updating = false, failed = false,
+                    checking = false, updating = false, failed = false, changed = false,
                     ribbonWinkEvent = event.value, motionEnabled = motion.value,
                     onRetry = {}, onChoose = {}
                 )

@@ -10,8 +10,5 @@
     <string name="launcher_icon_change_failed">Couldn’t change the icon. Choose one to try again.</string>
     <string name="launcher_icon_check_failed">Couldn’t confirm the current icon.</string>
     <string name="launcher_icon_retry">Check again</string>
-    <string name="launcher_icon_confirm_title">Change the app icon?</string>
-    <string name="launcher_icon_confirm_message">Use %1$s on your home screen. Your launcher may take a moment to refresh.</string>
-    <string name="launcher_icon_confirm_cancel">Cancel</string>
-    <string name="launcher_icon_confirm_apply">Change icon</string>
+    <string name="launcher_icon_changed">Icon changed. Your home screen may take a moment to refresh.</string>
 </resources>

@@ -139,6 +139,7 @@ internal fun KlyroTransparentTouchFeedback(content: @Composable () -> Unit) {
 internal fun KlyroSheet(
     onDismissRequest: () -> Unit,
     dismissEnabled: Boolean = true,
+    showDragHandle: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -194,7 +195,7 @@ internal fun KlyroSheet(
             topStart = KlyroUiMetrics.sheetCorner,
             topEnd = KlyroUiMetrics.sheetCorner
         ),
-        dragHandle = if (dismissEnabled) { { BottomSheetDefaults.DragHandle(color = colors.muted) } } else null,
+        dragHandle = if (dismissEnabled && showDragHandle) { { BottomSheetDefaults.DragHandle(color = colors.muted) } } else null,
         content = {
             if (homePattern != null) {
                 // LocalView here belongs to the modal's own Android window.

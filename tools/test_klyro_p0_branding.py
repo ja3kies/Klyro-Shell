@@ -41,8 +41,9 @@ class LauncherAliasHardening(unittest.TestCase):
         self.assertIn("setStates(pm, aliases, before)", self.source)
         self.assertIn("if (!switched)", self.source)
 
-    def test_preferences_written_only_after_os_verification(self):
-        self.assertLess(self.source.index("if (!switched)"), self.source.index(".edit().putString(KEY, choice).apply()"))
+    def test_launcher_state_uses_android_without_a_second_preference(self):
+        self.assertNotIn("getSharedPreferences", self.source)
+        self.assertIn("verifiedChoice(context) == choice", self.source)
 
     def test_old_alias_is_not_repeatedly_switched(self):
         self.assertIn("val alreadySelected = KlyroBrandChoice.isVerifiedSelection(context, choice)", self.settings)
@@ -68,8 +69,8 @@ class LauncherAliasHardening(unittest.TestCase):
         self.assertNotIn("ic_klyro_brand_a", about)
 
     def test_ribbon_expression_is_only_triggered_by_a_new_confirmed_choice(self):
-        self.assertIn("ok && changed && motionEnabled && choice == KlyroBrandChoice.RIBBON", self.settings)
-        self.assertIn("actual == KlyroBrandChoice.RIBBON) ribbonWinkEvent += 1", self.settings)
+        self.assertIn("brandChanged && motionEnabled && choice == KlyroBrandChoice.RIBBON", self.settings)
+        self.assertIn("brandSwitchError = !ok || actual != choice", self.settings)
         gallery = (UI / "KlyroLauncherIconGallery.kt").read_text()
         self.assertIn("if (ribbonWinkEvent != lastWinkEvent)", gallery)
         self.assertIn("wink = motionEnabled && ribbonWinks && active", gallery)

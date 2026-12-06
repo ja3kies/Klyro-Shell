@@ -13,7 +13,7 @@ PANE = (ROOT / "TerminalPane.kt").read_text(encoding="utf-8")
 
 class ThreeMajorUiRegressions(unittest.TestCase):
     def test_settings_navigation_stays_outside_scrollable_body(self):
-        sheet = SETTINGS.split("KlyroSheet(onDismissRequest = onDismiss, dismissEnabled = canDismissSheet)", 1)[1]
+        sheet = SETTINGS.split("KlyroSheet(onDismissRequest = onDismiss, dismissEnabled = canDismissSheet,", 1)[1]
         header = sheet.split("when (section)", 1)[0]
         self.assertIn("onClick = ::navigateBack", header)
         self.assertIn('Text(stringResource(R.string.settings_sheet_close))', header)

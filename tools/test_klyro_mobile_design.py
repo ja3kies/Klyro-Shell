@@ -181,7 +181,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn('Text("Quick access ${pinnedIds.size}/8")', palette)
         self.assertIn('"Remove ${entry.command} from quick access"', palette)
         self.assertIn('"Add ${entry.command} to quick access"', palette)
-        self.assertIn("Only the recently inserted list is cleared.", palette)
+        self.assertIn('prefs.edit().remove("recent_inserts").commit()', palette)
         self.assertNotIn('"Unpin ${entry.command}"', palette)
 
         switch = src(UI / "KlyroKeyboardModeSwitch.kt")

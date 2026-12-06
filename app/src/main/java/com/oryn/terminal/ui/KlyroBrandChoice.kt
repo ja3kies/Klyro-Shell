@@ -10,8 +10,6 @@ object KlyroBrandChoice {
     const val DEFAULT = "b"
     const val ALTERNATIVE = "a"
     const val RIBBON = "ribbon"
-    private const val PREFS = "klyro_brand_v1"
-    private const val KEY = "launcher_logo"
 
     private val aliasNames = mapOf(
         DEFAULT to "com.oryn.terminal.LauncherB",
@@ -85,8 +83,6 @@ object KlyroBrandChoice {
             runCatching { setStates(pm, aliases, before) }
             return false
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, choice).apply()
         return true
     }
 }
