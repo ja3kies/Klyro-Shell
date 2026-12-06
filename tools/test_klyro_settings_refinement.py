@@ -106,7 +106,7 @@ class SettingsRefinement(unittest.TestCase):
         diagnostics = S.split('"diagnostics" -> {', 1)[1].split('"about" -> {', 1)[0]
         header = S.split('.verticalScroll(scroll)', 1)[0]
         self.assertIn('KlyroSheetTitle(settingsSectionTitle(section, showingUpdateHistory)', header)
-        self.assertIn('"diagnostics" -> "Diagnostics"', S)
+        self.assertIn('"diagnostics" -> R.string.settings_route_diagnostics', S)
         self.assertLess(diagnostics.index('KlyroEnvironmentVerdict'),
                         diagnostics.index('SettingsRowLink("Freeze reports"'))
 

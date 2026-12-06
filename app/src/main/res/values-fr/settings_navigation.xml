@@ -1,0 +1,19 @@
+<resources>
+    <string name="settings_route_home">Réglages</string>
+    <string name="settings_sheet_close">Fermer</string>
+    <string name="settings_preferences_group">Préférences</string>
+    <string name="settings_support_group">Assistance</string>
+    <string name="settings_route_appearance">Apparence</string>
+    <string name="settings_route_keyboard">Clavier</string>
+    <string name="settings_route_files">Stockage</string>
+    <string name="settings_route_privacy">Confidentialité</string>
+    <string name="settings_route_diagnostics">Diagnostics</string>
+    <string name="settings_route_freeze">Rapports de blocage</string>
+    <string name="settings_route_about">À propos</string>
+    <string name="settings_route_keyboard_summary">Touches et disposition du terminal</string>
+    <string name="settings_route_files_summary">Accès aux dossiers et transferts</string>
+    <string name="settings_route_privacy_summary">Autorisations et données locales</string>
+    <string name="settings_route_diagnostics_summary">Vérification du terminal et rapports de blocage</string>
+    <string name="settings_route_updates_summary">Canal %1$s</string>
+    <string name="settings_route_about_summary">Version et licences</string>
+</resources>

@@ -32,7 +32,7 @@ class RobotAccessibleRoutesTests(unittest.TestCase):
         self.assertIn("R.drawable.hugeicons_plus_sign", scope)
 
     def test_settings_close_and_back_actions_exist(self):
-        self.assertIn('Text("Close")', SETTINGS)
+        self.assertIn('Text(stringResource(R.string.settings_sheet_close))', SETTINGS)
         self.assertIn('section == "freeze" -> R.string.settings_back_to_diagnostics', SETTINGS)
         self.assertIn("else -> R.string.settings_back_to_settings", SETTINGS)
         self.assertIn('section == "updates" && showingUpdateHistory -> R.string.updates_back', SETTINGS)

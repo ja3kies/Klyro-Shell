@@ -9,8 +9,10 @@ class InteractionDiversity(unittest.TestCase):
         source = (UI / "KlyroSettingsSheet.kt").read_text()
         home = source.split('when (section) {', 1)[1].split('"appearance" ->', 1)[0]
         self.assertNotIn("SettingsBentoTile", home)
-        for label in ("Appearance", "Keyboard", "Storage", "Privacy", "Diagnostics", "About"):
-            self.assertIn('SettingsRowLink("' + label + '"', home)
+        for route in ("appearance", "keyboard", "files", "privacy", "diagnostics", "about"):
+            self.assertIn(f'SettingsRowLink(settingsSectionTitle("{route}", false)', home)
+        self.assertIn("R.string.settings_preferences_group", home)
+        self.assertIn("R.string.settings_support_group", home)
         self.assertIn('SettingsRowLink(stringResource(R.string.updates_title)', home)
 
     def test_switch_and_keyboard_morph_are_state_driven(self):

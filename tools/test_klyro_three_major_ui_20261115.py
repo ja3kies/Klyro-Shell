@@ -16,10 +16,10 @@ class ThreeMajorUiRegressions(unittest.TestCase):
         sheet = SETTINGS.split("KlyroSheet(onDismissRequest = onDismiss, dismissEnabled = canDismissSheet)", 1)[1]
         header = sheet.split("when (section)", 1)[0]
         self.assertIn("onClick = ::navigateBack", header)
-        self.assertIn('Text("Close")', header)
+        self.assertIn('Text(stringResource(R.string.settings_sheet_close))', header)
         self.assertIn(".weight(1f, fill = false)", header)
         self.assertIn('.verticalScroll(scroll)', header)
-        self.assertLess(header.index('Text("Close")'), header.index('.verticalScroll(scroll)'))
+        self.assertLess(header.index('Text(stringResource(R.string.settings_sheet_close))'), header.index('.verticalScroll(scroll)'))
         self.assertIn(".navigationBarsPadding()", header)
         self.assertIn(".imePadding()", header)
 

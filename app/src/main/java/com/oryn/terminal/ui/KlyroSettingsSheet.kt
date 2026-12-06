@@ -465,8 +465,7 @@ internal fun KlyroSettingsSheet(
                                 colors = ButtonDefaults.textButtonColors(
                                     contentColor = colors.foreground
                                 )) {
-                                if (section == "updates") Text(stringResource(R.string.updates_close))
-                                else Text("Close")
+                                Text(stringResource(R.string.settings_sheet_close))
                             }
                         }
                         Column(
@@ -478,27 +477,27 @@ internal fun KlyroSettingsSheet(
                 when (section) {
                     "home" -> {
                         Column {
-                            KlyroSectionHeading("Preferences")
-                            SettingsRowLink("Appearance",
+                            KlyroSectionHeading(stringResource(R.string.settings_preferences_group))
+                            SettingsRowLink(settingsSectionTitle("appearance", false),
                                 stringResource(if (fromHome) R.string.appearance_home_entry else R.string.appearance_terminal_entry),
                                 R.drawable.hugeicons_palette
                             ) { section = "appearance" }
                             SettingsListDivider()
-                            SettingsRowLink("Keyboard", "Keys and terminal layout", R.drawable.hugeicons_keyboard) { section = "keyboard" }
+                            SettingsRowLink(settingsSectionTitle("keyboard", false), stringResource(R.string.settings_route_keyboard_summary), R.drawable.hugeicons_keyboard) { section = "keyboard" }
                             SettingsListDivider()
-                            SettingsRowLink("Storage", "Folder access and transfers", R.drawable.hugeicons_folder_01) { section = "files" }
+                            SettingsRowLink(settingsSectionTitle("files", false), stringResource(R.string.settings_route_files_summary), R.drawable.hugeicons_folder_01) { section = "files" }
                             SettingsListDivider()
-                            SettingsRowLink("Privacy", "Permissions and local data", R.drawable.hugeicons_shield_01) { section = "privacy" }
+                            SettingsRowLink(settingsSectionTitle("privacy", false), stringResource(R.string.settings_route_privacy_summary), R.drawable.hugeicons_shield_01) { section = "privacy" }
                         }
                         Column {
-                            KlyroSectionHeading("Support")
-                            SettingsRowLink("Diagnostics", "Environment checks and freeze reports",
+                            KlyroSectionHeading(stringResource(R.string.settings_support_group))
+                            SettingsRowLink(settingsSectionTitle("diagnostics", false), stringResource(R.string.settings_route_diagnostics_summary),
                                 R.drawable.hugeicons_pulse_rectangle_01) { section = "diagnostics" }
                             SettingsListDivider()
-                            SettingsRowLink(stringResource(R.string.updates_title), "${updateChannel.label} channel",
+                            SettingsRowLink(stringResource(R.string.updates_title), stringResource(R.string.settings_route_updates_summary, updateChannel.label),
                                 R.drawable.hugeicons_download_01) { section = "updates" }
                             SettingsListDivider()
-                            SettingsRowLink("About", "Build information and licences",
+                            SettingsRowLink(settingsSectionTitle("about", false), stringResource(R.string.settings_route_about_summary),
                                 R.drawable.hugeicons_information_square) { section = "about" }
                         }
                     }
@@ -1442,18 +1441,18 @@ internal fun KlyroFolderAccessSummary(count: Int) {
 }
 
 @Composable
-private fun settingsSectionTitle(section: String, updateHistory: Boolean): String = when (section) {
-    "appearance" -> "Appearance"
-    "launcher-icons" -> stringResource(R.string.launcher_icon_page)
-    "keyboard" -> "Keyboard"
-    "files" -> "Storage"
-    "privacy" -> "Privacy"
-    "diagnostics" -> "Diagnostics"
-    "freeze" -> "Freeze reports"
-    "about" -> "About"
-    "updates" -> stringResource(if (updateHistory) R.string.updates_history else R.string.updates_title)
-    else -> "Settings"
-}
+private fun settingsSectionTitle(section: String, updateHistory: Boolean): String = stringResource(when (section) {
+    "appearance" -> R.string.settings_route_appearance
+    "launcher-icons" -> R.string.launcher_icon_page
+    "keyboard" -> R.string.settings_route_keyboard
+    "files" -> R.string.settings_route_files
+    "privacy" -> R.string.settings_route_privacy
+    "diagnostics" -> R.string.settings_route_diagnostics
+    "freeze" -> R.string.settings_route_freeze
+    "about" -> R.string.settings_route_about
+    "updates" -> if (updateHistory) R.string.updates_history else R.string.updates_title
+    else -> R.string.settings_route_home
+})
 
 @Composable
 private fun KlyroEnvironmentVerdict(report: String, verifying: Boolean) {

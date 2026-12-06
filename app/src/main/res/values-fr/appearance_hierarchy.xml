@@ -8,6 +8,6 @@
     <string name="appearance_home_section">Accueil</string>
     <string name="appearance_home_entry">Thème, accent et illustration d’accueil</string>
     <string name="appearance_terminal_entry">Thème, accent et affichage du terminal</string>
-    <string name="appearance_home_mascot_help">Afficher le renard et son message de bienvenue.</string>
+    <string name="appearance_home_mascot_help">Afficher la mascotte et son message de bienvenue.</string>
     <string name="appearance_advanced_home_summary">Icône de l’application</string>
 </resources>
