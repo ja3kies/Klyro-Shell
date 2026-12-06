@@ -87,6 +87,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -627,7 +628,11 @@ internal fun KlyroSettingsSheet(
                                                 Icon(
                                                     painterResource(R.drawable.hugeicons_plus_sign),
                                                     contentDescription = stringResource(R.string.appearance_custom_accent),
-                                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall).graphicsLayer {
+                                                        val tilt = accentEditTilt(editPhase?.value, accents.size % 2 == 1)
+                                                        rotationZ = tilt
+                                                        translationY = .8.dp.toPx() * (tilt / 4.5f)
+                                                    }
                                                 )
                                             }
                                         }
@@ -1329,6 +1334,13 @@ internal fun KlyroSettingsSheet(
             KlyroPaletteColorEditor(
                 item = swatch,
                 canUseHex = { accentPalette.state.canEditColor(swatch.id, it) },
+                savedColors = accentPalette.state.hidden,
+                onReplaceWithSavedColor = { savedId ->
+                    val next = accentPalette.state.replaceVisibleWithSaved(swatch.id, savedId)
+                    if (accentId == swatch.id) updateAccentPalette(next.use(savedId), savedId)
+                    else updateAccentPalette(next)
+                    editingAccentId = null
+                },
                 onSave = { hex, name ->
                     val next = accentPalette.state.editVisible(swatch.id, hex, name)
                     val preferred = if (accentId == swatch.id && hex != swatch.hex) "custom:$hex" else accentId

@@ -52,6 +52,16 @@ internal data class KlyroAccentPalette(
         )
     }
 
+    fun replaceVisibleWithSaved(slotId: String, savedId: String): KlyroAccentPalette {
+        val displaced = visible.firstOrNull { it.id == slotId } ?: return this
+        val replacement = hidden.firstOrNull { it.id == savedId } ?: return this
+        return copy(
+            visible = visible.map { if (it.id == slotId) replacement else it },
+            archived = archive(archived.filterNot { it.id == savedId }, listOf(displaced)),
+            recent = recent.filterNot { it == slotId }
+        )
+    }
+
     private fun archive(existing: List<Swatch>, displaced: List<Swatch>): List<Swatch> =
         (existing + displaced.filterNot { item -> favorites.any { "custom:${it.hex}" == item.id } })
             .distinctBy(Swatch::id)

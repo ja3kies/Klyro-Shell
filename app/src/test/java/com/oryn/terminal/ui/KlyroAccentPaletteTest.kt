@@ -109,6 +109,27 @@ class KlyroAccentPaletteTest {
         assertEquals("Coral", again.hidden.single().label)
     }
 
+    @Test fun replacingFromSavedKeepsTheExactSlotAndTheDisplacedSwatch() {
+        val saved = KlyroFavoriteColors.Favorite("#80FFBCD9", "Pink")
+        val state = KlyroAccentPalette(five, listOf(saved))
+            .use("berry").use("lime").use("cyan")
+        val replacement = Swatch.personal(saved)
+        val next = state.replaceVisibleWithSaved("cyan", replacement.id)
+
+        assertEquals(listOf("lime", replacement.id, "coral", "citron", "berry"), next.visible.map { it.id })
+        assertEquals(listOf(five[1]), next.hidden)
+        assertEquals(listOf(saved), next.favorites)
+        assertEquals(listOf("lime", "berry"), next.recent)
+        assertEquals("lime", next.resolvedAccent("lime"))
+        assertEquals(next, next.replaceVisibleWithSaved("lime", "berry"))
+        assertEquals(next, next.replaceVisibleWithSaved("missing", "cyan"))
+        assertEquals(next, next.replaceVisibleWithSaved("lime", "missing"))
+
+        val back = next.replaceVisibleWithSaved(replacement.id, "cyan")
+        assertEquals(five, back.visible)
+        assertEquals(listOf(replacement), back.hidden)
+    }
+
     @Test fun migrationOfSevenRetainsAllLabelsAndOpacityWithoutInventingUseHistory() {
         val orchid = Swatch("orchid", "#FFCA5DEC", "My Orchid")
         val older = five + orchid + Swatch("wine", "#FF8D0826", "My Wine")

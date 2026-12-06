@@ -143,6 +143,37 @@ class KlyroSavedAccentUiTest {
         ui.runOnIdle { assertEquals("lime", current.value) }
     }
 
+    @Test fun editingSwatchOffersOnlyHiddenColorsAndReplacesThatExactSlot() {
+        val known = KlyroAccentPalettePreferences(ui.activity)
+        val savedId = "custom:#804488CC"
+        prefs.edit()
+            .putString("visible_accents", KlyroAccentPalette.encodeVisible(known.defaults))
+            .putString("recent_visible_accents", "berry,lime")
+            .putString("archived_accents", "")
+            .putString("custom_favorites", "#804488CC|Ocean").commit()
+        val current = mutableStateOf("berry")
+        ui.setContent { SettingsFixture(current.value) { current.value = it } }
+        ui.onNodeWithText("Edit palette").performScrollTo().performClick()
+        scrollToSwatch("Edit Berry")
+        ui.onNodeWithContentDescription("Edit Berry").performClick()
+        ui.onNodeWithTag("accent-edit-dialog").assertExists()
+        ui.onNodeWithText("Replace with a saved color").assertExists()
+        ui.onNodeWithTag("accent-edit-use-lime").assertDoesNotExist()
+        ui.onNodeWithTag("accent-edit-delete").performScrollTo().performClick()
+        ui.onNodeWithText("Remove color?").assertExists()
+        ui.onNodeWithText("Cancel").performClick()
+        ui.onNodeWithTag("accent-edit-use-$savedId").performScrollTo().performClick()
+        ui.onNodeWithTag("accent-edit-dialog").assertDoesNotExist()
+        ui.runOnIdle {
+            assertEquals(savedId, current.value)
+            val palette = KlyroAccentPalettePreferences(ui.activity).state
+            assertEquals(known.defaults.map { if (it.id == "berry") savedId else it.id },
+                palette.visible.map { it.id })
+            assertEquals("berry", palette.hidden.single().id)
+            assertEquals(savedId, palette.recent.first())
+        }
+    }
+
     @Test fun tappingSavedSwatchAppliesExactArgbAndClosesPicker() {
         prefs.edit().putString("custom_favorites",
             "#804488CC|Ocean\n#FFBDCC64|Lime").commit()

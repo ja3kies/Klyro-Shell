@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -36,11 +35,8 @@ import com.oryn.terminal.rememberHomeMotionEnabled
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Pick the neutral stroke that best separates from the actual swatch fill. */
-internal fun accentSelectionBorder(accent: Color): Color {
-    val luminance = accent.luminance() + .05f
-    return if (luminance / .05f >= 1.05f / luminance) Color.Black else Color.White
-}
+/** Selection ink is a theme role, never a property of the selected color. */
+internal fun accentSelectionBorder(dark: Boolean): Color = if (dark) Color.White else Color.Black
 
 /** Same shared-clock and alternating tilt mechanism as Workspace session editing. */
 @Composable
@@ -54,7 +50,7 @@ internal fun rememberAccentEditPhase(enabled: Boolean): State<Float>? =
     } else null
 
 internal fun accentEditTilt(phase: Float?, alternate: Boolean): Float =
-    if (phase == null) 0f else (3.0 * sin(2 * Math.PI * phase * 5 + if (alternate) Math.PI else 0.0)).toFloat()
+    if (phase == null) 0f else (4.5 * sin(2 * Math.PI * phase * 5 + if (alternate) Math.PI else 0.0)).toFloat()
 
 /**
  * Independent Compose adaptation of Calcula's palette-swatch interaction:
@@ -72,6 +68,8 @@ internal fun KlyroAccentSwatch(
     onClick: () -> Unit
 ) {
     val motion = rememberHomeMotionEnabled()
+    val colors = LocalKlyroColors.current
+    val border = accentSelectionBorder(colors.dark)
     val selection by animateFloatAsState(
         targetValue = if (active) 1f else 0f,
         animationSpec = if (motion) tween(300, easing = FastOutSlowInEasing) else snap(),
@@ -90,14 +88,18 @@ internal fun KlyroAccentSwatch(
         Box(
             modifier = Modifier.size(KlyroUiMetrics.accentSwatch)
                 .graphicsLayer {
-                    rotationZ = 45f * (1f - selection) +
-                        accentEditTilt(editPhase?.value?.takeIf { motion && editing }, alternateEditPhase)
+                    val tilt = accentEditTilt(editPhase?.value?.takeIf { motion && editing }, alternateEditPhase)
+                    rotationZ = 45f * (1f - selection) + tilt
+                    translationY = .8.dp.toPx() * (tilt / 4.5f)
                 }
                 .drawWithCache {
                     val p = selection.coerceIn(0f, 1f)
-                    val radius = size.minDimension * (.5f - .2f * p)
+                    // An almost circular unselected glyph hid its rotation. Show the corners in edit mode.
+                    val radius = size.minDimension * (if (editing) .32f - .02f * p else .5f - .2f * p)
                     val stroke = 2.dp.toPx() * p
-                    val inset = stroke / 2f
+                    val gap = 1.dp.toPx() * p
+                    val outer = gap + stroke
+                    val outlineCenter = gap + stroke / 2f
                     val angle = -45f * (1f - p) * Math.PI / 180.0
                     val half = Offset(
                         (size.width * cos(angle) - size.height * sin(angle)).toFloat() * .5f,
@@ -109,16 +111,23 @@ internal fun KlyroAccentSwatch(
                         start = center - half, end = center + half
                     )
                     onDrawBehind {
-                        drawRoundRect(brush, cornerRadius = CornerRadius(radius))
                         if (stroke > .01f) {
+                            // Neutral spacing separates even an accent identical to the ring.
                             drawRoundRect(
-                                color = accentSelectionBorder(accent),
-                                topLeft = Offset(inset, inset),
-                                size = Size(size.width - stroke, size.height - stroke),
-                                cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)),
+                                color = colors.sheet,
+                                topLeft = Offset(-outer, -outer),
+                                size = Size(size.width + 2f * outer, size.height + 2f * outer),
+                                cornerRadius = CornerRadius(radius + outer)
+                            )
+                            drawRoundRect(
+                                color = border,
+                                topLeft = Offset(-outlineCenter, -outlineCenter),
+                                size = Size(size.width + 2f * outlineCenter, size.height + 2f * outlineCenter),
+                                cornerRadius = CornerRadius(radius + outlineCenter),
                                 style = Stroke(width = stroke)
                             )
                         }
+                        drawRoundRect(brush, cornerRadius = CornerRadius(radius))
                     }
                 }
         )

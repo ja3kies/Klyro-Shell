@@ -13,6 +13,9 @@
     <string name="accent_remove">Remove</string>
     <string name="accent_remove_title">Remove color?</string>
     <string name="accent_remove_description">Remove “%1$s”?</string>
+    <string name="accent_remove_palette_description">Remove “%1$s” from the displayed palette?</string>
+    <string name="accent_replace_with_saved">Replace with a saved color</string>
+    <string name="accent_replace_named">Replace this slot with %1$s</string>
     <string name="accent_save">Save</string>
     <string name="accent_cancel">Cancel</string>
     <string name="accent_done">Done</string>
