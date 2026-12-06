@@ -12,7 +12,7 @@ review timing, and event rejection. Android does not yet provision or opt into
 this editor; no production login changes. This branch is excluded from Preview
 publication.
 
-Remaining acceptance: package the pinned engine under its license; wire the
+Remaining acceptance: wire the verified engine to sessions; connect the
 session-scoped bridge to Android's no-backup store and the opt-in/clear controls.
 Verify that ordinary login, PRoot, the Android keyboard and the dock Right key
 work on ARM64. Confirm an active suggestion cannot submit a command, and that
