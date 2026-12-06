@@ -179,6 +179,33 @@ class InstallablePluginsUiTest {
         ui.onNodeWithText("Campfire").assertDoesNotExist()
     }
 
+    @Test fun failedPackageReadCanBeRetriedLocallyWithoutOfferingIndexRefresh() {
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        ui.setContent {
+            MaterialTheme {
+                KlyroInstallablePluginsPage(
+                    KlyroWorkspaceReport("Example", 0, 0),
+                    readPackageSnapshot = {
+                        if (reads.incrementAndGet() == 1) throw java.io.IOException("Test fixture")
+                        com.oryn.terminal.plugins.KlyroPackageSnapshot(
+                            com.oryn.terminal.plugins.PackageIndexStatus.OFFLINE_INDEX, emptyMap(), true
+                        )
+                    }
+                ) {}
+            }
+        }
+        ui.onNodeWithText("Packages").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithText("Check again").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Refresh index").assertDoesNotExist()
+        ui.onNodeWithText("Check again").assertIsDisplayed().performClick()
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithText("Offline. Search the local package index.").fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNodeWithText("Check again").assertDoesNotExist()
+        ui.onNodeWithText("Refresh index").assertDoesNotExist()
+        org.junit.Assert.assertEquals(2, reads.get())
+    }
+
     private fun scrollToThemeRail(): androidx.compose.ui.test.SemanticsNodeInteraction {
         ui.onNodeWithTag("klyro_plugin_catalog").performScrollToNode(hasTestTag("terminal-theme-carousel"))
         return ui.onNodeWithTag("terminal-theme-carousel").assertIsDisplayed()

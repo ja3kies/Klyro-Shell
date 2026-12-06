@@ -17,4 +17,17 @@
     <string name="plugin_catalog_reset_filters">Effacer les filtres</string>
     <string name="plugin_catalog_show_available">Voir les éléments disponibles</string>
     <string name="plugin_catalog_installed">Installés</string>
+    <string name="plugin_index_runtime_setup">Configuration de Termux privé en cours.</string>
+    <string name="plugin_index_local_read_failed">Impossible de lire la liste locale des paquets.</string>
+    <string name="plugin_index_retry_read">Revérifier</string>
+    <string name="plugin_index_runtime_unavailable">Configure Termux privé avant d’installer des paquets.</string>
+    <string name="plugin_index_missing">Aucun index local. Actualise-le pour rechercher dans les dépôts.</string>
+    <string name="plugin_index_offline_no_index">Hors ligne, sans index local des paquets.</string>
+    <string name="plugin_index_offline_local">Hors ligne. La recherche utilise l’index local.</string>
+    <string name="plugin_index_stale">L’index local des paquets peut être obsolète.</string>
+    <string name="plugin_index_untrusted">Impossible de vérifier l’authenticité de l’index ou de le lire.</string>
+    <string name="plugin_index_versions_unknown">Impossible de vérifier les versions installées.</string>
+    <string name="plugin_search_query_help">Saisis au moins deux caractères du nom du paquet.</string>
+    <string name="plugin_search_installed_empty">Aucun paquet installé ne correspond.</string>
+    <string name="plugin_search_packages_empty">Aucun paquet ne correspond à ce nom.</string>
 </resources>

@@ -123,6 +123,7 @@ internal fun KlyroInstallablePluginsPage(
     report: KlyroWorkspaceReport,
     runtimeChanging: Boolean = false,
     entryPackage: String? = null,
+    readPackageSnapshot: (KlyroCatalogRuntime) -> KlyroPackageSnapshot = KlyroCatalogRuntime::snapshot,
     onBack: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -186,7 +187,7 @@ internal fun KlyroInstallablePluginsPage(
         if (!packages || busy) return@LaunchedEffect
         readingSnapshot = true
         try {
-            snapshot = runInterruptible(Dispatchers.IO, runtime::snapshot)
+            snapshot = runInterruptible(Dispatchers.IO) { readPackageSnapshot(runtime) }
             lookupFailed = false
             snapshotReadRevision = revision
         } catch (cancelled: CancellationException) {
@@ -407,16 +408,16 @@ internal fun KlyroInstallablePluginsPage(
         }
         if (packages) item("package-index-status") {
             val message = when {
-                runtimeChanging -> "Private Termux setup is in progress."
+                runtimeChanging -> stringResource(R.string.plugin_index_runtime_setup)
                 checkingSnapshot -> stringResource(R.string.plugin_index_checking)
-                lookupFailed -> "Private Termux could not be read."
-                index == PackageIndexStatus.RUNTIME_UNAVAILABLE -> "Set up Private Termux before installing packages."
-                index == PackageIndexStatus.MISSING -> "No local APT index yet. Refresh to see available packages."
-                index == PackageIndexStatus.OFFLINE_NO_INDEX -> "Offline. There is no local APT index to search."
-                index == PackageIndexStatus.OFFLINE_INDEX -> "Offline. Searching the local APT index."
-                index == PackageIndexStatus.STALE -> "The local APT index may be out of date."
-                index == PackageIndexStatus.UNTRUSTED_OR_UNAVAILABLE -> "The APT index could not be authenticated or read."
-                installedOnly && snapshot?.versionsVerified == false -> "Installed versions could not be verified."
+                lookupFailed -> stringResource(R.string.plugin_index_local_read_failed)
+                index == PackageIndexStatus.RUNTIME_UNAVAILABLE -> stringResource(R.string.plugin_index_runtime_unavailable)
+                index == PackageIndexStatus.MISSING -> stringResource(R.string.plugin_index_missing)
+                index == PackageIndexStatus.OFFLINE_NO_INDEX -> stringResource(R.string.plugin_index_offline_no_index)
+                index == PackageIndexStatus.OFFLINE_INDEX -> stringResource(R.string.plugin_index_offline_local)
+                index == PackageIndexStatus.STALE -> stringResource(R.string.plugin_index_stale)
+                index == PackageIndexStatus.UNTRUSTED_OR_UNAVAILABLE -> stringResource(R.string.plugin_index_untrusted)
+                installedOnly && snapshot?.versionsVerified == false -> stringResource(R.string.plugin_index_versions_unknown)
                 else -> null
             }
             val searchStatus = when {
@@ -437,12 +438,19 @@ internal fun KlyroInstallablePluginsPage(
                     color = if (canSearchIndex && searchFailed && !installedOnly) colors.warningInk else colors.muted,
                     style = MaterialTheme.typography.bodySmall)
             }
-            if (index != PackageIndexStatus.RUNTIME_UNAVAILABLE && !runtimeChanging) {
-                val refreshNotice = stringResource(R.string.plugin_index_refreshed)
-                TextButton(onClick = { perform(packageWrite = true) { runtime.refresh(); refreshNotice } },
-                    enabled = !busy && !checkingSnapshot &&
-                        index != PackageIndexStatus.OFFLINE_INDEX && index != PackageIndexStatus.OFFLINE_NO_INDEX) {
-                    Text(stringResource(R.string.plugin_refresh_index), color = colors.accent)
+            if (!runtimeChanging && !checkingSnapshot) {
+                if (lookupFailed) {
+                    TextButton(onClick = { revision++ }, enabled = !busy,
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text(stringResource(R.string.plugin_index_retry_read), color = colors.foreground)
+                    }
+                } else if (index != null && index != PackageIndexStatus.RUNTIME_UNAVAILABLE &&
+                    index != PackageIndexStatus.OFFLINE_INDEX && index != PackageIndexStatus.OFFLINE_NO_INDEX) {
+                    val refreshNotice = stringResource(R.string.plugin_index_refreshed)
+                    TextButton(onClick = { perform(packageWrite = true) { runtime.refresh(); refreshNotice } },
+                        enabled = !busy, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text(stringResource(R.string.plugin_refresh_index), color = colors.foreground)
+                    }
                 }
             }
             if (packageSearch.showsRetry(request) && !installedOnly && canSearchIndex && !runtimeChanging) {
@@ -452,7 +460,7 @@ internal fun KlyroInstallablePluginsPage(
                 }
             }
             if (!installedOnly && activeQuery.isNotEmpty() && !queryValid) {
-                Text("Use at least two characters from a package name.", color = colors.muted)
+                Text(stringResource(R.string.plugin_search_query_help), color = colors.muted)
             }
             Box(Modifier.fillMaxWidth().height(KlyroUiMetrics.spaceXs)) {
                 if (searchingIndex || (checkingSnapshot && !runtimeChanging && !busy)) {
@@ -473,9 +481,9 @@ internal fun KlyroInstallablePluginsPage(
                 !packages && installedOnly -> stringResource(R.string.plugin_catalog_no_installed_extensions)
                 !packages -> stringResource(R.string.plugin_catalog_no_extensions)
                 installedOnly && !checkingSnapshot && !lookupFailed && snapshot?.versionsVerified == true ->
-                    "No matching installed packages."
+                    stringResource(R.string.plugin_search_installed_empty)
                 installedOnly -> null
-                canSearchIndex && packageSearch.fresh(request) -> "No packages match this name."
+                canSearchIndex && packageSearch.fresh(request) -> stringResource(R.string.plugin_search_packages_empty)
                 else -> null
             }
             text?.let {
