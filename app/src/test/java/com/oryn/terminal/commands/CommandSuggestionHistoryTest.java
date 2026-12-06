@@ -45,7 +45,7 @@ public class CommandSuggestionHistoryTest {
 
     @Test public void offersOnlyOnceAndClearsOnlySuggestionStore() throws Exception {
         var path = tmp.getRoot().toPath();
-        Files.writeString(path.resolve(".bash_history"), "user bash entry");
+        writeUtf8(path.resolve(".bash_history"), "user bash entry");
         var history = new CommandSuggestionHistory(path);
         history.setEnabled(true, SUNDAY);
         assertFalse(history.offerReview(SUNDAY));
@@ -57,7 +57,7 @@ public class CommandSuggestionHistoryTest {
         assertTrue(reloaded.offerReview(SUNDAY.plusWeeks(1)));
         reloaded.clear();
         assertNull(new CommandSuggestionHistory(path).suggest(null, "git s"));
-        assertEquals("user bash entry", Files.readString(path.resolve(".bash_history")));
+        assertEquals("user bash entry", readUtf8(path.resolve(".bash_history")));
     }
 
     @Test public void failedPrivacySaveStillStopsTheCurrentProcess() throws Exception {
@@ -77,7 +77,7 @@ public class CommandSuggestionHistoryTest {
     @Test public void dropsAnUncommittedSnapshotAfterRestart() throws Exception {
         var path = tmp.getRoot().toPath();
         var staged = path.resolve("command-suggestions-v1.new");
-        Files.writeString(staged, "uncertain data from interrupted save");
+        writeUtf8(staged, "uncertain data from interrupted save");
         var history = new CommandSuggestionHistory(path);
         assertFalse(Files.exists(staged));
         assertNull(history.suggest(null, "git s"));
@@ -85,9 +85,17 @@ public class CommandSuggestionHistoryTest {
 
     @Test public void corruptStoreFailsClosed() throws Exception {
         var path = tmp.getRoot().toPath();
-        Files.writeString(path.resolve("command-suggestions-v1"), "not a valid snapshot");
+        writeUtf8(path.resolve("command-suggestions-v1"), "not a valid snapshot");
         var history = new CommandSuggestionHistory(path);
         assertFalse(history.recordConfirmed(null, "git status", 0));
         assertNull(history.suggest(null, "git s"));
+    }
+
+    private static java.nio.file.Path writeUtf8(java.nio.file.Path path, String value) throws java.io.IOException {
+        return Files.write(path, value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static String readUtf8(java.nio.file.Path path) throws java.io.IOException {
+        return new String(Files.readAllBytes(path), java.nio.charset.StandardCharsets.UTF_8);
     }
 }

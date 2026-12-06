@@ -46,12 +46,12 @@ public class PromptSessionMailboxTest {
         var history = new CommandSuggestionHistory(folder);
         history.setEnabled(true, LocalDate.of(2026, 12, 6));
         try (var box = new PromptSessionMailbox(folder, "A", history)) {
-            Path untouched = Files.writeString(folder.resolve("untouched"), "untouched");
+            Path untouched = writeUtf8(folder.resolve("untouched"), "untouched");
             Files.createSymbolicLink(box.directory.resolve(PromptSessionMailbox.EVENT), untouched);
             assertFalse(box.consume());
-            assertEquals("untouched", Files.readString(untouched));
+            assertEquals("untouched", readUtf8(untouched));
 
-            Files.writeString(box.directory.resolve(PromptSessionMailbox.EVENT),
+            writeUtf8(box.directory.resolve(PromptSessionMailbox.EVENT),
                     snapshot(box).get(0) + "\n0\n" + "a".repeat(9000) + "\n");
             assertFalse(box.consume());
             assertEquals(2, snapshot(box).size());
@@ -63,7 +63,15 @@ public class PromptSessionMailboxTest {
     }
 
     private static void record(PromptSessionMailbox box, String epoch, String line, boolean expected) throws Exception {
-        Files.writeString(box.directory.resolve(PromptSessionMailbox.EVENT), epoch + "\n2\n" + line + "\n");
+        writeUtf8(box.directory.resolve(PromptSessionMailbox.EVENT), epoch + "\n2\n" + line + "\n");
         assertEquals(expected, box.consume());
+    }
+
+    private static java.nio.file.Path writeUtf8(java.nio.file.Path path, String value) throws java.io.IOException {
+        return Files.write(path, value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static String readUtf8(java.nio.file.Path path) throws java.io.IOException {
+        return new String(Files.readAllBytes(path), java.nio.charset.StandardCharsets.UTF_8);
     }
 }

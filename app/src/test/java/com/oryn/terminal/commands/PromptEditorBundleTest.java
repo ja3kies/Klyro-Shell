@@ -20,7 +20,7 @@ public class PromptEditorBundleTest {
         PromptEditorBundle.extract(new ByteArrayInputStream(bytes), staged);
         assertEquals(1462774, Files.size(staged.resolve("ble.sh")));
         assertTrue(Files.isRegularFile(staged.resolve("lib/core-complete.sh")));
-        assertTrue(Files.readString(staged.resolve("licenses/LICENSE.md")).contains("K. Murase"));
+        assertTrue(readUtf8(staged.resolve("licenses/LICENSE.md")).contains("K. Murase"));
         assertThrows(IOException.class, () -> PromptEditorBundle.extract(new ByteArrayInputStream(bytes), staged));
     }
 
@@ -38,5 +38,9 @@ public class PromptEditorBundleTest {
         Path path = Path.of("src/main/assets", PromptEditorBundle.ASSET);
         if (!Files.isRegularFile(path)) path = Path.of("app/src/main/assets", PromptEditorBundle.ASSET);
         return Files.readAllBytes(path);
+    }
+
+    private static String readUtf8(java.nio.file.Path path) throws java.io.IOException {
+        return new String(Files.readAllBytes(path), java.nio.charset.StandardCharsets.UTF_8);
     }
 }
