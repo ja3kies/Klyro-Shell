@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shared_storage_title">Stockage partagé du terminal</string>
+    <string name="shared_storage_summary">Accès direct facultatif, y compris à Téléchargements</string>
+    <string name="shared_storage_scoped_hint">Pour importer un fichier de Téléchargements, utilise le sélecteur. Aucun accès étendu n’est nécessaire.</string>
+    <string name="shared_storage_explanation">Autorise l’accès au stockage partagé Android pour utiliser Téléchargements et d’autres dossiers partagés dans les nouvelles sessions Klyro. Les commandes et paquets que tu lances peuvent y lire ou modifier des fichiers. Les données privées des autres apps restent inaccessibles. Tu peux retirer l’autorisation dans les paramètres Android.</string>
+    <string name="shared_storage_unsupported">Cette version d’Android utilise un accès limité au stockage. Utilise le sélecteur pour importer ou exporter des fichiers.</string>
+    <string name="shared_storage_approve">Continuer vers l’autorisation</string>
+    <string name="shared_storage_ready">Ouvre une nouvelle session Klyro. Téléchargements est dans ~/storage/downloads.</string>
+    <string name="shared_storage_links_kept">Liens existants conservés. Dans une nouvelle session, utilise /mnt/klyro-shared/Download.</string>
+    <string name="shared_storage_denied">Accès direct indisponible. Le sélecteur de fichiers reste disponible.</string>
+</resources>

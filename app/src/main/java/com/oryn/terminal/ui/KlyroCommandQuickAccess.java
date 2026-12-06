@@ -111,6 +111,45 @@ public final class KlyroCommandQuickAccess {
         return Collections.unmodifiableList(ordered);
     }
 
+    /**
+     * Pinned/recent entries break ties, but a stronger match for an explicit
+     * query always wins. Stable sorting preserves catalog order for equals.
+     */
+    public static List<KlyroCommandCatalog.Entry> rank(
+            List<KlyroCommandCatalog.Entry> entries, List<String> pinned, List<String> recent,
+            String query) {
+        if (entries == null || entries.isEmpty()) return Collections.emptyList();
+        if (query == null || KlyroCommandSearch.normalize(query).isEmpty()) return rank(entries, pinned, recent);
+        List<KlyroCommandCatalog.Entry> ordered = new ArrayList<>();
+        Set<String> used = new HashSet<>();
+        for (KlyroCommandCatalog.Entry entry : entries) {
+            if (used.add(entry.command)) ordered.add(entry);
+        }
+        List<String> pinnedIds = sanitize(pinned, MAX_PINNED);
+        List<String> recentIds = sanitize(recent, MAX_RECENT);
+        ordered.sort((left, right) -> {
+            int relevance = Integer.compare(entryRelevance(right, query), entryRelevance(left, query));
+            if (relevance != 0) return relevance;
+            int pinnedOrder = Integer.compare(priority(left, pinnedIds, recentIds), priority(right, pinnedIds, recentIds));
+            if (pinnedOrder != 0) return pinnedOrder;
+            return 0;
+        });
+        return Collections.unmodifiableList(ordered);
+    }
+
+    private static int entryRelevance(KlyroCommandCatalog.Entry entry, String query) {
+        return KlyroCommandSearch.relevance(query, entry.command,
+                entry.purpose + " " + entry.category + " " + entry.note);
+    }
+
+    private static int priority(KlyroCommandCatalog.Entry entry, List<String> pinned, List<String> recent) {
+        int pinnedIndex = pinned.indexOf(entry.command);
+        if (pinnedIndex >= 0) return pinnedIndex;
+        int recentIndex = recent.indexOf(entry.command);
+        if (recentIndex >= 0) return MAX_PINNED + recentIndex;
+        return Integer.MAX_VALUE;
+    }
+
     public static List<KlyroCommandCatalog.Entry> available(
             List<KlyroCommandCatalog.Entry> entries, File prefix) {
         if (entries == null) return Collections.emptyList();

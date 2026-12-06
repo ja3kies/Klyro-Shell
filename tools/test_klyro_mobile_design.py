@@ -24,6 +24,31 @@ class KlyroMobileDesignAudit(unittest.TestCase):
             self.assertIn('"' + section + '" -> {', settings)
         self.assertNotIn("SettingsTile(", settings)
 
+    def test_terminal_font_switcher_shows_one_live_specimen(self):
+        settings = src(UI / "KlyroSettingsSheet.kt")
+        typography = settings.split('KlyroAppearanceGroup("Terminal text")', 1)[1].split(
+            'KlyroAppearanceGroup("Launcher icon")', 1)[0]
+        self.assertIn("SingleChoiceSegmentedButtonRow(", typography)
+        self.assertIn("selected = selectedFont == option.id", typography)
+        self.assertIn("contentDescription = option.label", typography)
+        self.assertIn("FontFamily(KlyroTerminalFonts.load(context, selectedFont))", typography)
+        self.assertEqual(typography.count('"0O 1l"'), 1)
+        self.assertIn("fontFamily = previewFont", typography)
+        self.assertIn('fontFeatureSettings = "tnum"', typography)
+        self.assertIn("val fontSizeLabel = displayedFontSize.toInt().toString()", typography)
+        self.assertIn("onClick = onResetFont", typography)
+        self.assertIn("onFontFamilyChange(option.id)", typography)
+        self.assertIn("onFontChange(KlyroTerminalFonts.normalizeSize(it))", typography)
+        self.assertNotIn("Terminal text preview", typography)
+        self.assertNotIn('Text("Terminal font"', typography)
+
+    def test_slider_thumb_is_solid_without_losing_feedback(self):
+        thumb = src(UI / "KlyroUiComponents.kt").split("internal fun KlyroThinSlider(", 1)[1].split("track =", 1)[0]
+        self.assertNotIn("Modifier.size(8.dp).background(colors.chrome, CircleShape)", thumb)
+        self.assertIn(".background(colors.foreground, CircleShape)", thumb)
+        self.assertIn("valueLabel != null && (dragging || pressed || focused)", thumb)
+        self.assertIn("scaleX = thumbScale", thumb)
+
     def test_typography_controls_use_slider_not_oversized_steppers(self):
         settings = src(UI / "KlyroSettingsSheet.kt")
         self.assertIn("KlyroThinSlider(", settings)
@@ -35,7 +60,10 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn("KlyroUiMetrics.iosSliderTrack", shared)
         self.assertNotIn('Text("A−")', settings)
         self.assertNotIn('Text("A+")', settings)
-        self.assertIn("KlyroUiMetrics.accentSwatch", settings)
+        self.assertIn("KlyroAccentSwatch(", settings)
+        swatch = src(UI / "KlyroAccentSwatch.kt")
+        self.assertIn("KlyroUiMetrics.accentSwatch", swatch)
+        self.assertIn("Role.RadioButton", swatch)
         self.assertIn("Role.RadioButton", settings)
 
     def test_workspaces_use_compact_left_aligned_rows_with_contextual_actions(self):
@@ -43,7 +71,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn("KlyroUiMetrics.workspaceRow", sheet)
         self.assertIn("KlyroUiMetrics.minTouch", sheet)
         self.assertIn("textAlign = TextAlign.Start", sheet)
-        self.assertIn("DropdownMenu(", sheet)
+        self.assertNotIn("DropdownMenu(", sheet)
         self.assertIn("hugeicons_folder_01", sheet)
         self.assertNotIn('Text("Create project")', sheet)
         self.assertIn("onDeleteProject", sheet)
@@ -64,18 +92,24 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         pane = src(UI / "TerminalPane.kt")
         self.assertIn('"termux-setup-storage", "klyro-setup-storage"', catalog)
         self.assertIn('!emulator.isAlternateBufferActive', pane)
-        self.assertIn('TerminalActionPolicy.pasteIfCurrent(activeTabId, currentSessionId(), session.isRunning(), snippet)', pane)
-        self.assertIn("TerminalActionPolicy.pasteIfCurrent(activeTabId, currentSessionId(), session.isRunning(), snippet)", pane)
-        self.assertIn("if (session.isRunning() && emulator != null", pane)
+        self.assertIn('TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet)', pane)
+        self.assertIn("TerminalActionPolicy.insertCommandIfCurrent(activeTabId, currentSessionId(), promptAvailable, snippet)", pane)
+        self.assertIn("val promptAvailable = session.isRunning() && activeTabId !in finishedTabIds", pane)
         self.assertNotIn('session.write("klyro-setup-storage\\n")', pane)
 
-    def test_storage_bridge_uses_saf_and_no_broad_storage_permission(self):
+    def test_storage_bridge_keeps_saf_separate_from_explicit_terminal_access(self):
         manifest = src(ROOT / "app/src/main/AndroidManifest.xml")
         activity = src(APP / "MainActivity.kt")
         bridge = src(APP / "termux/KlyroStorageCommandBridge.java")
         installer = src(APP / "termux/TermuxBootstrapInstaller.java")
-        self.assertNotIn("MANAGE_EXTERNAL_STORAGE", manifest)
-        self.assertNotIn("WRITE_EXTERNAL_STORAGE", manifest)
+        self.assertIn('android.permission.MANAGE_EXTERNAL_STORAGE', manifest)
+        self.assertIn('android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28"', manifest)
+        self.assertIn('android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"', manifest)
+        self.assertIn('onClick = ::requestSharedStorageAccess', activity)
+        self.assertIn('settings', src(APP / "termux/KlyroSharedStorage.java").lower())
+        self.assertIn('Environment.isExternalStorageManager()', src(APP / "termux/KlyroSharedStorage.java"))
+        self.assertIn('if (pendingStorageRequestShared) showSharedStorageSetup = true else chooseStorageFolder()', activity)
+        self.assertIn('buildCommand(null, OrynPaths.TERMUX_VIRTUAL_HOME, null)', installer)
         self.assertIn("ActivityResultContracts.OpenDocumentTree()", activity)
         self.assertIn('uri, Intent.FLAG_GRANT_READ_URI_PERMISSION', activity)
         self.assertIn('completeStorageRequest("CANCELLED")', activity)
@@ -102,13 +136,84 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertNotIn('Text("PRIVATE ENVIRONMENT"', home)
         self.assertNotIn('A standalone Android shell with its own private environment', home)
         self.assertNotIn('Text("ARM64"', pane)
-        self.assertIn("KlyroUiMetrics.menuWidth", pane)
-        self.assertIn("containerColor = ui.sheet", pane)
+        menu = src(UI / "KlyroAnchoredMenu.kt")
+        self.assertIn("KlyroAnchoredMenu(", pane)
+        self.assertIn("KlyroUiMetrics.menuWidth", menu)
+        self.assertIn("containerColor = colors.sheet", menu)
         self.assertNotIn("DropdownMenuItem(", pane)
-        self.assertIn('Insert only; press Enter to run.', commands)
+        self.assertIn('Built-ins insert without Enter; press Enter to run.', commands)
         self.assertIn('Recent items are not Bash history.', commands)
         self.assertNotIn('"Not available · " + entry.note', commands)
         self.assertNotIn('ModalBottomSheet(', commands)
+
+    def test_home_workspace_route_and_settings_back_are_always_available(self):
+        home = src(APP / "MainActivity.kt")
+        # Workspaces must be reachable from Home before a second workspace
+        # exists; otherwise the only route to "New workspace" is the terminal.
+        self.assertNotIn("if (workspaces.size > 1) {", home)
+        destinations = src(UI / "KlyroHomeDestinations.kt")
+        self.assertIn('onWorkspaces = { showHomeWorkspaces = true }', home)
+        self.assertIn('onClickLabel = "Open workspaces"', destinations)
+        self.assertIn('title = "Workspaces"', destinations)
+
+        settings = src(UI / "KlyroSettingsSheet.kt")
+        # System Back must walk the same one-level-up path as the visible
+        # Back control instead of dismissing the whole sheet.
+        self.assertIn("BackHandler(enabled = canDismissSheet) { navigateBack() }",
+                      settings)
+        self.assertIn("KlyroSettingsBackPolicy.sectionForBack(section)", settings)
+
+        devtools = src(UI / "KlyroDevToolsSection.kt")
+        confirm = devtools.split("fun confirmArgument(", 1)[1].split(
+            "fun onEntryClicked(", 1)[0]
+        # Cancelling the confirmation dialog must keep the typed argument.
+        self.assertNotIn('argumentInput = ""', confirm)
+        dispatch = devtools.split("fun dispatch(", 1)[1].split(
+            "fun requestConfirmationOrDispatch(", 1)[0]
+        self.assertIn('argumentInput = ""', dispatch)
+
+    def test_palette_quick_access_does_not_collide_with_terminal_pins(self):
+        palette = src(UI / "KlyroCommandPalette.kt")
+        # "Pinned" names the terminal's four executable slots. The palette's
+        # eight saved commands must not reuse the same word, or users expect
+        # palette pins on the terminal Pinned page.
+        self.assertNotIn('Text("Pinned ${pinnedIds.size}/8")', palette)
+        self.assertIn('Text("Quick access ${pinnedIds.size}/8")', palette)
+        self.assertIn('"Remove ${entry.command} from quick access"', palette)
+        self.assertIn('"Add ${entry.command} to quick access"', palette)
+        self.assertIn('prefs.edit().remove("recent_inserts").commit()', palette)
+        self.assertNotIn('"Unpin ${entry.command}"', palette)
+
+        switch = src(UI / "KlyroKeyboardModeSwitch.kt")
+        self.assertIn('if (pinnedVisible) "Pinned" else "Keys"', switch)
+
+    def test_devtools_read_failure_offers_retry_and_home_sheet_keeps_active_session(self):
+        devtools = src(UI / "KlyroDevToolsSection.kt")
+        # A read failure cannot be fixed by "Clear filters"; give it its own
+        # recovery action instead of a misleading one.
+        self.assertIn("onRetry: () -> Unit = {}", devtools)
+        self.assertIn('Text("Retry developer tools")', devtools)
+        self.assertIn('title = "Developer tools unavailable"', devtools)
+        self.assertIn('actionLabel = "Retry"', devtools)
+        self.assertIn('onAction = onRetry', devtools)
+        self.assertNotIn(
+            'detail = "Clear filters, rescan Klyro\'s private runtime, or import a custom collection.",',
+            devtools)
+
+        palette = src(UI / "KlyroCommandPalette.kt")
+        self.assertIn("onRetryDevTools: () -> Unit = {}", palette)
+        self.assertIn("onRetry = onRetryDevTools,", palette)
+
+        pane = src(UI / "TerminalPane.kt")
+        self.assertIn("onRetryDevTools = {", pane)
+        self.assertIn("devToolRevision += 1", pane)
+
+        home = src(APP / "MainActivity.kt")
+        # Home opens the same workspace sheet; passing a null active tab hid
+        # the Current badge and removed "Move current session here".
+        self.assertNotIn("tabWorkspaces = tabWorkspaces, activeTabId = null,", home)
+        self.assertIn("tabWorkspaces = tabWorkspaces, activeTabId = activeTabId,", home)
+        self.assertIn("onAssignCurrentTab = onAssignWorkspace,", home)
 
     def test_shared_sheet_menu_action_and_license_components_prevent_style_drift(self):
         shared = src(UI / "KlyroUiComponents.kt")
@@ -122,19 +227,20 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         for page, expected in (("KlyroSettingsSheet.kt", 1),
                                ("KlyroCommandPalette.kt", 1),
                                ("KlyroWorkspaceSheet.kt", 1),
-                               ("KlyroSessionSheets.kt", 2)):
+                               ("KlyroSessionSheets.kt", 1)):
             self.assertEqual(src(UI / page).count("KlyroSheetTitle("),
                              expected, page)
         for name, count in (("KlyroSettingsSheet.kt", 1),
                             ("KlyroWorkspaceSheet.kt", 1),
                             ("KlyroCommandPalette.kt", 1),
-                            ("KlyroSessionSheets.kt", 2)):
+                            ("KlyroSessionSheets.kt", 1)):
             page = src(UI / name)
             with self.subTest(page=name):
                 self.assertEqual(page.count("KlyroSheet("), count)
                 self.assertNotIn("ModalBottomSheet(", page)
         settings = src(UI / "KlyroSettingsSheet.kt")
-        self.assertEqual(settings.count("KlyroLicenseDialog("), 2)
+        self.assertEqual(settings.count("KlyroLicenseDialog("), 3)
+        self.assertIn('"licenses/home-illustrations-MIT.txt"', settings)
         self.assertNotIn("private fun SectionHeading(", settings)
         self.assertNotIn("Klyro SAF access · no Unix mount", settings)
         self.assertNotIn("Terminal settings and Android integration", settings)
@@ -145,7 +251,15 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertNotIn("Slider(", picker.replace("KlyroThinSlider(", ""))
         self.assertIn("CornerRadius(track / 2f)", picker)
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
-        self.assertEqual(workspace.count("KlyroMenuItem("), 2)
+        self.assertNotIn("KlyroMenuItem(", workspace)
+        self.assertIn('contentDescription = "Edit " + entry.displayName', workspace)
+        self.assertIn('contentDescription = "Delete " + entry.displayName', workspace)
+        self.assertIn('contentDescription = stringResource(R.string.workspace_session_rename, sessionName)', workspace)
+        self.assertIn('Text(if (allSelected) "Deselect all" else "Select all")', workspace)
+        self.assertIn('closeReview = selectedToClose.toLongArray()', workspace)
+        self.assertNotIn("editingSessions", workspace)
+        self.assertIn('rememberInfiniteTransition(label = "Session editing")', workspace)
+        self.assertIn("motionEnabled && renameSessionId == null && canChangeSessionMode", workspace)
         self.assertNotIn("Sessions · ", workspace)
         sessions = src(UI / "KlyroSessionSheets.kt")
         self.assertEqual(sessions.count("KlyroActionRow("), 4)
@@ -161,29 +275,29 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
 
         # One inaccessible provider may not abort remaining SAF grants.
-        self.assertIn("if (imported >= 30) break", activity)
+        self.assertIn("if (imported >= 30 || scanned >= KlyroFileSafety.MAX_BATCH_ROWS", activity)
         self.assertIn("readableFolders == 0", activity)
         self.assertIn("skippedFolders++", activity)
-        self.assertIn("folders unavailable; reconnect and retry", activity)
+        self.assertIn('KlyroCounts.of(skipped, "folder")} unavailable; reconnect and retry', activity)
         self.assertIn("Copy up to 30 files", settings)
         self.assertIn("Export a private file", settings)
 
         # The Select all action must never be a paste alias.
-        self.assertIn('"ALL",\n                description = if (canSelect) "Select terminal output; hold to paste clipboard"', terminal)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, false)", terminal)
-        self.assertIn("TerminalActionPolicy.shouldSelect(canSelect, true)", terminal)
+        self.assertIn('TerminalExtraKey("SELECT", description = "Select terminal output"', terminal)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", terminal)
+        self.assertIn("pasteClipboard()", terminal)
         # User can always paste irrespective of terminal transcript state.
-        self.assertNotIn('TerminalExtraKey(\n                "PASTE"', terminal)
-        self.assertIn("TerminalActionPolicy.canUseSmartKey(canSelect, canSendKeys)", terminal)
+        self.assertEqual(terminal.count('TerminalExtraKey("PASTE"'), 1)
+        self.assertIn("enabled = canSelect", terminal)
         self.assertNotIn('KlyroMenuItem("Select output"', terminal)
         self.assertIn('pasteClipboard()', terminal)
         self.assertNotIn("sessionClient.setOutputObserver(observer)", terminal)
 
-        # Each workspace has a single full-row selectable action; its
-        # independent overflow remains a separate TalkBack target.
+        # Selection and direct Edit/Delete are independent TalkBack targets.
         self.assertEqual(workspace.count('onClickLabel = "Select workspace "'), 1)
         self.assertIn("role = Role.RadioButton", workspace)
-        self.assertIn("Options for ", workspace)
+        self.assertIn('contentDescription = "Edit " + entry.displayName', workspace)
+        self.assertIn('contentDescription = "Delete " + entry.displayName', workspace)
         self.assertIn('if (!themeMode.startsWith("mono-"))', settings)
 
     def test_adversarial_visual_semantics_and_screen_readability(self):
@@ -192,13 +306,18 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         terminal = src(UI / "TerminalPane.kt")
         drawable = ROOT / "app/src/main/res/drawable"
 
-        # When switching from the Bento home grid to a subsection, reset
-        # scroll: the title/back button must not remain above the viewport.
-        self.assertIn("remember(section) { ScrollState(0) }", settings)
-        self.assertIn('Text(if (section == "freeze") "Diagnostics" else "Settings")', settings)
+        # A route restores its own body scroll without pushing fixed Back/title out of view.
+        self.assertIn("sectionContentState.SaveableStateProvider(sizeKey)", settings)
+        self.assertIn(".verticalScroll(scroll)", settings)
+        self.assertLess(settings.index('testTag("klyro-settings-heading")'),
+                        settings.index(".verticalScroll(scroll)"))
+        self.assertIn("KlyroSheetTitle(settingsSectionTitle(section, showingUpdateHistory)", settings)
+        self.assertIn('section == "freeze" -> R.string.settings_back_to_diagnostics', settings)
+        self.assertIn("else -> R.string.settings_back_to_settings", settings)
+        self.assertIn('section == "updates" && showingUpdateHistory -> R.string.updates_back', settings)
         self.assertNotIn("prominent = true", settings)
         self.assertIn('R.drawable.hugeicons_palette', settings)
-        self.assertIn('R.drawable.ic_klyro_keyboard_keys', settings)
+        self.assertIn('R.drawable.hugeicons_keyboard', settings)
         self.assertIn('R.drawable.hugeicons_pulse_rectangle_01', settings)
         self.assertIn("KlyroThemePreviewCard(", settings)
         self.assertNotIn('Text("9 sp"', settings)
@@ -206,8 +325,8 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         for glyph in ('"◩"', '"●"', '"○"'):
             self.assertNotIn(glyph, settings)
         self.assertNotIn('Text("Selected: " + chosen', settings)
-        self.assertTrue((drawable / "ic_klyro_keyboard_keys.xml").is_file())
-        keyboard = ET.parse(drawable / "ic_klyro_keyboard_keys.xml").getroot()
+        self.assertTrue((drawable / "hugeicons_keyboard.xml").is_file())
+        keyboard = ET.parse(drawable / "hugeicons_keyboard.xml").getroot()
         self.assertEqual(keyboard.tag, "vector")
         self.assertGreaterEqual(len(keyboard.findall("path")), 3)
 
@@ -231,7 +350,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn('KlyroShortcutTone.SELECT -> "Selection available"', terminal)
         self.assertIn('TerminalExtraKey("CLEAR"', terminal)
         self.assertNotIn('KlyroMenuItem("Select output"', terminal)
-        self.assertNotIn('TerminalExtraKey(\n                "PASTE"', terminal)
+        self.assertEqual(terminal.count('TerminalExtraKey("PASTE"'), 1)
         self.assertIn('pasteClipboard()', terminal)
         self.assertNotIn('sessionClient.setOutputObserver(observer)', terminal)
         self.assertNotIn(' · Selected', workspace)
@@ -262,9 +381,9 @@ class KlyroMobileDesignAudit(unittest.TestCase):
                 self.assertTrue(all(p.get(ns + "pathData") for p in paths))
 
         settings = src(UI / "KlyroSettingsSheet.kt")
-        self.assertIn("private fun SettingsBentoTile(", settings)
+        self.assertIn("private fun SettingsRowLink(", settings)
         self.assertIn("icon: Int,", settings)
-        self.assertIn("Icon(painterResource(icon)", settings)
+        self.assertIn("Icon(painterResource(icon)", src(UI / "KlyroUiComponents.kt"))
         for token in ('"⌨"', '"▣"', '"◇"', 'glyph = "↓"', 'glyph = "↑"'):
             self.assertNotIn(token, settings)
         self.assertNotIn('Text("‹  Settings")', settings)
@@ -275,7 +394,8 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         workspaces = src(UI / "KlyroWorkspaceSheet.kt")
         self.assertIn("R.drawable.hugeicons_pen_01", workspaces)
         self.assertIn("R.drawable.hugeicons_trash", workspaces)
-        self.assertIn("R.drawable.hugeicons_more_vertical", workspaces)
+        self.assertIn("R.drawable.hugeicons_pen_01", workspaces)
+        self.assertIn("R.drawable.hugeicons_trash", workspaces)
         self.assertNotIn('leadingIcon = { Text(', workspaces)
         self.assertNotIn('Text("+ New")', workspaces)
 
@@ -289,13 +409,29 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         menu = pane.split("val toolsMenu: @Composable () -> Unit =", 1)[1].split(
             "\n    Column(", 1
         )[0]
-        self.assertEqual(menu.count("KlyroMenuItem("), 6)
-        self.assertIn('KlyroMenuItem("Manage active session"', menu)
+        # Page switching is a visible labelled control in the tab strip, not a
+        # hidden overflow item plus a non-interactive dot row.
+        self.assertNotIn('"Show pinned commands" else "Show terminal keys"', menu)
+        self.assertNotIn("KlyroKeyboardModeSwitch(", pane)
+        switch = src(UI / "KlyroKeyboardModeSwitch.kt")
+        self.assertIn("role = Role.Tab", switch)
+        self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", switch)
+        # .selectable() has incompatible overloads in this Compose version;
+        # .clickable(role = Role.Tab) is the accessible equivalent.
+        if ".clickable(" in switch:
+            self.assertIn("role = Role.Tab", switch)
+        self.assertNotIn('KlyroMenuItem("Manage active session"', menu)
         self.assertIn("activeSession != null", menu)
-        self.assertIn('KlyroMenuItem("Paste clipboard", R.drawable.hugeicons_clipboard_paste)', menu)
+        self.assertNotIn('KlyroMenuItem("Paste clipboard"', menu)
+        self.assertIn('enabled = canSendKeys && clipboardAvailable && pendingMultilinePaste == null', pane)
         shared = src(UI / "KlyroUiComponents.kt")
         self.assertEqual(shared.count("DropdownMenuItem("), 1)
         self.assertIn("leadingIcon =", shared)
+        devtools = src(UI / "KlyroDevToolsSection.kt")
+        self.assertIn("KlyroUiMetrics.minTouch", devtools)
+        self.assertIn("Role.Button", devtools)
+        self.assertIn("contentDescription", devtools)
+        self.assertIn("KlyroUiMetrics.controlCorner", devtools)
         self.assertIn("R.drawable.hugeicons_more_vertical", menu)
         self.assertNotIn('Text("+", fontSize', pane)
         palette = src(UI / "KlyroCommandPalette.kt")

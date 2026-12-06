@@ -10,12 +10,14 @@ class JobActivityUiContracts(unittest.TestCase):
   self.assertIn('Lifecycle.State.RESUMED',S)
   self.assertIn('withContext(Dispatchers.IO)',S)
   self.assertIn('KlyroJobProbe.sample(terminal)',S)
-  self.assertIn('delay(if (foreground) 1_400L else 3_500L)',S)
+  self.assertIn('delay(1_400L)',S)
+  self.assertIn('lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED)',S)
  def test_status_is_per_session_and_releases_closed_tab(self):
   self.assertIn('jobSessions: Map<Long, TerminalSession>',S)
-  self.assertIn('tabJobActivity = measured.mapValues',S)
-  self.assertIn('old.sample.shellPid == sample.shellPid',S)
-  self.assertIn('old.sample.foregroundGroup == sample.foregroundGroup',S)
+  self.assertIn('val next = measured.mapValues',S)
+  self.assertIn('tabJobActivity = next',S)
+  self.assertIn('shellPid == other.shellPid',S)
+  self.assertIn('foregroundGroup == other.foregroundGroup',S)
  def test_foreground_job_not_conflated_with_recent_output(self):
   self.assertIn('sample?.hasForegroundJob() == true -> "JOB"',S)
   self.assertIn('recentOutput(id) -> "OUT"',S)

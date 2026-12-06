@@ -10,6 +10,8 @@ import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+import com.oryn.terminal.workspace.WorkspaceSessionBatch
+import androidx.compose.runtime.snapshots.Snapshot
 import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.ui.OrynTerminalViewClient
 import com.termux.terminal.TerminalSession
@@ -60,7 +62,7 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
     val lastOutputElapsedMs: Map<Long, Long> get() = lastOutputElapsed.toMap()
     fun outputRevision(tabId: Long?): Long = tabId?.let { outputRevisions[it] } ?: 0L
     val tabsWithUnreadOutput: Set<Long> get() = unreadActivity.keys.toSet()
-    val sessions: List<ShellTab> get() = tabs
+    val sessions: List<ShellTab> get() = tabs.toList()
     /** Exited PTYs retain their output until the user closes the tab. */
     val finishedTabIds: Set<Long> get() = tabs.filter { it.exitStatus != null }.map { it.id }.toSet()
     private var nextId = 1L
@@ -84,12 +86,13 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
     val tabWorkspaceIds: Map<Long, String>
         get() = tabs.associate { it.id to it.workspaceId }
 
-    fun assignWorkspace(tabId: Long, workspaceId: String) {
-        com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.WORKSPACE, tabId)
+    fun assignWorkspace(tabId: Long, workspaceId: String): Boolean {
+        if (activeTabId != tabId) return false
         val index = tabs.indexOfFirst { it.id == tabId }
-        if (index >= 0 && workspaceId.isNotBlank() && tabs[index].workspaceId != workspaceId) {
-            tabs[index] = tabs[index].copy(workspaceId = workspaceId)
-        }
+        if (index < 0 || workspaceId.isBlank() || tabs[index].workspaceId == workspaceId) return false
+        tabs[index] = tabs[index].copy(workspaceId = workspaceId)
+        com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.WORKSPACE, tabId)
+        return true
     }
 
     fun resetWorkspace(workspaceId: String) {
@@ -154,13 +157,13 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
                 finishTab(tabId, session, exitStatus)
             }
             override fun onNativePasteRequiresConfirmation(text: String) {
-                if (isSessionActive(tabId)) {
+                if (isSessionActive(tabId) && tabs.any { it.id == tabId && it.exitStatus == null }) {
                     check(nextNativePasteRequestId < Long.MAX_VALUE) { "Native paste request ID space exhausted" }
                     pendingNativePaste = NativePasteRequest(tabId, text, nextNativePasteRequestId++)
                 }
             }
             override fun onShellPid(pid: Int) {
-                if (pid > 0 && activeTabId == tabId && tabs.any { it.id == tabId }) {
+                if (pid > 0 && activeTabId == tabId && tabs.any { it.id == tabId && it.exitStatus == null }) {
                     sessionStatus = "Bash session started (PID $pid)."
                 }
             }
@@ -179,9 +182,11 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         workspaceId: String = KlyroWorkspaceCatalog.GENERAL
     ) {
         require(tabs.none { it.id == tabId }) { "Duplicate terminal tab ID" }
-        require(tabId > 0) { "Terminal tab ID must be positive" }
+        require(tabId > 0 && tabId < Long.MAX_VALUE) { "Terminal tab ID must be positive and reservable" }
+        require(tabs.none { it.session === session }) { "Terminal session already attached" }
+        nextId = maxOf(nextId, tabId + 1)
         tabs.add(ShellTab(tabId, session, client, terminalViewClient,
-            title = "Session $tabId", workspaceId = workspaceId))
+            title = "Session $tabId", workspaceId = workspaceId.ifBlank { KlyroWorkspaceCatalog.GENERAL }))
         selectTab(tabId)
         sessionStatus = "Starting private Bash session…"
         sessionFailureMessage = null
@@ -199,17 +204,17 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         activeTabId = id
         updateDiagnosticSession()
         unreadActivity.remove(id)
-        sessionFailureMessage = selected?.exitStatus?.let(::exitMessage)
+        sessionFailureMessage = selected?.exitStatus?.takeIf { it != 0 }?.let(::exitMessage)
         sessionStatus = if (selected?.exitStatus != null) "Shell finished; output retained for inspection." else ""
     }
 
-    fun renameTab(id: Long, rawName: String) {
+    fun renameTab(id: Long, rawName: String): Boolean {
         val name = KlyroWorkspaceCatalog.cleanName(rawName)
-        if (name.isBlank()) return
+        if (name.isBlank()) return false
         val index = tabs.indexOfFirst { it.id == id }
-        if (index >= 0 && tabs[index].customTitle != name) {
-            tabs[index] = tabs[index].copy(customTitle = name)
-        }
+        if (index < 0 || tabs[index].customTitle == name) return false
+        tabs[index] = tabs[index].copy(customTitle = name)
+        return true
     }
 
     private fun updateDiagnosticSession() {
@@ -219,22 +224,47 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SESSION, activeTabId ?: 0, tabs.size.toLong())
     }
 
-    fun closeTab(id: Long) {
-        val index = tabs.indexOfFirst { it.id == id }
-        if (index < 0) return
-        if (pendingNativePaste?.tabId == id) pendingNativePaste = null
-        val entry = tabs.removeAt(index)
-        unreadActivity.remove(id)
-        publishPendingOutput.remove(id)
-        outputRevisions.remove(id)
-        lastOutputElapsed.remove(id)
-        entry.client.dispose()
-        entry.viewClient.attachView(null)
-        entry.session.finishIfRunning()
-        if (activeTabId == id) {
+    fun reorderWorkspaceSessions(workspaceId: String, orderedIds: List<Long>): Boolean {
+        val order = WorkspaceSessionBatch.order(tabWorkspaceIds, workspaceId, orderedIds) ?: return false
+        val byId = tabs.associateBy { it.id }
+        // Keep the slots of other workspaces and avoid intermediate duplicate slots.
+        Snapshot.withMutableSnapshot {
+            order.forEachIndexed { index, id ->
+                if (tabs[index].id != id) tabs[index] = byId.getValue(id)
+            }
+        }
+        return true
+    }
+
+    fun closeWorkspaceSessions(workspaceId: String, ids: List<Long>): Boolean {
+        if (!WorkspaceSessionBatch.canClose(tabWorkspaceIds, workspaceId, ids)) return false
+        closeTabs(ids.toSet())
+        return true
+    }
+
+    fun closeTab(id: Long) = closeTabs(setOf(id))
+
+    private fun closeTabs(ids: Set<Long>) {
+        val closing = tabs.filter { it.id in ids }
+        if (closing.isEmpty()) return
+        val previousActive = activeTabId
+        val replacement = WorkspaceSessionBatch.replacement(tabs.map { it.id }, previousActive, ids)
+        if (pendingNativePaste?.tabId?.let { it in ids } == true) pendingNativePaste = null
+        tabs.removeAll { it.id in ids }
+        for (entry in closing) {
+            unreadActivity.remove(entry.id)
+            publishPendingOutput.remove(entry.id)
+            outputRevisions.remove(entry.id)
+            lastOutputElapsed.remove(entry.id)
+            entry.client.dispose()
+            entry.viewClient.attachView(null)
+            entry.session.finishIfRunning()
+        }
+        if (previousActive != null && previousActive in ids) {
             activeTabId = null
             sessionFailureMessage = null
-            tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))?.let { selectTab(it.id) }
+            sessionStatus = ""
+            replacement?.let(::selectTab)
         }
         updateDiagnosticSession()
         notifyRunningPtyInventoryChanged()
@@ -242,7 +272,7 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
 
     fun closeSession() {
         activeTabId?.let(::closeTab)
-        sessionStatus = "Bash session closed."
+        if (activeTabId == null) sessionStatus = "Bash session closed."
     }
 
     fun clearSessionFailure() {
@@ -259,26 +289,21 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
     }
 
     private fun exitMessage(exitStatus: Int): String =
-        "Bash exited unexpectedly (code $exitStatus). Output retained here; inspect or copy it before closing this tab."
+        "Bash exited unexpectedly (code $exitStatus). Output retained here; inspect or copy it before closing this tab. No automatic retry was run."
 
     private fun finishTab(id: Long, session: TerminalSession, exitStatus: Int) {
         val index = tabs.indexOfFirst { it.id == id }
         if (index < 0) return
         val entry = tabs[index]
-        if (entry.session !== session) return
+        if (entry.session !== session || entry.exitStatus != null) return
         val wasActive = activeTabId == id
-        if (exitStatus == 0) {
-            closeTab(id)
-            if (wasActive) sessionStatus = "Bash session ended."
-            return
-        }
-        // Keep the exited emulator and final screen; input stays disabled
+        // Keep every exited emulator and final screen until explicit close; input stays disabled
         // because TerminalSession.isRunning() now returns false.
         tabs[index] = entry.copy(exitStatus = exitStatus)
         if (pendingNativePaste?.tabId == id) pendingNativePaste = null
         if (!wasActive) unreadActivity[id] = true
         if (wasActive) {
-            sessionFailureMessage = exitMessage(exitStatus)
+            sessionFailureMessage = if (exitStatus == 0) null else exitMessage(exitStatus)
             sessionStatus = "Shell finished; output retained for inspection."
         }
         notifyRunningPtyInventoryChanged()

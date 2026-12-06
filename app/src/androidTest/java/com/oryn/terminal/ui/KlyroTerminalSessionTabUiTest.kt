@@ -29,7 +29,7 @@ class KlyroTerminalSessionTabUiTest {
         var managed = 0
         showTab(active = true, unread = false, onSelect = { selected++ }, onManage = { managed++ })
 
-        val tab = ui.onNodeWithContentDescription("Build, project General")
+        val tab = ui.onNodeWithContentDescription("Build, workspace General")
         tab.assertIsSelected().performClick()
         ui.runOnIdle {
             assertEquals(1, selected)
@@ -42,7 +42,7 @@ class KlyroTerminalSessionTabUiTest {
         var managed = 0
         showTab(active = false, unread = true, onSelect = { selected++ }, onManage = { managed++ })
 
-        val tab = ui.onNodeWithContentDescription("Build, project General")
+        val tab = ui.onNodeWithContentDescription("Build, workspace General")
         tab.assertIsNotSelected().performClick()
         ui.runOnIdle {
             assertEquals(1, selected)
@@ -54,7 +54,7 @@ class KlyroTerminalSessionTabUiTest {
         var managed = 0
         showTab(active = false, unread = false, onSelect = {}, onManage = { managed++ })
 
-        ui.onNodeWithContentDescription("Build, project General")
+        ui.onNodeWithContentDescription("Build, workspace General")
             .performTouchInput { longClick() }
         ui.runOnIdle { assertEquals(1, managed) }
     }
@@ -63,7 +63,7 @@ class KlyroTerminalSessionTabUiTest {
         var managed = 0
         showTab(active = true, unread = false, onSelect = {}, onManage = { managed++ })
 
-        val action = ui.onNodeWithContentDescription("Build, project General")
+        val action = ui.onNodeWithContentDescription("Build, workspace General")
             .fetchSemanticsNode().config[SemanticsActions.CustomActions]
             .single { it.label == "Manage session" }
         assertTrue(action.action())
@@ -73,7 +73,7 @@ class KlyroTerminalSessionTabUiTest {
     @Test fun tabAnnouncesWorkspaceActivityAndUnreadStateWithoutChangingItsRole() {
         showTab(active = false, unread = true, onSelect = {}, onManage = {})
 
-        val semantics = ui.onNodeWithContentDescription("Build, project General")
+        val semantics = ui.onNodeWithContentDescription("Build, workspace General")
             .fetchSemanticsNode().config
         assertEquals(Role.Tab, semantics[SemanticsProperties.Role])
         assertEquals("Open terminal, Running, New terminal output",
@@ -86,7 +86,7 @@ class KlyroTerminalSessionTabUiTest {
     @Test fun tabKeepsMinimumTouchAreaForSmallTitles() {
         showTab(active = true, unread = false, onSelect = {}, onManage = {})
 
-        ui.onNodeWithContentDescription("Build, project General")
+        ui.onNodeWithContentDescription("Build, workspace General")
             .assertHeightIsAtLeast(48.dp)
             .assertWidthIsAtLeast(48.dp)
     }

@@ -38,7 +38,7 @@ class AsyncBashLaunchUX(unittest.TestCase):
         self.assertIn("withContext(Dispatchers.IO) {", launch)
         io = launch.split("withContext(Dispatchers.IO) {", 1)[1].split("\n            }", 1)[0]
         self.assertIn("TerminalSessionManager(applicationContext)", io)
-        self.assertIn('manager.startBash("Bash", newSessionClient)', io)
+        self.assertIn('manager.startBash("Bash", newSessionClient, workspaceName)', io)
         self.assertNotIn("TerminalSessionManager(this)", launch)
         self.assertNotIn("newSession.updateSize(", io)
 
@@ -59,7 +59,7 @@ class AsyncBashLaunchUX(unittest.TestCase):
     def test_workspace_context_is_captured_before_suspension(self):
         launch = self.launch()
         self.assertIn("val targetWorkspaceId = workspaceStore.activeId", launch)
-        self.assertIn("workspaceId = targetWorkspaceId", launch)
+        self.assertIn("workspaceId = workspaceStore.existingOrGeneral(targetWorkspaceId)", launch)
         self.assertLess(launch.index("val targetWorkspaceId"), launch.index("withContext(Dispatchers.IO)"))
 
     def test_cancellation_and_exception_only_clean_attempted_session(self):
@@ -75,24 +75,22 @@ class AsyncBashLaunchUX(unittest.TestCase):
         self.assertIn("launchingBash = bashLaunchInProgress", MAIN)
         self.assertIn("launchingBash: Boolean", MAIN)
         self.assertIn("homeAction != KlyroHomeAction.START_BASH || !launchingBash", MAIN)
-        self.assertIn('"Starting Bash…"', MAIN)
+        self.assertIn("stringResource(R.string.home_opening_terminal)", MAIN)
         self.assertIn("homeAction == KlyroHomeAction.RESUME_SESSION", MAIN)
 
     def test_tab_plus_and_session_sheet_respect_pending_launch(self):
         self.assertIn("launchingBash: Boolean", PANE)
         self.assertIn("enabled = tabs.size < 8 && !launchingBash", PANE)
         self.assertIn("canCreateSession = tabs.size < 8 && !launchingBash", PANE)
-        self.assertIn("canStartBash = tabs.size < 8 && !launchingBash", PANE)
         self.assertIn("launchingBash = launchingBash", PANE)
         self.assertIn("launchingBash: Boolean", SHEETS)
         self.assertIn('"Starting Bash…"', SHEETS)
         self.assertIn("enabled = canCreateSession", SHEETS)
-        self.assertIn(".clickable(enabled = canStartBash", SHEETS)
 
     def test_entrypoints_still_route_through_single_launcher(self):
         self.assertIn("onNewTab = ::launchBash", MAIN)
         self.assertIn("else launchBash()", MAIN)
-        self.assertIn("onNewBash = {", PANE)
+        self.assertIn("onNewTerminal = {", PANE)
         self.assertIn("onNewTab()", PANE)
 
 if __name__ == "__main__":

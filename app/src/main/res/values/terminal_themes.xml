@@ -1,0 +1,29 @@
+<resources>
+    <string name="terminal_theme_title">Terminal theme</string>
+    <string name="terminal_theme_choose">Choose terminal theme</string>
+    <string name="terminal_theme_default">Follow app theme</string>
+    <string name="terminal_theme_default_help">Use the current app theme in the terminal.</string>
+    <string name="terminal_theme_catalog_introduction">Preview and install a theme here. Apply it in Terminal appearance.</string>
+    <string name="terminal_theme_close">Close</string>
+    <string name="terminal_theme_install">Install</string>
+    <string name="terminal_theme_installed">Installed</string>
+    <string name="terminal_theme_applied">In use</string>
+    <string name="terminal_theme_installed_hint">Installed. Select this theme in Terminal appearance to use it.</string>
+    <string name="terminal_theme_applied_hint">This is the terminal’s current theme. Change it in Terminal appearance.</string>
+    <string name="terminal_theme_restore">Restore previous theme</string>
+    <string name="terminal_theme_install_notice">%1$s installed. Select it in Terminal appearance.</string>
+    <string name="terminal_theme_no_installed">No additional themes installed. Find them in Plugins → Extensions → Themes.</string>
+    <string name="terminal_theme_save_error">The terminal theme change could not be saved. Try again.</string>
+    <string name="terminal_theme_family_dark">Dark</string>
+    <string name="terminal_theme_family_light">Light</string>
+    <string name="terminal_theme_family_oled">OLED</string>
+    <string name="terminal_theme_family_high_contrast">High contrast</string>
+    <string name="plugin_extensions_terminal_themes">Terminal themes</string>
+    <string name="plugin_extensions_key_profiles">Key profiles</string>
+    <string name="plugin_extensions_other">Other extensions</string>
+    <string name="plugin_extensions_filter_all">All</string>
+    <string name="plugin_extensions_filter_themes">Themes</string>
+    <string name="plugin_extensions_filter_keys">Keys</string>
+    <string name="plugin_extensions_filter_other">Other</string>
+    <string name="plugin_extensions_no_matching_installed">No matching installed extensions.</string>
+</resources>

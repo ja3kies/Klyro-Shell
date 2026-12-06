@@ -9,14 +9,18 @@ SHARED = (APP / "ui/KlyroUiComponents.kt").read_text(encoding="utf-8")
 PLUGINS = (APP / "ui/KlyroPluginsPage.kt").read_text(encoding="utf-8")
 
 class AccentHierarchyContract(unittest.TestCase):
-    def test_workspace_context_is_neutral(self):
-        # Workspace context stays quiet beside the brand.
-        metadata = HOME.split('Text("SHELL · $homeWorkspaceName"', 1)[1][:160]
-        self.assertIn('Text("SHELL · $homeWorkspaceName", color = ui.muted', HOME)
-        self.assertNotIn('ui.accent', metadata)
+    def test_home_brand_and_destination_labels_are_neutral(self):
+        heading = (APP / "HomeSessionSurface.kt").read_text()
+        self.assertIn("color = ui.foreground", heading)
+        labels, portrait = heading.split("val motion = rememberHomeMotionEnabled()", 1)
+        self.assertNotIn("ui.accent", labels)
+        self.assertIn("KlyroMascotPalette(accent, hasError = hasError)", portrait)
+        destinations = (APP / "ui/KlyroHomeDestinations.kt").read_text(encoding="utf-8")
+        self.assertIn("contentColor = ui.foreground", destinations)
+        self.assertNotIn("ui.accent", destinations)
 
     def test_menu_and_repeated_icons_do_not_mimic_primary_ctas(self):
-        self.assertIn('contentDescription = "More actions", tint = TerminalMuted', PANE)
+        self.assertIn('tint = if (showToolsMenu) TerminalText else TerminalMuted', PANE)
         self.assertIn('val ink = if (!enabled) colors.muted else if (destructive) colors.danger else colors.muted', SHARED)
         self.assertIn('enabled = enabled,', SHARED)
         section = PLUGINS.split('private fun PluginHeading', 1)[1]

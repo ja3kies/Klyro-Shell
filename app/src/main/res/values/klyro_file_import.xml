@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="klyro_import_label">Import a file</string>
+    <string name="klyro_import_description">Choose a document. Klyro only reads the file you select.</string>
+    <string name="klyro_import_success">Imported: ~/imports/%1$s</string>
+    <string name="klyro_import_failure_title">Could not import the file</string>
+    <string name="klyro_import_retry">Choose another file</string>
+    <string name="klyro_import_picker_unavailable">The Android file picker is unavailable.</string>
+    <string name="klyro_import_access_denied">Access was refused. Select the file again to grant read access.</string>
+    <string name="klyro_import_file_unavailable">The document is unavailable. Select it again, or save a local copy first.</string>
+    <string name="klyro_import_too_large">This file exceeds the 32 MiB import limit.</string>
+    <string name="klyro_import_no_space">Not enough space to copy the file. Free some storage and try again.</string>
+    <string name="klyro_import_transfer_failed">The copy did not finish. Check that the document opens in Files. If it is online, download a local copy and try again.</string>
+</resources>

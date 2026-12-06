@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gradle_catalog_tab">Gradle</string>
+    <string name="gradle_catalog_search">Search the plugin portal</string>
+    <string name="gradle_catalog_submit">Search</string>
+    <string name="gradle_catalog_clear">Clear search</string>
+    <string name="gradle_catalog_search_hint">Search by name or plugin ID. Your query goes to the Gradle Plugin Portal when you submit it.</string>
+    <string name="gradle_catalog_curated">Klyro selection</string>
+    <string name="gradle_catalog_offline">Reviewed listings · available offline</string>
+    <string name="gradle_catalog_results">Portal results</string>
+    <string name="gradle_catalog_online">Gradle Plugin Portal · online</string>
+    <string name="gradle_catalog_loading">Searching the plugin portal</string>
+    <string name="gradle_catalog_unavailable">The portal could not be read. You can still browse the Klyro selection below.</string>
+    <string name="gradle_catalog_empty">No plugins match this search.</string>
+    <string name="gradle_catalog_results_notice">Results from the portal are not necessarily reviewed by Klyro.</string>
+    <string name="gradle_catalog_retry">Retry search</string>
+    <string name="gradle_catalog_open_portal">Open on the portal</string>
+    <string name="gradle_catalog_link_failed">No app could open this link.</string>
+    <string name="gradle_catalog_viewlint">Checks adaptive Android layouts</string>
+    <string name="gradle_catalog_detekt">Static analysis for Kotlin</string>
+    <string name="gradle_catalog_spotless">Source code formatting</string>
+    <string name="gradle_catalog_project">Add to the plugins block in your Gradle project</string>
+    <string name="gradle_catalog_viewlint_requirements">Use JDK 17 or newer. Check Gradle and Android Gradle Plugin compatibility in the guide.</string>
+    <string name="gradle_catalog_detekt_requirements">Stable 1.x release. Check the Gradle and Kotlin compatibility table in the guide.</string>
+    <string name="gradle_catalog_spotless_requirements">Requires Java 17+ and Gradle 7.3+. Configure the formatters you want to use.</string>
+    <string name="gradle_catalog_guide">See the official guide</string>
+    <string name="gradle_catalog_copy">Copy the Gradle declaration</string>
+</resources>

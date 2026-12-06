@@ -16,7 +16,7 @@ class KlyroLauncherIdentityTest(unittest.TestCase):
     def test_min_sdk_adaptive_icon_aliases(self):
         gradle = (ROOT / "app/build.gradle.kts").read_text()
         self.assertIn("minSdk = 26", gradle)
-        for name in ("ic_launcher", "ic_launcher_round"):
+        for name in ("ic_launcher", "ic_launcher_round", "ic_launcher_brand_b"):
             file = RES / "mipmap-anydpi-v26" / (name + ".xml")
             root = ET.parse(file).getroot()
             self.assertEqual(root.tag, "adaptive-icon")
@@ -45,16 +45,6 @@ class KlyroLauncherIdentityTest(unittest.TestCase):
             .getroot().findall(".//" + AAPT + "attr")
         )
 
-    def test_foreground_and_monochrome_share_mask_safe_scale(self):
-        for name in ("ic_klyro_launcher_foreground", "ic_klyro_mark_monochrome"):
-            node = ET.parse(RES / "drawable" / (name + ".xml")).getroot()
-            group = node.find("group")
-            self.assertIsNotNone(group)
-            self.assertEqual(group.attrib[ANDROID + "pivotX"], "54")
-            self.assertEqual(group.attrib[ANDROID + "pivotY"], "54")
-            self.assertEqual(float(group.attrib[ANDROID + "scaleX"]), 0.80)
-            self.assertEqual(float(group.attrib[ANDROID + "scaleY"]), 0.80)
-
     def test_manifest_references_launcher_resources(self):
         manifest = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
         application = manifest.find("application")
@@ -66,29 +56,19 @@ class KlyroLauncherIdentityTest(unittest.TestCase):
         self.assertFalse(root.findall(".//" + AAPT + "attr"))
         self.assertEqual(root.findall(".//path")[0].attrib[ANDROID + "fillColor"], "#FFFFFFFF")
 
-    def test_reference_terminal_prompt_in_normal_and_themed_icons(self):
-        foreground = ET.parse(
-            RES / "drawable/ic_klyro_launcher_foreground.xml"
-        ).getroot()
-        # Ignore the deliberately thin (< 1dp) reference-glint stroke:
-        # this test tracks the *two legible terminal prompt strokes* only.
-        strokes = [p for p in foreground.findall(".//path")
-                   if float(p.attrib.get(ANDROID + "strokeWidth", "0")) >= 3.0]
-        self.assertEqual(len(strokes), 2)
-        mono = ET.parse(
-            RES / "drawable/ic_klyro_mark_monochrome.xml"
-        ).getroot()
-        self.assertEqual(mono.findall(".//path")[1].attrib[ANDROID + "fillType"],
-                         "evenOdd")
-        self.assertTrue((ROOT / "design/klyro-brand-mark.svg").is_file())
-        source = ET.parse(ROOT / "design/klyro-brand-mark.svg").getroot()
-        self.assertEqual(source.attrib["viewBox"], "0 0 108 108")
+    def test_default_launcher_alias_points_to_themed_neon_obsidian(self):
+        app = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot().find("application")
+        enabled = [a for a in app.findall("activity-alias")
+                   if a.attrib.get(ANDROID + "enabled") == "true"]
+        self.assertEqual(len(enabled), 1)
+        self.assertEqual(enabled[0].attrib[ANDROID + "icon"], "@mipmap/ic_launcher_brand_b")
+        self.assertEqual(enabled[0].attrib[ANDROID + "roundIcon"], "@mipmap/ic_launcher_brand_b")
 
-    def test_compact_picker_preset_position_and_menu_order(self):
+    def test_compact_picker_saved_color_position_and_menu_order(self):
         ui = ROOT / "app/src/main/java/com/oryn/terminal/ui"
         picker = (ui / "KlyroColorPickerDialog.kt").read_text()
         terminal = (ui / "TerminalPane.kt").read_text()
-        self.assertLess(picker.index('Text("Hue ·'), picker.index('Text("Presets"'))
+        self.assertLess(picker.index('Text("Hue ·'), picker.index('Text(stringResource(R.string.accent_library)'))
         self.assertNotIn('Text("Saturation ·', picker)
         self.assertNotIn('Text("Brightness ·', picker)
         self.assertNotIn('Text("Paste", color = MaterialTheme.colorScheme.onSurface)', terminal)

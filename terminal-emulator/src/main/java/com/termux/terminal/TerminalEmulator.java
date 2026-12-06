@@ -137,6 +137,8 @@ public final class TerminalEmulator {
     public static final int TERMINAL_TRANSCRIPT_ROWS_MIN = 100;
     public static final int TERMINAL_TRANSCRIPT_ROWS_MAX = 50000;
     public static final int DEFAULT_TERMINAL_TRANSCRIPT_ROWS = 2000;
+    /** Holds the 10,000-line stress run even when most lines use two physical rows. */
+    public static final int KLYRO_TRANSCRIPT_ROWS = 24000;
 
 
     /* The supported terminal cursor styles. */
@@ -327,6 +329,28 @@ public final class TerminalEmulator {
 
     public TerminalBuffer getScreen() {
         return mScreen;
+    }
+
+    /** Move the current shell line to the top without feeding input or resetting the parser. */
+    public void clearDisplayKeepingCursorLine() {
+        if (isAlternateBufferActive()) return;
+        int first = mCursorRow, last = mCursorRow;
+        while (first > 0 && mScreen.getLineWrap(first - 1)) first--;
+        while (last + 1 < mRows && mScreen.getLineWrap(last)) last++;
+        final int lines = last - first + 1;
+        if (first > 0) {
+            // Copy upward in order so overlapping source rows and their wrap flags survive.
+            for (int row = 0; row < lines; row++) {
+                final boolean wrapped = mScreen.getLineWrap(first + row);
+                mScreen.blockCopy(0, first + row, mColumns, 1, 0, row);
+                if (wrapped) mScreen.setLineWrap(row);
+                else mScreen.clearLineWrap(row);
+            }
+            // Keep the relative cursor position and pending autowrap for the next key.
+            mCursorRow -= first;
+        }
+        mScreen.blockSet(0, lines, mColumns, mRows - lines, ' ', TextStyle.NORMAL);
+        mScreen.clearTranscript();
     }
 
     public boolean isAlternateBufferActive() {
@@ -2413,6 +2437,27 @@ public final class TerminalEmulator {
     }
 
     public boolean pasteWithResult(String text) {
+        return queuePaste(text, false);
+    }
+
+    /** Insert a pin without submitting. Raw line breaks/tabs can execute or
+     * trigger shell actions when bracketed paste is disabled. Fail closed. */
+    public boolean insertPinnedCommandWithResult(String text) {
+        if (text == null || text.trim().isEmpty() || isAlternateBufferActive()) return false;
+        if (!isDecsetInternalBitSet(DECSET_BIT_BRACKETED_PASTE_MODE)
+                && (text.indexOf('\r') >= 0 || text.indexOf('\n') >= 0 || text.indexOf('\t') >= 0)) {
+            return false;
+        }
+        return queuePaste(text, false);
+    }
+
+    /** Explicit user-owned pinned commands only: one atomic payload including Enter. */
+    public boolean submitPasteWithResult(String text) {
+        if (text == null || text.trim().isEmpty() || isAlternateBufferActive()) return false;
+        return queuePaste(text.replaceFirst("[\\r\\n]+$", ""), true);
+    }
+
+    private boolean queuePaste(String text, boolean submit) {
         // First: Always remove escape key and C1 control characters [0x80,0x9F]:
         text = text.replaceAll("(\u001B|[\u0080-\u009F])", "");
         // Second: Replace all newlines (\n) or CRLF (\r\n) with carriage returns (\r).
@@ -2421,8 +2466,8 @@ public final class TerminalEmulator {
         // Then: Implement bracketed paste mode if enabled:
         boolean bracketed = isDecsetInternalBitSet(DECSET_BIT_BRACKETED_PASTE_MODE);
         // Enqueue the whole paste atomically so rejection cannot leave bracketed mode open.
-        byte[] bytes = (bracketed ? "\033[200~" + text + "\033[201~" : text)
-                .getBytes(StandardCharsets.UTF_8);
+        byte[] bytes = ((bracketed ? "\033[200~" + text + "\033[201~" : text)
+                + (submit ? "\r" : "")).getBytes(StandardCharsets.UTF_8);
         return mSession.tryWrite(bytes, 0, bytes.length);
     }
 

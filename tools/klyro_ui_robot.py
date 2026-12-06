@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PKG = "com.klyro.shell"
-HOME_ACTION = ("Launch Bash", "Return to terminal")
+HOME_ACTION = ("Open terminal", "Resume session", "View saved output", "Launch Bash", "Return to terminal")
 HOME_MARKERS = ("KLYRO", "RUNTIME STATUS", "Plugins", "Settings")
 # Explicit screen transitions derived from the Pixel 9 XML evidence.
 SETTINGS_ROOT = ("Settings", "Appearance", "Keyboard", "Storage", "Privacy")
@@ -566,12 +566,14 @@ class Robot:
         return restored if count_unchanged else None
 
     def back_to_settings(self, current, page):
-        """Use the labeled internal return; system Back closes the entire sheet."""
+        """Use the labeled return; fallback supports older installed test builds."""
         if not active():
             self.record_blocked("Back to Settings: " + page, current,
                                 "Klyro no longer in foreground")
             return None
-        target = self.find(current, "Settings")
+        target = self.find(current, "Back to Settings")
+        if target is None:
+            target = self.find(current, "Settings")
         if target is None:
             self.record_blocked("Back to Settings: " + page, current,
                                 "Internal Settings return is not visible; no system Back attempted")

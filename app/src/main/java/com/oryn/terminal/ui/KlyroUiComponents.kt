@@ -1,8 +1,16 @@
 package com.oryn.terminal.ui
 
+import com.oryn.terminal.ui.motion.klyroPressScale
+
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import com.oryn.terminal.rememberHomeMotionEnabled
+import androidx.compose.animation.core.Spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.ripple
@@ -40,6 +48,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,13 +70,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.snapshotFlow
+import com.oryn.terminal.LocalHomePatternVisibility
+import com.oryn.terminal.homeSheetPlacedBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -74,11 +99,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.oryn.terminal.R
 
+internal const val KLYRO_TOUCH_PRESS_ALPHA = .02f
+
 /**
- * Transparent touch indication for the entire Klyro Compose surface.
+ * Consistent, low-noise touch feedback for the entire Klyro Compose surface.
  *
  * Keep clicks, haptics, drag gestures, selection and accessibility semantics.
- * Touch presses and drags have zero visual overlay, while keyboard focus
+ * Press/drag/hover use subtle ripple alpha, while keyboard focus
  * retains a visible accent state. Foundation clickables read LocalIndication;
  * Material3 controls read RippleConfiguration.
  * This intentionally does not change Android system views or the terminal IME.
@@ -88,9 +115,9 @@ import com.oryn.terminal.R
 internal fun KlyroTransparentTouchFeedback(content: @Composable () -> Unit) {
     val focusAccent = LocalKlyroColors.current.accent
     val quietAlpha = RippleAlpha(
-        pressedAlpha = 0f,
-        draggedAlpha = 0f,
-        hoveredAlpha = 0f,
+        pressedAlpha = KLYRO_TOUCH_PRESS_ALPHA,
+        draggedAlpha = KLYRO_TOUCH_PRESS_ALPHA,
+        hoveredAlpha = KLYRO_TOUCH_PRESS_ALPHA,
         focusedAlpha = .14f
     )
     CompositionLocalProvider(
@@ -112,6 +139,7 @@ internal fun KlyroTransparentTouchFeedback(content: @Composable () -> Unit) {
 internal fun KlyroSheet(
     onDismissRequest: () -> Unit,
     dismissEnabled: Boolean = true,
+    showDragHandle: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -133,8 +161,31 @@ internal fun KlyroSheet(
         skipPartiallyExpanded = true,
         confirmValueChange = { it != SheetValue.Hidden || dismissal.canDismiss(enabled.value) }
     )
+    val homePattern = LocalHomePatternVisibility.current
+    var measuredSheetSize by remember { mutableStateOf(IntSize.Zero) }
+    DisposableEffect(homePattern) {
+        onDispose { homePattern?.clearSheet() }
+    }
+    LaunchedEffect(sheetState, homePattern) {
+        if (homePattern != null) {
+            snapshotFlow {
+                sheetState.targetValue == SheetValue.Hidden && sheetState.currentValue != SheetValue.Hidden
+            }.collect { homePattern.closing = it }
+        }
+    }
+    LaunchedEffect(homePattern) {
+        if (homePattern != null) {
+            snapshotFlow { homePattern.sheetBounds }.collectLatest {
+                delay(200)
+                homePattern.settleMovement()
+            }
+        }
+    }
     ModalBottomSheet(
-        modifier = Modifier.testTag("klyro-modal-sheet"),
+        modifier = Modifier.testTag("klyro-modal-sheet")
+            .then(if (homePattern != null) Modifier.onSizeChanged {
+                measuredSheetSize = it
+            } else Modifier),
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = dismissEnabled),
         sheetState = sheetState,
         onDismissRequest = { dismissal.dismiss(enabled.value, !sheetState.isVisible) { closeOwner.value() } },
@@ -144,8 +195,27 @@ internal fun KlyroSheet(
             topStart = KlyroUiMetrics.sheetCorner,
             topEnd = KlyroUiMetrics.sheetCorner
         ),
-        dragHandle = if (dismissEnabled) { { BottomSheetDefaults.DragHandle(color = colors.muted) } } else null,
-        content = content
+        dragHandle = if (dismissEnabled && showDragHandle) { { BottomSheetDefaults.DragHandle(color = colors.muted) } } else null,
+        content = {
+            if (homePattern != null) {
+                // LocalView here belongs to the modal's own Android window.
+                // Observe the actual anchor offset after layout, not the
+                // external modifier coordinates before the sheet is placed.
+                val dialogView = LocalView.current
+                LaunchedEffect(sheetState, homePattern, dialogView) {
+                    val origin = IntArray(2)
+                    snapshotFlow {
+                        measuredSheetSize to runCatching { sheetState.requireOffset() }.getOrNull()
+                    }.collect { (sheetSize, offset) ->
+                        dialogView.getLocationOnScreen(origin)
+                        homePattern.updateSheet(homeSheetPlacedBounds(
+                            origin[0], origin[1], dialogView.width, sheetSize, offset
+                        ))
+                    }
+                }
+            }
+            content()
+        }
     )
 }
 
@@ -188,16 +258,21 @@ internal fun KlyroActionRow(
 ) {
     val colors = LocalKlyroColors.current
     val ink = if (!enabled) colors.muted else if (destructive) colors.danger else colors.muted
+    val pressSource = remember { MutableInteractionSource() }
+    val pressed by pressSource.collectIsPressedAsState()
     Row(
         modifier = Modifier.fillMaxWidth()
             .heightIn(min = KlyroUiMetrics.minTouch)
-            .clickable(enabled = enabled, role = Role.Button,
+            .clickable(interactionSource = pressSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                enabled = enabled, role = Role.Button,
                 onClickLabel = label, onClick = onClick)
             .semantics {
                 contentDescription = if (subtitle.isNullOrBlank()) label else "$label. $subtitle"
                 if (!enabled) stateDescription = "Unavailable"
                 else if (destructive) stateDescription = "Destructive action"
             }
+            .klyroPressScale(pressed, enabled)
             .padding(horizontal = KlyroUiMetrics.spaceLg, vertical = KlyroUiMetrics.spaceSm),
         horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd),
         verticalAlignment = Alignment.CenterVertically
@@ -240,12 +315,14 @@ internal fun KlyroMenuItem(
     icon: Int,
     destructive: Boolean = false,
     enabled: Boolean = true,
+    emphasized: Boolean = false,
     onClick: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
     val ink = if (!enabled) colors.muted else if (destructive) colors.danger else colors.foreground
     DropdownMenuItem(
-        text = { Text(label, color = ink) },
+        text = { Text(label, color = ink,
+            fontWeight = if (emphasized) FontWeight.SemiBold else null) },
         leadingIcon = { Icon(painterResource(icon), contentDescription = null, tint = ink,
             modifier = Modifier.size(KlyroUiMetrics.glyphSmall)) },
         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
@@ -267,10 +344,15 @@ internal fun KlyroLicenseDialog(
 ) {
     val colors = LocalKlyroColors.current
     val context = LocalContext.current
-    val license = remember(context, assetPath) {
-        runCatching {
-            context.assets.open(assetPath).bufferedReader().use { it.readText() }
-        }.getOrElse { "Licence unavailable in this build." }
+    val license by produceState<String?>(null, context, assetPath) {
+        value = null
+        value = withContext(Dispatchers.IO) {
+            try {
+                context.assets.open(assetPath).bufferedReader().use { it.readText() }
+            } catch (_: java.io.IOException) {
+                "Licence unavailable in this build."
+            }
+        }
     }
     AlertDialog(
         modifier = Modifier.testTag("klyro-license-dialog"),
@@ -281,12 +363,17 @@ internal fun KlyroLicenseDialog(
         text = {
             Column(Modifier.heightIn(max = KlyroUiMetrics.paletteListMax)
                 .verticalScroll(rememberScrollState())) {
-                Text(license, style = MaterialTheme.typography.bodySmall,
-                    color = colors.foreground)
+                Text(
+                    license ?: "Loading licence…",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.foreground
+                )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismissRequest) { Text("Close") }
+            TextButton(onClick = onDismissRequest,
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Close") }
         }
     )
 }
@@ -315,7 +402,9 @@ internal fun KlyroEmptyState(
     title: String,
     detail: String,
     actionLabel: String,
-    onAction: () -> Unit
+    onAction: () -> Unit,
+    /** Forward chevrons imply navigation; retry/clear actions are not destinations. */
+    trailing: Boolean = true
 ) {
     val colors = LocalKlyroColors.current
     Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
@@ -335,11 +424,13 @@ internal fun KlyroEmptyState(
                 shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
             ) {
                 Text(actionLabel, fontWeight = FontWeight.SemiBold)
-                Icon(
-                    painterResource(R.drawable.hugeicons_chevron_right),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
+                if (trailing) {
+                    Icon(
+                        painterResource(R.drawable.hugeicons_chevron_right),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
@@ -360,6 +451,10 @@ internal fun KlyroThinSlider(
     val colors = LocalKlyroColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val dragging by interactionSource.collectIsDraggedAsState()
+    val motion = rememberHomeMotionEnabled()
+    val thumbScale by animateFloatAsState(if (dragging && motion) 1.13f else 1f,
+        if (!motion) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+        label = "slider-drag-feedback")
     val pressed by interactionSource.collectIsPressedAsState()
     val focused by interactionSource.collectIsFocusedAsState()
     val labelOffset = with(LocalDensity.current) {
@@ -382,13 +477,15 @@ internal fun KlyroThinSlider(
         thumb = {
             Box(
                 Modifier.size(KlyroUiMetrics.iosSliderThumb)
+                    .graphicsLayer {
+                        // Stretch along the drag axis, instead of swelling in every direction.
+                        scaleX = thumbScale
+                        scaleY = 1f - (thumbScale - 1f) * .35f
+                    }
                     .shadow(if (dragging || pressed) 4.dp else 2.dp, CircleShape)
-                    .background(colors.foreground, CircleShape)
-                    .border(KlyroUiMetrics.iosSliderBorder,
-                        colors.muted.copy(alpha = .35f), CircleShape),
+                    .background(colors.foreground, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Box(Modifier.size(8.dp).background(colors.chrome, CircleShape))
                 if (valueLabel != null && (dragging || pressed || focused)) {
                     Popup(
                         alignment = Alignment.BottomCenter,
@@ -433,5 +530,44 @@ internal fun KlyroThinSlider(
                 Spacer(Modifier.fillMaxWidth().height(KlyroUiMetrics.iosSliderTrack))
             }
         }
+    )
+}
+
+
+/** Secondary actions use a tonal surface rather than a decorative gray outline.
+ *  Native button semantics and a distinct press/focus/disabled state stay intact.
+ */
+@Composable
+internal fun KlyroSecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    accentAction: Boolean = false,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit
+) {
+    val colors = LocalKlyroColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val base = if (accentAction) lerp(colors.key, colors.accent, .10f) else colors.key
+    val container = when {
+        focused && enabled -> lerp(base, colors.accent, .18f)
+        else -> base
+    }
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = KlyroUiMetrics.minTouch).klyroPressScale(pressed, enabled),
+        enabled = enabled,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+        contentPadding = contentPadding,
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = container,
+            contentColor = if (accentAction) colors.accent else colors.foreground,
+            disabledContainerColor = colors.key.copy(alpha = .44f),
+            disabledContentColor = colors.muted.copy(alpha = .58f)
+        ),
+        content = content
     )
 }

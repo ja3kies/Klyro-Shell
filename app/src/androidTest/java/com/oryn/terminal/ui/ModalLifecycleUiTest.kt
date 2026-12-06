@@ -2,7 +2,6 @@ package com.oryn.terminal.ui
 
 import android.os.SystemClock
 import android.view.MotionEvent
-import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -42,8 +41,12 @@ class ModalLifecycleUiTest {
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density,fontScale)) {
             MaterialTheme(colorScheme = if(dark) darkColorScheme() else lightColorScheme()) {
                 Box(Modifier.fillMaxSize()) {
-                    Button(onClick = { taps++ }, modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart)
-                        .testTag("underlying-control")) { Text("Underlying action") }
+                    Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter)
+                        .padding(top = 72.dp)) {
+                        Button(onClick = { taps++ }, modifier = Modifier.testTag("underlying-control")) {
+                            Text("Underlying action")
+                        }
+                    }
                     if (visible.value) content { closes++; visible.value = false }
                 }
             }
@@ -78,13 +81,22 @@ class ModalLifecycleUiTest {
         ui.onNodeWithTag("klyro-modal-sheet").assertDoesNotExist()
         ui.waitUntil(5000) { ui.activity.hasWindowFocus() }
         ui.runOnIdle { checkOwner(); assertTrue(ui.activity.hasWindowFocus()) }
-        val center = ui.onNodeWithTag("underlying-control").fetchSemanticsNode().boundsInRoot.center
-        val offset = IntArray(2)
-        ui.runOnIdle { ui.activity.findViewById<View>(android.R.id.content).getLocationOnScreen(offset) }
+        val center = ui.onNodeWithTag("underlying-control").fetchSemanticsNode().boundsInWindow.center
+        val onScreen = IntArray(2)
+        val inWindow = IntArray(2)
+        ui.runOnIdle {
+            val decor = ui.activity.window.decorView
+            decor.getLocationOnScreen(onScreen)
+            decor.getLocationInWindow(inWindow)
+        }
+        // Compose reports window coordinates. Convert to screen once for UiAutomation.
+        val x = center.x + onScreen[0] - inWindow[0]
+        val y = center.y + onScreen[1] - inWindow[1]
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val time = SystemClock.uptimeMillis()
-        for ((action, at) in listOf(MotionEvent.ACTION_DOWN to time, MotionEvent.ACTION_UP to time + 30)) {
-            val event = MotionEvent.obtain(time, at, action, center.x + offset[0], center.y + offset[1], 0)
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            if (action == MotionEvent.ACTION_UP) SystemClock.sleep(32)
+            val event = MotionEvent.obtain(time, SystemClock.uptimeMillis(), action, x, y, 0)
             event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
             try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
         }
@@ -97,6 +109,33 @@ class ModalLifecycleUiTest {
         ui.onNodeWithText(section).performClick()
         swipeAway()
         assertRemovedAndTapUnderlying()
+    }
+
+    @Test fun clearingRecentInsertionsDoesNotDismissOrErasePins() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("klyro_command_quick_access", android.content.Context.MODE_PRIVATE)
+        val beforeRecent = prefs.getString("recent_inserts", null)
+        val beforePins = prefs.getString("pinned", null)
+        val example = KlyroCommandQuickAccess.encode(listOf("pwd"), 1)
+        try {
+            assertTrue(prefs.edit().putString("recent_inserts", example).putString("pinned", example).commit())
+            host { close ->
+                KlyroCommandPalette(installedPrefix = null, pluginCommands = emptyList(),
+                    onInsert = { true }, onDismiss = close)
+            }
+            val clear = ui.onNodeWithText("Clear recent")
+            clear.performClick()
+            clear.assertDoesNotExist()
+            ui.onNodeWithText("Recent insertions cleared.").assertExists()
+            ui.onNodeWithTag("klyro-modal-sheet").assertExists()
+            ui.runOnIdle {
+                assertFalse(prefs.contains("recent_inserts"))
+                assertEquals(example, prefs.getString("pinned", null))
+                assertEquals(0, closes)
+            }
+        } finally {
+            prefs.edit().putString("recent_inserts", beforeRecent).putString("pinned", beforePins).commit()
+        }
     }
 
     @Test fun appearanceSwipeRemovesWindowAndUnderlyingTapExecutes() = settingsSwipe("Appearance")
@@ -154,14 +193,14 @@ class ModalLifecycleUiTest {
         host { close -> KlyroWorkspaceSheet(entries = listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,
             onSelectProject = {}, onCreateProject = { true }, onRenameProject = { _,_ -> true },
-            onDeleteProject = {}, onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = close) }
+            onDeleteProject = { true }, onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {}, onDismiss = close) }
         swipeAway(); assertRemovedAndTapUnderlying()
     }
     @Test fun workspaceDraftRejectsSwipeUntilExplicitCancel() {
         host { close -> KlyroWorkspaceSheet(entries = listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId = "general", tabs = emptyList(), tabWorkspaces = emptyMap(), activeTabId = null,
             onSelectProject = {}, onCreateProject = { true }, onRenameProject = { _,_ -> true },
-            onDeleteProject = {}, onAssignCurrentTab = {}, onSwitchTab = {}, onDismiss = close) }
+            onDeleteProject = { true }, onAssignCurrentTab = { _, _ -> false }, onSwitchTab = {}, onDismiss = close) }
         ui.onNodeWithText("New").performClick()
         ui.onNodeWithText("Workspace name").performTextInput("Unsaved draft")
         swipeAway()
@@ -172,7 +211,7 @@ class ModalLifecycleUiTest {
     @Test fun sessionActionsSwipeDoesNotCloseSession() {
         var terminated=0
         host { close -> KlyroSessionSheet(sessionId=42,sessionName="Fixture",isActive=true,
-            onDismiss=close,onRename={},onChooseShell={},onActivate={},onCloseSession={terminated++}) }
+            onDismiss=close,onRename={},onNewTerminal={},onActivate={},onCloseSession={terminated++}) }
         swipeAway(); assertRemovedAndTapUnderlying(); assertEquals(0,terminated)
     }
     @Test fun paletteGuideSwipeClosesWholePalette() {
@@ -286,7 +325,7 @@ class ModalLifecycleUiTest {
     @Test fun sessionConfirmationCancelThenSwipeNeverTerminates() {
         var terminated=0
         host { close -> KlyroSessionSheet(sessionId=42,sessionName="Fixture",isActive=true,
-            onDismiss=close,onRename={},onChooseShell={},onActivate={},onCloseSession={terminated++}) }
+            onDismiss=close,onRename={},onNewTerminal={},onActivate={},onCloseSession={terminated++}) }
         ui.onNodeWithContentDescription("Close terminal").performClick()
         ui.onNodeWithText("Keep session").performClick()
         swipeAway(); assertRemovedAndTapUnderlying();assertEquals(0,terminated)
@@ -341,8 +380,8 @@ class ModalLifecycleUiTest {
     @Test fun imeBackPreservesDraftThenCancelAllowsRealDismiss() {
         host { close -> KlyroWorkspaceSheet(entries=listOf(KlyroWorkspaceCatalog.Entry("general","General")),
             selectedId="general",tabs=emptyList(),tabWorkspaces=emptyMap(),activeTabId=null,
-            onSelectProject={},onCreateProject={true},onRenameProject={_,_->true},onDeleteProject={},
-            onAssignCurrentTab={},onSwitchTab={},onDismiss=close) }
+            onSelectProject={},onCreateProject={true},onRenameProject={_,_->true},onDeleteProject={true},
+            onAssignCurrentTab={ _, _ -> false },onSwitchTab={},onDismiss=close) }
         ui.onNodeWithText("New").performClick()
         ui.onNodeWithText("Workspace name").performClick()
         try {

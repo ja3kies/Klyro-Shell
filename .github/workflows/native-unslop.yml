@@ -1,0 +1,54 @@
+name: Native anti-slop scan
+
+on:
+  push:
+    paths:
+      - 'app/src/main/**'
+      - '.github/workflows/native-unslop.yml'
+  pull_request:
+    paths:
+      - 'app/src/main/**'
+      - '.github/workflows/native-unslop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: erkamyaman/unslop-anything
+          ref: 509534705af1e64ab604d8af8ee96565143ad1d5
+          path: .unslop-tool
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Scan native UI (advisory baseline)
+        shell: bash
+        run: |
+          set +e
+          node .unslop-tool/skills/unslop-anything/scripts/detect.js --json --platform mobile app/src/main > unslop-report.json
+          status=$?
+          set -e
+          if [[ "$status" != 0 && "$status" != 2 ]]; then
+            echo "::error::Detector failed with exit code $status"
+            exit "$status"
+          fi
+          if [[ "$status" == 2 ]]; then
+            echo "::warning::Anti-slop findings require review; see the report artifact."
+          fi
+          node -e "const r=JSON.parse(require('fs').readFileSync('unslop-report.json', 'utf8')); console.log('Files scanned:',r.filesScanned,'Findings:',r.findings.length); for(const f of r.findings.slice(0,100)) console.log(JSON.stringify(f));"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-unslop-report
+          path: unslop-report.json
+          if-no-files-found: warn

@@ -1,0 +1,11 @@
+<resources>
+    <string name="accent_rotation_title">Rotation des accents</string>
+    <string name="accent_rotation_status">Rotation des accents · %1$s</string>
+    <string name="accent_rotation_off">Désactivée</string>
+    <string name="accent_rotation_hourly">Toutes les heures</string>
+    <string name="accent_rotation_three_days">Tous les trois jours</string>
+    <string name="accent_rotation_on_open">À la réouverture de l’application</string>
+    <string name="accent_rotation_waiting">En attente de couleurs sauvegardées</string>
+    <string name="accent_rotation_requires_saved">Sauvegardez au moins deux couleurs personnalisées pour activer la rotation. Les accents intégrés ne comptent pas.</string>
+    <string name="accent_rotation_about">Change de couleur au hasard parmi vos couleurs sauvegardées. Une sélection manuelle désactive la rotation.</string>
+</resources>

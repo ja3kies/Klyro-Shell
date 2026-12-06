@@ -1,0 +1,23 @@
+<resources>
+    <string name="work_package_title">Installation de %1$s</string>
+    <string name="work_package_check">Vérification du paquet et des dépendances…</string>
+    <string name="work_package_download">Téléchargement des paquets…</string>
+    <string name="work_package_install">Décompression et installation des paquets…</string>
+    <string name="work_package_verify">Vérification de la version installée…</string>
+    <string name="work_package_refresh">Récupération et vérification des index du dépôt…</string>
+    <string name="work_package_percent">Téléchargement des paquets : %1$d %%</string>
+    <string name="work_setup_prepare">Préparation de l’environnement privé de Klyro…</string>
+    <string name="work_setup_download">Téléchargement de l’environnement privé…</string>
+    <string name="work_setup_extract">Extraction des fichiers de l’environnement…</string>
+    <string name="work_setup_links">Configuration des chemins du terminal…</string>
+    <string name="work_setup_verify">Vérification de l’environnement…</string>
+    <string name="work_update_check">Recherche de mises à jour…</string>
+    <string name="work_update_download">Téléchargement de la mise à jour…</string>
+    <string name="work_update_verify">Vérification de la mise à jour…</string>
+    <string name="work_update_install">Préparation de l’installation Android…</string>
+    <string name="work_update_bytes">%1$s reçus sur %2$s</string>
+    <string name="work_update_received">%1$s reçus</string>
+    <string name="work_package_details">Voir la progression</string>
+    <string name="work_package_minimize">Réduire</string>
+    <string name="work_update_keep_sheet">Fermer les paramètres arrête ce téléchargement.</string>
+</resources>

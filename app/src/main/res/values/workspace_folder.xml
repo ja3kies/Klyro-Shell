@@ -1,0 +1,17 @@
+<resources>
+    <string name="workspace_folder_hint">Use projects/Oryn to start new sessions in that folder.</string>
+    <string name="workspace_folder_unavailable">Folder %1$s is unavailable. Check its name in Klyro or rename the workspace.</string>
+    <string name="workspace_changed_during_launch">The workspace changed. Try opening the session again.</string>
+    <string name="workspace_session_reorder">Reorder %1$s</string>
+    <string name="workspace_session_position">Position %1$d of %2$d</string>
+    <string name="workspace_session_move_up">Move up</string>
+    <string name="workspace_session_move_down">Move down</string>
+    <string name="workspace_session_edit">Edit</string>
+    <string name="workspace_session_cancel">Cancel</string>
+    <string name="workspace_session_done">Done</string>
+    <string name="workspace_session_rename">Edit session %1$s</string>
+    <plurals name="workspace_project_sessions">
+        <item quantity="one">Project · %1$d session</item>
+        <item quantity="other">Project · %1$d sessions</item>
+    </plurals>
+</resources>

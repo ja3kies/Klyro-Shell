@@ -17,11 +17,14 @@ class ClearFeedbackTest(unittest.TestCase):
         self.assertNotIn("session.writeCodePoint(", D)
 
     def test_ui_repaints_after_full_or_partial_clear_and_announces_partial(self):
-        self.assertIn("TerminalDisplayActions.clearSafely(session)", S)
+        self.assertIn("TerminalDisplayActions.clearSafely(", S)
         self.assertNotIn("TerminalDisplayActions.ClearResult.CLEARED ->", S)
         self.assertIn("TerminalDisplayActions.ClearResult.SCROLLBACK_ONLY ->", S)
         self.assertIn("Scrollback cleared; current program and input preserved", S)
-        self.assertIn("enabled = session.emulator != null", S)
+        clear = S.split("val clearKey:", 1)[1].split("val homeKey:", 1)[0]
+        self.assertIn("enabled = canSendKeys", clear)
+        self.assertIn("isAlternateBufferActive != true", clear)
+        self.assertIn("activeTranscriptRows ?: 0) > 0", clear)
         self.assertIn("terminalActionRevision++", S)
 
 if __name__ == "__main__":

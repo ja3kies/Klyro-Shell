@@ -1,0 +1,16 @@
+<resources>
+    <string name="settings_modifiers_heading">Touches de modification</string>
+    <string name="settings_layout_heading">Disposition du terminal</string>
+    <string name="settings_layout_help">Ces options sont désactivées par défaut.</string>
+    <string name="settings_access_heading">Accès aux dossiers</string>
+    <string name="settings_transfers_heading">Transferts de fichiers</string>
+    <string name="settings_local_data_heading">Données privées</string>
+    <string name="settings_permissions_heading">Autorisations</string>
+    <string name="settings_environment_heading">Environnement du terminal</string>
+    <string name="settings_reports_heading">Rapports</string>
+    <string name="settings_build_heading">Version installée</string>
+    <string name="settings_credits_heading">Licences et crédits</string>
+    <string name="settings_release_channel_heading">Canal de mise à jour</string>
+    <string name="settings_back_to_settings">Retour aux réglages</string>
+    <string name="settings_back_to_diagnostics">Retour aux diagnostics</string>
+</resources>

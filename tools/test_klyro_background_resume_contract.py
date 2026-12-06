@@ -74,7 +74,7 @@ class BackgroundResumeContract(unittest.TestCase):
 
     def test_conditional_view_detach_does_not_detach_replacement(self):
         self.assertIn("if (terminalView == view) terminalView = null;", CLIENT)
-        self.assertIn("if (terminalView == oldView) terminalView = null;", VIEW_CLIENT)
+        self.assertIn("if (terminalView == oldView) {", VIEW_CLIENT)
 
     def test_storage_bridge_poll_runs_on_io_dispatcher(self):
         area = MAIN.split("private val storageBridgePoller = object : Runnable", 1)[1].split(

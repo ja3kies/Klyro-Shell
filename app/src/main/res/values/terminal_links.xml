@@ -1,0 +1,7 @@
+<resources>
+    <string name="terminal_link_unavailable">No app could open this link.</string>
+    <string name="terminal_visible_links">Links on screen</string>
+    <string name="terminal_visible_links_empty">No web links are available on this terminal screen.</string>
+    <string name="terminal_latest_output">Return to live output</string>
+    <string name="terminal_latest_unavailable">Latest output is unavailable while selecting text or using a full-screen terminal program.</string>
+</resources>

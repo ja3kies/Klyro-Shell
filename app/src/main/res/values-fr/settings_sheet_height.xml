@@ -1,0 +1,4 @@
+<resources>
+    <string name="settings_sheet_expand">Agrandir le panneau des réglages</string>
+    <string name="settings_sheet_collapse">Réduire le panneau des réglages</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_selection_copy_session">Copier</string>
+    <string name="terminal_selection_session_copied">Session copiée</string>
+    <string name="terminal_selection_clipboard_unavailable">Presse-papiers indisponible</string>
+    <string name="terminal_selection_session_too_large">Cette session est trop volumineuse pour être copiée en une fois. Appuyez longuement sur le texte pour en copier un passage.</string>
+</resources>

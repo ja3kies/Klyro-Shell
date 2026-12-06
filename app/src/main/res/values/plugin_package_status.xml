@@ -1,0 +1,30 @@
+<resources>
+    <string name="plugin_failure_install">Installation failed</string>
+    <string name="plugin_failure_refresh">Package index not refreshed</string>
+    <string name="plugin_failure_check">Package verification failed</string>
+    <string name="plugin_failure_storage">Not enough free storage in Klyro. Free some space before retrying.</string>
+    <string name="plugin_failure_locked">Another APT or pkg operation is using the package manager. Let it finish before retrying.</string>
+    <string name="plugin_failure_interrupted">A previous dpkg operation was interrupted. The package database needs to be repaired before retrying.</string>
+    <string name="plugin_failure_trust">APT could not verify the package or repository. Klyro did not bypass the check.</string>
+    <string name="plugin_failure_index">The package index and the repository disagree. Refresh the index, then open the package again.</string>
+    <string name="plugin_failure_network">APT could not reach the repository. Check the connection before retrying.</string>
+    <string name="plugin_failure_dependencies">APT could not resolve the required dependencies. No forced changes were attempted.</string>
+    <string name="plugin_failure_configuration">The package manager could not unpack or configure a package. Installation is not confirmed.</string>
+    <string name="plugin_failure_timeout">The package manager did not finish in time. Check the installed version before retrying.</string>
+    <string name="plugin_failure_unknown">APT stopped without a recognized cause. Installation is not confirmed.</string>
+    <string name="plugin_failure_exit">APT exit code: %1$d</string>
+    <string name="plugin_package_verification">Available version</string>
+    <string name="plugin_package_private_scope">Installs in Klyro’s private Termux environment.</string>
+    <string name="plugin_package_jdk_headless">For Gradle and the terminal. The optional X11 add-on is not installed with it.</string>
+    <string name="plugin_refresh_index">Refresh index</string>
+    <string name="plugin_index_refreshed">Package index refreshed. Review the available version before installing.</string>
+    <string name="plugin_package_installed_title">Package installed</string>
+    <string name="plugin_package_installed_version">%1$s · Version %2$s</string>
+    <string name="plugin_package_command_launch">Launch in the Klyro terminal</string>
+    <string name="plugin_package_command_check">Check in the Klyro terminal</string>
+    <string name="plugin_package_command_help">See options in the Klyro terminal</string>
+    <string name="plugin_package_command_copy">Copy command</string>
+    <string name="plugin_package_command_copied">Command copied</string>
+    <string name="plugin_package_command_copy_error">Couldn’t copy the command.</string>
+    <string name="plugin_package_command_shell">Shell</string>
+</resources>

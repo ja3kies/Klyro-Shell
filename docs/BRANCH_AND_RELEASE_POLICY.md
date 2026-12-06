@@ -42,3 +42,11 @@ A cycle requires at least 25 distinct substantive implemented actions, not 25 as
 
 ## Existing work
 The prior `feat/p0-cycle1-25-actions-20261108` branch contains early P0 work. Its CI run 42507371954 passed at commit f9a0a949e57142988547b4aef5b0e550c127338a. This is **not** a completed 25-action cycle and is **not** evidence of Android-device validation.
+
+## Non-negotiable product contracts — user-approved 2026-12-03
+
+- **Workspace sheet:** every custom workspace exposes direct, accessible Edit and Delete actions. Editing uses the existing validated name editor; deletion requires explicit confirmation, protects General, reassigns sessions without deleting shell data or files, and reports persistence failure. Keep the existing session rename/close actions too. Do not remove, hide behind an overflow menu, or replace these features during a redesign without explicit user approval.
+- **Cumulative APK delivery:** the user-facing Preview must be built from the current cumulative integration branch after all accepted changes have been integrated. A specialist-branch APK, higher version number, or successful isolated CI is not evidence that all accepted changes are present. Before reporting delivery, verify the release manifest commit, branch and APK digest against the validated cumulative build, and check ancestry against the previously published cumulative commit. Do not overwrite the canonical channel with diverged or older work. Stable is the separately validated main channel; promote accepted changes explicitly rather than confusing branch previews with cumulative releases.
+- Treat the workspace actions and cumulative delivery rules as mandatory regression gates. Record missing or unverified changes as blockers, not as shipped features.
+
+- **Protected storage CLI contract:** `klyro-setup-storage` with no arguments, `--shared`, and the generated `termux-setup-storage` alias request explicit Android shared-storage permission; `--folder` alone opens the scoped folder picker. Never silently grant access, overwrite user storage links, or replace this default with SAF. On Android 11+ use the app-specific all-files access screen; new sessions expose `~/storage/downloads` only after a grant. Preserve this contract on upgrades of Klyro-owned helpers.
