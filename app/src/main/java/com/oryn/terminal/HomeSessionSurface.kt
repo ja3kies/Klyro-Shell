@@ -144,11 +144,11 @@ internal fun HomeSessionSurface(
                     contentAlignment = Alignment.Center
                 ) {
                     Image(painterResource(R.drawable.ic_klyro_launcher_background), null, Modifier.matchParentSize())
-                    val palette = remember(ui.accentId, ui.accent) {
+                    val palette = remember(ui.accentId, ui.accent, hasError) {
                         // Use the dark variant of the selected accent against the dark portrait.
                         val accent = if (ui.accentId.startsWith("mono-")) ui.accent
                         else KlyroColors.create(dark = true, accentId = ui.accentId).accent
-                        KlyroMascotPalette(accent)
+                        KlyroMascotPalette(accent, hasError = hasError)
                     }
                     val bodyTint = remember(palette) { ColorFilter.colorMatrix(palette.bodyMatrix()) }
                     val scale = Modifier.matchParentSize().graphicsLayer { scaleX = 1.36f; scaleY = 1.36f }

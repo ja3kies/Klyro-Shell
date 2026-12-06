@@ -38,7 +38,7 @@ class HomeLogoTest(unittest.TestCase):
             prompts.append(face[0].get(A + "pathData"))
         self.assertEqual(original[-1].get(A + "pathData"), prompts[0])
         self.assertEqual(len(set(prompts)), 3)
-        self.assertIn("remember(ui.accentId, ui.accent)", MAIN)
+        self.assertIn("remember(ui.accentId, ui.accent, hasError)", MAIN)
         self.assertIn("hasError -> palette.error", MAIN)
 
     def test_only_confirmed_home_failures_override_the_greeting(self):

@@ -14,7 +14,7 @@ class AccentHierarchyContract(unittest.TestCase):
         self.assertIn("color = ui.foreground", heading)
         labels, portrait = heading.split("val motion = rememberHomeMotionEnabled()", 1)
         self.assertNotIn("ui.accent", labels)
-        self.assertIn("KlyroMascotPalette(accent)", portrait)
+        self.assertIn("KlyroMascotPalette(accent, hasError = hasError)", portrait)
         destinations = (APP / "ui/KlyroHomeDestinations.kt").read_text(encoding="utf-8")
         self.assertIn("contentColor = ui.foreground", destinations)
         self.assertNotIn("ui.accent", destinations)

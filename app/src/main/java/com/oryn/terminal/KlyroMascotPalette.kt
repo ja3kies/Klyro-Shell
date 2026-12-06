@@ -4,9 +4,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.luminance
 
-internal class KlyroMascotPalette(accent: Color) {
-    // The avatar keeps the launcher’s obsidian background on every app theme.
-    private val light = readable(blend(accent, Color.White, .24f), Color(0xFF252E3D))
+internal class KlyroMascotPalette(accent: Color, hasError: Boolean = false) {
+    // The error owns all folds; the obsidian backing gives both palettes a stable contrast surface.
+    private val base = if (hasError) Color(0xFFFF687A) else accent
+    private val light = readable(blend(base, Color.White, .24f), Color(0xFF252E3D))
     private val shadow = blend(Color.Black, light, .12f)
     // #4B5B1D is the lightest fill in the prompt panel; its green channel is 91.
     val promptPanel = blend(shadow, light, 91f / 255f)
