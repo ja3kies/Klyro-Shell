@@ -2,6 +2,7 @@ package com.oryn.terminal
 
 import android.content.SharedPreferences
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -124,18 +126,28 @@ internal fun HomeSessionSurface(
             }
             if (mascotEnabled) {
                 val motion = rememberHomeMotionEnabled()
-                val tilt = remember { Animatable(0f) }
+                val greetingProgress = remember(greeting, motion) { Animatable(0f) }
                 LaunchedEffect(greeting, motion) {
-                    tilt.snapTo(0f)
                     if (motion && greeting != null) {
-                        tilt.animateTo(-7f, tween(180))
-                        tilt.animateTo(0f, tween(240))
+                        greetingProgress.animateTo(1f, tween(820, easing = LinearEasing))
                     }
                 }
-                Box(Modifier.size(diameter).testTag("home-mascot-avatar").background(ui.sheet, CircleShape).padding(3.dp)
-                    .background(ui.tile, CircleShape), contentAlignment = Alignment.Center) {
-                    Image(painterResource(R.drawable.klyro_home_fox), null,
-                        Modifier.size(72.dp).graphicsLayer { rotationZ = tilt.value })
+                val smiling by remember(greetingProgress) {
+                    derivedStateOf { greetingProgress.value in 0.15f..0.83f }
+                }
+                Box(
+                    Modifier.size(diameter).testTag("home-mascot-avatar")
+                        .background(ui.sheet, CircleShape).padding(3.dp).clip(CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(painterResource(R.drawable.ic_klyro_launcher_background), null, Modifier.matchParentSize())
+                    Image(
+                        painterResource(if (smiling) R.drawable.ic_klyro_ribbon_hello else R.drawable.ic_klyro_brand_ribbon),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize()
+                            .testTag(if (smiling) "home-mascot-greeting" else "home-mascot-resting")
+                            .graphicsLayer { scaleX = 1.36f; scaleY = 1.36f }
+                    )
                 }
             }
         }

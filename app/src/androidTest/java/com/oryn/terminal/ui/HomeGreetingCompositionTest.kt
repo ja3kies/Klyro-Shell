@@ -50,6 +50,34 @@ class HomeGreetingCompositionTest {
         ui.onNodeWithText("Launch").assertIsDisplayed()
     }
 
+    @Test fun ribbonGreetsOnceAndStaysStillWhenMotionIsOff() {
+        val enabled = mutableStateOf(true)
+        val greeting = mutableStateOf<HomeGreeting?>(null)
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            CompositionLocalProvider(
+                LocalKlyroMotionEnabled provides enabled.value,
+                LocalKlyroColors provides KlyroColors.create(false, "cyan")
+            ) {
+                HomeSessionSurface(100.dp, true, greeting.value) {}
+            }
+        }
+        ui.onNodeWithTag("home-mascot-resting").assertIsDisplayed()
+        ui.runOnIdle { greeting.value = HomeGreeting.WELCOME }
+        ui.mainClock.advanceTimeBy(300)
+        ui.onNodeWithTag("home-mascot-greeting").assertIsDisplayed()
+        ui.mainClock.advanceTimeBy(800)
+        ui.onNodeWithTag("home-mascot-greeting").assertDoesNotExist()
+        ui.onNodeWithTag("home-mascot-resting").assertIsDisplayed()
+        ui.runOnIdle {
+            enabled.value = false
+            greeting.value = HomeGreeting.RETURN
+        }
+        ui.mainClock.advanceTimeBy(300)
+        ui.onNodeWithTag("home-mascot-greeting").assertDoesNotExist()
+        ui.onNodeWithTag("home-mascot-resting").assertIsDisplayed()
+    }
+
     @Test fun greetingAllowsLaunchAndDoesNotReplayOnInternalNavigation() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = homeIllustrationPrefs(context)
