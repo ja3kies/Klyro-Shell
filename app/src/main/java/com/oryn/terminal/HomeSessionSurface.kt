@@ -95,7 +95,8 @@ internal fun rememberHomeGreeting(homeOpen: Boolean, enabled: Boolean): HomeGree
 
 @Composable
 internal fun HomeSessionSurface(
-    bannerSpace: Dp, mascotEnabled: Boolean, greeting: HomeGreeting?, content: @Composable ColumnScope.() -> Unit
+    bannerSpace: Dp, mascotEnabled: Boolean, greeting: HomeGreeting?,
+    hasError: Boolean = false, content: @Composable ColumnScope.() -> Unit
 ) {
     val ui = LocalKlyroColors.current
     val diameter = 96.dp
@@ -103,7 +104,7 @@ internal fun HomeSessionSurface(
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = (bannerSpace - overlap).coerceAtLeast(0.dp)),
             contentAlignment = Alignment.BottomCenter) {
-            if (mascotEnabled && greeting != null) Text(
+            if (mascotEnabled && !hasError && greeting != null) Text(
                 stringResource(if (greeting == HomeGreeting.WELCOME) R.string.home_welcome else R.string.home_welcome_back),
                 Modifier.padding(horizontal = 12.dp, vertical = 4.dp).background(ui.sheet, RoundedCornerShape(16.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -126,9 +127,9 @@ internal fun HomeSessionSurface(
             }
             if (mascotEnabled) {
                 val motion = rememberHomeMotionEnabled()
-                val greetingProgress = remember(greeting, motion) { Animatable(0f) }
-                LaunchedEffect(greeting, motion) {
-                    if (motion && greeting != null) {
+                val greetingProgress = remember(greeting, motion, hasError) { Animatable(0f) }
+                LaunchedEffect(greeting, motion, hasError) {
+                    if (motion && greeting != null && !hasError) {
                         greetingProgress.animateTo(1f, tween(820, easing = LinearEasing))
                     }
                 }
@@ -142,10 +143,17 @@ internal fun HomeSessionSurface(
                 ) {
                     Image(painterResource(R.drawable.ic_klyro_launcher_background), null, Modifier.matchParentSize())
                     Image(
-                        painterResource(if (smiling) R.drawable.ic_klyro_ribbon_hello else R.drawable.ic_klyro_brand_ribbon),
+                        painterResource(when {
+                            hasError -> R.drawable.ic_klyro_ribbon_error
+                            smiling -> R.drawable.ic_klyro_ribbon_hello
+                            else -> R.drawable.ic_klyro_brand_ribbon
+                        }),
                         contentDescription = null,
-                        modifier = Modifier.fillMaxSize()
-                            .testTag(if (smiling) "home-mascot-greeting" else "home-mascot-resting")
+                        modifier = Modifier.fillMaxSize().testTag(when {
+                            hasError -> "home-mascot-error"
+                            smiling -> "home-mascot-greeting"
+                            else -> "home-mascot-resting"
+                        })
                             .graphicsLayer { scaleX = 1.36f; scaleY = 1.36f }
                     )
                 }

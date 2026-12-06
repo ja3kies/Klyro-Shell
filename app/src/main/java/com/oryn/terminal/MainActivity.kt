@@ -1616,7 +1616,10 @@ private fun OrynTerminalApp(
         }
     }
     val mascotEnabled = rememberHomeMascotEnabled()
-    val greeting = rememberHomeGreeting(idleHome && installedReleaseNotes == null, mascotEnabled)
+    // Only confirmed failures on Home change the portrait; warnings and active retries do not.
+    val homeMascotError = !installing && !verifyingRuntime && !launchingBash &&
+        (badge.severity == KlyroRuntimeBadgeSeverity.ERROR || homeStatus.terminalFailure != null)
+    val greeting = rememberHomeGreeting(idleHome && installedReleaseNotes == null && !homeMascotError, mascotEnabled)
     val bannerHeight = KlyroHomeLayoutPolicy.coverHeightDp(
         LocalConfiguration.current.screenHeightDp
     ).dp
@@ -1710,7 +1713,7 @@ private fun OrynTerminalApp(
                         .padding(bottom = KlyroUiMetrics.spaceLg),
                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                 ) {
-                    HomeSessionSurface(bannerSpace, mascotEnabled, greeting) {
+                    HomeSessionSurface(bannerSpace, mascotEnabled, greeting, hasError = homeMascotError) {
                         // A live (or retained) PTY stays reachable even when new shells
                         // cannot start. Environment setup is a separate recovery path.
                         if (homeAction == KlyroHomeAction.RESUME_SESSION && recentSession != null) {

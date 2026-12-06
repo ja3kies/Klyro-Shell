@@ -53,13 +53,14 @@ class HomeGreetingCompositionTest {
     @Test fun ribbonGreetsOnceAndStaysStillWhenMotionIsOff() {
         val enabled = mutableStateOf(true)
         val greeting = mutableStateOf<HomeGreeting?>(null)
+        val hasError = mutableStateOf(false)
         ui.mainClock.autoAdvance = false
         ui.setContent {
             CompositionLocalProvider(
                 LocalKlyroMotionEnabled provides enabled.value,
                 LocalKlyroColors provides KlyroColors.create(false, "cyan")
             ) {
-                HomeSessionSurface(100.dp, true, greeting.value) {}
+                HomeSessionSurface(100.dp, true, greeting.value, hasError = hasError.value) {}
             }
         }
         ui.onNodeWithTag("home-mascot-resting").assertIsDisplayed()
@@ -75,6 +76,18 @@ class HomeGreetingCompositionTest {
         }
         ui.mainClock.advanceTimeBy(300)
         ui.onNodeWithTag("home-mascot-greeting").assertDoesNotExist()
+        ui.onNodeWithTag("home-mascot-resting").assertIsDisplayed()
+        val welcomeBack = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.home_welcome_back)
+        ui.runOnIdle { hasError.value = true }
+        ui.mainClock.advanceTimeBy(300)
+        ui.onNodeWithTag("home-mascot-error").assertIsDisplayed()
+        ui.onNodeWithText(welcomeBack).assertDoesNotExist()
+        ui.runOnIdle {
+            greeting.value = null
+            hasError.value = false
+        }
+        ui.mainClock.advanceTimeBy(300)
         ui.onNodeWithTag("home-mascot-resting").assertIsDisplayed()
     }
 
