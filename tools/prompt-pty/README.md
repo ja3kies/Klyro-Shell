@@ -6,15 +6,18 @@ with Bash, Python and pexpect. The fixture accepts the checked host build of
 (BSD 3-Clause), contrib `d2109203480a7dfe1dead5f5f8f9f15a9146c90d`. It does
 not fetch a dependency or read existing user files.
 
-This checks the app's editor assets against an isolated Bash PTY and uses only
-synthetic in-memory suggestions. The separate JVM tests cover the private store,
-review timing, and event rejection. Android does not yet provision or opt into
-this editor; no production login changes. This branch is excluded from Preview
-publication.
+Run `check_mailbox.py` with the same environment to exercise the shipped
+mailbox, including revocation between rendering and pressing Right.
 
-Remaining acceptance: wire the verified engine to sessions; connect the
-session-scoped bridge to Android's no-backup store and the opt-in/clear controls.
-Verify that ordinary login, PRoot, the Android keyboard and the dock Right key
-work on ARM64. Confirm an active suggestion cannot submit a command, and that
-private mode/clear invalidate suggestions in open sessions. Never route command
-history or privileged actions through ANSI/OSC output.
+The host suites use isolated Bash PTYs and synthetic history. JVM tests
+cover ranking, clearing, bounded parsing, and revocation. The Android branch
+wires the same assets to a retained session, watches the private mailbox
+off the main thread, and exposes the opt-in in Keyboard settings. It is
+still excluded from Preview publication.
+
+The settings Android job verifies opt-in, clearing and FileObserver transport
+on x86-64. This is not a test of Termux Bash inside its ARM64 PRoot. Before
+publishing, verify normal login, PRoot, the Android IME and the dock Right
+key on ARM64. Ghost text must never submit a command, and private mode/clear
+must invalidate old suggestions without touching the regular Bash history.
+No command records or privileged actions travel through terminal output.

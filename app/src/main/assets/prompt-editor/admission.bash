@@ -2,7 +2,7 @@
 # Only compares the final history entry surrounding one accepted top-level command.
 _klyro_admit_reset() {
   _klyro_admit_id= _klyro_admit_line= _klyro_admit_prev=
-  _klyro_admit_confirmed=
+  _klyro_admit_confirmed= _klyro_admit_epoch=
 }
 
 _klyro_admit_tail() {
@@ -34,6 +34,7 @@ _klyro_admit_register() {
   _klyro_admit_prev=$_klyro_tail_id
   _klyro_admit_id=$command_id
   _klyro_admit_line=$1
+  _klyro_admit_epoch=${_klyro_prompt_generation-}
   return 0
 }
 
@@ -49,9 +50,10 @@ _klyro_admit_preexec() {
 
 _klyro_admit_postexec() {
   local status=$? accepted=$_klyro_admit_confirmed id=$_klyro_admit_id line=$_klyro_admit_line
+  local epoch=$_klyro_admit_epoch
   _klyro_admit_reset
   if [[ $accepted && $id == "$BLE_COMMAND_ID" && $line == "$1" ]]; then
-    _klyro_prompt_record "$status" "$line"
+    _klyro_prompt_record "$status" "$line" "$epoch"
   fi
   return 0
 }

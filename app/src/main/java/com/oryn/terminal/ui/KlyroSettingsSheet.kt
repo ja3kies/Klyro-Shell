@@ -1001,6 +1001,7 @@ internal fun KlyroSettingsSheet(
                             Column(Modifier.weight(1f)) { Text("Session drawer"); Text("Optional session switcher", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
                             Switch(checked = sessionDrawer, onCheckedChange = null)
                         }
+                        KlyroPromptPreference(motionEnabled)
                     }
                     "files" -> {
                         val authorized = authorizedFolderCount > 0

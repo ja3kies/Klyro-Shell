@@ -84,6 +84,31 @@ final class CommandSuggestionPolicy {
         return best;
     }
 
+    /** Same ranking as suggest(): per workspace first, then global fallback. */
+    java.util.List<String> rankedLines(String workspace) {
+        var ranked = new java.util.LinkedHashSet<String>();
+        appendRanks(local, key -> Objects.equals(workspace, key.workspace) ? key.line : null, ranked);
+        appendRanks(global, key -> key, ranked);
+        return new java.util.ArrayList<>(ranked);
+    }
+
+    private static <T> void appendRanks(Map<T, Score> scores,
+                                        java.util.function.Function<T, String> line,
+                                        java.util.Set<String> output) {
+        var entries = new java.util.ArrayList<>(scores.entrySet());
+        java.util.Collections.reverse(entries); // Newest first for exactly tied scores.
+        entries.sort((left, right) -> {
+            int byUse = Integer.compare(right.getValue().launches, left.getValue().launches);
+            return byUse != 0 ? byUse : Integer.compare(right.getValue().successes, left.getValue().successes);
+        });
+        for (var entry : entries) {
+            if (entry.getValue().launches >= MIN_REPEATS) {
+                String candidate = line.apply(entry.getKey());
+                if (candidate != null) output.add(candidate);
+            }
+        }
+    }
+
     private static boolean extendsPrefix(String line, String prefix) {
         return line.length() > prefix.length() && line.startsWith(prefix);
     }

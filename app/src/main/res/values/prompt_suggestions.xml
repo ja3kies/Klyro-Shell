@@ -1,0 +1,10 @@
+<resources>
+    <string name="prompt_suggestions_label">Command suggestions</string>
+    <string name="prompt_suggestions_help">Learns from commands you run, on this device only. Open a new Bash session, then press Right to insert a suggestion and Enter to run it.</string>
+    <string name="prompt_suggestions_error">Couldn’t update suggestions. Try again.</string>
+    <string name="prompt_suggestions_weekly">Review your saved suggestions. Clear them whenever you want.</string>
+    <string name="prompt_suggestions_clear">Clear saved suggestions</string>
+    <string name="prompt_suggestions_clear_title">Clear saved suggestions?</string>
+    <string name="prompt_suggestions_clear_help">Klyro will forget the commands learned for suggestions. Your normal Bash history stays unchanged.</string>
+    <string name="prompt_suggestions_clear_action">Clear</string>
+</resources>

@@ -3,6 +3,7 @@ package com.oryn.terminal.session;
 import android.content.Context;
 
 import com.oryn.terminal.core.OrynPaths;
+import com.oryn.terminal.commands.PromptEditorSessions;
 import com.oryn.terminal.core.KlyroDiagnostics;
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog;
 import com.oryn.terminal.termux.TermuxBootstrapInstaller;
@@ -57,11 +58,12 @@ public final class TerminalSessionManager {
         }
     }
 
+    private final Context app;
     private final OrynPaths paths;
     private final TermuxBootstrapInstaller bootstrap;
 
     public TerminalSessionManager(Context context) throws IOException {
-        Context app = context.getApplicationContext();
+        this.app = context.getApplicationContext();
         this.paths = new OrynPaths(
                 app.getFilesDir(),
                 new File(app.getApplicationInfo().nativeLibraryDir)
@@ -244,6 +246,14 @@ public final class TerminalSessionManager {
     public com.termux.terminal.TerminalSession startBash(
             String name, com.termux.terminal.TerminalSessionClient client, String workspaceName
     ) throws IOException {
+        return startBash(name, client, workspaceName, null);
+    }
+
+    /** Only normal interactive tabs opt in; bootstrap and diagnostic commands never do. */
+    public com.termux.terminal.TerminalSession startBash(
+            String name, com.termux.terminal.TerminalSessionClient client,
+            String workspaceName, String suggestionWorkspace
+    ) throws IOException {
         if (!isRuntimeInstalled()) {
             throw new IOException("Klyro's private bootstrap and complete PRoot runtime are required.");
         }
@@ -251,6 +261,25 @@ public final class TerminalSessionManager {
         if (client == null) throw new IllegalArgumentException("TerminalSessionClient is required.");
         // Use the maintained Termux PTY + VT terminal engine, but only Oryn-owned paths.
         String[] command = bootstrap.buildLoginCommand(workspaceName);
+        if (suggestionWorkspace != null && client instanceof OrynTerminalSessionClient
+                && PromptEditorSessions.isEnabled(app)) {
+            PromptEditorSessions.Handle editor = null;
+            boolean retained = false;
+            try {
+                editor = PromptEditorSessions.openIfEnabled(app, paths.getPrefix(), suggestionWorkspace);
+                if (editor != null) {
+                    String[] optedIn = bootstrap.buildSuggestionLoginCommand(command, editor.directory());
+                    ((OrynTerminalSessionClient) client).ownPromptEditor(editor);
+                    retained = true;
+                    command = optedIn;
+                }
+            } catch (IOException unavailable) {
+                // Optional feature; keep the known-good ordinary Bash launch.
+            } finally {
+                if (editor != null && !retained) editor.close();
+            }
+        }
+
         // JNI calls execvp(cmd, argv): argv[0] must name the executable, not the first option.
         String[] args = buildTerminalArgv(command);
         Map<String, String> hostEnvironment = buildHostEnvironment(paths);

@@ -71,6 +71,17 @@ final class CommandSuggestionHistory {
         return current.privateMode || current.enabledSince == null ? null : current.policy.suggest(workspace, prefix);
     }
 
+    boolean isCollecting() {
+        var current = state;
+        return !current.privateMode && current.enabledSince != null;
+    }
+
+    java.util.List<String> rankedLines(String workspace) {
+        var current = state;
+        return current.privateMode || current.enabledSince == null
+                ? java.util.Collections.emptyList() : current.policy.rankedLines(workspace);
+    }
+
     synchronized boolean offerReview(LocalDate today) throws IOException {
         var current = state;
         if (current.privateMode || current.enabledSince == null) return false;

@@ -10,5 +10,5 @@
 The archive contains the compiled Bash editor and its runtime modules, not
 user configuration, generated caches, contrib code, or upstream test scripts.
 Reproduce the archive from the reviewed build's `out/ble.sh` with
-`tools/prompt-pty/package_editor.py`. The branch remains non-publishing while
-Android's installer and explicit consent are not wired.
+`tools/prompt-pty/package_editor.py`. The branch remains non-publishing pending validation with the Android
+ARM64 PRoot runtime.

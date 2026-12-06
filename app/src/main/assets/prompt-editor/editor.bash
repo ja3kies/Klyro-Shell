@@ -21,17 +21,30 @@ function ble/complete/auto-complete/source:klyro-prompt {
   ble/complete/auto-complete/enter h 0 "${candidate:${#prefix}}" '' "$candidate"
 }
 
+function ble/widget/auto_complete/klyro-prompt-right {
+  if declare -F _klyro_prompt_candidate_current >/dev/null &&
+      ! _klyro_prompt_candidate_current; then
+    ble/widget/auto_complete/cancel-default
+  else
+    ble/widget/auto_complete/insert-on-end
+  fi
+}
+
 _klyro_prompt_bind_completion() {
   _ble_complete_auto_source=(klyro-prompt)
   local key
   for key in C-f C-e end M-f C-right M-right S-RET S-C-m C-j C-RET; do
     ble-bind -m auto_complete -f "$key" auto_complete/cancel-default
   done
-  ble-bind -m auto_complete -f right auto_complete/insert-on-end
+  ble-bind -m auto_complete -f right auto_complete/klyro-prompt-right
 }
 
 source "$KLYRO_PROMPT_ADMISSION" || return 0
 unset KLYRO_PROMPT_ADMISSION
+if declare -F _klyro_prompt_load_snapshot >/dev/null; then
+  _klyro_prompt_load_snapshot
+  blehook PRECMD+=_klyro_prompt_load_snapshot
+fi
 bleopt complete_auto_complete=1
 bleopt complete_auto_delay=100
 ble-import -C '_klyro_prompt_bind_completion' core-complete
