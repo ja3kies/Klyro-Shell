@@ -1,3 +1,13 @@
 <resources>
     <string name="launcher_icon_ribbon">Ribbon K</string>
+    <string name="launcher_icon_animal">Animal</string>
+    <string name="launcher_icon_page">App icon</string>
+    <string name="launcher_icon_back_to_appearance">Back to Appearance</string>
+    <string name="launcher_icon_choose">Choose the icon on your home screen</string>
+    <string name="launcher_icon_home_note">Changes the icon on your home screen. Your launcher may take a moment to refresh.</string>
+    <string name="launcher_icon_checking">Checking the current icon…</string>
+    <string name="launcher_icon_updating">Changing the icon…</string>
+    <string name="launcher_icon_change_failed">Couldn’t change the icon. Choose one to try again.</string>
+    <string name="launcher_icon_check_failed">Couldn’t confirm the current icon.</string>
+    <string name="launcher_icon_retry">Check again</string>
 </resources>

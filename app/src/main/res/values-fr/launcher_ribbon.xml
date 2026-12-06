@@ -1,3 +1,13 @@
 <resources>
     <string name="launcher_icon_ribbon">K ruban</string>
+    <string name="launcher_icon_animal">Animal</string>
+    <string name="launcher_icon_page">Icône de l’application</string>
+    <string name="launcher_icon_back_to_appearance">Retour à Apparence</string>
+    <string name="launcher_icon_choose">Choisir l’icône de l’écran d’accueil</string>
+    <string name="launcher_icon_home_note">Ce choix change l’icône sur ton écran d’accueil. Elle peut mettre un instant à s’actualiser.</string>
+    <string name="launcher_icon_checking">Vérification de l’icône actuelle…</string>
+    <string name="launcher_icon_updating">Changement d’icône…</string>
+    <string name="launcher_icon_change_failed">Impossible de changer l’icône. Choisis-en une pour réessayer.</string>
+    <string name="launcher_icon_check_failed">Impossible de confirmer l’icône actuelle.</string>
+    <string name="launcher_icon_retry">Vérifier à nouveau</string>
 </resources>

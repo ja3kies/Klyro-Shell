@@ -11,7 +11,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -140,7 +139,7 @@ internal fun KlyroSettingsSheet(
     var section by rememberSaveable(initialSection) {
         mutableStateOf(initialSection.takeIf {
             it in setOf("home", "appearance", "keyboard", "files",
-                "privacy", "diagnostics", "freeze", "about", "updates")
+                "privacy", "diagnostics", "freeze", "about", "updates", "launcher-icons")
         } ?: "home")
     }
     DisposableEffect(Unit) {
@@ -276,7 +275,7 @@ internal fun KlyroSettingsSheet(
         }
     }
     LaunchedEffect(context, section, brandRevision) {
-        if (section != "appearance") return@LaunchedEffect
+        if (section != "appearance" && section != "launcher-icons") return@LaunchedEffect
         // Launcher alias verification calls PackageManager across Binder.
         // Never block the Settings opening frame on this query.
         brandChecking = true
@@ -384,7 +383,7 @@ internal fun KlyroSettingsSheet(
     }
     LaunchedEffect(section) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SETTINGS,
-            listOf("home", "appearance", "keyboard", "files", "privacy", "diagnostics", "freeze", "about", "updates").indexOf(section).toLong())
+            listOf("home", "appearance", "keyboard", "files", "privacy", "diagnostics", "freeze", "about", "updates", "launcher-icons").indexOf(section).toLong())
     }
     LaunchedEffect(section, updateRevision) {
         if (section == "updates") checkForUpdates()
@@ -420,6 +419,7 @@ internal fun KlyroSettingsSheet(
                                 contentDescription = stringResource(when {
                                     section == "updates" && showingUpdateHistory -> R.string.updates_back
                                     section == "freeze" -> R.string.settings_back_to_diagnostics
+                                    section == "launcher-icons" -> R.string.launcher_icon_back_to_appearance
                                     else -> R.string.settings_back_to_settings
                                 }),
                                 modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
@@ -821,6 +821,12 @@ internal fun KlyroSettingsSheet(
                                     }
                                 }
                             }
+                            SettingsRowLink(
+                                stringResource(R.string.launcher_icon_page),
+                                if (brandReady) klyroLauncherIconLabel(selectedBrand)
+                                else stringResource(R.string.launcher_icon_choose),
+                                R.drawable.hugeicons_grid2x2
+                            ) { section = "launcher-icons" }
                             KlyroAppearanceDisclosure(
                                 expanded = advancedAppearance,
                                 fromHome = fromHome,
@@ -842,105 +848,39 @@ internal fun KlyroSettingsSheet(
                                         TerminalFrameMotifPicker()
                                     }
                                 }
-                                KlyroAppearanceGroup("Launcher icon") {
-                                    if (brandChecking) {
-                                        KlyroInlineNotice("Checking current launcher icon…")
-                                    } else if (brandUpdating) {
-                                        KlyroInlineNotice("Updating launcher icon…")
-                                    }
-                                    KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
-                                        listOf(
-                                            KlyroBrandChoice.DEFAULT to "Neon Obsidian",
-                                            KlyroBrandChoice.RIBBON to stringResource(R.string.launcher_icon_ribbon),
-                                            KlyroBrandChoice.ALTERNATIVE to "A · Animal"
-                                        ).forEach { (choice, title) ->
-                                            Surface(
-                                                modifier = Modifier.weight(1f)
-                                                    .heightIn(min = KlyroUiMetrics.minTouch)
-                                                    .clickable(
-                                                        enabled = !brandUpdating && !brandChecking,
-                                                        role = Role.RadioButton,
-                                                        onClickLabel = "Select launcher icon $title"
-                                                    ) {
-                                                        brandUpdating = true
-                                                        brandSwitchError = false
-                                                        scope.launch {
-                                                            val (ok, actual) = withContext(Dispatchers.IO) {
-                                                                val succeeded = runCatching {
-                                                                    KlyroBrandChoice.isVerifiedSelection(context, choice) ||
-                                                                        KlyroBrandChoice.select(context, choice)
-                                                                }.getOrDefault(false)
-                                                                succeeded to KlyroBrandChoice.confirmedSelection(context)
-                                                            }
-                                                            if (actual != null) selectedBrand = actual
-                                                            brandReady = actual != null
-                                                            brandSwitchError = !ok || actual == null
-                                                            brandUpdating = false
-                                                        }
-                                                    }.semantics {
-                                                        contentDescription = "Launcher icon $title"
-                                                        selected = brandReady && selectedBrand == choice
-                                                        stateDescription = when {
-                                                            brandChecking -> "Checking launcher icon"
-                                                            brandUpdating -> "Updating launcher icon"
-                                                            !brandReady -> "Current icon unconfirmed"
-                                                            selectedBrand == choice -> "Selected"
-                                                            else -> "Not selected"
-                                                        }
-                                                    },
-                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                                color = if (brandReady && selectedBrand == choice)
-                                                    colors.sheet else Color.Transparent,
-                                                border = if (brandReady && selectedBrand == choice) BorderStroke(1.dp, colors.accent) else null
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier.padding(8.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    val foreground = when (choice) {
-                                                        KlyroBrandChoice.RIBBON -> R.drawable.ic_klyro_brand_ribbon
-                                                        KlyroBrandChoice.ALTERNATIVE -> R.drawable.ic_klyro_brand_a
-                                                        else -> R.drawable.ic_klyro_launcher_foreground
-                                                    }
-                                                    if (choice == KlyroBrandChoice.RIBBON) {
-                                                        Box(
-                                                            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(painterResource(R.drawable.ic_klyro_launcher_background),
-                                                                contentDescription = null, tint = Color.Unspecified,
-                                                                modifier = Modifier.size(48.dp))
-                                                            Icon(painterResource(foreground), contentDescription = null,
-                                                                tint = Color.Unspecified, modifier = Modifier.size(48.dp))
-                                                        }
-                                                    } else {
-                                                        Icon(painterResource(foreground), contentDescription = null,
-                                                            tint = Color.Unspecified, modifier = Modifier.size(48.dp))
-                                                    }
-                                                    Text(title, color = colors.foreground,
-                                                        style = MaterialTheme.typography.labelMedium)
-                                                }
-                                            }
-                                        }
-                                    }
-                                    if (brandSwitchError && !brandChecking && !brandUpdating) {
-                                        KlyroInlineNotice(if (brandReady)
-                                            "The icon change could not be completed. The confirmed selection is shown. Choose an icon to try again."
-                                            else "The current launcher icon could not be confirmed. Choose an icon or retry the check.",
-                                            isError = true)
-                                        if (!brandReady) {
-                                            TextButton(onClick = { brandRevision += 1 },
-                                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                                Text("Retry icon check")
-                                            }
-                                        }
-                                    }
-                                    Text("Reopen your launcher if the icon has not refreshed.",
-                                        color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                                }
                             }
                         }
+                    }
+                    "launcher-icons" -> {
+                        KlyroLauncherIconGallery(
+                            selectedBrand = selectedBrand,
+                            brandReady = brandReady,
+                            enabled = !brandUpdating && !brandChecking,
+                            checking = brandChecking,
+                            updating = brandUpdating,
+                            failed = brandSwitchError,
+                            onRetry = { brandRevision += 1 },
+                            onChoose = { choice ->
+                                brandUpdating = true
+                                brandSwitchError = false
+                                scope.launch {
+                                    try {
+                                        val (ok, actual) = withContext(Dispatchers.IO) {
+                                            val succeeded = runCatching {
+                                                KlyroBrandChoice.isVerifiedSelection(context, choice) ||
+                                                    KlyroBrandChoice.select(context, choice)
+                                            }.getOrDefault(false)
+                                            succeeded to KlyroBrandChoice.confirmedSelection(context)
+                                        }
+                                        if (actual != null) selectedBrand = actual
+                                        brandReady = actual != null
+                                        brandSwitchError = !ok || actual == null
+                                    } finally {
+                                        brandUpdating = false
+                                    }
+                                }
+                            }
+                        )
                     }
                     "keyboard" -> {
                         KlyroSectionHeading(stringResource(R.string.settings_modifiers_heading))
@@ -1457,6 +1397,7 @@ internal fun KlyroFolderAccessSummary(count: Int) {
 @Composable
 private fun settingsSectionTitle(section: String, updateHistory: Boolean): String = when (section) {
     "appearance" -> "Appearance"
+    "launcher-icons" -> stringResource(R.string.launcher_icon_page)
     "keyboard" -> "Keyboard"
     "files" -> "Storage"
     "privacy" -> "Privacy"

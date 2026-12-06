@@ -54,10 +54,15 @@ class LauncherAliasHardening(unittest.TestCase):
         self.assertIn("withContext(Dispatchers.IO)", self.settings)
 
     def test_device_launcher_refresh_limitation_is_explained(self):
-        self.assertIn("Reopen your launcher if the icon has not refreshed.", self.settings)
+        release_labels = (MANIFEST.parent / "res/values/launcher_ribbon.xml").read_text()
+        gallery = (UI / "KlyroLauncherIconGallery.kt").read_text()
+        self.assertIn("Your launcher may take a moment to refresh.", release_labels)
+        self.assertIn("R.string.launcher_icon_home_note", gallery)
 
     def test_launcher_picker_icon_fits_and_about_avoids_duplicate_logo(self):
-        self.assertIn("modifier = Modifier.size(48.dp)", self.settings)
+        gallery = (UI / "KlyroLauncherIconGallery.kt").read_text()
+        self.assertIn("val size = 68.dp", gallery)
+        self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", gallery)
         about = self.settings.split('"about" -> {', 1)[1]
         self.assertNotIn('contentDescription = "Klyro Shell logo"', about)
         self.assertNotIn("ic_klyro_brand_a", about)

@@ -95,9 +95,11 @@ class CycleThreeUX(unittest.TestCase):
         self.assertIn("modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)", self.settings)
 
     def test_launcher_selected_state_has_visual_border(self):
-        launcher = self.settings.split('KlyroAppearanceGroup("Launcher icon")', 1)[1].split('"keyboard" ->', 1)[0]
-        self.assertIn("selected = brandReady && selectedBrand == choice", launcher)
-        self.assertIn("border = if (brandReady && selectedBrand == choice) BorderStroke(1.dp, colors.accent) else null", launcher)
+        launcher = (UI / "KlyroLauncherIconGallery.kt").read_text()
+        self.assertIn("val active = brandReady && selectedBrand == choice", launcher)
+        self.assertIn(".selectable(selected = active", launcher)
+        self.assertIn("KlyroUiMetrics.selectedBorder, colors.accent", launcher)
+        self.assertIn("R.drawable.hugeicons_tick_01", launcher)
 
     def test_accent_selected_state_has_2dp_border_without_glyph(self):
         self.assertIn("KlyroAccentSwatch(", self.settings)

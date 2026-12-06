@@ -7,13 +7,15 @@ UI = ROOT / 'app/src/main/java/com/oryn/terminal/ui'
 S = (UI / 'KlyroSettingsSheet.kt').read_text()
 P = (UI / 'KlyroThemePreviewCard.kt').read_text()
 B = (UI / 'KlyroBrandChoice.kt').read_text()
+G = (UI / 'KlyroLauncherIconGallery.kt').read_text()
 
 
 class SettingsRefinement(unittest.TestCase):
     def test_frequent_appearance_controls_precede_launcher_identity(self):
         appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
         self.assertLess(appearance.index('KlyroAppearanceGroup("App theme"'), appearance.index('KlyroAppearanceGroup("Terminal text"'))
-        self.assertLess(appearance.index('KlyroAppearanceGroup("Terminal text"'), appearance.index('KlyroAppearanceGroup("Launcher icon"'))
+        self.assertLess(appearance.index('KlyroAppearanceGroup("Terminal text"'),
+                        appearance.index("R.string.launcher_icon_page"))
 
     def test_appearance_hierarchy_exposes_common_controls_and_folds_advanced(self):
         appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
@@ -21,8 +23,8 @@ class SettingsRefinement(unittest.TestCase):
         self.assertLess(appearance.index("appearance_application_section"), appearance.index("appearance_terminal_section"))
         self.assertLess(appearance.index("KlyroTerminalThemeSettings()"), appearance.index("if (advancedAppearance)"))
         advanced = appearance.split("if (advancedAppearance)", 1)[1]
-        for group in ("Terminal controls", "Launcher icon"):
-            self.assertIn(f'KlyroAppearanceGroup("{group}")', advanced)
+        self.assertIn('KlyroAppearanceGroup("Terminal controls")', advanced)
+        self.assertLess(appearance.index("R.string.launcher_icon_page"), appearance.index("if (advancedAppearance)"))
         self.assertIn("val colors = LocalKlyroColors.current", S)
         self.assertNotIn("neutralAppearance()", S)
 
@@ -47,7 +49,7 @@ class SettingsRefinement(unittest.TestCase):
         self.assertNotIn("KlyroSectionHeading(stringResource(R.string.settings_release_channel_heading)", S)
 
     def test_same_responsive_layout_serves_all_choice_groups(self):
-        self.assertGreaterEqual(S.count('KlyroSettingsChoiceGrid('), 4)
+        self.assertGreaterEqual((S + G).count('KlyroSettingsChoiceGrid('), 4)
         home = S.split('when (section) {', 1)[1].split('"appearance" ->', 1)[0]
         self.assertNotIn('KlyroSettingsChoiceGrid(', home)
         grid = UI / 'KlyroSettingsChoiceGrid.kt'
@@ -91,8 +93,8 @@ class SettingsRefinement(unittest.TestCase):
     def test_unknown_launcher_state_is_not_selected_as_default(self):
         self.assertIn('fun confirmedSelection(context: Context): String?', B)
         self.assertIn('brandReady = actual != null', S)
-        self.assertIn('selected = brandReady && selectedBrand == choice', S)
-        self.assertIn('Text("Retry icon check")', S)
+        self.assertIn('active = brandReady && selectedBrand == choice', G)
+        self.assertIn('R.string.launcher_icon_retry', G)
 
     def test_storage_loading_and_failure_are_not_reported_as_zero(self):
         self.assertIn('.getOrDefault(-2)', S)

@@ -169,7 +169,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         pane = READ(UI / "TerminalPane.kt")
         self.assertIn("Swipe the key bar left and use Select output", settings)
         self.assertNotIn("Select output in the terminal menu", settings)
-        self.assertIn('R.drawable.ic_klyro_launcher_foreground', settings)
+        self.assertIn('R.drawable.ic_klyro_launcher_foreground', (UI / 'KlyroLauncherIconGallery.kt').read_text())
         self.assertIn('Text("Copy")', settings)
         self.assertIn('Text("Share")', settings)
         self.assertIn("if (copied) \"Report copied\" else \"Clipboard unavailable\"", pane)

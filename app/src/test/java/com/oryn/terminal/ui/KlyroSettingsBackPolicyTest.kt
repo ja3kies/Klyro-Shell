@@ -25,6 +25,10 @@ class KlyroSettingsBackPolicyTest {
         assertEquals("diagnostics", KlyroSettingsBackPolicy.sectionForBack("freeze"))
     }
 
+    @Test fun launcherIconGalleryBackReturnsToAppearance() {
+        assertEquals("appearance", KlyroSettingsBackPolicy.sectionForBack("launcher-icons"))
+    }
+
     @Test fun unknownSectionDoesNotStrandTheUser() {
         assertEquals("home", KlyroSettingsBackPolicy.sectionForBack("not-a-section"))
     }

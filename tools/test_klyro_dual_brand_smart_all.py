@@ -85,9 +85,10 @@ class DualBrandSmartAllTest(unittest.TestCase):
     def test_settings_and_home_use_selected_mark(self):
         home = (SRC / "MainActivity.kt").read_text()
         settings = (SRC / "ui/KlyroSettingsSheet.kt").read_text()
-        for mark in ("ic_klyro_brand_a", "ic_klyro_launcher_foreground"):
+        gallery = (SRC / "ui/KlyroLauncherIconGallery.kt").read_text()
+        for mark in ("ic_klyro_brand_a", "ic_klyro_launcher_foreground", "ic_klyro_brand_ribbon"):
             self.assertNotIn(mark, home)
-            self.assertIn(mark, settings)
+            self.assertIn(mark, gallery)
         self.assertIn("KlyroBrandChoice.select(context, choice)", settings)
 
 

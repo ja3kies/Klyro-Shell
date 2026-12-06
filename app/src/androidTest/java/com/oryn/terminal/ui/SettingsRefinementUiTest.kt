@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHasClickAction
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.oryn.terminal.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -247,18 +249,26 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Font size").assertDoesNotExist()
         ui.onNodeWithText("Advanced appearance").performScrollTo().performClick()
         ui.onNodeWithText("Terminal controls").assertDoesNotExist()
-        ui.onNodeWithText("Launcher icon").performScrollTo().assertIsDisplayed()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        ui.onNodeWithText(context.getString(R.string.launcher_icon_page)).performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun appearanceTitleRemainsVisibleWhenScrollingToLauncher() {
+    @Test fun launcherIconGalleryHasItsOwnPageAndBackReturnsToAppearance() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val title = context.getString(R.string.launcher_icon_page)
         ui.setContent { MaterialTheme { Fixture("appearance") } }
-        ui.onNodeWithContentDescription("Launcher icon B · Default").assertDoesNotExist()
-        ui.onNodeWithText("Advanced appearance").performScrollTo().performClick()
-        ui.onNodeWithContentDescription("Launcher icon B · Default").performScrollTo()
-        ui.onNodeWithText("Appearance").assertIsDisplayed()
-        ui.onNodeWithContentDescription("Back to Settings").assertIsDisplayed().assertWidthIsAtLeast(48.dp)
-        ui.onNodeWithText("Settings").assertDoesNotExist()
-        ui.onNodeWithText("Close").assertIsDisplayed()
+        ui.onNodeWithTag("launcher-choice-ribbon").assertDoesNotExist()
+        ui.onNodeWithText(title).performScrollTo().performClick()
+        ui.onNodeWithTag("klyro-settings-heading").assertTextEquals(title).assertIsDisplayed()
+        ui.onNodeWithText("App theme").assertDoesNotExist()
+        ui.onNodeWithTag("launcher-choice-b").performScrollTo().assertIsDisplayed().assertHasClickAction()
+        ui.onNodeWithTag("launcher-choice-ribbon").performScrollTo().assertIsDisplayed().assertHasClickAction()
+        ui.onNodeWithTag("launcher-choice-a").performScrollTo().assertIsDisplayed().assertHasClickAction()
+        ui.onNodeWithContentDescription(context.getString(R.string.launcher_icon_back_to_appearance))
+            .assertWidthIsAtLeast(48.dp).performClick()
+        ui.onNodeWithTag("klyro-settings-heading").assertTextEquals("Appearance").assertIsDisplayed()
+        ui.onNodeWithTag("launcher-choice-ribbon").assertDoesNotExist()
+        ui.onNodeWithText(title).assertIsDisplayed()
     }
 
     @Test fun labelledBackReturnsToRootAndCloseDismissesExactlyOnce() {

@@ -24,7 +24,7 @@ class ThreeMajorUiRegressions(unittest.TestCase):
         self.assertIn(".imePadding()", header)
 
     def test_launcher_change_is_async_and_disables_reentry(self):
-        appearance = SETTINGS.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
+        appearance = SETTINGS.split('"launcher-icons" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
         self.assertIn("enabled = !brandUpdating && !brandChecking", appearance)
         self.assertIn("brandUpdating = true", appearance)
         self.assertIn("brandUpdating = false", appearance)

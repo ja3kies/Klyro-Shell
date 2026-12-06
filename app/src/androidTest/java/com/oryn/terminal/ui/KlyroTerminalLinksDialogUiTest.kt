@@ -1,7 +1,11 @@
 package com.oryn.terminal.ui
 
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
@@ -9,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.filters.SdkSuppress
 import com.oryn.terminal.R
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -17,6 +22,7 @@ import org.junit.Test
 class KlyroTerminalLinksDialogUiTest {
     @get:Rule val compose = createComposeRule()
 
+    @SdkSuppress(minSdkVersion = 29)
     @Test fun exposedLinkCanBeFocusedAndActivatedWithEnter() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         // The modal has its own Android window. Switch out of touch mode and
@@ -31,11 +37,12 @@ class KlyroTerminalLinksDialogUiTest {
                 }
             }
             val destination = compose.onNodeWithText(link).assertIsDisplayed().assertHasClickAction()
-            // The Compose node may be ready before Android routes real keys to the dialog.
-            val automation = instrumentation.uiAutomation
+            // Nodes can be visible in Compose before the platform transfers key focus.
+            // Inspect the app-owned dialog window itself, not the accessibility text cache.
             compose.waitUntil(5_000) {
-                automation.rootInActiveWindow?.findAccessibilityNodeInfosByText(link)
-                    ?.isNotEmpty() == true
+                compose.runOnIdle {
+                    WindowInspector.getGlobalWindowViews().any(::containsFocusedComposeDialog)
+                }
             }
             destination.performSemanticsAction(SemanticsActions.RequestFocus)
             destination.assertIsFocused()
@@ -45,6 +52,13 @@ class KlyroTerminalLinksDialogUiTest {
             compose.runOnIdle { assertEquals(listOf(link), opened) }
         } finally {
             instrumentation.resetInTouchMode()
+        }
+    }
+
+    private fun containsFocusedComposeDialog(view: View): Boolean {
+        if (view is DialogWindowProvider && view.window.decorView.hasWindowFocus()) return true
+        return view is ViewGroup && (0 until view.childCount).any { index ->
+            containsFocusedComposeDialog(view.getChildAt(index))
         }
     }
 

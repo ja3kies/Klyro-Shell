@@ -16,8 +16,10 @@ class BrandRepetitionContract(unittest.TestCase):
         self.assertIn("currentProject", PANE)
 
     def test_settings_has_only_icon_picker_previews_not_an_about_logo(self):
-        for name in ("ic_klyro_brand_a", "ic_klyro_launcher_foreground"):
-            self.assertEqual(1, SETTINGS.count(name))
+        gallery = (SRC / "ui/KlyroLauncherIconGallery.kt").read_text()
+        for name in ("ic_klyro_brand_a", "ic_klyro_launcher_foreground", "ic_klyro_brand_ribbon"):
+            self.assertEqual(1, gallery.count(name))
+            self.assertNotIn(name, SETTINGS)
         about = SETTINGS.split('"about" -> {', 1)[1]
         self.assertNotIn("ic_klyro_brand", about)
         self.assertNotIn('contentDescription = "Klyro Shell logo"', about)
