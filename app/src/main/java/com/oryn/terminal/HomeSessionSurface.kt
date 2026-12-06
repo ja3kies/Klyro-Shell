@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -64,8 +65,17 @@ internal fun rememberHomeMascotEnabled(): Boolean {
 }
 
 @Composable
+private fun homeGreetingDisplayMillis(): Long {
+    val default = HomeGreetingPolicy.DISPLAY_MS
+    return LocalAccessibilityManager.current
+        ?.calculateRecommendedTimeoutMillis(default, containsText = true)
+        ?.coerceAtLeast(default) ?: default
+}
+
+@Composable
 internal fun rememberHomeGreeting(homeOpen: Boolean, enabled: Boolean): HomeGreeting? {
     val prefs = homeIllustrationPrefs(LocalContext.current)
+    val displayMillis = homeGreetingDisplayMillis()
     val lifecycle = LocalView.current.findViewTreeLifecycleOwner()?.lifecycle
     var pending by remember { mutableStateOf<HomeGreeting?>(null) }
     var showing by remember { mutableStateOf<HomeGreeting?>(null) }
@@ -100,7 +110,7 @@ internal fun rememberHomeGreeting(homeOpen: Boolean, enabled: Boolean): HomeGree
     }
     LaunchedEffect(showing) {
         if (showing != null) {
-            delay(HomeGreetingPolicy.DISPLAY_MS)
+            delay(displayMillis)
             showing = null
         }
     }
@@ -117,6 +127,7 @@ internal fun HomeSessionSurface(
     val overlap = if (mascotEnabled) diameter / 2 else 0.dp
     val enabled = mascotEnabled && canGreet && !hasError
     val motion = rememberHomeMotionEnabled()
+    val displayMillis = homeGreetingDisplayMillis()
     var manualGreeting by remember(enabled) { mutableStateOf<HomeGreeting?>(null) }
     var tapVersion by remember(enabled) { mutableIntStateOf(0) }
     val visibleGreeting = if (enabled) manualGreeting ?: greeting else null
@@ -125,7 +136,7 @@ internal fun HomeSessionSurface(
     SideEffect { if (visibleGreeting != null) lastGreeting = visibleGreeting }
     LaunchedEffect(tapVersion) {
         if (manualGreeting != null) {
-            delay(HomeGreetingPolicy.DISPLAY_MS)
+            delay(displayMillis)
             manualGreeting = null
         }
     }

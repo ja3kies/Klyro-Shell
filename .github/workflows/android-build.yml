@@ -757,10 +757,10 @@ jobs:
           mkdir -p "$out"
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroLearningUiTest,com.oryn.terminal.ui.HomeGreetingCompositionTest#ribbonGreetsOnceAndStaysStillWhenMotionIsOff,com.oryn.terminal.ui.HomeGreetingCompositionTest#tappingPortraitOpensBubbleAndRepeatedTapsExtendWithoutReplayingSmile,com.oryn.terminal.ui.HomeGreetingCompositionTest#tappingPortraitRespectsReducedMotionAndNeverHidesAnError' \
+          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroLearningUiTest,com.oryn.terminal.ui.HomeGreetingCompositionTest#ribbonGreetsOnceAndStaysStillWhenMotionIsOff,com.oryn.terminal.ui.HomeGreetingCompositionTest#tappingPortraitOpensBubbleAndRepeatedTapsExtendWithoutReplayingSmile,com.oryn.terminal.ui.HomeGreetingCompositionTest#tappingPortraitRespectsReducedMotionAndNeverHidesAnError,com.oryn.terminal.ui.HomeGreetingCompositionTest#greetingKeepsTextVisibleForAndroidAccessibilityTimeout' \
             com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
-          grep -Fq 'OK (6 tests)' "$out/instrumentation.txt"
+          grep -Fq 'OK (7 tests)' "$out/instrumentation.txt"
           BASH
       - name: Run UI tests on Android 35
         uses: reactivecircus/android-emulator-runner@v2

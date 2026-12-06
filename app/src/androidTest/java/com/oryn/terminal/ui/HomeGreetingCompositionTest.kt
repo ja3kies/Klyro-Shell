@@ -4,6 +4,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.AccessibilityManager
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -125,6 +127,38 @@ class HomeGreetingCompositionTest {
         ui.mainClock.advanceTimeBy(300)
         bubble.assertIsDisplayed()
         smile.assertIsDisplayed()
+    }
+
+    @Test fun greetingKeepsTextVisibleForAndroidAccessibilityTimeout() {
+        val longerTimeout = object : AccessibilityManager {
+            override fun calculateRecommendedTimeoutMillis(
+                originalTimeoutMillis: Long,
+                containsIcons: Boolean,
+                containsText: Boolean,
+                containsControls: Boolean
+            ): Long {
+                assertEquals(7_000L, originalTimeoutMillis)
+                assertEquals(true, containsText)
+                assertEquals(false, containsControls)
+                return 10_000L
+            }
+        }
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            CompositionLocalProvider(
+                LocalAccessibilityManager provides longerTimeout,
+                LocalKlyroMotionEnabled provides false
+            ) {
+                HomeSessionSurface(100.dp, true, null) {}
+            }
+        }
+        val bubble = ui.onNodeWithTag("home-mascot-bubble")
+        ui.onNodeWithTag("home-mascot-avatar").performClick()
+        ui.mainClock.advanceTimeBy(8_500)
+        bubble.assertIsDisplayed()
+        ui.mainClock.advanceTimeBy(2_000)
+        bubble.assertDoesNotExist()
+        ui.onNodeWithTag("home-mascot-greeting", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun tappingPortraitRespectsReducedMotionAndNeverHidesAnError() {
