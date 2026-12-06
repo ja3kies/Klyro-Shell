@@ -1,5 +1,6 @@
 package com.oryn.terminal.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -47,6 +49,18 @@ internal fun KlyroWorkProgress(
     val known = fraction?.takeIf { it.isFinite() && it in 0f..1f }
     val motion = rememberHomeMotionEnabled()
     val showActivity = remember { mutableStateOf(false) }
+    val phaseAlpha = remember { Animatable(1f) }
+    val previousPhase = remember { mutableStateOf(phase) }
+    LaunchedEffect(phase, motion) {
+        val changed = previousPhase.value != phase
+        previousPhase.value = phase
+        if (motion && changed) {
+            phaseAlpha.snapTo(.76f)
+            phaseAlpha.animateTo(1f, tween(150))
+        } else {
+            phaseAlpha.snapTo(1f)
+        }
+    }
     // Changing the phase or fraction does not restart this delay.
     LaunchedEffect(Unit) {
         delay(1_000)
@@ -57,7 +71,10 @@ internal fun KlyroWorkProgress(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
         ) {
-            Text(phase, Modifier.weight(1f, fill = false).semantics {
+            // Animate paint only: keep one label, its layout and its live region.
+            Text(phase, Modifier.weight(1f, fill = false).graphicsLayer {
+                alpha = if (motion) phaseAlpha.value else 1f
+            }.semantics {
                 liveRegion = LiveRegionMode.Polite
                 if (known == null) progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
             }, style = MaterialTheme.typography.titleSmall, color = colors.foreground)

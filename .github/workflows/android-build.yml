@@ -694,9 +694,14 @@ jobs:
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           ns=com.oryn.terminal.ui
           classes="$ns.KlyroLauncherIconUiTest,$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#labelledBackReturnsToRootAndCloseDismissesExactlyOnce,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy,$ns.SettingsRefinementUiTest#scopedAndDirectStorageActionsStaySeparate,$ns.SettingsRefinementUiTest#launcherIconGalleryHasItsOwnPageAndBackReturnsToAppearance,$ns.SettingsRefinementUiTest#ribbonGalleryWinkOccursOnlyOnceAndRespectsReducedMotion,$ns.SettingsRefinementUiTest#launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess,$ns.KlyroSavedAccentUiTest#editingSwatchOffersOnlyHiddenColorsAndReplacesThatExactSlot,$ns.KlyroUpdateExperienceUiTest#failedUpdateCheckOffersOneRetryAndKeepsTheRecoveryStateAccessible,$ns.KlyroAccentSwatchUiTest#allFiveGlyphsMoveInEditModeWithoutMovingTheirTargets,$ns.SettingsRefinementUiTest#longSettingsPageExpandsAndCollapsesInPlace,$ns.InstallablePluginsUiTest#clearFiltersRecoversInstalledThemesWithoutLeavingInstalled,$ns.InstallablePluginsUiTest#failedPackageReadCanBeRetriedLocallyWithoutOfferingIndexRefresh,$ns.ModalLifecycleUiTest#clearingRecentInsertionsDoesNotDismissOrErasePins,$ns.ModalLifecycleUiTest#appearanceSwipeRemovesWindowAndUnderlyingTapExecutes"
+          expected=23
+          if [ "$GITHUB_REF_NAME" = "experiment/compose-accessibility-20261206" ]; then
+            classes="$classes,$ns.KlyroWorkProgressUiTest#phaseChangeAnimatesOneLabelWithoutChangingMeasuredProgress"
+            expected=24
+          fi
           adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
-          grep -q 'OK (23 tests)' "$out/instrumentation.txt"
+          grep -q "OK ($expected tests)" "$out/instrumentation.txt"
           for theme in light dark; do
             adb exec-out run-as com.klyro.shell cat "files/settings-$theme.png" > "$out/settings-$theme.png"
             test -s "$out/settings-$theme.png"
