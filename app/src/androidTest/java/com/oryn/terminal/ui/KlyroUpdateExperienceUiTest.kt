@@ -92,8 +92,13 @@ class KlyroUpdateExperienceUiTest {
                 }
             }
         }
+        val retry = text(R.string.updates_retry)
+        // Do not infer the absence of Download before the screen is in the semantics tree.
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(retry).fetchSemanticsNodes().size == 1
+        }
         compose.onAllNodesWithText(text(R.string.updates_download)).assertCountEquals(0)
-        compose.onNodeWithText(text(R.string.updates_retry)).performScrollTo().performClick()
+        compose.onNodeWithText(retry).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, refreshes); downloading.value = true }
         compose.onAllNodesWithText(text(R.string.updates_retry)).assertCountEquals(0)
         compose.onNodeWithText(text(R.string.updates_cancel)).performScrollTo().performClick()

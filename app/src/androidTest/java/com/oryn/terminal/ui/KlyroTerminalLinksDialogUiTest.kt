@@ -31,6 +31,12 @@ class KlyroTerminalLinksDialogUiTest {
                 }
             }
             val destination = compose.onNodeWithText(link).assertIsDisplayed().assertHasClickAction()
+            // The Compose node may be ready before Android routes real keys to the dialog.
+            val automation = instrumentation.uiAutomation
+            compose.waitUntil(5_000) {
+                automation.rootInActiveWindow?.findAccessibilityNodeInfosByText(link)
+                    ?.isNotEmpty() == true
+            }
             destination.performSemanticsAction(SemanticsActions.RequestFocus)
             destination.assertIsFocused()
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_A)
