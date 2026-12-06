@@ -189,4 +189,58 @@ class KlyroWorkspaceProtectedActionsUiTest {
         ui.onNodeWithText("Done").performScrollTo().performClick()
         ui.runOnIdle { assertEquals(listOf(2L, 1L, 3L), saved) }
     }
+
+    @Test fun sessionEditRenamesWithoutSwitchingAndLeavesCloseBehindConfirmation() {
+        val tabs = mutableStateOf(listOf(1L to "Bash", 2L to "Fish"))
+        var switchCalls = 0
+        var closeCalls = 0
+        ui.setContent {
+            CompositionLocalProvider(
+                LocalKlyroColors provides KlyroColors.create(false, "lime"),
+                LocalKlyroMotionEnabled provides false
+            ) {
+                MaterialTheme {
+                    KlyroWorkspaceSheet(
+                        entries = listOf(KlyroWorkspaceCatalog.Entry("fixture", "Project")),
+                        selectedId = "fixture",
+                        tabs = tabs.value,
+                        tabWorkspaces = mapOf(1L to "fixture", 2L to "fixture"),
+                        activeTabId = 1L,
+                        onSelectProject = {},
+                        onCreateProject = { false },
+                        onRenameProject = { _, _ -> false },
+                        onDeleteProject = { false },
+                        onAssignCurrentTab = { _, _ -> false },
+                        onSwitchTab = { switchCalls++ },
+                        onRenameTab = { id, name -> tabs.value = tabs.value.map {
+                            if (it.first == id) id to name else it
+                        } },
+                        onCloseWorkspaceSessions = { _, _ -> closeCalls++; true },
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        ui.onNodeWithContentDescription("Edit session Fish").assertDoesNotExist()
+        ui.onNodeWithText("Edit", substring = false).performScrollTo().performClick()
+        ui.onNodeWithText("Done", substring = false).assertIsDisplayed()
+        ui.onNodeWithContentDescription("Edit session Fish").performScrollTo().performClick()
+        ui.onNodeWithText("Rename terminal").assertIsDisplayed()
+        ui.onNode(hasSetTextAction()).performTextReplacement("Build")
+        ui.onNodeWithText("Save", substring = false).performClick()
+        ui.onNodeWithContentDescription("Edit session Build").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Done", substring = false).performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Edit session Build").assertDoesNotExist()
+        ui.onNodeWithText("Close", substring = false).performScrollTo().performClick()
+        ui.onNodeWithText("Build", substring = false).performScrollTo().performClick()
+        ui.onNodeWithText("Close selected", substring = false).performScrollTo().performClick()
+        ui.onNodeWithText("Close 1 session?").assertIsDisplayed()
+        ui.onNodeWithText("Keep sessions").performClick()
+        ui.runOnIdle {
+            assertEquals(0, switchCalls)
+            assertEquals(0, closeCalls)
+            assertEquals(listOf(1L to "Bash", 2L to "Build"), tabs.value)
+        }
+    }
+
 }

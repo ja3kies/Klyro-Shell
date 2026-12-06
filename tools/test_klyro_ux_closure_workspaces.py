@@ -10,9 +10,18 @@ class WorkspaceUXClosure(unittest.TestCase):
   self.assertIn('LaunchedEffect(selectedId) { workspaceScroll.scrollTo(0) }',W)
   self.assertIn('.verticalScroll(workspaceScroll)',W)
   self.assertIn('.weight(1f, fill = false)',W)
-  self.assertIn('tabs.none { it.first == renameSessionId }',W)
+  self.assertIn('renameSessionId?.takeIf { isEditingSessions && it in projectTabIds }',W)
+  self.assertIn('if (renameTarget == null) renameSessionId = null',W)
+  self.assertIn('if (id in projectTabIds) onRenameTab(id, value)',W)
   self.assertIn('reviewed.all { it in projectTabIds }',W)
   self.assertIn('sessionModeWorkspace == selected.id',W)
+ def test_session_edit_actions_are_grouped_without_weakening_close_review(self):
+  header=W.split('Text("Sessions"',1)[1].split('if (isEditingSessions && orderChangedExternally)',1)[0]
+  for key in ('workspace_session_edit','workspace_session_cancel','workspace_session_done'):
+   self.assertIn(key,header)
+  self.assertIn('enabled = !orderChangedExternally && drag == null',header)
+  self.assertEqual(W.count('R.string.workspace_session_done'),1)
+  self.assertIn('onCloseWorkspaceSessions(selected.id, reviewed.toList())',W)
  def test_editor_cannot_erase_draft_by_tapping_new(self):
   self.assertIn('enabled = editorId == null && entries.size',W)
   self.assertNotIn('editorError = false',W)

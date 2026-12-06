@@ -478,7 +478,7 @@ jobs:
 
   update-navigation-ux-ui:
     name: Exercise updates, workspaces and terminal links on Android
-    if: github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -553,6 +553,7 @@ jobs:
       (github.ref_name != 'experiment/settings-action-hierarchy-20261205' || needs.settings-experiment-ui.result == 'success') &&
       ((github.ref_name != 'experiment/home-learning-20261205' && github.ref_name != 'experiment/harness-learning-20261206') || needs.learning-experiment-ui.result == 'success') &&
       ((github.ref_name != 'experiment/cumulative-preview-20261205' &&
+      github.ref_name != 'experiment/workspace-storage-20261206' &&
       github.ref_name != 'integration/senior-release-20261121' &&
       github.ref_name != 'experiment/stable-readiness-20261205' &&
       github.ref_name != 'experiment/shared-storage-20261205') ||
@@ -652,7 +653,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -719,7 +720,7 @@ jobs:
 
   learning-experiment-ui:
     name: Exercise the learning entry and resume flow
-    if: github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/harness-learning-20261206' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/harness-learning-20261206' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30

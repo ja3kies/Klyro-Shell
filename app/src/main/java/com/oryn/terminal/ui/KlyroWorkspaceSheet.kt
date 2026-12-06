@@ -129,9 +129,6 @@ internal fun KlyroWorkspaceSheet(
     var editorError by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
     var assignmentSucceeded by remember(selectedId, activeTabId) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(tabs) {
-        if (renameSessionId != null && tabs.none { it.first == renameSessionId }) renameSessionId = null
-    }
     // An explicit Save/Cancel ends editing; external dismissal cannot discard the draft.
     val selected = entries.firstOrNull { it.id == selectedId } ?: entries.firstOrNull()
     if (selected == null) {
@@ -172,6 +169,10 @@ internal fun KlyroWorkspaceSheet(
     val orderedTabs = if (isEditingSessions && !orderChangedExternally) {
         draftOrder.asIterable().mapNotNull { id -> projectTabsById[id]?.let { id to it } }
     } else projectTabs
+    val renameTarget = renameSessionId?.takeIf { isEditingSessions && it in projectTabIds }
+    LaunchedEffect(renameTarget, renameSessionId) {
+        if (renameTarget == null) renameSessionId = null
+    }
     val selectedToClose = projectTabIds.filter { it in closeSelection }
     var drag by remember(selected.id) { mutableStateOf<WorkspaceSessionDrag?>(null) }
     var scrollBounds by remember { mutableStateOf(Rect.Zero) }
@@ -189,6 +190,16 @@ internal fun KlyroWorkspaceSheet(
         renameSessionId = null
         sessionError = null
         drag = null
+    }
+    fun saveSessionOrder() {
+        if (orderChangedExternally || drag != null) return
+        if (draftOrder.contentEquals(orderAtEditStart) ||
+            onReorderWorkspaceSessions(selected.id, draftOrder.toList())
+        ) {
+            clearSessionMode()
+        } else {
+            sessionError = "Could not save this order. Review the sessions and try again."
+        }
     }
     fun moveSession(id: Long, target: Int): Boolean {
         if (orderChangedExternally) return false
@@ -522,7 +533,7 @@ internal fun KlyroWorkspaceSheet(
                             },
                             enabled = projectTabIds.isNotEmpty() && canChangeSessionMode,
                             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                        ) { Text("Edit") }
+                        ) { Text(stringResource(R.string.workspace_session_edit)) }
                         TextButton(
                             onClick = {
                                 closeSelection = longArrayOf()
@@ -538,7 +549,14 @@ internal fun KlyroWorkspaceSheet(
                         TextButton(
                             onClick = { clearSessionMode() },
                             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                        ) { Text("Cancel") }
+                        ) { Text(stringResource(R.string.workspace_session_cancel)) }
+                        if (isEditingSessions) {
+                            TextButton(
+                                onClick = { saveSessionOrder() },
+                                enabled = !orderChangedExternally && drag == null,
+                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                            ) { Text(stringResource(R.string.workspace_session_done)) }
+                        }
                     }
                 }
                 if (isEditingSessions && orderChangedExternally) {
@@ -647,7 +665,7 @@ internal fun KlyroWorkspaceSheet(
                                             modifier = Modifier.size(KlyroUiMetrics.minTouch)
                                         ) {
                                             Icon(painterResource(R.drawable.hugeicons_pen_01),
-                                                contentDescription = "Edit session " + sessionName,
+                                                contentDescription = stringResource(R.string.workspace_session_rename, sessionName),
                                                 modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
                                         }
                                         Box(
@@ -707,20 +725,7 @@ internal fun KlyroWorkspaceSheet(
                     }
                 }
                 sessionError?.let { KlyroInlineNotice(it, isError = true) }
-                if (isEditingSessions) {
-                    TextButton(
-                        onClick = {
-                            if (!orderChangedExternally && (draftOrder.contentEquals(orderAtEditStart) ||
-                                    onReorderWorkspaceSessions(selected.id, draftOrder.toList()))) {
-                                clearSessionMode()
-                            } else {
-                                sessionError = "Could not save this order. Review the sessions and try again."
-                            }
-                        },
-                        enabled = !orderChangedExternally,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text("Done") }
-                } else if (isSelectingToClose) {
+                if (isSelectingToClose) {
                     Button(
                         onClick = {
                             closeReview = selectedToClose.toLongArray()
@@ -754,10 +759,16 @@ internal fun KlyroWorkspaceSheet(
             }
         }
 
-        renameSessionId?.let { id ->
-            tabs.firstOrNull { it.first == id }?.let { (_, name) ->
-                KlyroRenameSessionDialog(name = name, onSave = { onRenameTab(id, it); renameSessionId = null },
-                    onDismiss = { renameSessionId = null })
+        renameTarget?.let { id ->
+            projectTabsById[id]?.let { name ->
+                KlyroRenameSessionDialog(
+                    name = name,
+                    onSave = { value ->
+                        if (id in projectTabIds) onRenameTab(id, value)
+                        renameSessionId = null
+                    },
+                    onDismiss = { renameSessionId = null }
+                )
             }
         }
         closeReview?.takeIf { isSelectingToClose }?.let { reviewed ->

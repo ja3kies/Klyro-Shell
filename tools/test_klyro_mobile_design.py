@@ -254,7 +254,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertNotIn("KlyroMenuItem(", workspace)
         self.assertIn('contentDescription = "Edit " + entry.displayName', workspace)
         self.assertIn('contentDescription = "Delete " + entry.displayName', workspace)
-        self.assertIn('contentDescription = "Edit session " + sessionName', workspace)
+        self.assertIn('contentDescription = stringResource(R.string.workspace_session_rename, sessionName)', workspace)
         self.assertIn('Text(if (allSelected) "Deselect all" else "Select all")', workspace)
         self.assertIn('closeReview = selectedToClose.toLongArray()', workspace)
         self.assertNotIn("editingSessions", workspace)
