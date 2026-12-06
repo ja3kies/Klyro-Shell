@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -226,7 +227,7 @@ class KlyroWorkspaceProtectedActionsUiTest {
         ui.onNodeWithText("Done", substring = false).assertIsDisplayed()
         ui.onNodeWithContentDescription("Edit session Fish").performScrollTo().performClick()
         ui.onNodeWithText("Rename terminal").assertIsDisplayed()
-        ui.onNode(hasSetTextAction()).performTextReplacement("Build")
+        ui.onNode(hasSetTextAction()).assertIsFocused().performTextReplacement("Build")
         ui.onNodeWithText("Save", substring = false).performClick()
         ui.onNodeWithContentDescription("Edit session Build").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Done", substring = false).performScrollTo().performClick()

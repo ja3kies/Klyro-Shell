@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -165,7 +166,6 @@ internal fun KlyroRenameSessionDialog(
     var value by rememberSaveable(name, stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(name, selection = TextRange(0, name.length)))
     }
-    val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val cleanedName = com.oryn.terminal.workspace.KlyroWorkspaceCatalog.cleanName(value.text.trim())
     val canSave = cleanedName.isNotBlank() &&
@@ -185,6 +185,17 @@ internal fun KlyroRenameSessionDialog(
             containerColor = colors.sheet,
             title = { Text("Rename terminal", fontWeight = FontWeight.Bold) },
             text = {
+                // AlertDialog owns a separate Android window. Wait for the
+                // input node to be attached there before asking it for focus.
+                val requester = remember { FocusRequester() }
+                var fieldPlaced by remember { mutableStateOf(false) }
+                val dialogKeyboard = LocalSoftwareKeyboardController.current
+                LaunchedEffect(fieldPlaced) {
+                    if (fieldPlaced) {
+                        requester.requestFocus()
+                        dialogKeyboard?.show()
+                    }
+                }
                 OutlinedTextField(
                     value = value,
                     onValueChange = {
@@ -201,7 +212,8 @@ internal fun KlyroRenameSessionDialog(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().focusRequester(requester),
+                    modifier = Modifier.fillMaxWidth().focusRequester(requester)
+                        .onGloballyPositioned { if (it.isAttached) fieldPlaced = true },
                     isError = value.text.trim().isBlank() && value.text.isNotEmpty(),
                     supportingText = {
                         Text("Maximum 32 characters. Save or Cancel to close a changed name.")
@@ -225,9 +237,5 @@ internal fun KlyroRenameSessionDialog(
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
-    }
-    LaunchedEffect(requester) {
-        requester.requestFocus()
-        keyboard?.show()
     }
 }
