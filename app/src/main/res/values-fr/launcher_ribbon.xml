@@ -10,4 +10,8 @@
     <string name="launcher_icon_change_failed">Impossible de changer l’icône. Choisis-en une pour réessayer.</string>
     <string name="launcher_icon_check_failed">Impossible de confirmer l’icône actuelle.</string>
     <string name="launcher_icon_retry">Vérifier à nouveau</string>
+    <string name="launcher_icon_confirm_title">Changer l’icône de l’application ?</string>
+    <string name="launcher_icon_confirm_message">Utiliser %1$s sur ton écran d’accueil. Le changement peut prendre un instant.</string>
+    <string name="launcher_icon_confirm_cancel">Annuler</string>
+    <string name="launcher_icon_confirm_apply">Changer l’icône</string>
 </resources>

@@ -3,4 +3,6 @@
     <string name="home_welcome_back">Good to see you again!</string>
     <string name="home_mascot">Home mascot</string>
     <string name="home_mascot_handle" translatable="false">\@Klyroshell</string>
+    <string name="home_mascot_description">Klyro mascot</string>
+    <string name="home_mascot_say_hello">Show greeting</string>
 </resources>

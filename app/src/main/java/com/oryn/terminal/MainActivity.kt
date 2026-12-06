@@ -1713,7 +1713,10 @@ private fun OrynTerminalApp(
                         .padding(bottom = KlyroUiMetrics.spaceLg),
                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                 ) {
-                    HomeSessionSurface(bannerSpace, mascotEnabled, greeting, hasError = homeMascotError) {
+                    HomeSessionSurface(
+                        bannerSpace, mascotEnabled, greeting, hasError = homeMascotError,
+                        canGreet = idleHome && updateForeground && installedReleaseNotes == null
+                    ) {
                         // A live (or retained) PTY stays reachable even when new shells
                         // cannot start. Environment setup is a separate recovery path.
                         if (homeAction == KlyroHomeAction.RESUME_SESSION && recentSession != null) {

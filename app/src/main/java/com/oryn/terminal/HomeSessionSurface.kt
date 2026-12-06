@@ -1,11 +1,20 @@
 package com.oryn.terminal
 
 import android.content.SharedPreferences
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -23,6 +33,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -98,19 +110,32 @@ internal fun rememberHomeGreeting(homeOpen: Boolean, enabled: Boolean): HomeGree
 @Composable
 internal fun HomeSessionSurface(
     bannerSpace: Dp, mascotEnabled: Boolean, greeting: HomeGreeting?,
-    hasError: Boolean = false, content: @Composable ColumnScope.() -> Unit
+    hasError: Boolean = false, canGreet: Boolean = true, content: @Composable ColumnScope.() -> Unit
 ) {
     val ui = LocalKlyroColors.current
     val diameter = 96.dp
     val overlap = if (mascotEnabled) diameter / 2 else 0.dp
+    val enabled = mascotEnabled && canGreet && !hasError
+    val motion = rememberHomeMotionEnabled()
+    var manualGreeting by remember(enabled) { mutableStateOf<HomeGreeting?>(null) }
+    var tapVersion by remember(enabled) { mutableIntStateOf(0) }
+    val visibleGreeting = if (enabled) manualGreeting ?: greeting else null
+    // Keep the text stable through dismissal. A tap only extends an already visible greeting.
+    var lastGreeting by remember { mutableStateOf(HomeGreeting.RETURN) }
+    SideEffect { if (visibleGreeting != null) lastGreeting = visibleGreeting }
+    LaunchedEffect(tapVersion) {
+        if (manualGreeting != null) {
+            delay(HomeGreetingPolicy.DISPLAY_MS)
+            manualGreeting = null
+        }
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = (bannerSpace - overlap).coerceAtLeast(0.dp)),
             contentAlignment = Alignment.BottomCenter) {
-            if (mascotEnabled && !hasError && greeting != null) Text(
-                stringResource(if (greeting == HomeGreeting.WELCOME) R.string.home_welcome else R.string.home_welcome_back),
-                Modifier.padding(horizontal = 12.dp, vertical = 4.dp).background(ui.sheet, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                color = ui.foreground, style = MaterialTheme.typography.bodyMedium
+            if (enabled) HomeGreetingBubble(
+                visible = visibleGreeting != null,
+                greeting = visibleGreeting ?: lastGreeting,
+                motion = motion
             )
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -128,18 +153,27 @@ internal fun HomeSessionSurface(
                 Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm), content = content)
             }
             if (mascotEnabled) {
-                val motion = rememberHomeMotionEnabled()
-                val greetingProgress = remember(greeting, motion, hasError) { Animatable(0f) }
-                LaunchedEffect(greeting, motion, hasError) {
-                    if (motion && greeting != null && !hasError) {
+                val greetingProgress = remember(visibleGreeting, motion) { Animatable(0f) }
+                LaunchedEffect(visibleGreeting, motion) {
+                    if (motion && visibleGreeting != null) {
                         greetingProgress.animateTo(1f, tween(820, easing = LinearEasing))
                     }
                 }
                 val smiling by remember(greetingProgress) {
                     derivedStateOf { greetingProgress.value in 0.15f..0.83f }
                 }
+                val tap = if (enabled) {
+                    val description = stringResource(R.string.home_mascot_description)
+                    Modifier.semantics { contentDescription = description }.clickable(
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.home_mascot_say_hello)
+                    ) {
+                        manualGreeting = visibleGreeting ?: HomeGreeting.RETURN
+                        tapVersion++
+                    }
+                } else Modifier
                 Box(
-                    Modifier.size(diameter).testTag("home-mascot-avatar")
+                    Modifier.size(diameter).testTag("home-mascot-avatar").clip(CircleShape).then(tap)
                         .background(ui.sheet, CircleShape).padding(3.dp).clip(CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
@@ -174,5 +208,30 @@ internal fun HomeSessionSurface(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HomeGreetingBubble(visible: Boolean, greeting: HomeGreeting, motion: Boolean) {
+    val ui = LocalKlyroColors.current
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (motion) {
+            fadeIn(tween(160)) +
+                slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it / 4 } +
+                scaleIn(tween(300, easing = FastOutSlowInEasing), 0.94f, TransformOrigin(0.5f, 1f))
+        } else EnterTransition.None,
+        exit = if (motion) fadeOut(tween(130)) else ExitTransition.None
+    ) {
+        Text(
+            stringResource(if (greeting == HomeGreeting.WELCOME)
+                R.string.home_welcome else R.string.home_welcome_back),
+            Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                .background(ui.sheet, RoundedCornerShape(16.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .testTag("home-mascot-bubble")
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            color = ui.foreground, style = MaterialTheme.typography.bodyMedium
+        )
     }
 }

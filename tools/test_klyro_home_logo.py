@@ -9,12 +9,16 @@ DRAWABLE = ROOT / "app/src/main/res/drawable"
 A = "{http://schemas.android.com/apk/res/android}"
 
 class HomeLogoTest(unittest.TestCase):
-    def test_portrait_stays_clipped_decorative_and_respects_reduced_motion(self):
+    def test_portrait_stays_clipped_accessible_and_respects_reduced_motion(self):
         self.assertIn("Modifier.size(diameter)", MAIN)
         self.assertIn('testTag("home-mascot-avatar")', MAIN)
         self.assertIn(".clip(CircleShape)", MAIN)
-        self.assertNotIn(".clickable", MAIN)
-        self.assertIn("if (motion && greeting != null && !hasError)", MAIN)
+        self.assertIn("val enabled = mascotEnabled && canGreet && !hasError", MAIN)
+        self.assertIn("role = Role.Button", MAIN)
+        self.assertIn("onClickLabel = stringResource(R.string.home_mascot_say_hello)", MAIN)
+        self.assertIn("if (motion && visibleGreeting != null)", MAIN)
+        self.assertIn("else EnterTransition.None", MAIN)
+        self.assertIn("else ExitTransition.None", MAIN)
         self.assertNotIn("rotationZ", MAIN)
 
     def test_only_the_terminal_expression_changes_during_the_greeting(self):

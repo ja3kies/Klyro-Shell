@@ -46,7 +46,7 @@ class HomePatternContract(unittest.TestCase):
         self.assertIn(".86f to screenChrome", COVER)
         self.assertIn("1f to screenChrome", COVER)
         home = HOME.split("// One scrollable dashboard", 1)[1]
-        parts = ["HomeSessionSurface(bannerSpace,",
+        parts = ["HomeSessionSurface(",
                  "KlyroHomeRecentSessionCard(", "KlyroHomeDestinations("]
         self.assertEqual(sorted(home.index(part) for part in parts),
                          [home.index(part) for part in parts])

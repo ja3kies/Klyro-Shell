@@ -5,13 +5,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -63,32 +67,92 @@ class HomeGreetingCompositionTest {
                 HomeSessionSurface(100.dp, true, greeting.value, hasError = hasError.value) {}
             }
         }
-        ui.onNodeWithTag("home-mascot-resting").assertIsDisplayed()
+        ui.onNodeWithTag("home-mascot-resting", useUnmergedTree = true).assertIsDisplayed()
         ui.runOnIdle { greeting.value = HomeGreeting.WELCOME }
         ui.mainClock.advanceTimeBy(300)
-        ui.onNodeWithTag("home-mascot-greeting").assertIsDisplayed()
+        ui.onNodeWithTag("home-mascot-greeting", useUnmergedTree = true).assertIsDisplayed()
         ui.mainClock.advanceTimeBy(800)
-        ui.onNodeWithTag("home-mascot-greeting").assertDoesNotExist()
-        ui.onNodeWithTag("home-mascot-resting").assertIsDisplayed()
+        ui.onNodeWithTag("home-mascot-greeting", useUnmergedTree = true).assertDoesNotExist()
+        ui.onNodeWithTag("home-mascot-resting", useUnmergedTree = true).assertIsDisplayed()
         ui.runOnIdle {
             enabled.value = false
             greeting.value = HomeGreeting.RETURN
         }
         ui.mainClock.advanceTimeBy(300)
-        ui.onNodeWithTag("home-mascot-greeting").assertDoesNotExist()
-        ui.onNodeWithTag("home-mascot-resting").assertIsDisplayed()
+        ui.onNodeWithTag("home-mascot-greeting", useUnmergedTree = true).assertDoesNotExist()
+        ui.onNodeWithTag("home-mascot-resting", useUnmergedTree = true).assertIsDisplayed()
         val welcomeBack = InstrumentationRegistry.getInstrumentation().targetContext
             .getString(R.string.home_welcome_back)
         ui.runOnIdle { hasError.value = true }
         ui.mainClock.advanceTimeBy(300)
-        ui.onNodeWithTag("home-mascot-error").assertIsDisplayed()
+        ui.onNodeWithTag("home-mascot-error", useUnmergedTree = true).assertIsDisplayed()
         ui.onNodeWithText(welcomeBack).assertDoesNotExist()
         ui.runOnIdle {
             greeting.value = null
             hasError.value = false
         }
         ui.mainClock.advanceTimeBy(300)
-        ui.onNodeWithTag("home-mascot-resting").assertIsDisplayed()
+        ui.onNodeWithTag("home-mascot-resting", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test fun tappingPortraitOpensBubbleAndRepeatedTapsExtendWithoutReplayingSmile() {
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            CompositionLocalProvider(
+                LocalKlyroMotionEnabled provides true,
+                LocalKlyroColors provides KlyroColors.create(false, "cyan")
+            ) {
+                HomeSessionSurface(100.dp, true, null) {}
+            }
+        }
+        val avatar = ui.onNodeWithTag("home-mascot-avatar")
+        val bubble = ui.onNodeWithTag("home-mascot-bubble")
+        val smile = ui.onNodeWithTag("home-mascot-greeting", useUnmergedTree = true)
+        bubble.assertDoesNotExist()
+        avatar.assertHasClickAction().performTouchInput { click() }
+        ui.mainClock.advanceTimeBy(300)
+        bubble.assertIsDisplayed()
+        smile.assertIsDisplayed()
+        ui.mainClock.advanceTimeBy(1300)
+        avatar.performClick()
+        ui.mainClock.advanceTimeBy(300)
+        smile.assertDoesNotExist()
+        ui.mainClock.advanceTimeBy(5700)
+        bubble.assertIsDisplayed()
+        ui.mainClock.advanceTimeBy(1500)
+        bubble.assertDoesNotExist()
+        avatar.performClick()
+        ui.mainClock.advanceTimeBy(300)
+        bubble.assertIsDisplayed()
+        smile.assertIsDisplayed()
+    }
+
+    @Test fun tappingPortraitRespectsReducedMotionAndNeverHidesAnError() {
+        val hasError = mutableStateOf(false)
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            CompositionLocalProvider(
+                LocalKlyroMotionEnabled provides false,
+                LocalKlyroColors provides KlyroColors.create(false, "cyan")
+            ) {
+                HomeSessionSurface(100.dp, true, null, hasError = hasError.value) {}
+            }
+        }
+        val avatar = ui.onNodeWithTag("home-mascot-avatar")
+        val bubble = ui.onNodeWithTag("home-mascot-bubble")
+        avatar.performClick()
+        ui.mainClock.advanceTimeBy(100)
+        bubble.assertExists()
+        ui.onNodeWithTag("home-mascot-greeting", useUnmergedTree = true).assertDoesNotExist()
+        ui.runOnIdle { hasError.value = true }
+        ui.mainClock.advanceTimeBy(100)
+        bubble.assertDoesNotExist()
+        avatar.assertHasNoClickAction()
+        ui.onNodeWithTag("home-mascot-error", useUnmergedTree = true).assertIsDisplayed()
+        ui.runOnIdle { hasError.value = false }
+        ui.mainClock.advanceTimeBy(100)
+        bubble.assertDoesNotExist()
+        avatar.assertHasClickAction()
     }
 
     @Test fun greetingAllowsLaunchAndDoesNotReplayOnInternalNavigation() {
