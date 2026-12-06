@@ -144,6 +144,11 @@ internal fun KlyroLearningPage(onBack: () -> Unit, preferenceFile: String = "kly
                             LearningActionCard(item.title.inFrench(french), detail,
                                 modifier = Modifier.testTag("learning-lesson-${item.id}"), onClick = { lessonId = item.id })
                         }
+                        track.attribution?.let {
+                            Text(it.inFrench(french), color = ui.muted,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.testTag("learning-source"))
+                        }
                     }
                     else -> {
                         Text(stringResource(R.string.learn_intro), color = ui.muted, style = MaterialTheme.typography.bodyMedium)

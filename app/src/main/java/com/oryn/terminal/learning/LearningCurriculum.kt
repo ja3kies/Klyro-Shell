@@ -60,12 +60,13 @@ data class LearningTrack(
     val id: String,
     val title: LearningText,
     val description: LearningText,
-    val lessons: List<LearningLesson>
+    val lessons: List<LearningLesson>,
+    val attribution: LearningText? = null
 )
 
-private fun t(fr: String, en: String) = LearningText(fr, en)
+internal fun t(fr: String, en: String) = LearningText(fr, en)
 
-private fun choice(
+internal fun choice(
     id: String,
     prompt: LearningText,
     correct: String,
@@ -76,7 +77,7 @@ private fun choice(
     AnswerKind.CHOICE, setOf(correct)
 )
 
-private fun typed(
+internal fun typed(
     id: String,
     prompt: LearningText,
     kind: AnswerKind,
@@ -88,7 +89,7 @@ private fun code(lines: String) = t(lines.trimIndent(), lines.trimIndent())
 
 /** IDs are storage keys, not display text. Do not rename or reuse a shipped ID. */
 object LearningCurriculum {
-    val tracks: List<LearningTrack> = listOf(manualTrack(), assistedTrack())
+    val tracks: List<LearningTrack> = listOf(manualTrack(), assistedTrack(), harnessTrack())
 }
 
 private fun manualTrack() = LearningTrack(

@@ -9,10 +9,12 @@ class LearningCurriculumTest {
     private val exercises = lessons.flatMap { it.exercises }
 
     @Test fun shippedIdsAreStableAndUniqueAcrossTracksLessonsAndExercises() {
-        assertEquals(listOf("manual", "assisted"), tracks.map { it.id })
+        assertEquals(listOf("manual", "assisted", "harness"), tracks.map { it.id })
         assertEquals(listOf(
             "manual-paths", "manual-values", "manual-conditions", "manual-functions", "manual-git", "manual-project",
-            "assisted-roles", "assisted-prompts", "assisted-test-output", "assisted-diff", "assisted-data", "assisted-project"
+            "assisted-roles", "assisted-prompts", "assisted-test-output", "assisted-diff", "assisted-data", "assisted-project",
+            "harness-baseline", "harness-context", "harness-resume", "harness-scope", "harness-verification",
+            "harness-observability", "harness-loop", "harness-graph"
         ), lessons.map { it.id })
         assertEquals(listOf(
             "manual-paths-list", "manual-paths-parent", "manual-values-output", "manual-values-text",
@@ -20,14 +22,19 @@ class LearningCurriculumTest {
             "manual-git-staged", "manual-git-untracked", "manual-project-ceiling", "manual-project-invalid",
             "assisted-roles-model", "assisted-roles-permission", "assisted-prompts-scope", "assisted-prompts-expected",
             "assisted-tests-verdict", "assisted-tests-count", "assisted-diff-command", "assisted-diff-scope",
-            "assisted-data-minimal", "assisted-data-approval", "assisted-project-count", "assisted-project-next"
+            "assisted-data-minimal", "assisted-data-approval", "assisted-project-count", "assisted-project-next",
+            "harness-baseline-control", "harness-baseline-proof", "harness-context-root", "harness-context-update",
+            "harness-resume-start", "harness-resume-blocked", "harness-scope-id", "harness-scope-mark",
+            "harness-verification-ui", "harness-verification-scope", "harness-observability-exit",
+            "harness-observability-record", "harness-loop-budget", "harness-loop-stop",
+            "harness-graph-parallel", "harness-graph-gate"
         ), exercises.map { it.id })
         val all = tracks.map { it.id } + lessons.map { it.id } + exercises.map { it.id }
         assertEquals(all.size, all.toSet().size)
         assertTrue(all.all { it.matches(Regex("[a-z][a-z0-9-]+")) })
     }
 
-    @Test fun bothTracksProgressAndOfferExamplesAndBothExerciseTypesInEachLanguage() {
+    @Test fun allTracksProgressAndOfferExamplesAndBothExerciseTypesInEachLanguage() {
         for (track in tracks) {
             assertEquals(LearningLevel.BEGINNER, track.lessons.first().level)
             assertEquals(LearningLevel.INTERMEDIATE, track.lessons.last().level)
@@ -73,7 +80,9 @@ class LearningCurriculumTest {
         val answers = mapOf(
             "manual-values-output" to "5", "manual-conditions-output" to "short",
             "manual-functions-default" to "4", "manual-project-ceiling" to "5",
-            "assisted-prompts-expected" to "2", "assisted-tests-count" to "1", "assisted-project-count" to "3"
+            "assisted-prompts-expected" to "2", "assisted-tests-count" to "1", "assisted-project-count" to "3",
+            "harness-context-root" to "AGENTS.md", "harness-scope-id" to "I-02",
+            "harness-observability-exit" to "1", "harness-loop-budget" to "2"
         )
         for ((id, answer) in answers) {
             assertTrue(id, exercise(id).check(" \r\n$answer\r\n "))
@@ -81,6 +90,16 @@ class LearningCurriculumTest {
             assertFalse(id, exercise(id).check("a".repeat(513)))
         }
         assertFalse(exercise("manual-conditions-output").check("Short"))
+    }
+
+    @Test fun harnessEvidenceNeverTreatsPartialVerificationAsDone() {
+        val track = tracks.single { it.id == "harness" }
+        assertTrue(track.attribution?.fr?.contains("WalkingLab") == true)
+        assertTrue(track.attribution?.en?.contains("MIT") == true)
+        assertTrue(exercise("harness-graph-gate").check("wait"))
+        assertFalse(exercise("harness-graph-gate").check("yes"))
+        assertTrue(exercise("harness-loop-stop").check("stop"))
+        assertFalse(exercise("harness-loop-stop").check("again"))
     }
 
     private fun exercise(id: String): LearningExercise = exercises.single { it.id == id }

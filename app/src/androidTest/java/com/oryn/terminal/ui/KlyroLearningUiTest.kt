@@ -36,6 +36,35 @@ class KlyroLearningUiTest {
         }
     }
 
+    @Test fun harnessTrackCreditsItsSourceAndCompletesALessonLocally() {
+        val testFile = "learning-harness-${System.nanoTime()}"
+        val stored = context.getSharedPreferences(testFile, Context.MODE_PRIVATE)
+        val track = LearningCurriculum.tracks.single { it.id == "harness" }
+        val lesson = track.lessons.first()
+        try {
+            ui.setContent { MaterialTheme { KlyroLearningPage({}, preferenceFile = testFile) } }
+            ui.onNodeWithTag("learning-track-harness").performScrollTo().performClick()
+            ui.onNodeWithTag("learning-source").performScrollTo()
+            ui.onNodeWithTag("learning-lesson-${lesson.id}").performScrollTo().performClick()
+            lesson.exercises.forEachIndexed { index, exercise ->
+                val correct = exercise.choices.single { exercise.check(it.id) }
+                if (index == 0) {
+                    val wrong = exercise.choices.first { !exercise.check(it.id) }
+                    ui.onNodeWithTag("learning-choice-${wrong.id}").performScrollTo().performClick()
+                    ui.onNodeWithText(text(R.string.learn_verify)).performScrollTo().performClick()
+                    ui.onNodeWithText(text(R.string.learn_retry)).assertExists()
+                }
+                ui.onNodeWithTag("learning-choice-${correct.id}").performScrollTo().performClick()
+                ui.onNodeWithText(text(R.string.learn_verify)).performScrollTo().performClick()
+                val action = if (index == lesson.exercises.lastIndex) R.string.learn_finish else R.string.learn_continue
+                ui.onNodeWithText(text(action)).performScrollTo().performClick()
+            }
+            ui.runOnIdle { assertEquals(setOf(lesson.id), stored.getStringSet("completed", emptySet())) }
+        } finally {
+            context.deleteSharedPreferences(testFile)
+        }
+    }
+
     @Test fun validatesAndResumesAnUnfinishedLessonWithoutRunningItsCommand() {
         val testFile = "learning-test-${System.nanoTime()}"
         val stored = context.getSharedPreferences(testFile, Context.MODE_PRIVATE)
