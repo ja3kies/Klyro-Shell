@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -127,6 +128,7 @@ internal fun KlyroInstallablePluginsPage(
     val colors = LocalKlyroColors.current
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    val focus = LocalFocusManager.current
     val runtime = remember(context) { KlyroCatalogRuntime(context) }
     val packPreferences = remember(context) { KlyroTerminalPackPreferences(context) }
     val packs = rememberTerminalPackState()
@@ -336,11 +338,11 @@ internal fun KlyroInstallablePluginsPage(
     ) {
         item {
             TextButton(onClick = onBack, enabled = !busy,
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Back", color = colors.accent) }
-            Text("Plugins", style = MaterialTheme.typography.headlineMedium, color = colors.foreground,
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                Text(stringResource(R.string.plugin_catalog_back), color = colors.foreground)
+            }
+            Text(stringResource(R.string.plugin_catalog_title), style = MaterialTheme.typography.headlineMedium, color = colors.foreground,
                 modifier = Modifier.semantics { heading() })
-            Text("Make the terminal yours, or add tools to Private Termux.",
-                style = MaterialTheme.typography.bodyMedium, color = colors.muted)
         }
         packageWork?.takeIf { progressMinimized }?.let { work ->
             item {
@@ -365,9 +367,14 @@ internal fun KlyroInstallablePluginsPage(
             return@LazyColumn
         }
         item("legacy-catalog-search") {
-            Row(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                CatalogFilter("Explore", !installedOnly, !busy) { installedOnly = false }
-                CatalogFilter("Installed", installedOnly, !busy) { installedOnly = true }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                CatalogFilter(stringResource(R.string.plugin_catalog_explore), !installedOnly, !busy) {
+                    installedOnly = false
+                }
+                CatalogFilter(
+                    stringResource(R.string.plugin_catalog_installed), installedOnly, !busy,
+                    Modifier.testTag("plugin-catalog-installed")
+                ) { installedOnly = true }
             }
             OutlinedTextField(
                 value = query,
@@ -380,7 +387,8 @@ internal fun KlyroInstallablePluginsPage(
                     focusedBorderColor = colors.accent, unfocusedBorderColor = colors.muted,
                     focusedLabelColor = colors.accent, unfocusedLabelColor = colors.muted
                 ),
-                label = { Text(if (packages) "Find packages" else "Find extensions") },
+                label = { Text(stringResource(if (packages) R.string.plugin_catalog_find_packages
+                    else R.string.plugin_catalog_find_extensions)) },
                 leadingIcon = { Icon(painterResource(R.drawable.hugeicons_search_01), null, tint = colors.muted) },
                 singleLine = true
             )
@@ -462,15 +470,35 @@ internal fun KlyroInstallablePluginsPage(
             val text = when {
                 !packages && installedOnly && (extensionFilter != null || activeQuery.isNotEmpty()) ->
                     stringResource(R.string.plugin_extensions_no_matching_installed)
-                !packages && installedOnly -> "No extensions installed."
-                !packages -> "No matching extensions."
+                !packages && installedOnly -> stringResource(R.string.plugin_catalog_no_installed_extensions)
+                !packages -> stringResource(R.string.plugin_catalog_no_extensions)
                 installedOnly && !checkingSnapshot && !lookupFailed && snapshot?.versionsVerified == true ->
                     "No matching installed packages."
                 installedOnly -> null
                 canSearchIndex && packageSearch.fresh(request) -> "No packages match this name."
                 else -> null
             }
-            text?.let { Text(it, color = colors.muted) }
+            text?.let {
+                Text(it, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                val hasFilters = activeQuery.isNotEmpty() || (!packages && extensionFilter != null)
+                if (hasFilters || installedOnly) {
+                    TextButton(
+                        onClick = {
+                            focus.clearFocus()
+                            if (hasFilters) {
+                                query = ""
+                                if (!packages) extensionFilter = null
+                            } else {
+                                installedOnly = false
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                    ) {
+                        Text(stringResource(if (hasFilters) R.string.plugin_catalog_reset_filters
+                            else R.string.plugin_catalog_show_available), color = colors.foreground)
+                    }
+                }
+            }
         }
         if (packages) {
             if (aiPackages.isNotEmpty() || guides.isNotEmpty()) {
@@ -779,10 +807,17 @@ internal fun KlyroInstallablePluginsPage(
 }
 
 @Composable
-internal fun CatalogFilter(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun CatalogFilter(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     val colors = LocalKlyroColors.current
     FilterChip(
         selected = selected, enabled = enabled, onClick = onClick, label = { Text(label) },
+        modifier = modifier,
         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = colors.sheet, labelColor = colors.foreground,

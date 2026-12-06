@@ -7,4 +7,14 @@
     <string name="plugin_search_updating">Checking the index again. Previous results are still visible.</string>
     <string name="plugin_search_in_progress">Searching the local APT index…</string>
     <string name="plugin_search_retry">Retry search</string>
+    <string name="plugin_catalog_back">Back</string>
+    <string name="plugin_catalog_title">Plugins</string>
+    <string name="plugin_catalog_explore">Explore</string>
+    <string name="plugin_catalog_find_packages">Find packages</string>
+    <string name="plugin_catalog_find_extensions">Find extensions</string>
+    <string name="plugin_catalog_no_installed_extensions">No extensions installed.</string>
+    <string name="plugin_catalog_no_extensions">No matching extensions.</string>
+    <string name="plugin_catalog_reset_filters">Clear filters</string>
+    <string name="plugin_catalog_show_available">Show available items</string>
+    <string name="plugin_catalog_installed">Installed</string>
 </resources>

@@ -11,7 +11,12 @@ class PluginCompactCatalogTest(unittest.TestCase):
     def test_header_does_not_repeat_screen_type(self):
         self.assertIn('Text(title, fontSize = 24.sp', CODE)
         entry = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroInstallablePluginsPage.kt").read_text()
-        self.assertIn('Text("Plugins", style = MaterialTheme.typography.headlineMedium, color = colors.foreground', entry)
+        self.assertEqual(entry.count('Text(stringResource(R.string.plugin_catalog_title),'), 1)
+        self.assertIn('style = MaterialTheme.typography.headlineMedium, color = colors.foreground', entry)
+        for folder in ('values', 'values-fr'):
+            strings = (ROOT / 'app/src/main/res' / folder / 'plugin_search.xml').read_text()
+            self.assertIn('<string name="plugin_catalog_title">Plugins</string>', strings)
+        self.assertNotIn('Make the terminal yours, or add tools to Private Termux.', entry)
         self.assertNotIn('Text("Details")', entry)
         self.assertNotIn('Text("Shortcuts")', entry)
         self.assertIn('CatalogRow(entry, status, !busy)', entry)

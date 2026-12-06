@@ -155,13 +155,27 @@ class InstallablePluginsUiTest {
     @Test fun installedAndSearchFiltersKeepOnlyMatchingThemePreviews() = withFreshPacks { prefs ->
         prefs.edit().putString("installed", "blue-hour,navigation").commit()
         ui.setContent { MaterialTheme { KlyroInstallablePluginsPage(KlyroWorkspaceReport("Example", 0, 0)) {} } }
-        ui.onNodeWithText("Installed").performClick()
+        ui.onNodeWithTag("plugin-catalog-installed").performClick()
         val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
         catalog.performScrollToNode(hasText("Find extensions"))
         ui.onNodeWithTag("plugin-catalog-search").performTextReplacement("blue")
         scrollToThemeRail().performScrollToNode(hasText("Blue Hour"))
         assertInlineCanvas("blue-hour", "#101A2D")
         ui.onNodeWithText("Key profiles").assertDoesNotExist()
+        ui.onNodeWithText("Campfire").assertDoesNotExist()
+    }
+
+    @Test fun clearFiltersRecoversInstalledThemesWithoutLeavingInstalled() = withFreshPacks { prefs ->
+        prefs.edit().putString("installed", "blue-hour").commit()
+        ui.setContent { MaterialTheme { KlyroInstallablePluginsPage(KlyroWorkspaceReport("Example", 0, 0)) {} } }
+        ui.onNodeWithTag("plugin-catalog-installed").performClick()
+        val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
+        catalog.performScrollToNode(hasText("Keys"))
+        ui.onNodeWithText("Keys").performClick()
+        catalog.performScrollToNode(hasText("Clear filters"))
+        ui.onNodeWithText("Clear filters").assertIsDisplayed().performClick()
+        scrollToThemeRail().performScrollToNode(hasText("Blue Hour"))
+        assertInlineCanvas("blue-hour", "#101A2D")
         ui.onNodeWithText("Campfire").assertDoesNotExist()
     }
 
