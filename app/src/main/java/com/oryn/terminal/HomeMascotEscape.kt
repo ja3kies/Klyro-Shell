@@ -21,7 +21,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
-internal const val HOME_MASCOT_ESCAPE_MS = 1_450
+internal const val HOME_MASCOT_ESCAPE_MS = 1_900
 
 /** Decorative only. The original portrait owns the touch target and never moves. */
 @Composable

@@ -99,7 +99,7 @@ class HomeGreetingCompositionTest {
         ui.onNodeWithTag("home-mascot-resting", useUnmergedTree = true).assertIsDisplayed()
     }
 
-    @Test fun tappingPortraitOpensBubbleAndRepeatedTapsExtendWithoutReplayingSmile() {
+    @Test fun tappingPortraitReplaysTheSmileWithoutDismissingTheVisibleBubble() {
         ui.mainClock.autoAdvance = false
         ui.setContent {
             CompositionLocalProvider(
@@ -118,9 +118,11 @@ class HomeGreetingCompositionTest {
         bubble.assertIsDisplayed()
         smile.assertIsDisplayed()
         ui.mainClock.advanceTimeBy(1300)
-        avatar.performClick()
-        ui.mainClock.advanceTimeBy(300)
         smile.assertDoesNotExist()
+        avatar.performClick()
+        ui.mainClock.advanceTimeBy(64)
+        bubble.assertIsDisplayed()
+        smile.assertIsDisplayed()
         ui.mainClock.advanceTimeBy(5700)
         bubble.assertIsDisplayed()
         ui.mainClock.advanceTimeBy(1500)
@@ -151,13 +153,13 @@ class HomeGreetingCompositionTest {
         fun runnerCenter() = runner.getUnclippedBoundsInRoot().let { (it.left + it.right) / 2f }
 
         rapidTaps()
-        ui.mainClock.advanceTimeBy(470)
+        ui.mainClock.advanceTimeBy(620)
         assertTrue(runnerCenter() > center + 40.dp)
         avatar.assertHasNoClickAction()
         bubble.assertDoesNotExist()
-        ui.mainClock.advanceTimeBy(410)
+        ui.mainClock.advanceTimeBy(530)
         assertTrue(runnerCenter() < center - 40.dp)
-        ui.mainClock.advanceTimeBy(800)
+        ui.mainClock.advanceTimeBy(920)
         runner.assertDoesNotExist()
         bubble.assertDoesNotExist()
         avatar.assertHasClickAction().performClick()

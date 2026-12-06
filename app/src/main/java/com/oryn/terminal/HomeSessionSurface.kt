@@ -132,6 +132,7 @@ internal fun HomeSessionSurface(
     val displayMillis = homeGreetingDisplayMillis()
     var manualGreeting by remember(enabled) { mutableStateOf<HomeGreeting?>(null) }
     var tapVersion by remember(enabled) { mutableIntStateOf(0) }
+    var repeatBubble by remember(enabled) { mutableStateOf(false) }
     val canRun = enabled && motion
     val bursts = remember(canRun) { HomeMascotTapBurst() }
     var running by remember(canRun) { mutableStateOf(false) }
@@ -150,7 +151,7 @@ internal fun HomeSessionSurface(
     val visibleGreeting = if (enabled && !running) {
         manualGreeting ?: greeting.takeUnless { it == dismissedAutomatic }
     } else null
-    // Keep the text stable through dismissal. A tap only extends an already visible greeting.
+    // Keep the text stable through dismissal and replay without unmounting the live region.
     var lastGreeting by remember { mutableStateOf(HomeGreeting.RETURN) }
     SideEffect { if (visibleGreeting != null) lastGreeting = visibleGreeting }
     LaunchedEffect(tapVersion) {
@@ -159,13 +160,25 @@ internal fun HomeSessionSurface(
             manualGreeting = null
         }
     }
+    val greetingProgress = remember(visibleGreeting, tapVersion, motion) { Animatable(0f) }
+    LaunchedEffect(greetingProgress) {
+        if (motion && visibleGreeting != null) {
+            greetingProgress.animateTo(1f, tween(700, easing = LinearEasing))
+        }
+    }
+    val smiling by remember(greetingProgress) {
+        derivedStateOf { motion && visibleGreeting != null && greetingProgress.value < 0.68f }
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = (bannerSpace - overlap).coerceAtLeast(0.dp)),
             contentAlignment = Alignment.BottomCenter) {
             if (enabled) HomeGreetingBubble(
                 visible = visibleGreeting != null,
                 greeting = visibleGreeting ?: lastGreeting,
-                motion = motion
+                motion = motion,
+                replayProgress = if (motion && repeatBubble && manualGreeting != null && !running) {
+                    { greetingProgress.value }
+                } else null
             )
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -183,15 +196,6 @@ internal fun HomeSessionSurface(
                 Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm), content = content)
             }
             if (mascotEnabled) {
-                val greetingProgress = remember(visibleGreeting, motion) { Animatable(0f) }
-                LaunchedEffect(visibleGreeting, motion) {
-                    if (motion && visibleGreeting != null) {
-                        greetingProgress.animateTo(1f, tween(820, easing = LinearEasing))
-                    }
-                }
-                val smiling by remember(greetingProgress) {
-                    derivedStateOf { greetingProgress.value in 0.15f..0.83f }
-                }
                 val palette = remember(ui.accentId, ui.accent, hasError) {
                     // Use the dark variant of the selected accent against the dark portrait.
                     val accent = if (ui.accentId.startsWith("mono-")) ui.accent
@@ -205,11 +209,13 @@ internal fun HomeSessionSurface(
                         onClickLabel = stringResource(R.string.home_mascot_say_hello)
                     ) {
                         if (canRun && bursts.record(SystemClock.elapsedRealtime())) {
+                            repeatBubble = false
                             manualGreeting = null
                             dismissedAutomatic = greeting
                             returningWelcome = true
                             running = true
                         } else {
+                            repeatBubble = visibleGreeting != null
                             manualGreeting = visibleGreeting ?: if (returningWelcome) HomeGreeting.WELCOME
                                 else HomeGreeting.RETURN
                             returningWelcome = false
@@ -257,7 +263,9 @@ internal fun HomeSessionSurface(
 }
 
 @Composable
-private fun HomeGreetingBubble(visible: Boolean, greeting: HomeGreeting, motion: Boolean) {
+private fun HomeGreetingBubble(
+    visible: Boolean, greeting: HomeGreeting, motion: Boolean, replayProgress: (() -> Float)?
+) {
     val ui = LocalKlyroColors.current
     AnimatedVisibility(
         visible = visible,
@@ -271,7 +279,14 @@ private fun HomeGreetingBubble(visible: Boolean, greeting: HomeGreeting, motion:
         Text(
             stringResource(if (greeting == HomeGreeting.WELCOME)
                 R.string.home_welcome else R.string.home_welcome_back),
-            Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            Modifier.graphicsLayer {
+                // A short response to repeat taps, without hiding text or moving the tap target.
+                val progress = ((replayProgress?.invoke() ?: 1f) / .32f).coerceIn(0f, 1f)
+                val scale = .96f + .04f * FastOutSlowInEasing.transform(progress)
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0.5f, 1f)
+            }.padding(horizontal = 12.dp, vertical = 4.dp)
                 .background(ui.sheet, RoundedCornerShape(16.dp))
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .testTag("home-mascot-bubble")
