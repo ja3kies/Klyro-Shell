@@ -1,8 +1,6 @@
 # Optional direct storage for Klyro
 
-`klyro-setup-storage` remains the Android folder picker. It is not a POSIX mount.
-Use `klyro-setup-storage --shared` or Settings → Storage → Shared storage for the
-terminal to ask for direct access. This shows a separate explanation before the
+`klyro-setup-storage` (and `--shared`) requests Android shared storage access by default, matching the expected Termux setup flow. `--folder` explicitly opens the scoped folder picker; that grant is not a POSIX mount. Settings → Storage → Shared storage offers the same direct access. This shows a separate explanation before the
 Android permission screen. Declining does not disable scoped import or export.
 
 Android 11+ uses the special all-files access screen for Klyro. Android 8–9 uses

@@ -29,8 +29,9 @@ public class KlyroCommandCatalogTest {
         KlyroCommandCatalog.Entry storage = KlyroCommandCatalog.search("termux-setup-storage").get(0);
         assertTrue(storage.insertable);
         assertEquals("klyro-setup-storage", KlyroCommandCatalog.safeInsertion(storage));
-        assertTrue(storage.note.contains("Without arguments, opens Android’s folder picker"));
+        assertTrue(storage.note.contains("Without arguments or with --shared, requests Android shared storage permission"));
         assertTrue(storage.note.contains("--shared"));
+        assertTrue(storage.note.contains("--folder"));
         assertTrue(storage.note.contains("No command is run until you press Enter."));
         assertFalse(storage.insertion.contains("\n"));
     }

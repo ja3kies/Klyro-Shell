@@ -32,6 +32,43 @@ public class KlyroStorageCommandBridgeTest {
         }
     }
 
+    @Test(timeout = 20000) public void defaultAndSharedRequestPermissionWhileFolderIsExplicit() throws Exception {
+        for (String mode : new String[] {"", "--shared", "--folder"}) {
+            Path home = Files.createTempDirectory("klyro-storage-mode");
+            Path script = home.resolve("helper.sh");
+            Files.write(script, KlyroStorageCommandBridge.helperScript().getBytes(StandardCharsets.UTF_8));
+            ProcessBuilder builder = mode.isEmpty()
+                    ? new ProcessBuilder("bash", script.toString())
+                    : new ProcessBuilder("bash", script.toString(), mode);
+            builder.environment().put("HOME", home.toString());
+            builder.redirectErrorStream(true);
+            Process helper = builder.start();
+            try {
+                KlyroStorageCommandBridge bridge = new KlyroStorageCommandBridge(home.toFile());
+                String request = null;
+                long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(4);
+                while (request == null && System.nanoTime() < deadline) {
+                    request = bridge.poll();
+                    if (request == null) Thread.sleep(25);
+                }
+                assertNotNull("No request for " + mode, request);
+                boolean shared = !mode.equals("--folder");
+                assertEquals(shared, request.startsWith(KlyroStorageCommandBridge.SHARED_PREFIX));
+                String token = shared ? request.substring(KlyroStorageCommandBridge.SHARED_PREFIX.length()) : request;
+                bridge.finish(token, shared ? "SHARED_OK" : "OK");
+                assertTrue(helper.waitFor(4, java.util.concurrent.TimeUnit.SECONDS));
+                assertEquals(0, helper.exitValue());
+            } finally {
+                if (helper.isAlive()) helper.destroyForcibly();
+                try (java.util.stream.Stream<Path> walk = Files.walk(home)) {
+                    walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                        try { Files.deleteIfExists(p); } catch (IOException ignored) {}
+                    });
+                }
+            }
+        }
+    }
+
     @Test public void consumesRequestOnceAndReturnsStatus() throws Exception {
         Path home = Files.createTempDirectory("klyro-home");
         try {

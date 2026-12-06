@@ -78,8 +78,8 @@ public final class KlyroCommandCatalog {
                 "Configure Termux repository mirrors", "Repository tools",
                 "Only if the command exists in Klyro's private prefix", true, true));
         commands.add(new Entry("termux-setup-storage", "klyro-setup-storage",
-                "Choose an Android storage folder", "Klyro Android integration",
-                "Without arguments, opens Android’s folder picker. Add --shared to request optional direct access for new terminal sessions. No command is run until you press Enter.",
+                "Request Android shared storage access", "Klyro Android integration",
+                "Without arguments or with --shared, requests Android shared storage permission for new terminal sessions. Use --folder for scoped imports. No command is run until you press Enter.",
                 true, true));
         ENTRIES = Collections.unmodifiableList(commands);
     }
