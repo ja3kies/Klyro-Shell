@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
@@ -159,7 +160,7 @@ class InstallablePluginsUiTest {
         ui.onNodeWithTag(section).performClick()
         catalog.performScrollToNode(hasText("fzf", substring = false))
         ui.onNodeWithText("fzf", substring = false).performClick()
-        ui.onNodeWithText("Scope: Private Termux").assertIsDisplayed()
+        ui.onNodeWithText("Scope: Private Termux").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Install", substring = false).assertDoesNotExist()
         ui.onNodeWithText("Close", substring = false).performClick()
         catalog.performScrollToNode(hasTestTag(section))
@@ -191,7 +192,7 @@ class InstallablePluginsUiTest {
             ui.onAllNodesWithText("Install", substring = false).fetchSemanticsNodes().isNotEmpty()
         }
         ui.onNodeWithText("Install", substring = false).assertIsEnabled()
-        ui.onNodeWithText("Scope: Private Termux").assertIsDisplayed()
+        ui.onNodeWithText("Scope: Private Termux").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun aiGuidesAndProvidersNeverOfferAFalseInstall() {

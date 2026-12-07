@@ -844,14 +844,14 @@ internal fun KlyroInstallablePluginsPage(
                             Text(stringResource(R.string.plugin_package_verification),
                                 modifier = Modifier.semantics { heading() },
                                 color = colors.foreground, style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.plugin_package_private_scope),
+                                color = colors.muted, style = MaterialTheme.typography.bodySmall)
                             val packageDetails = readyCandidate?.let { "Available v${it.version} · ${it.source}" }
                                 ?: if (checkingSnapshot || (canSearchIndex && !candidateReady)) "Checking the available version…"
                                 else "Not verified in the active package index."
                             Text(packageDetails,
                                 color = if (readyCandidate == null && candidateReady) colors.warningInk else colors.foreground,
                                 style = MaterialTheme.typography.bodyMedium)
-                            Text(stringResource(R.string.plugin_package_private_scope),
-                                color = colors.muted, style = MaterialTheme.typography.bodySmall)
                             installed?.let { Text("Installed v$it", color = colors.foreground) }
                             when (entry.id) {
                                 "llama-cpp" -> Text(stringResource(R.string.plugin_package_local_model, "llama-cli"), color = colors.muted)
