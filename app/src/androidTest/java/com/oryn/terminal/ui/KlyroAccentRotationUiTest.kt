@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -31,6 +32,11 @@ class KlyroAccentRotationUiTest {
                 prefs.edit().putString("custom_favorites", "#FFFFBCD9|Cotton Candy").commit()
             }
             ui.setContent { MaterialTheme { KlyroAccentRotationSetting(store) } }
+            // The emulator can still be attaching the window when the first touch is queued.
+            ui.waitUntil(10_000) {
+                ui.onAllNodes(hasTestTag("appearance-accent-rotation"))
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
             ui.onNodeWithTag("appearance-accent-rotation").performClick()
             ui.onNodeWithText("Every hour").assertIsNotEnabled()
             ui.onNode(hasText("Off") and hasAnyAncestor(isPopup())).assertIsEnabled()
