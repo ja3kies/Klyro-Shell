@@ -185,17 +185,15 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertNotIn("KlyroBrandChoice.selected(context)", self.pane)
         self.assertNotIn("R.drawable.ic_klyro_brand_b", self.pane)
 
-    def test_apk_version_advances_past_0412_without_downgrade(self):
+    def test_android_counter_preserves_preview_installation_order(self):
         import re
         gradle = (ROOT / "app/build.gradle.kts").read_text()
         code_match = re.search(r"val baseKlyroVersionCode\s*=\s*(\d+)", gradle)
-        version_match = re.search(r'val baseKlyroVersionName\s*=\s*"0\.4\.(\d+)-dev"', gradle)
         self.assertIsNotNone(code_match)
-        self.assertIsNotNone(version_match)
-        code, patch = int(code_match.group(1)), int(version_match.group(1))
-        self.assertGreaterEqual(code, 31, "Standalone APK must not downgrade 0.4.23-dev")
-        self.assertGreaterEqual(patch, 24)
-        self.assertEqual(code, patch + 7)
+        code = int(code_match.group(1))
+        self.assertEqual(code + 2213 * 100 + 1, 221332, "Preserve the previous cumulative calculation")
+        self.assertGreater(code + 2214 * 100 + 1, code + 2213 * 100 + 99)
+        self.assertIn("run * 100 + attempt", gradle)
         self.assertIn("versionCode = finalVersionCode", gradle)
 
     def test_failed_bootstrap_cannot_modify_existing_shell_profile(self):
