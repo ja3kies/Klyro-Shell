@@ -1,10 +1,38 @@
 package com.oryn.terminal.ui
 
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Slider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.oryn.terminal.core.KlyroCounts
 import com.oryn.terminal.core.KlyroTextLimit
 import android.graphics.Color as AndroidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -13,13 +41,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,7 +93,6 @@ import com.oryn.terminal.R
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -76,8 +100,8 @@ import androidx.compose.ui.window.DialogProperties
 import kotlin.math.roundToInt
 
 /**
- * Original native Compose translation of the Moduix React color-picker concept.
- * The picker stays INSIDE its dialog; no popup/portal can appear behind it.
+ * Native HSV panel matching the selected reference, with a separate saved-color manager.
+ * The editable card and explicit confirmation stay in one native dialog.
  * Custom ARGB colors persist, with AA contrast enforced by KlyroColors.
  */
 @Composable
@@ -97,6 +121,24 @@ internal fun KlyroColorPickerDialog(
     var pendingFavoriteDeletionHex by rememberSaveable { mutableStateOf<String?>(null) }
     var editingFavoriteHex by rememberSaveable { mutableStateOf<String?>(null) }
     var showFullReset by rememberSaveable { mutableStateOf(false) }
+    var rgbMode by rememberSaveable { mutableStateOf(false) }
+    var showFormats by remember { mutableStateOf(false) }
+    var rgbDraft by rememberSaveable(initialArgb) { mutableStateOf<String?>(null) }
+    var photo by remember { mutableStateOf<Bitmap?>(null) }
+    var samplingFailed by remember { mutableStateOf(false) }
+    var samplingInFlight by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val openImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            samplingInFlight = true
+            scope.launch {
+                val bitmap = withContext(Dispatchers.IO) { readPickerBitmap(context, uri) }
+                photo = bitmap
+                samplingFailed = bitmap == null
+                samplingInFlight = false
+            }
+        }
+    }
     val pendingFavoriteDeletion = favorites.firstOrNull { it.hex == pendingFavoriteDeletionHex }
     val editingFavorite = favorites.firstOrNull { it.hex == editingFavoriteHex }
     fun commitPalette(next: KlyroAccentPalette, preferred: String = colors.accentId) {
@@ -120,13 +162,24 @@ internal fun KlyroColorPickerDialog(
     }
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val smallWindow = LocalConfiguration.current.screenHeightDp < 700 ||
-        density.fontScale > 1.15f || WindowInsets.ime.getBottom(density) > 0
     var hexFocused by remember { mutableStateOf(false) }
     var hexInput by rememberSaveable(initialArgb) {
         mutableStateOf("#%06X".format(initialArgb and 0xFFFFFF))
     }
     fun rgb(): Int = AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness))
+    fun setFromRgb(value: Int, updateOpacity: Boolean = false) {
+        val hsv = FloatArray(3)
+        AndroidColor.colorToHSV(value or -0x1000000, hsv)
+        hue = hsv[0]
+        saturation = hsv[1]
+        brightness = hsv[2]
+        hexInput = "#%06X".format(value and 0xFFFFFF)
+        if (updateOpacity) alpha = (value ushr 24) / 255f
+    }
+    fun synchronizeDraft() {
+        hexInput = "#%06X".format(rgb() and 0xFFFFFF)
+        rgbDraft = null
+    }
     fun argb(): Int {
         val hexRgb = hexInput.removePrefix("#").takeIf { KlyroHexInput.isComplete(hexInput) }?.toInt(16)
         return ((alpha * 255f).roundToInt().coerceIn(0, 255) shl 24) or (hexRgb ?: (rgb() and 0xFFFFFF))
@@ -135,251 +188,298 @@ internal fun KlyroColorPickerDialog(
         if (w <= 0 || h <= 0) return
         saturation = (x / w).coerceIn(0f, 1f)
         brightness = (1f - y / h).coerceIn(0f, 1f)
-        hexInput = "#%06X".format(rgb() and 0xFFFFFF)
+        synchronizeDraft()
     }
 
     // Partial HEX input is a draft too, even when HSV is unchanged.
-    val hasUnsavedColor = argb() != initialArgb ||
-        hexInput != "#%06X".format(initialArgb and 0xFFFFFF)
+    val validDraft = KlyroHexInput.isComplete(hexInput) &&
+        (rgbDraft == null || parsePickerRgb(rgbDraft.orEmpty()) != null)
+    val hasUnsavedColor = argb() != initialArgb || !validDraft
+    val chooserTitle = stringResource(R.string.picker_title)
+    val panel = if (colors.dark) colors.sheet else Color.White
+    val stroke = colors.foreground.copy(alpha = if (colors.dark) .24f else .12f)
+    val paletteState = paletteStore.state
+    val referenceSwatches = remember(paletteState) {
+        val known = (paletteState.visible + paletteState.hidden).associateBy { it.id }
+        val recent = (paletteState.recent.mapNotNull(known::get) +
+            favorites.map { KlyroAccentPalette.Swatch.personal(it) } + paletteState.hidden)
+            .distinctBy { it.hex }.take(16)
+        recent.map { Triple(it.hex, it.label, it.id) } +
+            pickerPresets.filterNot { preset -> recent.any { it.hex.equals(preset, true) } }
+                .take(16 - recent.size)
+                .map { Triple(it, KlyroColorNames.label(AndroidColor.parseColor(it)), null) }
+    }
     KlyroModalTheme {
-        if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset) KlyroDialog(
+        if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null &&
+            !showFullReset && photo == null
+        ) Dialog(
             onDismissRequest = { if (!hasUnsavedColor) onDismiss() },
-            modifier = Modifier.imePadding(),
             properties = DialogProperties(
                 dismissOnBackPress = !hasUnsavedColor,
                 dismissOnClickOutside = !hasUnsavedColor,
-                decorFitsSystemWindows = false
-            ),
-            containerColor = colors.sheet,
-            title = { Text("Custom accent", style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .heightIn(max = if (smallWindow) 360.dp else 460.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                decorFitsSystemWindows = false,
+                usePlatformDefaultWidth = false
+            )
+        ) {
+            Column(
+                Modifier.widthIn(max = 370.dp).fillMaxWidth().padding(horizontal = 16.dp)
+                    .imePadding().semantics { paneTitle = chooserTitle },
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.weight(1f, fill = false).testTag("kivii-reference-picker"),
+                    shape = RoundedCornerShape(29.dp), color = panel, contentColor = colors.foreground,
+                    border = BorderStroke(1.dp, stroke)
                 ) {
-                    if (hasUnsavedColor) KlyroInlineNotice("Apply or Cancel to close this color draft.")
-                    // 44dp tall, full-width input; shortened vertically, not horizontally.
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 17.dp)
                     ) {
-                        Surface(
-                            modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                            shape = RoundedCornerShape(12.dp),
-                            color = colors.tile,
-                            border = if (hexFocused) androidx.compose.foundation.BorderStroke(1.dp, colors.accent) else null
+                        val hueColor = Color(AndroidColor.HSVToColor(floatArrayOf(hue, 1f, 1f)))
+                        val opaque = Color(rgb())
+                        val saturationDescription = stringResource(R.string.picker_plane)
+                        val satState = stringResource(R.string.picker_plane_state,
+                            (saturation * 100).roundToInt(), (brightness * 100).roundToInt())
+                        val planeActions = listOf(
+                            stringResource(R.string.picker_more_saturation) to { saturation = (saturation + .05f).coerceIn(0f, 1f) },
+                            stringResource(R.string.picker_less_saturation) to { saturation = (saturation - .05f).coerceIn(0f, 1f) },
+                            stringResource(R.string.picker_more_brightness) to { brightness = (brightness + .05f).coerceIn(0f, 1f) },
+                            stringResource(R.string.picker_less_brightness) to { brightness = (brightness - .05f).coerceIn(0f, 1f) }
+                        )
+                        Canvas(
+                            Modifier.fillMaxWidth().aspectRatio(1.90f).clip(RoundedCornerShape(22.dp))
+                                .testTag("kivii-picker-plane")
+                                .semantics {
+                                    contentDescription = saturationDescription
+                                    stateDescription = satState
+                                    customActions = planeActions.map { (label, update) ->
+                                        CustomAccessibilityAction(label) { update(); synchronizeDraft(); true }
+                                    }
+                                }
+                                .pointerInput(Unit) {
+                                    detectTapGestures { position(it.x, it.y, size.width, size.height) }
+                                }
+                                .pointerInput(Unit) {
+                                    detectDragGestures(onDragStart = { position(it.x, it.y, size.width, size.height) }) { change, _ ->
+                                        position(change.position.x, change.position.y, size.width, size.height)
+                                        change.consume()
+                                    }
+                                }
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            drawRect(Brush.horizontalGradient(listOf(Color.White, hueColor)))
+                            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                            val gutter = 9.dp.toPx()
+                            val center = Offset(
+                                (saturation * size.width).coerceIn(gutter, size.width - gutter),
+                                ((1f - brightness) * size.height).coerceIn(gutter, size.height - gutter)
+                            )
+                            drawCircle(Color.Black.copy(alpha = .46f), radius = 7.6.dp.toPx(), center = center,
+                                style = Stroke(1.dp.toPx()))
+                            drawCircle(Color.White, radius = 7.dp.toPx(), center = center,
+                                style = Stroke(2.6.dp.toPx()))
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val pick = stringResource(R.string.picker_sample)
+                            Box(
+                                Modifier.size(48.dp).clip(CircleShape)
+                                    .clickable(enabled = !samplingInFlight, role = Role.Button, onClickLabel = pick) {
+                                        samplingFailed = false
+                                        openImage.launch("image/*")
+                                    }.semantics { contentDescription = pick },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text("HEX", style = MaterialTheme.typography.labelSmall,
-                                    color = colors.muted)
+                                Icon(painterResource(R.drawable.hugeicons_color_picker), null,
+                                    Modifier.size(25.dp), tint = colors.muted)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                val hueLabel = stringResource(R.string.picker_hue)
+                                val opacityLabel = stringResource(R.string.picker_opacity)
+                                ReferencePickerSlider(
+                                    value = (hue + 343f) % 360f, range = 0f..359.99f, description = hueLabel,
+                                    spokenValue = "${hue.roundToInt()}°", thumb = hueColor,
+                                    onChange = { hue = (it + 17f) % 360f; synchronizeDraft() },
+                                    gradient = pickerHueStops
+                                )
+                                ReferencePickerSlider(
+                                    value = alpha, range = 0f..1f, description = opacityLabel,
+                                    spokenValue = "${(alpha * 100).roundToInt()}%", thumb = opaque,
+                                    onChange = { alpha = it }, gradient = listOf(opaque.copy(alpha = 0f), opaque),
+                                    checker = true
+                                )
+                            }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.weight(if (rgbMode) .8f else 1.08f)) {
+                                PickerCapsule(Modifier.fillMaxWidth(), panel, stroke) {
+                                    Row(
+                                        Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable(role = Role.Button) { showFormats = true }
+                                            .padding(horizontal = 11.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(if (rgbMode) "RGB" else "Hex", maxLines = 1)
+                                        PickerChevrons(colors.muted)
+                                    }
+                                }
+                                DropdownMenu(expanded = showFormats, onDismissRequest = { showFormats = false }) {
+                                    DropdownMenuItem(text = { Text("Hex") }, onClick = {
+                                        rgbMode = false; rgbDraft = null; showFormats = false
+                                    })
+                                    DropdownMenuItem(text = { Text("RGB") }, onClick = {
+                                        if (!validDraft) synchronizeDraft()
+                                        rgbMode = true; showFormats = false
+                                    })
+                                }
+                            }
+                            val inputLabel = stringResource(if (rgbMode) R.string.picker_rgb else R.string.picker_hex)
+                            PickerCapsule(Modifier.weight(if (rgbMode) 1.5f else 1f), panel,
+                                if (hexFocused) colors.accent else stroke) {
                                 BasicTextField(
-                                    value = hexInput,
-                                    onValueChange = { input ->
-                                        hexInput = KlyroHexInput.sanitize(input)
-                                        if (KlyroHexInput.isComplete(hexInput)) {
-                                            val hsv = FloatArray(3)
-                                            AndroidColor.colorToHSV(
-                                                hexInput.substring(1).toInt(16) or -0x1000000,
-                                                hsv
-                                            )
-                                            hue = hsv[0]
-                                            saturation = hsv[1]
-                                            brightness = hsv[2]
+                                    value = if (rgbMode) rgbDraft ?: pickerRgbText(rgb()) else hexInput,
+                                    onValueChange = { change ->
+                                        if (rgbMode) {
+                                            rgbDraft = change.take(32)
+                                            parsePickerRgb(rgbDraft.orEmpty())?.let { setFromRgb(it) }
+                                        } else {
+                                            hexInput = KlyroHexInput.sanitize(change)
+                                            if (KlyroHexInput.isComplete(hexInput)) {
+                                                setFromRgb(hexInput.substring(1).toInt(16))
+                                            }
                                         }
                                     },
                                     singleLine = true,
+                                    textStyle = MaterialTheme.typography.labelLarge.copy(color = colors.foreground,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center),
                                     keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Ascii,
-                                        imeAction = ImeAction.Done
-                                    ),
-                                    keyboardActions = KeyboardActions(
-                                        onDone = { keyboardController?.hide() }
-                                    ),
-                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        color = colors.foreground
-                                    ),
-                                    modifier = Modifier.weight(1f)
+                                        keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { keyboardController?.hide() }),
+                                    decorationBox = { input ->
+                                        Box(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 4.dp),
+                                            contentAlignment = Alignment.Center) { input() }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
                                         .onFocusChanged { hexFocused = it.isFocused }
-                                        .semantics { contentDescription = "Hex color value" }
+                                        .semantics { contentDescription = inputLabel }
+                                        .testTag("kivii-picker-value")
                                 )
+                            }
+                            PickerCapsule(Modifier.weight(.7f), panel, stroke) {
+                                Text("${(alpha * 100).roundToInt()}%", maxLines = 1,
+                                    modifier = Modifier.testTag("kivii-picker-opacity-value"))
                             }
                         }
-                        Surface(
-                            modifier = Modifier.size(KlyroUiMetrics.minTouch),
-                            color = androidx.compose.ui.graphics.lerp(
-                                colors.sheet, Color(argb()).copy(alpha = 1f), alpha
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(.5.dp, colors.foreground.copy(alpha = .28f))
-                        ) {}
-                    }
-                    if (!KlyroHexInput.isComplete(hexInput)) {
-                        Text("Enter six hexadecimal digits (0–9, A–F).",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.danger,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    }
-                    // Native HSV area: white/saturated along X, black/bright along Y.
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(112.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .semantics {
-                                contentDescription = "Saturation and brightness area, drag to choose"
-                                stateDescription =
-                                    "Saturation ${(saturation * 100).roundToInt()} percent, " +
-                                    "brightness ${(brightness * 100).roundToInt()} percent"
-                                // Two-dimensional picker also works with TalkBack without touch dragging.
-                                customActions = listOf(
-                                    CustomAccessibilityAction("Increase saturation") {
-                                        saturation = (saturation + .05f).coerceIn(0f, 1f)
-                                        hexInput = "#%06X".format(rgb() and 0xFFFFFF)
-                                        true
-                                    },
-                                    CustomAccessibilityAction("Decrease saturation") {
-                                        saturation = (saturation - .05f).coerceIn(0f, 1f)
-                                        hexInput = "#%06X".format(rgb() and 0xFFFFFF)
-                                        true
-                                    },
-                                    CustomAccessibilityAction("Increase brightness") {
-                                        brightness = (brightness + .05f).coerceIn(0f, 1f)
-                                        hexInput = "#%06X".format(rgb() and 0xFFFFFF)
-                                        true
-                                    },
-                                    CustomAccessibilityAction("Decrease brightness") {
-                                        brightness = (brightness - .05f).coerceIn(0f, 1f)
-                                        hexInput = "#%06X".format(rgb() and 0xFFFFFF)
-                                        true
-                                    }
-                                )
+                        if (!validDraft) Text(stringResource(if (rgbMode) R.string.picker_invalid_rgb else R.string.picker_invalid_hex),
+                            style = MaterialTheme.typography.labelSmall, color = colors.danger,
+                            modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                        if (samplingFailed) Text(stringResource(R.string.picker_sample_failed),
+                            style = MaterialTheme.typography.labelSmall, color = colors.danger,
+                            modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                        val lastColors = stringResource(R.string.picker_last_colors)
+                        PickerCapsule(Modifier.fillMaxWidth().padding(top = 10.dp), panel, stroke) {
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable(role = Role.Button) { showAdvanced = true }
+                                    .padding(horizontal = 16.dp).testTag("kivii-picker-last-colors"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(lastColors)
+                                PickerChevrons(colors.muted)
                             }
-                    ) {
-                        Canvas(
-                            modifier = Modifier.fillMaxWidth().height(112.dp)
-                                .pointerInput(hue) {
-                                    detectTapGestures { offset ->
-                                        position(offset.x, offset.y, size.width, size.height)
-                                    }
-                                }
-                                .pointerInput(hue) {
-                                    detectDragGestures(
-                                        onDragStart = { offset ->
-                                            position(offset.x, offset.y, size.width, size.height)
-                                        },
-                                        onDrag = { change, _ ->
-                                            position(change.position.x, change.position.y, size.width, size.height)
-                                            change.consume()
+                        }
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 9.dp)) {
+                            val columns = if (maxWidth < 254.dp || density.fontScale > 1.3f) 4 else 8
+                            Column {
+                                referenceSwatches.chunked(columns).forEach { row ->
+                                    Row(Modifier.fillMaxWidth()) {
+                                        row.forEach { (hex, label, id) ->
+                                            val swatch = AndroidColor.parseColor(hex)
+                                            val isCurrent = swatch == argb()
+                                            Box(
+                                                Modifier.weight(1f).height(37.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable(role = Role.Button) {
+                                                        val archived = paletteStore.state.hidden.firstOrNull { it.id == id }
+                                                        if (archived != null) {
+                                                            applyLibraryColor(archived)
+                                                        } else {
+                                                            setFromRgb(swatch, updateOpacity = true)
+                                                            rgbDraft = null
+                                                        }
+                                                    }.semantics { contentDescription = "$label, $hex"; selected = isCurrent }
+                                                    .testTag(if (id != null && paletteStore.state.hidden.any { it.id == id })
+                                                        "archived-color-use-$id" else "kivii-picker-swatch-$hex"),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Surface(
+                                                    Modifier.size(19.dp), RoundedCornerShape(4.dp),
+                                                    color = Color(swatch), border = BorderStroke(1.dp,
+                                                        Color.Black.copy(alpha = .24f))
+                                                ) {}
+                                            }
                                         }
-                                    )
+                                        repeat(columns - row.size) { Box(Modifier.weight(1f)) }
+                                    }
                                 }
-                        ) {
-                            // Smooth GPU gradients: white→hue horizontally,
-                            // clear→black vertically. No visible 28×20 tile grid.
-                            drawRect(
-                                brush = Brush.horizontalGradient(
-                                    listOf(Color.White, Color(AndroidColor.HSVToColor(
-                                        floatArrayOf(hue, 1f, 1f)
-                                    )))
-                                ),
-                                size = size
-                            )
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color.Black)
-                                ),
-                                size = size
-                            )
-                            drawCircle(
-                                color = Color.Black,
-                                radius = 10.dp.toPx(),
-                                center = Offset(saturation * size.width, (1f - brightness) * size.height)
-                            )
-                            drawCircle(
-                                color = Color.White,
-                                radius = 7.dp.toPx(),
-                                center = Offset(saturation * size.width, (1f - brightness) * size.height)
-                            )
-                            drawCircle(
-                                color = if (brightness > .55f) Color.Black else Color.White,
-                                radius = 4.dp.toPx(),
-                                center = Offset(saturation * size.width, (1f - brightness) * size.height)
-                            )
-                        }
-                    }
-                    Text("Hue · ${hue.roundToInt()}°", style = MaterialTheme.typography.labelMedium)
-                    // Draw an actual rainbow under the native slider: the
-                    // Material3 default accent track gives no hue feedback.
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Canvas(Modifier.fillMaxWidth().height(KlyroUiMetrics.minTouch)) {
-                            val track = KlyroUiMetrics.iosSliderTrack.toPx()
-                            drawRoundRect(
-                                brush = Brush.horizontalGradient(
-                                    listOf(
-                                        Color.Red, Color.Yellow, Color.Green,
-                                        Color.Cyan, Color.Blue, Color.Magenta, Color.Red
-                                    )
-                                ),
-                                topLeft = Offset(0f, (size.height - track) / 2f),
-                                size = Size(size.width, track),
-                                cornerRadius = CornerRadius(track / 2f)
-                            )
-                        }
-                        KlyroThinSlider(
-                            value = hue,
-                            onValueChange = {
-                                hue = it
-                                hexInput = "#%06X".format(rgb() and 0xFFFFFF)
-                            },
-                            valueRange = 0f..360f,
-                            valueLabel = "${hue.roundToInt()}°",
-                            showTrack = false,
-                            modifier = Modifier.semantics { contentDescription = "Hue in degrees" }
-                        )
-                    }
-                    val hiddenColors = paletteStore.state.hidden
-                    if (hiddenColors.isNotEmpty()) {
-                        Text(stringResource(R.string.accent_library), style = MaterialTheme.typography.labelMedium)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
-                            items(hiddenColors, key = { it.id }) { saved ->
-                                val swatch = KlyroColors.create(colors.dark, saved.id)
-                                Button(
-                                    onClick = { applyLibraryColor(saved) },
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                        .testTag("archived-color-use-${saved.id}"),
-                                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = swatch.accent, contentColor = swatch.onAccent
-                                    )
-                                ) { Text(saved.label) }
                             }
                         }
                     }
-                    TextButton(
-                        onClick = { showAdvanced = true },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text("Opacity & saved colors") }
                 }
-            },
-            confirmButton = {
-                Button(
-                    enabled = KlyroHexInput.isComplete(hexInput),
-                    onClick = { onApply(KlyroColors.customId(argb())) },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                ) { Text("Apply") }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss,
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
+                // Outside the reproduced card: Android action footer keeps Apply explicit and
+                // reachable when the keyboard or a short window clips the scrolling body.
+                Surface(shape = RoundedCornerShape(26.dp), color = panel, border = BorderStroke(1.dp, stroke)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 9.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                            Text(stringResource(R.string.accent_cancel))
+                        }
+                        Button(enabled = validDraft, onClick = { onApply(KlyroColors.customId(argb())) },
+                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                            Text(stringResource(R.string.picker_apply))
+                        }
+                    }
+                }
             }
-        )
+        }
+        photo?.let { bitmap ->
+            KlyroDialog(
+                onDismissRequest = { photo = null },
+                title = { Text(stringResource(R.string.picker_sample)) },
+                text = {
+                    val sampleDescription = stringResource(R.string.picker_sample_hint)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(sampleDescription)
+                        Image(bitmap.asImageBitmap(), sampleDescription,
+                            Modifier.fillMaxWidth().heightIn(max = 280.dp).aspectRatio(bitmap.width.toFloat() / bitmap.height)
+                                .pointerInput(bitmap) {
+                                    detectTapGestures { point ->
+                                        val scale = minOf(size.width.toFloat() / bitmap.width,
+                                            size.height.toFloat() / bitmap.height)
+                                        val left = (size.width - bitmap.width * scale) / 2f
+                                        val top = (size.height - bitmap.height * scale) / 2f
+                                        if (scale <= 0f) return@detectTapGestures
+                                        val x = kotlin.math.floor((point.x - left) / scale).toInt()
+                                        val y = kotlin.math.floor((point.y - top) / scale).toInt()
+                                        if (x in 0 until bitmap.width && y in 0 until bitmap.height) {
+                                            setFromRgb(bitmap.getPixel(x, y), updateOpacity = true)
+                                            rgbDraft = null
+                                            photo = null
+                                        }
+                                    }
+                                })
+                    }
+                },
+                confirmButton = { TextButton(onClick = { photo = null }) { Text(stringResource(R.string.accent_cancel)) } }
+            )
+        }
         if (showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset) {
             val currentFavoriteHex = "#%08X".format(argb())
             val hasFavoriteSpace = KlyroFavoriteColors.canSaveWithoutEviction(favorites, currentFavoriteHex)
@@ -388,24 +488,13 @@ internal fun KlyroColorPickerDialog(
                 modifier = Modifier.imePadding(),
                 properties = DialogProperties(decorFitsSystemWindows = false),
                 containerColor = colors.sheet,
-                title = { Text("Opacity & saved colors") },
+                title = { Text(stringResource(R.string.accent_library)) },
                 text = {
                     Column(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp)
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Opacity · " + (alpha * 100f).roundToInt() + "%",
-                            style = MaterialTheme.typography.labelMedium)
-                        KlyroThinSlider(
-                            value = alpha,
-                            onValueChange = { alpha = it },
-                            valueRange = 0f..1f,
-                            valueLabel = "${(alpha * 100f).roundToInt()}%",
-                            modifier = Modifier.fillMaxWidth().semantics {
-                                contentDescription = "Opacity"
-                            }
-                        )
                         Text("My colors", style = MaterialTheme.typography.titleSmall)
                         val previousLabel = favorites.firstOrNull { it.hex == currentFavoriteHex }?.label
                         val colorName = KlyroColorNames.label(argb())
@@ -524,7 +613,7 @@ internal fun KlyroColorPickerDialog(
                             favoriteName = ""
                             keyboardController?.hide()
                         },
-                        enabled = KlyroHexInput.isComplete(hexInput) && hasFavoriteSpace,
+                        enabled = validDraft && hasFavoriteSpace,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) { Text("Save current color") }
                 },
@@ -602,4 +691,121 @@ internal fun KlyroColorPickerDialog(
             )
         }
     }
+}
+
+private val pickerPresets = listOf(
+    "#FF357DED", "#FFFE7C15", "#FFAC55F3", "#FFAA48E9", "#FFED414A", "#FF20C469",
+    "#FFE5AA06", "#FFE942A1", "#FFF6A00A", "#FF05A6DC", "#FF18B0AA", "#FF88CE17",
+    "#FF08B5CE", "#FF0CB781", "#FFFF3558", "#FFD54AF7"
+)
+
+private val pickerHueStops = (0..60).map { index ->
+    Color(AndroidColor.HSVToColor(floatArrayOf((index * 6f + 17f) % 360f, 1f, 1f)))
+}
+
+internal fun parsePickerRgb(raw: String): Int? {
+    val channels = raw.split(',')
+    if (channels.size != 3) return null
+    val values = channels.map { channel ->
+        val value = channel.trim()
+        if (value.isEmpty() || value.length > 3 || value.any { it !in '0'..'9' }) return null
+        value.toIntOrNull()?.takeIf { it in 0..255 } ?: return null
+    }
+    return AndroidColor.rgb(values[0], values[1], values[2])
+}
+
+private fun pickerRgbText(value: Int): String =
+    "${AndroidColor.red(value)}, ${AndroidColor.green(value)}, ${AndroidColor.blue(value)}"
+
+@Composable
+private fun PickerCapsule(modifier: Modifier, surface: Color, stroke: Color, content: @Composable () -> Unit) {
+    Surface(modifier, RoundedCornerShape(percent = 50), color = surface,
+        border = BorderStroke(1.dp, stroke), shadowElevation = 1.dp) {
+        Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+            ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
+        }
+    }
+}
+
+@Composable
+private fun PickerChevrons(tint: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(painterResource(R.drawable.hugeicons_chevron_right), null,
+            Modifier.size(10.dp).rotate(-90f), tint = tint)
+        Icon(painterResource(R.drawable.hugeicons_chevron_right), null,
+            Modifier.size(10.dp).rotate(90f), tint = tint)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReferencePickerSlider(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    description: String,
+    spokenValue: String,
+    thumb: Color,
+    onChange: (Float) -> Unit,
+    gradient: List<Color>,
+    checker: Boolean = false
+) {
+    // Slider supplies native tap, drag, D-pad and TalkBack progress actions.
+    // The thin custom track and ring are drawn separately from its interactive hit area.
+    Slider(
+        value = value, onValueChange = onChange, valueRange = range,
+        modifier = Modifier.fillMaxWidth().height(29.dp).semantics {
+            contentDescription = description
+            stateDescription = spokenValue
+        },
+        thumb = {
+            Box(
+                Modifier.size(16.dp).background(thumb, CircleShape)
+                    .border(2.4.dp, Color.White, CircleShape)
+            )
+        },
+        track = {
+            Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+                if (size.width <= 0f || size.height <= 0f) return@Canvas
+                val radius = CornerRadius(size.height / 2f)
+                val path = Path().apply {
+                    addRoundRect(RoundRect(Rect(Offset.Zero, size), radius))
+                }
+                clipPath(path) {
+                    if (checker) {
+                        val square = 4.dp.toPx()
+                        val columns = kotlin.math.ceil(size.width / square).toInt()
+                        val rows = kotlin.math.ceil(size.height / square).toInt()
+                        repeat(rows) { row ->
+                            repeat(columns) { col ->
+                                drawRect(if ((row + col) % 2 == 0) Color(0xFFE7ECF0) else Color(0xFFBDCAD4),
+                                    Offset(col * square, row * square), Size(square, square))
+                            }
+                        }
+                    }
+                    drawRect(Brush.horizontalGradient(gradient))
+                    drawRoundRect(Color.Black.copy(alpha = .14f), cornerRadius = radius,
+                        style = Stroke(1.dp.toPx()))
+                }
+            }
+        }
+    )
+}
+
+private fun readPickerBitmap(context: android.content.Context, uri: Uri): Bitmap? {
+    if (uri.scheme != "content") return null
+    return try {
+        val resolver = context.contentResolver
+        val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+        if (options.outWidth < 1 || options.outHeight < 1) return null
+        var sampleSize = 1
+        val longest = maxOf(options.outWidth, options.outHeight)
+        while (longest / sampleSize > 1440) sampleSize *= 2
+        options.inJustDecodeBounds = false
+        options.inSampleSize = sampleSize
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888
+        resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+    } catch (_: java.io.IOException) { null }
+    catch (_: SecurityException) { null }
+    catch (_: IllegalArgumentException) { null }
 }

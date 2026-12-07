@@ -247,9 +247,10 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn("KlyroActionRow(", settings)
         self.assertNotIn("SliderDefaults.colors(", settings)
         picker = src(UI / "KlyroColorPickerDialog.kt")
-        self.assertEqual(picker.count("KlyroThinSlider("), 2)
-        self.assertNotIn("Slider(", picker.replace("KlyroThinSlider(", ""))
-        self.assertIn("CornerRadius(track / 2f)", picker)
+        self.assertEqual(picker.count("ReferencePickerSlider("), 3)  # two calls and one shared implementation
+        self.assertEqual(picker.replace("ReferencePickerSlider(", "").count("Slider("), 1)
+        self.assertIn("CornerRadius(size.height / 2f)", picker)
+        self.assertIn("checker = true", picker)
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
         self.assertNotIn("KlyroMenuItem(", workspace)
         self.assertIn('contentDescription = "Edit " + entry.displayName', workspace)

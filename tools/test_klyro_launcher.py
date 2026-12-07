@@ -68,7 +68,7 @@ class KlyroLauncherIdentityTest(unittest.TestCase):
         ui = ROOT / "app/src/main/java/com/oryn/terminal/ui"
         picker = (ui / "KlyroColorPickerDialog.kt").read_text()
         terminal = (ui / "TerminalPane.kt").read_text()
-        self.assertLess(picker.index('Text("Hue ·'), picker.index('Text(stringResource(R.string.accent_library)'))
+        self.assertLess(picker.index("val hueLabel"), picker.index("val lastColors"))
         self.assertNotIn('Text("Saturation ·', picker)
         self.assertNotIn('Text("Brightness ·', picker)
         self.assertNotIn('Text("Paste", color = MaterialTheme.colorScheme.onSurface)', terminal)

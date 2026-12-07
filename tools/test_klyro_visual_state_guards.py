@@ -18,6 +18,8 @@ class VisualStateGuards(unittest.TestCase):
         source = (UI / "KlyroColorPickerDialog.kt").read_text()
         draft = source.split("val hasUnsavedColor =", 1)[1].split("KlyroModalTheme", 1)[0]
         self.assertIn("argb() != initialArgb", draft)
-        self.assertIn('hexInput != "#%06X".format(initialArgb and 0xFFFFFF)', draft)
+        self.assertIn("|| !validDraft", draft)
+        self.assertIn("val validDraft = KlyroHexInput.isComplete(hexInput)", source)
+        self.assertIn("parsePickerRgb(rgbDraft.orEmpty()) != null", source)
         self.assertIn("dismissOnBackPress = !hasUnsavedColor", source)
         self.assertIn("dismissOnClickOutside = !hasUnsavedColor", source)

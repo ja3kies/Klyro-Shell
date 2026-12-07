@@ -157,13 +157,15 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
 
     def test_color_picker_is_responsive_and_talkback_adjustable(self):
         picker = READ(UI / "KlyroColorPickerDialog.kt")
-        for action in ("Increase saturation", "Decrease saturation",
-                       "Increase brightness", "Decrease brightness"):
-            self.assertIn('CustomAccessibilityAction("' + action + '"', picker)
-        self.assertIn('density.fontScale > 1.15f', picker)
+        for direction in ("more", "less"):
+            for channel in ("saturation", "brightness"):
+                self.assertIn(f"R.string.picker_{direction}_{channel}", picker)
+        self.assertIn("CustomAccessibilityAction(label)", picker)
+        self.assertIn("density.fontScale > 1.3f", picker)
         self.assertIn('stateDescription =', picker)
-        self.assertIn("WindowInsets.ime.getBottom(density) > 0", picker)
-        self.assertIn("applyLibraryColor(saved)", picker)
+        self.assertIn(".imePadding().semantics", picker)
+        self.assertIn("Modifier.weight(1f, fill = false)", picker)
+        self.assertIn("applyLibraryColor(archived)", picker)
         self.assertIn("KlyroHexInput.isComplete(hexInput)", picker)
 
     def test_diagnostics_privacy_and_about_show_truthful_actions(self):

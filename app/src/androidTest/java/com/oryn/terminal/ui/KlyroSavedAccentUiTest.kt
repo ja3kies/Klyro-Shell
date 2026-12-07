@@ -62,7 +62,7 @@ class KlyroSavedAccentUiTest {
 
     private fun openLibrary() {
         ui.onNodeWithContentDescription("Choose custom accent").performScrollTo().performClick()
-        ui.onNodeWithText("Opacity & saved colors").performClick()
+        ui.onNodeWithTag("kivii-picker-last-colors").performClick()
     }
 
     private fun scrollToSwatch(description: String) {
@@ -117,7 +117,7 @@ class KlyroSavedAccentUiTest {
         openLibrary()
         ui.onNodeWithText("Save current color").performScrollTo().performClick()
         ui.onNodeWithText("Done").performClick()
-        ui.onNodeWithTag("archived-color-use-berry").performClick()
+        ui.onNodeWithTag("archived-color-use-berry").performScrollTo().performClick()
         scrollToSwatch("Berry accent")
         ui.onNodeWithContentDescription("Berry accent").assertIsSelected()
         ui.runOnIdle {
@@ -204,7 +204,7 @@ class KlyroSavedAccentUiTest {
                 )
             }
         }
-        ui.onNodeWithText("Opacity & saved colors").performClick()
+        ui.onNodeWithTag("kivii-picker-last-colors").performClick()
         ui.onNodeWithTag("saved-color-use-#804488CC").performClick()
         ui.waitForIdle()
         ui.runOnIdle {
@@ -230,7 +230,7 @@ class KlyroSavedAccentUiTest {
                 }
             }
         }
-        ui.onNodeWithText("Opacity & saved colors").performScrollTo().performClick()
+        ui.onNodeWithTag("kivii-picker-last-colors").performScrollTo().performClick()
         ui.onNodeWithTag("klyro-accent-favorite-name").performScrollTo().performClick()
         ui.onNodeWithTag("klyro-accent-favorite-name").performTextReplacement("Océan")
         // The confirmation belongs to the dialog footer, not the scrollable body.
@@ -250,7 +250,7 @@ class KlyroSavedAccentUiTest {
                     onApply = { applied.value = it }, onDismiss = {})
             }
         }
-        ui.onNodeWithText("Opacity & saved colors").performClick()
+        ui.onNodeWithTag("kivii-picker-last-colors").performClick()
         ui.onNodeWithText("Edit").performClick()
         ui.waitForIdle()
         ui.runOnIdle { assertNull(applied.value) }

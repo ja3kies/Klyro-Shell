@@ -10,18 +10,19 @@ class KlyroPairABTest(unittest.TestCase):
     def test_color_is_staged_until_apply(self):
         picker = (UI/"KlyroColorPickerDialog.kt").read_text()
         self.assertIn("var alpha by rememberSaveable(initialArgb)", picker)
-        self.assertIn("onValueChange = { alpha = it }", picker)
+        self.assertIn("onChange = { alpha = it }", picker)
         self.assertNotIn("pendingPreset", picker)
         self.assertIn('onApply(KlyroColors.customId(argb()))', picker)
-        self.assertIn('applyLibraryColor(saved)', picker)
+        self.assertIn('applyLibraryColor(archived)', picker)
         self.assertNotIn('onApply(preset.id)', picker)
         # Preview was a duplicate of Edit; editing still stages until Apply.
         self.assertIn('Text("Edit")', picker)
         self.assertNotIn('Text("Preview")', picker)
         self.assertIn('keyboardType = KeyboardType.Ascii', picker)
-        self.assertIn('LocalConfiguration.current.screenHeightDp', picker)
+        self.assertIn('Modifier.weight(1f, fill = false)', picker)
         self.assertIn('Brush.horizontalGradient(', picker)
-        self.assertIn('if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset)', picker)
+        self.assertIn('if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null', picker)
+        self.assertIn('!showFullReset && photo == null', picker)
         self.assertIn('if (showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset)', picker)
 
     def test_modal_geometry_and_settings_density_are_shared(self):

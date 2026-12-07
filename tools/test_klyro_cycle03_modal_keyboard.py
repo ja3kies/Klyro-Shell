@@ -62,9 +62,10 @@ class CycleThreeUX(unittest.TestCase):
         self.assertIn('pendingBundledId = plugin.id', self.plugins)
         self.assertIn('Text("Add pack")', self.plugins)
 
-    def test_picker_hex_and_preview_touch_height(self):
-        self.assertIn("Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)", self.picker)
-        self.assertIn("Modifier.size(KlyroUiMetrics.minTouch)", self.picker)
+    def test_picker_input_and_pipette_have_full_touch_regions(self):
+        self.assertIn("decorationBox = { input ->", self.picker)
+        self.assertIn("Modifier.fillMaxWidth().heightIn(min = 40.dp)", self.picker)
+        self.assertIn("Modifier.size(48.dp).clip(CircleShape)", self.picker)
 
     def test_hex_invalid_state_has_live_feedback(self):
         self.assertIn("LiveRegionMode.Polite", self.picker)

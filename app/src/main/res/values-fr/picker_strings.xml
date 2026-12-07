@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picker_title">Accent personnalisé</string>
+    <string name="picker_plane">Saturation et luminosité</string>
+    <string name="picker_plane_state">Saturation %1$d%%, luminosité %2$d%%</string>
+    <string name="picker_more_saturation">Augmenter la saturation</string>
+    <string name="picker_less_saturation">Diminuer la saturation</string>
+    <string name="picker_more_brightness">Augmenter la luminosité</string>
+    <string name="picker_less_brightness">Diminuer la luminosité</string>
+    <string name="picker_hue">Teinte en degrés</string>
+    <string name="picker_opacity">Opacité</string>
+    <string name="picker_hex">Code hexadécimal</string>
+    <string name="picker_rgb">Valeur RVB</string>
+    <string name="picker_invalid_hex">Saisissez six caractères hexadécimaux (0–9, A–F).</string>
+    <string name="picker_invalid_rgb">Saisissez trois nombres de 0 à 255, séparés par des virgules.</string>
+    <string name="picker_last_colors">Dernières couleurs</string>
+    <string name="picker_sample">Prélever une couleur dans une image</string>
+    <string name="picker_sample_hint">Touchez la couleur à prélever.</string>
+    <string name="picker_sample_failed">Impossible d’ouvrir cette image.</string>
+    <string name="picker_apply">Appliquer</string>
+</resources>
