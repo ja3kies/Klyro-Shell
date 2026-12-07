@@ -461,6 +461,8 @@ public final class TerminalView extends View {
     public void setTextSize(int textSize) {
         mRenderer = new TerminalRenderer(textSize, mRenderer == null ? Typeface.MONOSPACE : mRenderer.mTypeface);
         updateSize();
+        // Font metrics can change while the number of grid rows/columns stays the same.
+        invalidate();
     }
 
     public void setTypeface(Typeface newTypeface) {
@@ -497,6 +499,15 @@ public final class TerminalView extends View {
             row += mTopRow;
         }
         return new int[] { column, row };
+    }
+
+    /** Link hit testing follows the renderer; mouse reporting and selection use their existing mapping. */
+    public int[] getLinkCellAt(MotionEvent event) {
+        if (mRenderer == null || mEmulator == null ||
+                event.getX() >= getWidth() || event.getY() >= getHeight()) return null;
+        int[] cell = mRenderer.getLinkGridCell(event.getX(), event.getY(), mEmulator.mColumns, mEmulator.mRows);
+        if (cell != null) cell[1] += mTopRow;
+        return cell;
     }
 
     /** Send a single mouse event code to the terminal. */

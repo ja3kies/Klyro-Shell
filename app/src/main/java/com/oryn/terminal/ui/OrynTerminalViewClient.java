@@ -124,9 +124,8 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
         TerminalEmulator emulator = session == null ? null : session.getEmulator();
         if (emulator == null || emulator.isMouseTrackingActive() || emulator.isAlternateBufferActive()) return false;
 
-        int[] cell = view.getColumnAndRow(event, true);
-        int top = view.getTopRow();
-        if (cell[1] < top || cell[1] >= top + emulator.mRows) return false;
+        int[] cell = view.getLinkCellAt(event);
+        if (cell == null) return false;
         TerminalBuffer.LogicalLineHit hit = emulator.getScreen().getLogicalLineLinkHit(cell[0], cell[1]);
         String url = hit == null ? null : KlyroTerminalLinks.at(hit.text, hit.offset);
         if (url == null) return false;

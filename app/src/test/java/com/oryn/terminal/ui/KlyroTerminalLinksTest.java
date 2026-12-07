@@ -3,9 +3,12 @@ package com.oryn.terminal.ui;
 import org.junit.Test;
 
 import com.termux.terminal.TerminalBuffer;
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalOutput;
 import com.termux.terminal.TextStyle;
 
 import java.util.List;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -103,6 +106,76 @@ public class KlyroTerminalLinksTest {
         put(buffer, 1, "https://visible.example/");
         assertEquals(List.of("https://visible.example/"), KlyroTerminalLinks.visible(buffer, 0, 3));
         assertNull(KlyroTerminalLinks.at(buffer.getLogicalLineLinkHit(0, 0).text, 0));
+    }
+
+    private static final String FAKE_PREFIX = "https://example.test/connect?name=localhost&key=";
+    private static final String FAKE_URL = FAKE_PREFIX + "AbCd1234_-".repeat(14) + "%3D%3D";
+
+    @Test public void actualEmulatorSoftWrapsAQueryWithoutChangingAnyTapDestination() {
+        for (int columns : new int[]{21, 32, 48, 60, 84}) {
+            TerminalEmulator emulator = emulator(columns);
+            // Changing the program's SGR style between query tokens does not end a link.
+            append(emulator, "\033[36m" + FAKE_PREFIX + "\033[1m"
+                    + FAKE_URL.substring(FAKE_PREFIX.length()) + "\033[0m\r\n$ ");
+            assertAllDisplayedCellsPointToFullUrl(emulator);
+        }
+    }
+
+    @Test public void resizingWithCursorInsideWrappedUrlPreservesItsDisplayedSuffix() {
+        TerminalEmulator emulator = emulator(60);
+        append(emulator, FAKE_URL + "\033[12D");
+        assertAllDisplayedCellsPointToFullUrl(emulator);
+        for (int columns : new int[]{48, 32, 21, 60, 84}) {
+            emulator.resize(columns, 16);
+            assertAllDisplayedCellsPointToFullUrl(emulator);
+        }
+    }
+
+    @Test public void doesNotJoinAnExplicitLineBreakOrReadOscLinkDestinations() {
+        TerminalEmulator emulator = emulator(72);
+        append(emulator, FAKE_PREFIX + "\r\n" + FAKE_URL.substring(FAKE_PREFIX.length()) + "\r\n");
+        assertEquals(List.of(FAKE_PREFIX), KlyroTerminalLinks.visible(emulator.getScreen(), 0, emulator.mRows));
+        TerminalBuffer.LogicalLineHit second = emulator.getScreen().getLogicalLineLinkHit(0, 1);
+        assertNull(KlyroTerminalLinks.at(second.text, second.offset));
+
+        TerminalEmulator osc = emulator(72);
+        append(osc, "\033]8;;https://hidden.example/path\007plain label\033]8;;\007");
+        assertEquals(List.of(), KlyroTerminalLinks.visible(osc.getScreen(), 0, osc.mRows));
+    }
+
+    private static void assertAllDisplayedCellsPointToFullUrl(TerminalEmulator emulator) {
+        TerminalBuffer screen = emulator.getScreen();
+        assertEquals("columns: " + emulator.mColumns, List.of(FAKE_URL),
+                KlyroTerminalLinks.visible(screen, 0, emulator.mRows));
+        int hitCells = 0;
+        for (int row = 0; row < emulator.mRows; row++) {
+            for (int col = 0; col < emulator.mColumns; col++) {
+                TerminalBuffer.LogicalLineHit hit = screen.getLogicalLineLinkHit(col, row);
+                if (hit == null) continue;
+                String destination = KlyroTerminalLinks.at(hit.text, hit.offset);
+                if (destination != null) {
+                    assertEquals(FAKE_URL, destination);
+                    hitCells++;
+                }
+            }
+        }
+        assertEquals("each ASCII URL glyph must be clickable", FAKE_URL.length(), hitCells);
+    }
+
+    private static void append(TerminalEmulator emulator, String text) {
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        emulator.append(bytes, bytes.length);
+    }
+
+    private static TerminalEmulator emulator(int columns) {
+        return new TerminalEmulator(new TerminalOutput() {
+            @Override public void write(byte[] data, int offset, int count) {}
+            @Override public void titleChanged(String oldTitle, String newTitle) {}
+            @Override public void onCopyTextToClipboard(String text) {}
+            @Override public void onPasteTextFromClipboard() {}
+            @Override public void onBell() {}
+            @Override public void onColorsChanged() {}
+        }, columns, 16, 128, null);
     }
 
     private static void put(TerminalBuffer buffer, int row, String text) {
