@@ -314,9 +314,18 @@ class InstallablePluginsUiTest {
         ui.onNodeWithText("Packages").performClick()
         org.junit.Assert.assertEquals(0, reads.get())
         ui.onNodeWithTag("plugin-catalog-installed").performClick()
-        ui.waitUntil(5_000) { reads.get() == 1 }
         val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
-        catalog.performScrollToNode(hasText("npm · Global packages"))
+        // The IO callback can finish before Compose applies its result. Wait for the
+        // actual section, which may be below the current lazy-list viewport.
+        ui.waitUntil(timeoutMillis = 10_000) {
+            try {
+                catalog.performScrollToNode(hasText("npm · Global packages"))
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
+        org.junit.Assert.assertEquals(1, reads.get())
         ui.onNodeWithText("npm · Global packages").assertIsDisplayed()
         catalog.performScrollToNode(hasText("prettier"))
         ui.onNodeWithText("prettier").assertIsDisplayed()
