@@ -411,12 +411,16 @@ public final class TerminalBuffer {
                     skippedBlankLines = 0;
                 }
 
-                int lastNonSpaceIndex = 0;
-                boolean justToCursor = false;
-                if (cursorAtThisRow || oldLine.mLineWrap) {
-                    // Take the whole line, either because of cursor on it, or if line wrapping.
+                final boolean stopAtCursor = altScreen && cursorAtThisRow;
+                final int lastNonSpaceIndex;
+                if (oldLine.mLineWrap || stopAtCursor) {
+                    // Wrapped rows carry real internal spaces; leave alternate-screen reflow unchanged.
                     lastNonSpaceIndex = oldLine.getSpaceUsed();
-                    if (cursorAtThisRow) justToCursor = true;
+                } else if (cursorAtThisRow) {
+                    // The cursor can be inside existing displayed text. It is an anchor, not
+                    // the end of the row: truncating here could turn a full URL into another URL.
+                    lastNonSpaceIndex = Math.max(oldLine.endOfText(),
+                            oldLine.findStartOfColumn(oldCursorColumn + 1));
                 } else {
                     lastNonSpaceIndex = oldLine.endOfText();
                 }
@@ -461,7 +465,7 @@ public final class TerminalBuffer {
                         }
                         currentOldCol += displayWidth;
                         currentOutputExternalColumn += displayWidth;
-                        if (justToCursor && newCursorPlaced) break;
+                        if (stopAtCursor && newCursorPlaced) break;
                     }
                 }
                 // Old row has been copied. Check if we need to insert newline if old line was not wrapping:

@@ -90,7 +90,7 @@ public final class TerminalRenderer {
             final TerminalBuffer.LogicalLineHit linkLine = decorateLinks
                 && (screen.getLineWrap(row) || (row > firstRow && screen.getLineWrap(row - 1))
                     || hasColon(line, charsUsedInLine))
-                ? screen.getLogicalLineHit(0, row) : null;
+                ? screen.getLogicalLineLinkHit(0, row) : null;
             final int[] links = linkLine == null ? null : client.getWebLinkRanges(linkLine.text);
             int linkRange = 0;
 
@@ -267,6 +267,14 @@ public final class TerminalRenderer {
         }
 
         if (savedMatrix) canvas.restore();
+    }
+
+    /** Hit-test only painted terminal cells, excluding the top inset and right/bottom padding. */
+    public int[] getLinkGridCell(float x, float y, int columns, int rows) {
+        final float gridY = y - mFontLineSpacingAndAscent;
+        if (!(x >= 0 && x < columns * mFontWidth &&
+                gridY >= 0 && gridY < (float) rows * mFontLineSpacing)) return null;
+        return new int[] { (int) (x / mFontWidth), (int) (gridY / mFontLineSpacing) };
     }
 
     public float getFontWidth() {

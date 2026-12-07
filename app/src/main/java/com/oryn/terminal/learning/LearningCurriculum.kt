@@ -25,6 +25,9 @@ class LearningExercise internal constructor(
         val normalized = answerKind.normalize(answer) ?: return false
         return acceptedAnswers.any { answerKind.normalize(it) == normalized }
     }
+
+    internal fun withId(newId: String): LearningExercise =
+        LearningExercise(newId, prompt, choices, feedback, answerKind, acceptedAnswers)
 }
 
 internal enum class AnswerKind {
@@ -53,7 +56,8 @@ data class LearningLesson(
     val level: LearningLevel,
     val explanation: LearningText,
     val example: LearningText,
-    val exercises: List<LearningExercise>
+    val exercises: List<LearningExercise>,
+    val copyablePrompt: LearningText? = null
 )
 
 data class LearningTrack(
@@ -89,7 +93,11 @@ private fun code(lines: String) = t(lines.trimIndent(), lines.trimIndent())
 
 /** IDs are storage keys, not display text. Do not rename or reuse a shipped ID. */
 object LearningCurriculum {
-    val tracks: List<LearningTrack> = listOf(manualTrack(), assistedTrack(), harnessTrack())
+    val tracks: List<LearningTrack> = listOf(
+        manualTrack().withFunctionalParity(includePrompt = false),
+        assistedTrack().withFunctionalParity(includePrompt = true),
+        harnessTrack()
+    )
 }
 
 private fun manualTrack() = LearningTrack(

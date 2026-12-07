@@ -19,7 +19,7 @@ class PlatformDefensiveBoundary(unittest.TestCase):
         self.assertEqual(target.get(A + "exported"), "false")
 
     def test_launcher_aliases_exist_and_have_only_launcher_route(self):
-        aliases = APP.findall("activity-alias")
+        aliases = [a for a in APP.findall("activity-alias") if a.get(A + "targetActivity") == ".MainActivity"]
         self.assertEqual({a.get(A + "name") for a in aliases},
                          {"com.oryn.terminal.LauncherA", "com.oryn.terminal.LauncherB",
                           "com.oryn.terminal.LauncherRibbon", "com.oryn.terminal.LauncherAMono",
@@ -32,10 +32,37 @@ class PlatformDefensiveBoundary(unittest.TestCase):
                 self.assertEqual([x.get(A + "name") for x in alias.findall("intent-filter/category")],
                                  ["android.intent.category.LAUNCHER"])
 
-    def test_only_launcher_aliases_are_public(self):
+    def test_only_launchers_and_the_scoped_file_alias_are_public(self):
         exported = [node for node in APP if node.get(A + "exported") == "true"]
         self.assertTrue(exported)
         self.assertEqual({node.tag for node in exported}, {"activity-alias"})
+        self.assertEqual({a.get(A + "targetActivity") for a in exported},
+                         {".MainActivity", ".KlyroOpenTextActivity"})
+        self.assertEqual(len([a for a in exported if a.get(A + "targetActivity") != ".MainActivity"]), 1)
+
+    def test_public_file_alias_does_not_expose_main_or_accept_web_or_arbitrary_files(self):
+        receiver = next(a for a in APP.findall("activity-alias")
+                        if a.get(A + "name") == ".KlyroOpenTextReceiver")
+        target = next(a for a in APP.findall("activity")
+                      if a.get(A + "name") == ".KlyroOpenTextActivity")
+        self.assertEqual(target.get(A + "exported"), "false")
+        self.assertEqual(receiver.get(A + "targetActivity"), ".KlyroOpenTextActivity")
+        self.assertEqual(receiver.get(A + "exported"), "true")
+        filters = receiver.findall("intent-filter")
+        self.assertEqual(len(filters), 1)
+        self.assertEqual([x.get(A + "name") for x in filters[0].findall("action")], ["android.intent.action.VIEW"])
+        self.assertEqual([x.get(A + "name") for x in filters[0].findall("category")], ["android.intent.category.DEFAULT"])
+        data = filters[0].findall("data")
+        self.assertEqual({x.get(A + "scheme") for x in data if x.get(A + "scheme")}, {"content"})
+        mime = {x.get(A + "mimeType") for x in data if x.get(A + "mimeType")}
+        self.assertEqual(mime, {"text/*", "application/json", "application/xml", "application/javascript",
+                                "application/yaml", "application/x-yaml", "application/toml",
+                                "application/x-kotlin", "application/x-kotlin-script", "application/octet-stream"})
+        source = (MAIN / "java/com/oryn/terminal/KlyroOpenTextActivity.kt").read_text()
+        self.assertIn("checkUriPermission(uri", source)
+        self.assertIn("Intent.FLAG_GRANT_READ_URI_PERMISSION", source)
+        self.assertNotIn("takePersistableUriPermission", source)
+        self.assertNotIn("Runtime.getRuntime()", source)
 
     def test_android_http_cleartext_disabled(self):
         self.assertEqual(APP.get(A + "usesCleartextTraffic"), "false")

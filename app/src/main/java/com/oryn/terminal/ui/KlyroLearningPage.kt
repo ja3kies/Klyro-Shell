@@ -1,5 +1,7 @@
 package com.oryn.terminal.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.input.ImeAction
 import com.oryn.terminal.R
 import com.oryn.terminal.learning.LearningCurriculum
 import com.oryn.terminal.learning.LearningLesson
+import com.oryn.terminal.learning.LearningText
 
 @Composable
 internal fun KlyroLearningPage(onBack: () -> Unit, preferenceFile: String = "klyro_learning") {
@@ -201,6 +204,7 @@ private fun LearningLessonContent(
         Text(stringResource(R.string.learn_completed), style = MaterialTheme.typography.titleMedium, color = ui.readyInk,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Text(lesson.explanation.inFrench(french), style = MaterialTheme.typography.bodyMedium, color = ui.foreground)
+        lesson.copyablePrompt?.let { LearningCopyablePrompt(it, french) }
         if (onNext != null) LearningPrimary(R.string.learn_next, onClick = onNext)
         KlyroSecondaryButton(onClick = {
             checked = null
@@ -237,6 +241,7 @@ private fun LearningLessonContent(
             }
         }
     }
+    lesson.copyablePrompt?.let { LearningCopyablePrompt(it, french) }
     Text(exercise.prompt.inFrench(french), color = ui.foreground, style = MaterialTheme.typography.titleMedium)
     if (exercise.choices.isNotEmpty()) {
         Column(Modifier.selectableGroup()) {
@@ -285,6 +290,47 @@ private fun LearningLessonContent(
             }
         }
     } else LearningPrimary(R.string.learn_verify, enabled = answer.isNotBlank(), onClick = ::verify)
+}
+
+/** Explicit local clipboard handoff. No editor, terminal, browser or AI is launched. */
+@Composable
+private fun LearningCopyablePrompt(prompt: LearningText, french: Boolean) {
+    val context = LocalContext.current
+    val ui = LocalKlyroColors.current
+    val label = stringResource(R.string.learn_parity_prompt)
+    val literal = prompt.inFrench(french)
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var copied by remember { mutableStateOf<Boolean?>(null) }
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("learning-parity-prompt"),
+        color = ui.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.spaceSm)) {
+            KlyroSettingsControl(
+                title = label, summary = stringResource(R.string.learn_parity_prompt_hint),
+                expanded = expanded
+            ) { expanded = !expanded }
+            if (expanded) SelectionContainer {
+                Text(literal, Modifier.padding(KlyroUiMetrics.spaceSm).testTag("learning-parity-prompt-text"),
+                    color = ui.foreground, style = MaterialTheme.typography.bodyMedium)
+            }
+            KlyroSecondaryButton(
+                onClick = {
+                    copied = runCatching {
+                        val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
+                        clipboard.setPrimaryClip(ClipData.newPlainText(label, literal))
+                    }.isSuccess
+                },
+                modifier = Modifier.testTag("learning-copy-parity-prompt"),
+                accentAction = false
+            ) { Text(stringResource(R.string.learn_parity_prompt_copy)) }
+            copied?.let { result ->
+                Text(stringResource(if (result) R.string.learn_parity_prompt_copied else R.string.learn_parity_prompt_copy_failed),
+                    Modifier.padding(KlyroUiMetrics.spaceXs).semantics { liveRegion = LiveRegionMode.Polite },
+                    color = if (result) ui.readyInk else ui.danger, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
 }
 
 @Composable

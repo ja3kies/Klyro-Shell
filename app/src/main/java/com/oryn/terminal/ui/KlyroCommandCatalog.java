@@ -70,6 +70,10 @@ public final class KlyroCommandCatalog {
         commands.add(utility("git status", "git status", "Show repository changes"));
         commands.add(utility("python", "python", "Open Python if installed"));
         commands.add(utility("node", "node", "Open Node.js if installed"));
+        commands.add(new Entry("klyro-chart", "klyro-chart --demo",
+                "Plot numeric samples offline", "Utilities",
+                "Klyro private runtime; use --ascii if Braille is not visible. The demo only runs after Enter.",
+                true, false));
         commands.add(new Entry("termux-info", "klyro-info",
                 "Show private Klyro environment details", "Klyro Android integration",
                 "Read-only Klyro equivalent; does not inspect the separate Termux app.",

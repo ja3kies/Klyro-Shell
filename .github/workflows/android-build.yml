@@ -478,7 +478,7 @@ jobs:
 
   update-navigation-ux-ui:
     name: Exercise updates, workspaces and terminal links on Android
-    if: github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -513,10 +513,10 @@ jobs:
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           base=app/src/androidTest/java/com/oryn/terminal/ui
-          expected="$(cat "$base/KlyroUpdateExperienceUiTest.kt" "$base/KlyroWorkspaceProtectedActionsUiTest.kt" "$base/KlyroTerminalLinksDialogUiTest.kt" | grep -c '@Test')"
+          expected="$(cat "$base/KlyroUpdateExperienceUiTest.kt" "$base/KlyroWorkspaceProtectedActionsUiTest.kt" "$base/KlyroTerminalLinksDialogUiTest.kt" "$base/KlyroTerminalLinkRenderUiTest.java" | grep -c '@Test')"
           expected=$((expected + 1))
           test "$expected" -ge 5
-          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroUpdateExperienceUiTest,com.oryn.terminal.ui.KlyroWorkspaceProtectedActionsUiTest,com.oryn.terminal.ui.KlyroTerminalLinksDialogUiTest,com.oryn.terminal.ui.TerminalSessionManagementRouteUiTest#liveOutputRemainsOneTapAwayWithoutStealingHistory' \
+          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroUpdateExperienceUiTest,com.oryn.terminal.ui.KlyroWorkspaceProtectedActionsUiTest,com.oryn.terminal.ui.KlyroTerminalLinksDialogUiTest,com.oryn.terminal.ui.KlyroTerminalLinkRenderUiTest,com.oryn.terminal.ui.TerminalSessionManagementRouteUiTest#liveOutputRemainsOneTapAwayWithoutStealingHistory' \
             com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
           grep -Fq "OK ($expected tests)" "$out/instrumentation.txt"
@@ -534,7 +534,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-boot-timeout: 360
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
           script: bash "$RUNNER_TEMP/klyro-update-navigation-test.sh"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -551,6 +551,11 @@ jobs:
       github.ref_name != 'experiment/compose-accessibility-20261206' &&
       github.ref_name != 'experiment/action-hierarchy-20261207' &&
       github.ref_name != 'experiment/cli-workbench-20261207' &&
+      github.ref_name != 'experiment/braille-chart-20261207' &&
+      github.ref_name != 'experiment/files-open-with-20261207' &&
+      github.ref_name != 'experiment/learning-parity-audit-20261207' &&
+      github.ref_name != 'experiment/terminal-link-wrap-20261207' &&
+      github.ref_name != 'experiment/kivii-cumulative-validation-20261207' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.debug-apk.outputs.preview_signed == 'true' &&
       needs.debug-apk.result == 'success' &&
@@ -658,7 +663,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -700,18 +705,25 @@ jobs:
           classes="$ns.KlyroLauncherIconUiTest,$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#labelledBackReturnsToRootAndCloseDismissesExactlyOnce,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy,$ns.SettingsRefinementUiTest#scopedAndDirectStorageActionsStaySeparate,$ns.SettingsRefinementUiTest#launcherIconGalleryHasItsOwnPageAndBackReturnsToAppearance,$ns.SettingsRefinementUiTest#ribbonGalleryWinkOccursOnlyOnceAndRespectsReducedMotion,$ns.SettingsRefinementUiTest#launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess,$ns.KlyroSavedAccentUiTest#editingSwatchOffersOnlyHiddenColorsAndReplacesThatExactSlot,$ns.KlyroUpdateExperienceUiTest#failedUpdateCheckOffersOneRetryAndKeepsTheRecoveryStateAccessible,$ns.KlyroAccentSwatchUiTest#allFiveGlyphsMoveInEditModeWithoutMovingTheirTargets,$ns.SettingsRefinementUiTest#longSettingsPageExpandsAndCollapsesInPlace,$ns.InstallablePluginsUiTest#clearFiltersRecoversInstalledThemesWithoutLeavingInstalled,$ns.InstallablePluginsUiTest#failedPackageReadCanBeRetriedLocallyWithoutOfferingIndexRefresh,$ns.ModalLifecycleUiTest#clearingRecentInsertionsDoesNotDismissOrErasePins,$ns.ModalLifecycleUiTest#appearanceSwipeRemovesWindowAndUnderlyingTapExecutes"
           expected=23
           if [[ "$GITHUB_REF_NAME" == "experiment/compose-accessibility-20261206" ||
+                "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ||
                 "$GITHUB_REF_NAME" == "integration/senior-release-20261121" ]]; then
             classes="$classes,$ns.KlyroWorkProgressUiTest#phaseChangeAnimatesOneLabelWithoutChangingMeasuredProgress,$ns.KlyroSavedAccentUiTest#compactPickerKeepsSaveReachableWhileEditingTheName,$ns.FinishedSessionUiTest#finishedTabRemovalExplainsTranscriptLossAndRequiresConfirmation,$ns.TerminalSessionManagementRouteUiTest#pluginsOpensFromTerminalMoreMenu,$ns.InstallablePluginsUiTest#updatingInstalledPackagesRequiresAnExplicitTap,$ns.InstallablePluginsUiTest#installedToolsAreGroupedByManagerWithoutChangingAnything"
             expected=29
           fi
-          if [[ "$GITHUB_REF_NAME" == "experiment/action-hierarchy-20261207" ||
+          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ||
+                "$GITHUB_REF_NAME" == "experiment/action-hierarchy-20261207" ||
                 "$GITHUB_REF_NAME" == "experiment/cli-workbench-20261207" ]]; then
             classes="$classes,$ns.KlyroUpdateExperienceUiTest#releaseNotesAreVisibleBeforeASingleDownloadActionAndHistoryStaysInThePage,$ns.KlyroWorkspaceProtectedActionsUiTest#bulkCloseCheckboxReportsAllThreeStatesBeforeConfirming,$ns.KlyroWorkspaceProtectedActionsUiTest#editAndDeleteAreDirectAndDeletionRequiresConfirmation,$ns.KlyroTerminalLinksDialogUiTest#exposedLinkCanBeFocusedAndActivatedWithEnter,$ns.KlyroPackageInstalledDialogUiTest#verifiedPackageShowsItsLiteralCommandWithAnExplicitCopyAction"
             expected=$((expected + 5))
           fi
-          if [[ "$GITHUB_REF_NAME" == "experiment/cli-workbench-20261207" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ||
+                "$GITHUB_REF_NAME" == "experiment/cli-workbench-20261207" ]]; then
             classes="$classes,$ns.InstallablePluginsUiTest#curatedCliSectionsOpenInPackagesAndNeverOfferAnUnverifiedInstall,$ns.InstallablePluginsUiTest#curatedCliSearchFindsTheBinaryNameAndRetainsTheVerifiedInstallGate"
             expected=$((expected + 2))
+          fi
+          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ]]; then
+            classes="$classes,$ns.KlyroOpenTextUiTest"
+            expected=$((expected + 3))
           fi
           adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
@@ -742,7 +754,7 @@ jobs:
 
   learning-experiment-ui:
     name: Exercise the learning entry and resume flow
-    if: github.ref_name == 'experiment/home-mascot-runaway-20261206' || github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/harness-learning-20261206' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/home-mascot-runaway-20261206' || github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/harness-learning-20261206' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -781,7 +793,7 @@ jobs:
           adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroLearningUiTest,com.oryn.terminal.ui.HomeGreetingCompositionTest#ribbonGreetsOnceAndStaysStillWhenMotionIsOff,com.oryn.terminal.ui.HomeGreetingCompositionTest#tappingPortraitReplaysTheSmileWithoutDismissingTheVisibleBubble,com.oryn.terminal.ui.HomeGreetingCompositionTest#tappingPortraitRespectsReducedMotionAndNeverHidesAnError,com.oryn.terminal.ui.HomeGreetingCompositionTest#greetingKeepsTextVisibleForAndroidAccessibilityTimeout,com.oryn.terminal.ui.HomeGreetingCompositionTest#rapidTapsRunRightReturnFromLeftAndLeaveTheNextGreetingReady' \
             com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
-          grep -Fq 'OK (8 tests)' "$out/instrumentation.txt"
+          grep -Fq 'OK (10 tests)' "$out/instrumentation.txt"
           BASH
       - name: Run UI tests on Android 35
         uses: reactivecircus/android-emulator-runner@v2
@@ -792,7 +804,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-boot-timeout: 360
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
           script: bash "$RUNNER_TEMP/run-learning-ui.sh"
       - uses: actions/upload-artifact@v4
         if: always()

@@ -17,4 +17,9 @@
     <string name="learn_next">Next lesson</string>
     <string name="learn_resume">Resume lesson</string>
     <string name="learn_offline">Practice here never runs a terminal command or sends your answers online.</string>
+    <string name="learn_parity_prompt">Reusable audit prompt</string>
+    <string name="learn_parity_prompt_hint">Replace the bracketed fields before using it with your AI.</string>
+    <string name="learn_parity_prompt_copy">Copy prompt</string>
+    <string name="learn_parity_prompt_copied">Prompt copied</string>
+    <string name="learn_parity_prompt_copy_failed">Could not copy the prompt</string>
 </resources>
