@@ -101,6 +101,7 @@ public final class TermuxBootstrapInstaller {
         if (isInstalled()) {
             KlyroStorageCommandBridge.installHelper(paths.getPrefix());
             KlyroTermuxInfo.installHelper(paths.getPrefix());
+            KlyroChart.installHelper(paths.getPrefix());
             writeKlyroBashProfile(new File(paths.getHome(), ".bashrc"));
         }
     }
@@ -187,6 +188,7 @@ public final class TermuxBootstrapInstaller {
 
         KlyroStorageCommandBridge.installHelper(staging);
         KlyroTermuxInfo.installHelper(staging);
+        KlyroChart.installHelper(staging);
         writeIfAbsent(new File(staging, ".oryn-bootstrap-version"),
                 BOOTSTRAP_TAG + "\n");
 

@@ -550,6 +550,7 @@ jobs:
       github.ref_name != 'experiment/home-mascot-runaway-20261206' &&
       github.ref_name != 'experiment/compose-accessibility-20261206' &&
       github.ref_name != 'experiment/action-hierarchy-20261207' &&
+      github.ref_name != 'experiment/braille-chart-20261207' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.debug-apk.outputs.preview_signed == 'true' &&
       needs.debug-apk.result == 'success' &&
