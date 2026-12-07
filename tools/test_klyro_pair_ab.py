@@ -51,8 +51,10 @@ class KlyroPairABTest(unittest.TestCase):
         self.assertIn('color = if (sessionFailureMessage != null) ui.dangerContainer else ui.tile',pane)
         dialog=(UI/"KlyroCloseSessionDialog.kt").read_text()
         self.assertIn('Text("Close session",',dialog)
-        self.assertIn('contentColor = colors.danger',dialog)
-        self.assertIn('containerColor = colors.dangerContainer',dialog)
+        self.assertIn('KlyroDestructiveConfirmation(onClick = onConfirm)', dialog)
+        destructive = (UI/"KlyroActionButtons.kt").read_text().split("fun KlyroDestructiveConfirmation(", 1)[1]
+        self.assertIn('contentColor = colors.danger', destructive)
+        self.assertIn('containerColor = colors.dangerContainer', destructive)
         root=(ROOT/"app/src/main/java/com/oryn/terminal/MainActivity.kt").read_text()
         self.assertIn("KlyroWorkProgress(stringResource(stage))", root)
         self.assertNotIn('val ui.accent = ui.accent',root)

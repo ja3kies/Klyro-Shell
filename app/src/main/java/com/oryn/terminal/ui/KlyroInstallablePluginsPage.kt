@@ -24,8 +24,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -462,16 +460,15 @@ internal fun KlyroInstallablePluginsPage(
             }
             if (!runtimeChanging && !checkingSnapshot) {
                 if (lookupFailed) {
-                    TextButton(onClick = { revision++ }, enabled = !busy,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text(stringResource(R.string.plugin_index_retry_read), color = colors.foreground)
+                    KlyroSecondaryButton(onClick = { revision++ }, enabled = !busy) {
+                        Text(stringResource(R.string.plugin_index_retry_read))
                     }
                 } else if (index != null && index != PackageIndexStatus.RUNTIME_UNAVAILABLE &&
                     index != PackageIndexStatus.OFFLINE_INDEX && index != PackageIndexStatus.OFFLINE_NO_INDEX) {
                     val refreshNotice = stringResource(R.string.plugin_index_refreshed)
-                    TextButton(onClick = { perform(packageWrite = true) { runtime.refresh(); refreshNotice } },
-                        enabled = !busy, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text(stringResource(R.string.plugin_refresh_index), color = colors.foreground)
+                    KlyroSecondaryButton(onClick = { perform(packageWrite = true) { runtime.refresh(); refreshNotice } },
+                        enabled = !busy) {
+                        Text(stringResource(R.string.plugin_refresh_index))
                     }
                 }
             }
@@ -757,10 +754,12 @@ internal fun KlyroInstallablePluginsPage(
             text = { Text(stringResource(if (reference.provider) R.string.plugin_ai_provider_setup else reference.description),
                 color = colors.muted, style = MaterialTheme.typography.bodyMedium) },
             dismissButton = {
-                val secondary = if (reference.provider) R.string.plugin_ai_documentation else R.string.terminal_theme_close
-                TextButton(onClick = if (reference.provider) openDocs else close,
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                    Text(stringResource(secondary), color = colors.foreground)
+                if (reference.provider) {
+                    KlyroExternalLink(stringResource(R.string.plugin_ai_documentation), onClick = openDocs)
+                } else {
+                    TextButton(onClick = close, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text(stringResource(R.string.terminal_theme_close), color = colors.foreground)
+                    }
                 }
             },
             confirmButton = {
@@ -863,7 +862,7 @@ internal fun KlyroInstallablePluginsPage(
                         TextButton(onClick = { perform { runtime.setExtensionEnabled(false); "Workspace report disabled." } }) {
                             Text("Disable", color = colors.foreground)
                         }
-                        CatalogButton("Open report") { selected = null; showReport = true }
+                        KlyroSecondaryButton(onClick = { selected = null; showReport = true }) { Text("Open report") }
                     }
                     entry.id == "workspace-report" -> CatalogButton("Enable") {
                         perform { runtime.setExtensionEnabled(true); "Workspace report enabled." }
@@ -985,8 +984,5 @@ private fun CatalogButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val colors = LocalKlyroColors.current
-    Button(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = KlyroUiMetrics.minTouch),
-        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) { Text(label) }
+    KlyroPrimaryButton(onClick = onClick, enabled = enabled, modifier = modifier) { Text(label) }
 }

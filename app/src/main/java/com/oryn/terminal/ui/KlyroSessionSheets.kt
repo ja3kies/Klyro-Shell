@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import com.oryn.terminal.R
@@ -223,12 +222,7 @@ internal fun KlyroRenameSessionDialog(
                 )
             },
             confirmButton = {
-                Button(
-                    enabled = canSave,
-                    onClick = { saveRename() },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                ) { Text("Save") }
+                KlyroPrimaryButton(enabled = canSave, onClick = { saveRename() }) { Text("Save") }
             },
             dismissButton = {
                 TextButton(onClick = { keyboard?.hide(); onDismiss() },

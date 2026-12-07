@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -179,9 +178,9 @@ internal fun KlyroUpdateCenter(
                     }
                     UpdatePrimaryButton(stringResource(action), if (canInstall) onAction else onRefresh)
                     if (canInstall) {
-                        KlyroSecondaryButton(onClick = onRefresh,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                            Text(stringResource(R.string.updates_recheck_label))
+                        TextButton(onClick = onRefresh,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = KlyroUiMetrics.minTouch)) {
+                            Text(stringResource(R.string.updates_recheck_label), color = colors.foreground)
                         }
                     }
                 }
@@ -277,30 +276,20 @@ private fun KlyroUpdateHistory(
     if (loading) KlyroWorkProgress(stringResource(R.string.updates_history_wait))
     if (failed) {
         KlyroInlineNotice(stringResource(R.string.updates_history_error), isError = true)
-        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-            Text(stringResource(R.string.updates_retry))
-        }
+        KlyroSecondaryButton(onClick = onRetry) { Text(stringResource(R.string.updates_retry)) }
     }
     if (releases.isEmpty() && !loading && !failed) UpdateHint(stringResource(R.string.updates_history_empty))
     releases.forEach { release ->
         Column(Modifier.fillMaxWidth()) {
             HorizontalDivider(color = colors.muted.copy(alpha = .18f))
             val isExpanded = expanded == release.key
-            val noteState = stringResource(if (isExpanded) R.string.updates_history_expanded
-                else R.string.updates_history_collapsed)
-            TextButton(onClick = { expanded = if (isExpanded) null else release.key },
-                modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-                    .semantics { stateDescription = noteState },
-                contentPadding = PaddingValues(vertical = 8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(release.name, color = colors.foreground, fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.titleSmall)
-                    release.date?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
-                        ?.let { UpdateHint(formatUpdateDate(it)) }
-                }
-                Icon(painterResource(if (isExpanded) R.drawable.hugeicons_arrow_up_02
-                    else R.drawable.hugeicons_arrow_down_02), null, tint = colors.muted)
-            }
+            val dateMillis = release.date?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+            KlyroSettingsControl(
+                title = release.name,
+                summary = dateMillis?.let { formatUpdateDate(it) },
+                expanded = isExpanded,
+                onClick = { expanded = if (isExpanded) null else release.key }
+            )
             if (isExpanded) {
                 UpdateReleaseNotes(release, showTitle = false)
                 val tag = release.tag?.takeIf(::isStableHistoryTag)
@@ -310,17 +299,15 @@ private fun KlyroUpdateHistory(
                     run != null -> "https://github.com/ja3kies/Klyro-Shell/actions/runs/$run"
                     else -> null
                 }
-                if (url != null) TextButton(onClick = { onOpen(url) },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                    Text(stringResource(if (tag != null) R.string.updates_github_release else R.string.updates_ci_report))
-                }
+                if (url != null) KlyroExternalLink(
+                    label = stringResource(if (tag != null) R.string.updates_github_release else R.string.updates_ci_report),
+                    onClick = { onOpen(url) }
+                )
             }
         }
     }
     if (previewOptedIn) {
-        TextButton(onClick = { onOpen(releaseRoot) }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-            Text(stringResource(R.string.updates_github_history))
-        }
+        KlyroExternalLink(stringResource(R.string.updates_github_history), onClick = { onOpen(releaseRoot) })
     }
 }
 
@@ -355,11 +342,12 @@ private fun UpdateReleaseNotes(release: UpdateReleaseInfo, showTitle: Boolean = 
                 }
             }
         }
-        if (notes.size > 3) TextButton(onClick = { expanded = !expanded },
-            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch), contentPadding = PaddingValues()) {
-            Text(if (expanded) stringResource(R.string.updates_show_less)
-                else stringResource(R.string.updates_show_changes, notes.size))
-        }
+        if (notes.size > 3) KlyroSettingsControl(
+            title = if (expanded) stringResource(R.string.updates_show_less)
+                else stringResource(R.string.updates_show_changes, notes.size),
+            expanded = expanded,
+            onClick = { expanded = !expanded }
+        )
         val scope = when (release.scope) {
             "sincePrevious" -> R.string.updates_notes_since
             "recentHistory" -> R.string.updates_notes_recent
@@ -410,19 +398,17 @@ internal fun KlyroInstalledUpdateSheet(release: UpdateReleaseInfo, onHistory: ()
 
 @Composable
 private fun UpdatePrimaryButton(label: String, onClick: () -> Unit) {
-    val colors = LocalKlyroColors.current
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
-        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) {
-        Text(label)
-    }
+    KlyroPrimaryButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
 }
 
 @Composable
 private fun UpdateHistoryLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(onClick = onClick, modifier = modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-        Text(stringResource(R.string.updates_history), color = LocalKlyroColors.current.foreground)
-    }
+    KlyroSettingsControl(
+        title = stringResource(R.string.updates_history),
+        indicator = R.drawable.hugeicons_chevron_right,
+        modifier = modifier,
+        onClick = onClick
+    )
 }
 
 @Composable

@@ -549,6 +549,7 @@ jobs:
       !cancelled() && github.ref_type == 'branch' &&
       github.ref_name != 'experiment/home-mascot-runaway-20261206' &&
       github.ref_name != 'experiment/compose-accessibility-20261206' &&
+      github.ref_name != 'experiment/action-hierarchy-20261207' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.debug-apk.outputs.preview_signed == 'true' &&
       needs.debug-apk.result == 'success' &&
@@ -656,7 +657,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -699,6 +700,10 @@ jobs:
                 "$GITHUB_REF_NAME" == "integration/senior-release-20261121" ]]; then
             classes="$classes,$ns.KlyroWorkProgressUiTest#phaseChangeAnimatesOneLabelWithoutChangingMeasuredProgress,$ns.KlyroSavedAccentUiTest#compactPickerKeepsSaveReachableWhileEditingTheName,$ns.FinishedSessionUiTest#finishedTabRemovalExplainsTranscriptLossAndRequiresConfirmation,$ns.TerminalSessionManagementRouteUiTest#pluginsOpensFromTerminalMoreMenu,$ns.InstallablePluginsUiTest#updatingInstalledPackagesRequiresAnExplicitTap,$ns.InstallablePluginsUiTest#installedToolsAreGroupedByManagerWithoutChangingAnything"
             expected=29
+          fi
+          if [[ "$GITHUB_REF_NAME" == "experiment/action-hierarchy-20261207" ]]; then
+            classes="$classes,$ns.KlyroUpdateExperienceUiTest#releaseNotesAreVisibleBeforeASingleDownloadActionAndHistoryStaysInThePage,$ns.KlyroWorkspaceProtectedActionsUiTest#bulkCloseCheckboxReportsAllThreeStatesBeforeConfirming,$ns.KlyroWorkspaceProtectedActionsUiTest#editAndDeleteAreDirectAndDeletionRequiresConfirmation,$ns.KlyroTerminalLinksDialogUiTest#exposedLinkCanBeFocusedAndActivatedWithEnter,$ns.KlyroPackageInstalledDialogUiTest#verifiedPackageShowsItsLiteralCommandWithAnExplicitCopyAction"
+            expected=$((expected + 5))
           fi
           adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"

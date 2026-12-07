@@ -37,23 +37,21 @@ internal fun KlyroTerminalLinksDialog(
                 } else {
                     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                         links.forEach { url ->
-                            TextButton(
+                            KlyroExternalLink(
+                                label = url,
                                 onClick = { onOpen(url) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = KlyroUiMetrics.minTouch)
-                                    .onPreviewKeyEvent { event ->
-                                        when (event.key) {
-                                            Key.Enter, Key.NumPadEnter -> {
-                                                if (event.type == KeyEventType.KeyUp &&
-                                                    !event.nativeKeyEvent.isCanceled
-                                                ) onOpen(url)
-                                                true
-                                            }
-                                            else -> false
+                                modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
+                                    when (event.key) {
+                                        Key.Enter, Key.NumPadEnter -> {
+                                            if (event.type == KeyEventType.KeyUp &&
+                                                !event.nativeKeyEvent.isCanceled
+                                            ) onOpen(url)
+                                            true
                                         }
+                                        else -> false
                                     }
-                            ) { Text(url) }
+                                }
+                            )
                         }
                     }
                 }

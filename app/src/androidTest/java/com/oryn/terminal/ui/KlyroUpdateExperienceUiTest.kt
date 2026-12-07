@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -74,7 +79,10 @@ class KlyroUpdateExperienceUiTest {
         compose.onNodeWithText(text(R.string.updates_history)).performScrollTo().performClick()
         compose.onNodeWithTag("klyro-update-history").assertExists()
         compose.onAllNodesWithText(text(R.string.updates_download)).assertCountEquals(0)
-        compose.onNodeWithText(build.version.name).performScrollTo().performClick()
+        val releaseRow = compose.onNodeWithText(build.version.name).performScrollTo().assertHeightIsAtLeast(48.dp)
+        releaseRow.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.appearance_collapsed)))
+            .performClick()
+        releaseRow.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.appearance_expanded)))
         compose.onNodeWithText("Restore the scroll bar").performScrollTo().assertIsDisplayed()
     }
 

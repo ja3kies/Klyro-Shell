@@ -41,7 +41,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -1015,14 +1014,9 @@ internal fun KlyroSettingsSheet(
                                         icon = R.drawable.hugeicons_folder_01,
                                         indicator = R.drawable.hugeicons_arrow_up_right_01,
                                         onClick = chooseFolder)
-                                    else -> Button(
-                                        onClick = chooseFolder,
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
-                                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.accent, contentColor = colors.onAccent
-                                        )
-                                    ) { Text("Allow folder access") }
+                                    else -> KlyroPrimaryButton(onClick = chooseFolder, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Allow folder access")
+                                    }
                                 }
                                 if (authorizedFolderCount == -2) {
                                     TextButton(onClick = { folderRevision += 1 },
@@ -1111,16 +1105,7 @@ internal fun KlyroSettingsSheet(
                         var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
                         KlyroSectionHeading(stringResource(R.string.settings_environment_heading))
                         KlyroEnvironmentVerdict(diagnosticReport, verifyingRuntime)
-                        Button(
-                            onClick = onRecheckEnvironment,
-                            enabled = !verifyingRuntime,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
-                            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accent,
-                                contentColor = colors.onAccent
-                            )
-                        ) {
+                        KlyroSecondaryButton(onClick = onRecheckEnvironment, enabled = !verifyingRuntime) {
                             Text("Recheck environment")
                         }
                         KlyroSectionHeading(stringResource(R.string.settings_reports_heading))

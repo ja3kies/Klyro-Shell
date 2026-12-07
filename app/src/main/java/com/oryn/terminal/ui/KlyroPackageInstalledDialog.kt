@@ -18,7 +18,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,11 +120,8 @@ internal fun KlyroPackageInstalledDialog(receipt: KlyroPackageInstallReceipt, on
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = onClose,
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).testTag("klyro_package_close"),
-            ) {
-                Text(stringResource(R.string.terminal_theme_close), color = colors.foreground)
+            KlyroPrimaryButton(onClick = onClose, modifier = Modifier.testTag("klyro_package_close")) {
+                Text(stringResource(R.string.terminal_theme_close))
             }
         },
     )

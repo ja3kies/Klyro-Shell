@@ -3,12 +3,15 @@ package com.oryn.terminal.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -244,4 +247,47 @@ class KlyroWorkspaceProtectedActionsUiTest {
         }
     }
 
+    @Test fun bulkCloseCheckboxReportsAllThreeStatesBeforeConfirming() {
+        var closed: List<Long>? = null
+        ui.setContent {
+            CompositionLocalProvider(
+                LocalKlyroColors provides KlyroColors.create(false, "lime"),
+                LocalKlyroMotionEnabled provides false
+            ) {
+                MaterialTheme {
+                    KlyroWorkspaceSheet(
+                        entries = listOf(KlyroWorkspaceCatalog.Entry("fixture", "Project")),
+                        selectedId = "fixture",
+                        tabs = listOf(1L to "Bash", 2L to "Fish"),
+                        tabWorkspaces = mapOf(1L to "fixture", 2L to "fixture"),
+                        activeTabId = 1L,
+                        onSelectProject = {},
+                        onCreateProject = { false },
+                        onRenameProject = { _, _ -> false },
+                        onDeleteProject = { false },
+                        onAssignCurrentTab = { _, _ -> false },
+                        onSwitchTab = {},
+                        onCloseWorkspaceSessions = { _, ids -> closed = ids; true },
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        ui.onNodeWithText("Close", substring = false).performScrollTo().performClick()
+        val selectAll = ui.onNodeWithText("Select all", substring = false).performScrollTo()
+        selectAll.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+        ui.onNodeWithText("Close selected", substring = false).assertIsNotEnabled()
+        ui.onNodeWithText("Fish", substring = false).performScrollTo().performClick()
+        selectAll.performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Indeterminate))
+            .performClick()
+        ui.onNodeWithText("Deselect all", substring = false)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+        ui.onNodeWithText("Close selected", substring = false).performScrollTo().performClick()
+        ui.onNodeWithText("Close 2 sessions?").assertIsDisplayed()
+        ui.runOnIdle { assertNull(closed) }
+        ui.onNodeWithText("Confirm close", substring = false).performClick()
+        ui.runOnIdle { assertEquals(listOf(1L, 2L), closed) }
+    }
 }

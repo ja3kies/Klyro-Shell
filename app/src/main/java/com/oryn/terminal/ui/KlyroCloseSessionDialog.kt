@@ -1,8 +1,6 @@
 package com.oryn.terminal.ui
 
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,13 +31,9 @@ internal fun KlyroCloseSessionDialog(
                 )
             },
             confirmButton = {
-                Button(
-                    onClick = onConfirm,
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.dangerContainer, contentColor = colors.danger
-                    )
-                ) { Text("Close session", fontWeight = FontWeight.SemiBold) }
+                KlyroDestructiveConfirmation(onClick = onConfirm) {
+                    Text("Close session", fontWeight = FontWeight.SemiBold)
+                }
             },
             dismissButton = {
                 TextButton(
