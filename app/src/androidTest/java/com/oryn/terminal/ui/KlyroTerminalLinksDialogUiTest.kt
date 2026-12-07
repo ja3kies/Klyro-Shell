@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.filters.SdkSuppress
@@ -36,10 +37,11 @@ class KlyroTerminalLinksDialogUiTest {
                     opened.add(it)
                 }
             }
+            awaitDialogText(link)
             val destination = compose.onNodeWithText(link).assertIsDisplayed().assertHasClickAction()
             // Nodes can be visible in Compose before the platform transfers key focus.
             // Inspect the app-owned dialog window itself, not the accessibility text cache.
-            compose.waitUntil(5_000) {
+            compose.waitUntil(10_000) {
                 compose.runOnIdle {
                     WindowInspector.getGlobalWindowViews().any(::containsFocusedComposeDialog)
                 }
@@ -62,9 +64,17 @@ class KlyroTerminalLinksDialogUiTest {
         }
     }
 
+    private fun awaitDialogText(label: String) {
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(label).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+    }
+
     @Test fun emptyListClearlyReportsNoLinks() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.setContent { KlyroTerminalLinksDialog(emptyList(), onDismiss = {}) {} }
-        compose.onNodeWithText(context.getString(R.string.terminal_visible_links_empty)).assertIsDisplayed()
+        val emptyLabel = context.getString(R.string.terminal_visible_links_empty)
+        awaitDialogText(emptyLabel)
+        compose.onNodeWithText(emptyLabel).assertIsDisplayed()
     }
 }

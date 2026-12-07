@@ -514,11 +514,17 @@ jobs:
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           base=app/src/androidTest/java/com/oryn/terminal/ui
           expected="$(cat "$base/KlyroUpdateExperienceUiTest.kt" "$base/KlyroWorkspaceProtectedActionsUiTest.kt" "$base/KlyroTerminalLinksDialogUiTest.kt" "$base/KlyroTerminalLinkRenderUiTest.java" | grep -c '@Test')"
-          # Isolate real keyboard dispatch from preceding test activities and windows.
-          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroTerminalLinksDialogUiTest' \
-            com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/keyboard-instrumentation.txt"
-          ! grep -q 'FAILURES!!!' "$out/keyboard-instrumentation.txt"
-          grep -Fq 'OK (2 tests)' "$out/keyboard-instrumentation.txt"
+          # Real keyboard focus requires an interactive, unlocked Android display.
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell svc power stayon true
+          for method in emptyListClearlyReportsNoLinks exposedLinkCanBeFocusedAndActivatedWithEnter; do
+            log="$out/links-$method.txt"
+            adb shell am instrument -w -e class "com.oryn.terminal.ui.KlyroTerminalLinksDialogUiTest#$method" \
+              com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
+            ! grep -q 'FAILURES!!!' "$log"
+            grep -Fq 'OK (1 test)' "$log"
+          done
           expected=$((expected + 2))
           test "$expected" -ge 8
           adb shell am instrument -w -e class 'com.oryn.terminal.session.FinishedSessionRetentionTest#workspaceSwitchRemembersItsTabAndDoesNotInterruptOtherSessions,com.oryn.terminal.session.FinishedSessionRetentionTest#movedAndDeletedTabsStayReachableButDoNotLeakIntoTheWrongWorkspace,com.oryn.terminal.ui.TerminalSessionManagementRouteUiTest#headerDoesNotMixWorkspacesButKeepsTheGlobalSessionLimit,com.oryn.terminal.ui.KlyroUpdateExperienceUiTest,com.oryn.terminal.ui.KlyroWorkspaceProtectedActionsUiTest,com.oryn.terminal.ui.KlyroTerminalLinkRenderUiTest,com.oryn.terminal.ui.TerminalSessionManagementRouteUiTest#liveOutputRemainsOneTapAwayWithoutStealingHistory' \
