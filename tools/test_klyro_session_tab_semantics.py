@@ -85,7 +85,7 @@ class SessionTabActionContract(unittest.TestCase):
             'onNodeWithContentDescription("More actions")',
             'performTouchInput { longClick() }',
             'onNodeWithText("Rename").assertIsDisplayed()',
-            'onNodeWithText("Close terminal").assertIsDisplayed()',
+            'onNodeWithText("Close session").assertIsDisplayed()',
         ):
             with self.subTest(action=action):
                 self.assertIn(action, ui_test)
