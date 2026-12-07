@@ -1354,7 +1354,7 @@ class MainActivity : ComponentActivity() {
                 // Private directory and PRoot path resolution belongs on IO.
                 val newSession = withContext(Dispatchers.IO) {
                     val manager = TerminalSessionManager(applicationContext)
-                    manager.startBash("Bash", newSessionClient, workspaceName)
+                    manager.startBash("Bash", newSessionClient, workspaceName, targetWorkspaceId.toString())
                 }
                 // Recheck because setup or another entry point can run while IO prepares Bash.
                 if (runtimeMutationInProgress()) {

@@ -257,6 +257,27 @@ public final class TermuxBootstrapInstaller {
         return buildCommand(null, cwd, sharedPrimary.get());
     }
 
+    /** Adds the opted-in editor and its session-private mailbox to an ordinary login argv. */
+    public String[] buildSuggestionLoginCommand(String[] login, File mailbox) throws IOException {
+        final String prefix = OrynPaths.TERMUX_VIRTUAL_PREFIX;
+        final String root = prefix + "/libexec/klyro-prompt";
+        final String guestMailbox = prefix + "/tmp/klyro-prompt-mailbox";
+        if (!mailbox.isDirectory() || Files.isSymbolicLink(mailbox.toPath())
+                || mailbox.getAbsolutePath().contains(":")) throw new IOException("Unsafe prompt mailbox");
+        var args = new java.util.ArrayList<>(java.util.Arrays.asList(login));
+        int workingDirectory = args.indexOf("-w");
+        if (workingDirectory < 0 || !args.get(args.size() - 1).equals("--login")) {
+            throw new IOException("An interactive login argv is required");
+        }
+        args.add(workingDirectory, "-b");
+        args.add(workingDirectory + 1, mailbox.getAbsolutePath() + ":" + guestMailbox + "!");
+        args.add(args.size() - 2, "KLYRO_PROMPT_MAILBOX=" + guestMailbox);
+        args.add(args.size() - 2, "PROMPT_COMMAND=unset PROMPT_COMMAND; "
+                + "if [[ -r '" + root + "/start.bash' && ! -L '" + root + "/start.bash' ]]; "
+                + "then builtin source '" + root + "/start.bash'; fi");
+        return args.toArray(new String[0]);
+    }
+
     /** Builds the same isolated login path with a one-shot marker for startup verification. */
     public String[] buildVerificationCommand(String marker) throws IOException {
         if (marker == null || !marker.matches("[A-Z0-9_]{1,64}")) {
