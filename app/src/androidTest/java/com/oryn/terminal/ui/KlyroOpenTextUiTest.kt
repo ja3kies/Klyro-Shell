@@ -48,7 +48,7 @@ class KlyroOpenTextUiTest {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val resolver = app.contentResolver
         val file = "KlyroFixt-${System.nanoTime()}.kt"
-        val body = "fun main() = println("Preview only")"
+        val body = """fun main() = println("Preview only")"""
         val uri = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, file)
             put(MediaStore.Downloads.MIME_TYPE, "text/plain")
