@@ -93,8 +93,7 @@ internal fun FreezeReportsPane(
         val ui = LocalKlyroColors.current
         var deleteError by remember(target) { mutableStateOf<String?>(null) }
         var deleting by remember(target) { mutableStateOf(false) }
-        AlertDialog(onDismissRequest = { if (!deleting) deleteTarget = null },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        KlyroDialog(onDismissRequest = { if (!deleting) deleteTarget = null },
             containerColor = ui.sheet,
             title = { Text("Delete this diagnostic?") },
             text = {
@@ -213,8 +212,7 @@ internal fun FreezeRecoveryNotice() {
     } else notice?.let { id ->
         val ui = LocalKlyroColors.current
         KlyroModalTheme {
-            AlertDialog(onDismissRequest = { FreezeRecorder.acknowledgeNotice(id) },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
+            KlyroDialog(onDismissRequest = { FreezeRecorder.acknowledgeNotice(id) },
                 containerColor = ui.sheet,
                 title = { Text("Klyro stopped responding") },
                 text = { Text("Klyro was unresponsive for several seconds, or Android recorded an ANR. A local diagnostic is available. This is not a root-cause determination.") },
@@ -300,8 +298,7 @@ private fun FreezeStabilityControls(onStabilityTestStarted: () -> Unit) {
     if (blockSeconds != 0) {
         val ui = LocalKlyroColors.current
         KlyroModalTheme {
-            AlertDialog(onDismissRequest = { blockSeconds = 0 },
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
+            KlyroDialog(onDismissRequest = { blockSeconds = 0 },
                 containerColor = ui.sheet,
                 title = { Text("Block the interface for $blockSeconds seconds?") },
                 text = { Text("This deliberate test may cause Android to terminate Klyro. No sessions may be open. The independent recorder should capture before recovery.") },

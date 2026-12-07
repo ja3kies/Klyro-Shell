@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -63,11 +62,10 @@ internal fun KlyroPaletteColorEditor(
     val valid = parsed?.takeUnless { duplicate }
     val dismiss = { if (confirmingRemoval) confirmingRemoval = false else onDismiss() }
     KlyroModalTheme {
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = dismiss,
             modifier = Modifier.testTag("accent-edit-dialog"),
             containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = {
                 KlyroSheetTitle(when {
                     confirmingRemoval -> stringResource(R.string.accent_remove_title)

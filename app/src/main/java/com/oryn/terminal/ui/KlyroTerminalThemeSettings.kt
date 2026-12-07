@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -104,10 +103,9 @@ internal fun KlyroTerminalThemeSettings() {
     if (showPicker) {
         fun select(id: String?) = save { it.selectTheme(id) }
         KlyroModalTheme {
-            AlertDialog(
+            KlyroDialog(
                 onDismissRequest = ::dismiss,
                 properties = DialogProperties(dismissOnBackPress = !saving, dismissOnClickOutside = !saving),
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                 containerColor = colors.sheet,
                 titleContentColor = colors.foreground,
                 textContentColor = colors.foreground,

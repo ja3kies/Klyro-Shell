@@ -183,7 +183,7 @@ data class KlyroColors(
 
 /** Cross-screen geometry: one place to adjust every Klyro modal and action. */
 object KlyroUiMetrics {
-    val modalCorner = 28.dp
+    val modalCorner = 24.dp
     val sheetCorner = 28.dp
     val cardCorner = 22.dp
     val controlCorner = 14.dp

@@ -229,8 +229,7 @@ internal fun KlyroPinnedCommandBar(
         var inputRejected by rememberSaveable(editing?.id) { mutableStateOf(false) }
         val dirty = label != editing?.label.orEmpty() || command != editing?.command.orEmpty() ||
             global != (editing != null && editing?.workspaceId == null) || runImmediately != (editing?.runImmediately ?: false)
-        AlertDialog(onDismissRequest = { if (!dirty) editorOpen = false }, containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        KlyroDialog(onDismissRequest = { if (!dirty) editorOpen = false }, containerColor = colors.sheet,
             title = { Text(if (editing == null) "Pin command" else "Edit command") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -293,8 +292,7 @@ internal fun KlyroPinnedCommandBar(
     }
     remove?.let { item ->
         var deleteFailed by remember(item.id) { mutableStateOf(false) }
-        AlertDialog(onDismissRequest = { remove = null }, containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        KlyroDialog(onDismissRequest = { remove = null }, containerColor = colors.sheet,
             title = { Text("Delete pinned command?") }, text = {
                 Column {
                     Text(item.label)
@@ -311,8 +309,7 @@ internal fun KlyroPinnedCommandBar(
     }
     if (reorder) {
         var reorderFailed by remember { mutableStateOf(false) }
-        AlertDialog(onDismissRequest = { reorder = false }, containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        KlyroDialog(onDismissRequest = { reorder = false }, containerColor = colors.sheet,
             title = { Text("Reorder commands") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -335,10 +332,9 @@ internal fun KlyroPinnedCommandBar(
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Done") } })
     }
     pendingRun?.let { command ->
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = { pendingRunId = null },
             containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = { Text("Run ${command.label}?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {

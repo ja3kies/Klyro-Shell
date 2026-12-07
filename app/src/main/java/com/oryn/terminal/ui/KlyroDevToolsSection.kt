@@ -397,12 +397,12 @@ internal fun KlyroDevToolsSection(
     }
 
     pendingConfirmation?.let { pending ->
-        androidx.compose.material3.AlertDialog(
+        KlyroDialog(
             onDismissRequest = {
                 pendingConfirmationId = null
                 pendingConfirmationArgument = null
             },
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner), containerColor = colors.sheet,
+            containerColor = colors.sheet,
             title = { Text("Confirm ${pending.entry.label}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

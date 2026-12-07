@@ -3,10 +3,8 @@ package com.oryn.terminal.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,10 +27,9 @@ internal fun KlyroTerminalLinksDialog(
 ) {
     val colors = LocalKlyroColors.current
     KlyroModalTheme(colors) {
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = onDismiss,
             containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = { Text(stringResource(R.string.terminal_visible_links)) },
             text = {
                 if (links.isEmpty()) {

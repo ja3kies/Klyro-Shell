@@ -67,7 +67,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -83,6 +82,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toArgb
 import com.oryn.terminal.ui.KlyroColors
+import com.oryn.terminal.ui.KlyroDialog
 import com.oryn.terminal.ui.KlyroModalTheme
 import com.oryn.terminal.ui.KlyroSecondaryButton
 import com.oryn.terminal.ui.KlyroUiMetrics
@@ -809,9 +809,8 @@ class MainActivity : ComponentActivity() {
                 )
                 fileImportError?.let { message ->
                     KlyroModalTheme {
-                        AlertDialog(
+                        KlyroDialog(
                             onDismissRequest = { fileImportError = null },
-                            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                             containerColor = visualPalette.sheet,
                             title = { Text(stringResource(R.string.klyro_import_failure_title)) },
                             text = { Text(message) },
@@ -832,9 +831,8 @@ class MainActivity : ComponentActivity() {
                 }
                 if (showSharedStorageSetup) {
                     KlyroModalTheme {
-                        AlertDialog(
+                        KlyroDialog(
                             onDismissRequest = ::cancelSharedStorageSetup,
-                            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                             containerColor = visualPalette.sheet,
                             title = { Text(stringResource(R.string.shared_storage_title)) },
                             text = { Text(stringResource(if (KlyroSharedStorage.supported())
@@ -858,12 +856,11 @@ class MainActivity : ComponentActivity() {
                 }
                 if (showExportPathDialog) {
                     KlyroModalTheme {
-                        AlertDialog(
+                        KlyroDialog(
                             onDismissRequest = {
                                 showExportPathDialog = false
                                 exportPathError = null
                             },
-                            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                             containerColor = visualPalette.sheet,
                             title = { Text("Export a private file") },
                             text = {
@@ -2123,17 +2120,15 @@ private fun OrynTerminalApp(
     }
     if (showRepairConfirmation) {
         KlyroModalTheme {
-            AlertDialog(
+            KlyroDialog(
                 onDismissRequest = { showRepairConfirmation = false },
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                 containerColor = ui.sheet,
                 title = { Text("Repair private bootstrap?") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
                         Text(
-                            "This activates a clean bootstrap. Current packages and files are retained in " +
-                                "/usr.previous; they are not installed in the new environment. HOME files are kept. " +
-                                "Review the backup before another repair. All terminal sessions must be closed."
+                            "Installs a clean environment. Your current packages and files move to /usr.previous; " +
+                                "HOME stays unchanged. Check the backup before repairing again."
                         )
                         if (hasLiveSessions) {
                             Text("Close all running sessions before repairing.",

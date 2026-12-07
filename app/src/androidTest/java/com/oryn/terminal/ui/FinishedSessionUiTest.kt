@@ -26,7 +26,10 @@ class FinishedSessionUiTest {
             }
         }
         ui.onNodeWithContentDescription("Close terminal").performClick()
-        ui.onNodeWithText("The shell has already exited. Closing removes retained output. Other sessions remain open.")
+        ui.onNodeWithText("Close Finished?").assert(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        )
+        ui.onNodeWithText("Clears this session’s retained output. Other sessions stay open.")
             .assertExists()
         ui.onNodeWithText("Keep session").performClick()
         ui.runOnIdle { assertEquals(0, removals) }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,11 +47,10 @@ internal fun KlyroPackageInstalledDialog(receipt: KlyroPackageInstallReceipt, on
     val context = LocalContext.current
     var copyResult by remember(receipt) { mutableStateOf<Boolean?>(null) }
     val step = receipt.nextStep
-    AlertDialog(
+    KlyroDialog(
         onDismissRequest = onClose,
         modifier = Modifier.testTag("klyro_package_installed"),
         containerColor = colors.sheet,
-        shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
         titleContentColor = colors.foreground,
         title = { Text(
             stringResource(R.string.plugin_package_installed_title),

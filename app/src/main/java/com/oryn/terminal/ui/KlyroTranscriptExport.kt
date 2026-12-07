@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -103,9 +101,8 @@ internal fun KlyroTranscriptExportDialog(state: KlyroTranscriptExportState) {
     }
     val busy = state.choosing || state.writing
     KlyroModalTheme {
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = { if (!busy) state.clear() },
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             containerColor = colors.sheet,
             title = { Text(stringResource(R.string.transcript_export_title), color = colors.foreground) },
             text = {

@@ -34,7 +34,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -143,7 +142,7 @@ internal fun KlyroColorPickerDialog(
     val hasUnsavedColor = argb() != initialArgb ||
         hexInput != "#%06X".format(initialArgb and 0xFFFFFF)
     KlyroModalTheme {
-        if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset) AlertDialog(
+        if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset) KlyroDialog(
             onDismissRequest = { if (!hasUnsavedColor) onDismiss() },
             modifier = Modifier.imePadding(),
             properties = DialogProperties(
@@ -152,7 +151,6 @@ internal fun KlyroColorPickerDialog(
                 decorFitsSystemWindows = false
             ),
             containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = { Text("Custom accent", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(
@@ -385,12 +383,11 @@ internal fun KlyroColorPickerDialog(
         if (showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset) {
             val currentFavoriteHex = "#%08X".format(argb())
             val hasFavoriteSpace = KlyroFavoriteColors.canSaveWithoutEviction(favorites, currentFavoriteHex)
-            AlertDialog(
+            KlyroDialog(
                 onDismissRequest = { showAdvanced = false },
                 modifier = Modifier.imePadding(),
                 properties = DialogProperties(decorFitsSystemWindows = false),
                 containerColor = colors.sheet,
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                 title = { Text("Opacity & saved colors") },
                 text = {
                     Column(
@@ -560,10 +557,9 @@ internal fun KlyroColorPickerDialog(
             )
         }
         if (showFullReset) {
-            AlertDialog(
+            KlyroDialog(
                 onDismissRequest = { showFullReset = false },
                 containerColor = colors.sheet,
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                 title = { Text(stringResource(R.string.accent_full_reset_request)) },
                 text = { Text(stringResource(R.string.accent_full_reset_description)) },
                 confirmButton = {
@@ -586,9 +582,8 @@ internal fun KlyroColorPickerDialog(
             )
         }
         pendingFavoriteDeletion?.let { favorite ->
-            AlertDialog(
+            KlyroDialog(
                 onDismissRequest = { pendingFavoriteDeletionHex = null },
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                 containerColor = colors.sheet,
                 title = { Text("Remove saved color?") },
                 text = { Text("Remove \"${favorite.label}\" from your saved colors?") },

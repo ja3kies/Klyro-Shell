@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -586,14 +585,13 @@ internal fun KlyroInstallablePluginsPage(
         val title = work.name?.let { stringResource(R.string.work_package_title, it) }
             ?: stringResource(R.string.plugin_refresh_index)
         val phase = packagePhaseLabel(work.phase)
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = {},
             properties = androidx.compose.ui.window.DialogProperties(
                 dismissOnBackPress = false, dismissOnClickOutside = false),
             title = { Text(title, modifier = Modifier.semantics { heading() }) },
             titleContentColor = colors.foreground,
             containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             text = { KlyroWorkProgress(phase, fraction = work.percent?.let { it / 100f },
                 detail = work.percent?.let { stringResource(R.string.work_package_percent, it) }) },
             confirmButton = {
@@ -625,10 +623,9 @@ internal fun KlyroInstallablePluginsPage(
             KlyroPackageFailure.Reason.TIMEOUT -> R.string.plugin_failure_timeout
             KlyroPackageFailure.Reason.UNKNOWN -> R.string.plugin_failure_unknown
         }
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = closeError,
             containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             titleContentColor = colors.foreground,
             title = { Text(stringResource(when (failure.operation) {
                 KlyroPackageIndexPolicy.Operation.INSTALL -> R.string.plugin_failure_install
@@ -667,10 +664,9 @@ internal fun KlyroInstallablePluginsPage(
             close()
             if (runCatching { uriHandler.openUri(reference.url) }.isFailure) notice = linkError
         }
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = close,
             containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             titleContentColor = colors.foreground,
             textContentColor = colors.foreground,
             title = { Text(reference.label, modifier = Modifier.semantics { heading() }) },
@@ -701,10 +697,9 @@ internal fun KlyroInstallablePluginsPage(
         val packageCanInstall = entry.kind == InstallableKind.PACKAGE && readyCandidate != null &&
             installed == null && snapshot?.versionsVerified == true && index != PackageIndexStatus.OFFLINE_INDEX &&
             !runtimeChanging && !busy
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = { selected = null },
             containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             titleContentColor = colors.foreground,
             textContentColor = colors.foreground,
             title = { Text(entry.name, modifier = Modifier.semantics { heading() }) },
@@ -795,10 +790,9 @@ internal fun KlyroInstallablePluginsPage(
         )
     }
 
-    if (showReport && reportEnabled) AlertDialog(
+    if (showReport && reportEnabled) KlyroDialog(
         onDismissRequest = { showReport = false },
         containerColor = colors.sheet,
-        shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
         titleContentColor = colors.foreground,
         textContentColor = colors.foreground,
         title = { Text("Workspace report") },

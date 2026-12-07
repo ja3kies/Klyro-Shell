@@ -69,7 +69,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 
@@ -1444,8 +1443,8 @@ fun TerminalPane(
             if (copied) closeSelection()
         }
         KlyroModalTheme {
-        AlertDialog(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        KlyroDialog(
+
             containerColor = ui.sheet,
             onDismissRequest = { closeSelection() },
             title = { Text("Select terminal output") },
@@ -1575,8 +1574,8 @@ fun TerminalPane(
 
     pendingMultilinePaste?.let { review ->
         KlyroModalTheme {
-        AlertDialog(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        KlyroDialog(
+
             containerColor = ui.sheet,
             onDismissRequest = { pendingMultilinePaste = null },
             title = { Text("Review terminal paste") },
@@ -1702,8 +1701,8 @@ fun TerminalPane(
             }
         }
         KlyroModalTheme {
-        AlertDialog(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        KlyroDialog(
+
             containerColor = ui.sheet,
             onDismissRequest = { showTranscriptSearch = false },
             title = { Text("Find in terminal", style = MaterialTheme.typography.titleLarge) },

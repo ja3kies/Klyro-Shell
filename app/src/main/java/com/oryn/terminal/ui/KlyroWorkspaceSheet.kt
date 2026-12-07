@@ -42,7 +42,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -133,9 +132,8 @@ internal fun KlyroWorkspaceSheet(
     val selected = entries.firstOrNull { it.id == selectedId } ?: entries.firstOrNull()
     if (selected == null) {
         KlyroModalTheme {
-            AlertDialog(
+            KlyroDialog(
                 onDismissRequest = onDismiss,
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                 containerColor = c.sheet,
                 title = { Text("Workspaces unavailable") },
                 text = { Text("The workspace list is empty. Reopen this page after the workspace catalog loads.") },
@@ -774,9 +772,8 @@ internal fun KlyroWorkspaceSheet(
         closeReview?.takeIf { isSelectingToClose }?.let { reviewed ->
             val canConfirm = reviewed.isNotEmpty() && reviewed.all { it in projectTabIds }
             val count = reviewed.size
-            AlertDialog(
+            KlyroDialog(
                 onDismissRequest = { closeReview = null },
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                 containerColor = c.sheet,
                 title = { Text(if (count == 1) "Close 1 session?" else "Close $count sessions?") },
                 text = {
@@ -817,9 +814,8 @@ internal fun KlyroWorkspaceSheet(
                 it.id == id && it.id != KlyroWorkspaceCatalog.GENERAL
             }
             val name = target?.displayName ?: "workspace"
-            AlertDialog(
+            KlyroDialog(
                 onDismissRequest = { deletingId = null },
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                 containerColor = c.sheet,
                 title = { Text("Delete " + name + "?") },
                 text = {

@@ -37,7 +37,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -555,8 +554,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
     pendingBundledId?.let { id ->
         val record = KlyroPluginManager.bundled.firstOrNull { it.id == id }
         if (record != null) {
-            AlertDialog(
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+            KlyroDialog(
+
                 onDismissRequest = {
                     if (!mutationBusy && !confirmedMutationPending) {
                         pendingBundledId = null; error = null
@@ -619,9 +618,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                 }
             )
         } else {
-            AlertDialog(
+            KlyroDialog(
                 onDismissRequest = { pendingBundledId = null; error = null },
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                 containerColor = colors.sheet,
                 title = { Text("Pack unavailable") },
                 text = { Text("This bundled pack is no longer available. Close this dialog.") },
@@ -636,8 +634,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
     }
 
     pendingImport?.let { record ->
-        AlertDialog(
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        KlyroDialog(
+
             onDismissRequest = {
                 if (!mutationBusy && !confirmedMutationPending) {
                     pendingImport = null; pendingImportUri = null; error = null
@@ -693,8 +691,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
 
     removeId?.let { id ->
         val item = installed.firstOrNull { it.id == id }
-        AlertDialog(
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        KlyroDialog(
+
             onDismissRequest = {
                 if (!mutationBusy && !confirmedMutationPending) {
                     removeId = null; error = null
