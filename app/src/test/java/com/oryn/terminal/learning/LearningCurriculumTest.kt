@@ -15,7 +15,7 @@ class LearningCurriculumTest {
             "assisted-roles", "assisted-prompts", "assisted-test-output", "assisted-diff", "assisted-data", "assisted-project",
             "harness-baseline", "harness-context", "harness-resume", "harness-scope", "harness-verification",
             "harness-observability", "harness-loop", "harness-graph"
-        ), lessons.map { it.id })
+        ), lessons.filterNot { "-parity-" in it.id }.map { it.id })
         assertEquals(listOf(
             "manual-paths-list", "manual-paths-parent", "manual-values-output", "manual-values-text",
             "manual-conditions-boundary", "manual-conditions-output", "manual-functions-return", "manual-functions-default",
@@ -28,7 +28,7 @@ class LearningCurriculumTest {
             "harness-verification-ui", "harness-verification-scope", "harness-observability-exit",
             "harness-observability-record", "harness-loop-budget", "harness-loop-stop",
             "harness-graph-parallel", "harness-graph-gate"
-        ), exercises.map { it.id })
+        ), exercises.filterNot { "-parity-" in it.id }.map { it.id })
         val all = tracks.map { it.id } + lessons.map { it.id } + exercises.map { it.id }
         assertEquals(all.size, all.toSet().size)
         assertTrue(all.all { it.matches(Regex("[a-z][a-z0-9-]+")) })

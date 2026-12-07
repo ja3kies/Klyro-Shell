@@ -17,4 +17,9 @@
     <string name="learn_next">Leçon suivante</string>
     <string name="learn_resume">Reprendre la leçon</string>
     <string name="learn_offline">Ces exercices ne lancent aucune commande et n’envoient pas tes réponses en ligne.</string>
+    <string name="learn_parity_prompt">Prompt d’audit réutilisable</string>
+    <string name="learn_parity_prompt_hint">Remplace les champs entre crochets avant de l’utiliser avec ton IA.</string>
+    <string name="learn_parity_prompt_copy">Copier le prompt</string>
+    <string name="learn_parity_prompt_copied">Prompt copié</string>
+    <string name="learn_parity_prompt_copy_failed">Impossible de copier le prompt</string>
 </resources>

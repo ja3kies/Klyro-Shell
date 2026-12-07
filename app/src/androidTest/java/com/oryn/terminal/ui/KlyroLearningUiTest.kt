@@ -1,9 +1,11 @@
 package com.oryn.terminal.ui
 
+import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -60,6 +62,52 @@ class KlyroLearningUiTest {
                 ui.onNodeWithText(text(action)).performScrollTo().performClick()
             }
             ui.runOnIdle { assertEquals(setOf(lesson.id), stored.getStringSet("completed", emptySet())) }
+        } finally {
+            context.deleteSharedPreferences(testFile)
+        }
+    }
+
+    @Test fun manualParityLessonDoesNotShowAnAiPromptAndRecordsOnlyManualProgress() {
+        val testFile = "learning-parity-manual-${System.nanoTime()}"
+        val stored = context.getSharedPreferences(testFile, Context.MODE_PRIVATE)
+        try {
+            ui.setContent { MaterialTheme { KlyroLearningPage({}, preferenceFile = testFile) } }
+            ui.onNodeWithTag("learning-track-manual").performScrollTo().performClick()
+            ui.onNodeWithTag("learning-lesson-manual-parity-action-plan").performScrollTo().performClick()
+            ui.onNodeWithTag("learning-parity-prompt").assertDoesNotExist()
+            ui.onNodeWithTag("learning-copy-parity-prompt").assertDoesNotExist()
+            ui.onNodeWithTag("learning-choice-data").performScrollTo().performClick()
+            ui.onNodeWithText(text(R.string.learn_verify)).performScrollTo().performClick()
+            ui.onNodeWithText(text(R.string.learn_continue)).performScrollTo().performClick()
+            ui.runOnIdle {
+                assertEquals(1, stored.getInt("step:manual-parity-action-plan", 0))
+                assertEquals(0, stored.getInt("step:assisted-parity-action-plan", 0))
+            }
+        } finally {
+            context.deleteSharedPreferences(testFile)
+        }
+    }
+
+    @Test fun assistedParityLessonCanCopyTheCompleteLiteralPrompt() {
+        val testFile = "learning-parity-ai-${System.nanoTime()}"
+        val prompt = checkNotNull(LearningCurriculum.tracks.first { it.id == "assisted" }.lessons.last().copyablePrompt)
+        var french = false
+        try {
+            ui.setContent { MaterialTheme {
+                french = LocalConfiguration.current.locales[0].language == "fr"
+                KlyroLearningPage({}, preferenceFile = testFile)
+            } }
+            ui.onNodeWithTag("learning-track-assisted").performScrollTo().performClick()
+            ui.onNodeWithTag("learning-lesson-assisted-parity-action-plan").performScrollTo().performClick()
+            ui.onNodeWithTag("learning-parity-prompt").performScrollTo().assertExists()
+            ui.onNodeWithTag("learning-copy-parity-prompt").performScrollTo().performClick()
+            ui.onNodeWithText(text(R.string.learn_parity_prompt_copied)).assertExists()
+            ui.runOnIdle {
+                val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
+                assertEquals(prompt.inFrench(french), clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+            }
+            ui.onNodeWithText(text(R.string.learn_parity_prompt)).performScrollTo().performClick()
+            ui.onNodeWithTag("learning-parity-prompt-text").assertExists()
         } finally {
             context.deleteSharedPreferences(testFile)
         }
