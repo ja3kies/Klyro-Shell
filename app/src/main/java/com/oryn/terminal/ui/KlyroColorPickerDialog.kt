@@ -186,8 +186,8 @@ internal fun KlyroColorPickerDialog(
     }
     fun position(x: Float, y: Float, w: Int, h: Int) {
         if (w <= 0 || h <= 0) return
-        saturation = (x / w).coerceIn(0f, 1f)
-        brightness = (1f - y / h).coerceIn(0f, 1f)
+        saturation = pickerPlaneSaturation((x / w).coerceIn(0f, 1f))
+        brightness = pickerPlaneValue((y / h).coerceIn(0f, 1f))
         synchronizeDraft()
     }
 
@@ -254,12 +254,20 @@ internal fun KlyroColorPickerDialog(
                                     }
                                 }
                         ) {
-                            drawRect(Brush.horizontalGradient(listOf(Color.White, hueColor)))
-                            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                            drawRect(Brush.horizontalGradient(
+                                0f to Color.White,
+                                .5f to androidx.compose.ui.graphics.lerp(Color.White, hueColor, .41f),
+                                1f to hueColor
+                            ))
+                            drawRect(Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                PICKER_VALUE_KNEE to Color.Black.copy(alpha = 1f - PICKER_VALUE_AT_KNEE),
+                                1f to Color.Black
+                            ))
                             val gutter = 9.dp.toPx()
                             val center = Offset(
-                                (saturation * size.width).coerceIn(gutter, size.width - gutter),
-                                ((1f - brightness) * size.height).coerceIn(gutter, size.height - gutter)
+                                (pickerPlaneX(saturation) * size.width).coerceIn(gutter, size.width - gutter),
+                                (pickerPlaneY(brightness) * size.height).coerceIn(gutter, size.height - gutter)
                             )
                             drawCircle(Color.Black.copy(alpha = .46f), radius = 7.6.dp.toPx(), center = center,
                                 style = Stroke(1.dp.toPx()))
@@ -693,6 +701,25 @@ internal fun KlyroColorPickerDialog(
     }
 }
 
+// Match the reference’s lighter field while keeping black reachable at the
+// very bottom. Use the same invertible curves for the field, touch and thumb.
+private const val PICKER_VALUE_KNEE = .955f
+private const val PICKER_VALUE_AT_KNEE = .32f
+
+private fun pickerPlaneSaturation(x: Float): Float =
+    if (x <= .5f) x * .82f else .41f + (x - .5f) * 1.18f
+
+private fun pickerPlaneX(saturation: Float): Float =
+    if (saturation <= .41f) saturation / .82f else .5f + (saturation - .41f) / 1.18f
+
+private fun pickerPlaneValue(y: Float): Float =
+    if (y <= PICKER_VALUE_KNEE) 1f - y * (1f - PICKER_VALUE_AT_KNEE) / PICKER_VALUE_KNEE
+    else (1f - y) * PICKER_VALUE_AT_KNEE / (1f - PICKER_VALUE_KNEE)
+
+private fun pickerPlaneY(value: Float): Float =
+    if (value >= PICKER_VALUE_AT_KNEE) (1f - value) * PICKER_VALUE_KNEE / (1f - PICKER_VALUE_AT_KNEE)
+    else 1f - value * (1f - PICKER_VALUE_KNEE) / PICKER_VALUE_AT_KNEE
+
 private val pickerHueStops = (0..60).map { index ->
     Color(AndroidColor.HSVToColor(floatArrayOf((index * 6f + 17f) % 360f, 1f, 1f)))
 }
@@ -725,9 +752,9 @@ private fun PickerCapsule(modifier: Modifier, surface: Color, stroke: Color, con
 private fun PickerChevrons(tint: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(painterResource(R.drawable.hugeicons_chevron_right), null,
-            Modifier.size(10.dp).rotate(-90f), tint = tint)
+            Modifier.size(12.dp).rotate(-90f), tint = tint)
         Icon(painterResource(R.drawable.hugeicons_chevron_right), null,
-            Modifier.size(10.dp).rotate(90f), tint = tint)
+            Modifier.size(12.dp).rotate(90f), tint = tint)
     }
 }
 
