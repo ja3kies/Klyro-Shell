@@ -27,7 +27,7 @@ class KlyroPairABTest(unittest.TestCase):
     def test_modal_geometry_and_settings_density_are_shared(self):
         design = (UI/"KlyroDesign.kt").read_text()
         self.assertIn("object KlyroUiMetrics", design)
-        self.assertIn("val modalCorner = 28.dp", design)
+        self.assertIn("val modalCorner = 24.dp", design)
         self.assertIn("val cardCorner = 22.dp", design)
         for name in ("KlyroSettingsSheet.kt","KlyroSessionSheets.kt",
                      "KlyroColorPickerDialog.kt","TerminalPane.kt"):
@@ -50,7 +50,9 @@ class KlyroPairABTest(unittest.TestCase):
         self.assertIn('color = ui.warningContainer',pane)
         self.assertIn('color = if (sessionFailureMessage != null) ui.dangerContainer else ui.tile',pane)
         dialog=(UI/"KlyroCloseSessionDialog.kt").read_text()
-        self.assertIn('Text("Close session", color = colors.danger',dialog)
+        self.assertIn('Text("Close session",',dialog)
+        self.assertIn('contentColor = colors.danger',dialog)
+        self.assertIn('containerColor = colors.dangerContainer',dialog)
         root=(ROOT/"app/src/main/java/com/oryn/terminal/MainActivity.kt").read_text()
         self.assertIn("KlyroWorkProgress(stringResource(stage))", root)
         self.assertNotIn('val ui.accent = ui.accent',root)

@@ -35,4 +35,10 @@
         <item quantity="one">%d package mis à jour.</item>
         <item quantity="other">%d packages mis à jour.</item>
     </plurals>
+    <string name="plugin_package_apt_installed">Packages APT</string>
+    <string name="plugin_package_npm_global">npm · Packages globaux</string>
+    <string name="plugin_package_pip_default">pip · Python par défaut</string>
+    <string name="plugin_package_companion_loading">Lecture de npm et pip…</string>
+    <string name="plugin_package_companion_unavailable">Impossible de lire cette liste.</string>
+    <string name="plugin_package_companion_empty">Aucun package installé.</string>
 </resources>

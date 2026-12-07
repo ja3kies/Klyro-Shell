@@ -292,6 +292,15 @@ public final class TermuxBootstrapInstaller {
                         op == com.oryn.terminal.plugins.KlyroPackageIndexPolicy.Operation.POLICY ? "policy" : "madison",
                         "--", com.oryn.terminal.plugins.KlyroPackageIndexPolicy.packageId(value));
                 break;
+            case NPM_INSTALLED:
+                java.util.Collections.addAll(command, bin + "npm", "list", "--global", "--depth=0",
+                        "--json", "--offline", "--ignore-scripts", "--no-audit", "--no-fund",
+                        "--update-notifier=false", "--loglevel=silent");
+                break;
+            case PIP_INSTALLED:
+                java.util.Collections.addAll(command, "PYTHONSAFEPATH=1", bin + "python", "-m", "pip",
+                        "list", "--format=json", "--no-index", "--disable-pip-version-check");
+                break;
             case REFRESH:
                 java.util.Collections.addAll(command, bin + "apt-get", "-o", "APT::Update::Error-Mode=any",
                         "-o", "Acquire::AllowInsecureRepositories=false",

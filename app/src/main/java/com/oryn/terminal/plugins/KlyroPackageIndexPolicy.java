@@ -12,7 +12,7 @@ public final class KlyroPackageIndexPolicy {
     private static final Pattern PACKAGE = Pattern.compile("[a-z0-9][a-z0-9+.-]{1,63}");
     private static final Pattern VERSION = Pattern.compile("[0-9][A-Za-z0-9.+:~\\-]{0,127}");
     private static final String LISTS = "/data/data/com.termux/files/usr/var/lib/apt/lists/";
-    public enum Operation { INSTALLED, INDEXES, SEARCH, POLICY, MADISON, REFRESH, INSTALL, UPGRADE }
+    public enum Operation { INSTALLED, INDEXES, SEARCH, POLICY, MADISON, REFRESH, INSTALL, UPGRADE, NPM_INSTALLED, PIP_INSTALLED }
 
     public static final class Entry {
         public final String id;

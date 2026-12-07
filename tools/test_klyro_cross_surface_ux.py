@@ -251,7 +251,12 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
             "private fun", 1)[0]
         self.assertIn("KlyroModalTheme", repair)
         self.assertIn("containerColor = ui.sheet", repair)
-        self.assertIn("RoundedCornerShape(KlyroUiMetrics.modalCorner)", repair)
+        self.assertIn("KlyroDialog(", repair)
+        dialog = READ(APP / "ui" / "KlyroDialog.kt")
+        self.assertIn("RoundedCornerShape(KlyroUiMetrics.modalCorner)", dialog)
+        self.assertIn("heading()", dialog)
+        self.assertIn("enabled = !hasLiveSessions", repair)
+        self.assertIn("/usr.previous", repair)
         self.assertIn("ButtonDefaults.textButtonColors(contentColor = ui.danger)", repair)
         self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", repair)
 

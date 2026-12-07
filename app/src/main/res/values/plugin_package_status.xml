@@ -35,4 +35,10 @@
         <item quantity="one">%d package updated.</item>
         <item quantity="other">%d packages updated.</item>
     </plurals>
+    <string name="plugin_package_apt_installed">APT packages</string>
+    <string name="plugin_package_npm_global">npm · Global packages</string>
+    <string name="plugin_package_pip_default">pip · Default Python</string>
+    <string name="plugin_package_companion_loading">Reading npm and pip…</string>
+    <string name="plugin_package_companion_unavailable">This list could not be read.</string>
+    <string name="plugin_package_companion_empty">No installed packages.</string>
 </resources>

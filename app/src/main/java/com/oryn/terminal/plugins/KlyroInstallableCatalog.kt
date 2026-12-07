@@ -65,6 +65,16 @@ internal data class KlyroPackageSnapshot(
     val versionsVerified: Boolean
 )
 
+internal enum class CompanionManager(val label: String) { NPM("npm"), PIP("pip") }
+
+internal data class CompanionPackage(val name: String, val version: String)
+
+internal data class CompanionInventory(
+    val manager: CompanionManager,
+    // Null means the manager did not return a usable list, not that it is empty.
+    val packages: List<CompanionPackage>?
+)
+
 internal class KlyroCatalogRuntime(context: Context) {
     private val app = context.applicationContext
     private val manager by lazy { TerminalSessionManager(app) }
@@ -72,6 +82,49 @@ internal class KlyroCatalogRuntime(context: Context) {
 
     fun packageVersions(): Map<String, String> =
         KlyroInstallablePolicy.installedVersions(runPackage(Operation.INSTALLED))
+
+    fun companionInventory(): List<CompanionInventory> {
+        if (!manager.isRuntimeInstalled) return emptyList()
+        val bin = File(manager.paths.prefix, "bin")
+        return listOf(
+            Triple(CompanionManager.NPM, "npm", Operation.NPM_INSTALLED),
+            Triple(CompanionManager.PIP, "python", Operation.PIP_INSTALLED)
+        ).mapNotNull { (kind, executable, operation) ->
+            if (!File(bin, executable).canExecute()) return@mapNotNull null
+            val packages = try {
+                parseCompanionPackages(kind, runPackage(operation))
+            } catch (error: InterruptedException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            CompanionInventory(kind, packages)
+        }
+    }
+
+    private fun parseCompanionPackages(kind: CompanionManager, output: String): List<CompanionPackage> {
+        fun entry(name: String, version: String): CompanionPackage? {
+            if (name.isBlank() || name.length > 150 || version.isBlank() || version.length > 100 ||
+                name.any { it.isISOControl() } || version.any { it.isISOControl() }) return null
+            return CompanionPackage(name, version)
+        }
+        val rows = when (kind) {
+            CompanionManager.NPM -> {
+                val dependencies = org.json.JSONObject(output).optJSONObject("dependencies")
+                if (dependencies == null) emptyList()
+                else dependencies.keys().asSequence().mapNotNull { name ->
+                    dependencies.optJSONObject(name)?.optString("version")?.let { entry(name, it) }
+                }.toList()
+            }
+            CompanionManager.PIP -> {
+                val packages = org.json.JSONArray(output)
+                (0 until packages.length()).mapNotNull { index ->
+                    packages.optJSONObject(index)?.let { entry(it.optString("name"), it.optString("version")) }
+                }
+            }
+        }
+        return rows.distinctBy { it.name }.sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
+    }
 
     private fun online(): Boolean {
         val network = app.getSystemService(ConnectivityManager::class.java) ?: return false

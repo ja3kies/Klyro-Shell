@@ -72,6 +72,8 @@ import com.oryn.terminal.plugins.KlyroPackageFailure
 import com.oryn.terminal.plugins.KlyroPackageIndexPolicy
 import com.oryn.terminal.plugins.KlyroPackageInstallReceipt
 import com.oryn.terminal.plugins.KlyroPackageSnapshot
+import com.oryn.terminal.plugins.CompanionInventory
+import com.oryn.terminal.plugins.CompanionManager
 import com.oryn.terminal.plugins.KlyroPackageProgress
 import com.oryn.terminal.plugins.PackagePhase
 import com.oryn.terminal.plugins.KlyroTerminalPackState
@@ -124,6 +126,7 @@ internal fun KlyroInstallablePluginsPage(
     entryPackage: String? = null,
     readPackageSnapshot: (KlyroCatalogRuntime) -> KlyroPackageSnapshot = KlyroCatalogRuntime::snapshot,
     updateInstalledPackages: (KlyroCatalogRuntime) -> Int = KlyroCatalogRuntime::upgradeInstalledPackages,
+    readCompanionInventory: (KlyroCatalogRuntime) -> List<CompanionInventory> = KlyroCatalogRuntime::companionInventory,
     onBack: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -144,6 +147,8 @@ internal fun KlyroInstallablePluginsPage(
     var query by rememberSaveable { mutableStateOf("") }
     var extensionFilter by rememberSaveable { mutableStateOf<ExtensionSection?>(null) }
     var snapshot by remember { mutableStateOf<KlyroPackageSnapshot?>(null) }
+    var companions by remember { mutableStateOf(emptyList<CompanionInventory>()) }
+    var readingCompanions by remember { mutableStateOf(false) }
     var packageSearch by remember { mutableStateOf(PackageCatalogSearch()) }
     var searchAttempt by remember { mutableStateOf(0) }
     var lookupFailed by remember { mutableStateOf(false) }
@@ -197,6 +202,20 @@ internal fun KlyroInstallablePluginsPage(
             snapshotReadRevision = revision
         } finally {
             readingSnapshot = false
+        }
+    }
+    LaunchedEffect(runtime, packages, installedOnly, revision, runtimeChanging, busy) {
+        if (runtimeChanging) companions = emptyList()
+        if (!packages || !installedOnly || runtimeChanging || busy) return@LaunchedEffect
+        readingCompanions = true
+        try {
+            companions = runInterruptible(Dispatchers.IO) { readCompanionInventory(runtime) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            companions = emptyList()
+        } finally {
+            readingCompanions = false
         }
     }
     LaunchedEffect(runtime, request, canSearchIndex, packages, installedOnly, queryValid, runtimeChanging, busy) {
@@ -499,7 +518,44 @@ internal fun KlyroInstallablePluginsPage(
         notice?.let { value -> item {
             Text(value, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.foreground)
         } }
-        if (filtered.isEmpty() && providers.isEmpty() && guides.isEmpty() && !busy) item {
+        if (packages && installedOnly && !runtimeChanging) {
+            if (readingCompanions && companions.isEmpty()) item("companion-reading") {
+                Text(stringResource(R.string.plugin_package_companion_loading), color = colors.muted,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            companions.forEach { inventory ->
+                val packagesForManager = inventory.packages?.filter { it.name.contains(activeQuery, ignoreCase = true) }
+                if (activeQuery.isEmpty() || !packagesForManager.isNullOrEmpty()) {
+                    val manager = inventory.manager
+                    item("companion-heading-$manager") {
+                        Text(stringResource(if (manager == CompanionManager.NPM) R.string.plugin_package_npm_global
+                            else R.string.plugin_package_pip_default), Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.titleSmall, color = colors.foreground)
+                    }
+                    if (packagesForManager.isNullOrEmpty()) item("companion-empty-$manager") {
+                        val label = if (packagesForManager == null) R.string.plugin_package_companion_unavailable
+                            else R.string.plugin_package_companion_empty
+                        Text(stringResource(label), color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    items(packagesForManager.orEmpty(), key = { "companion-$manager-${it.name}" }) { entry ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = KlyroUiMetrics.spaceXs),
+                            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                            Text(entry.name, Modifier.weight(1f), color = colors.foreground,
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text(entry.version, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            if (filtered.isNotEmpty()) item("apt-installed-heading") {
+                Text(stringResource(R.string.plugin_package_apt_installed), Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleSmall, color = colors.foreground)
+            }
+        }
+        val hasMatchingCompanions = packages && installedOnly && companions.any { inventory ->
+            inventory.packages?.any { it.name.contains(activeQuery, ignoreCase = true) } == true
+        }
+        if (filtered.isEmpty() && providers.isEmpty() && guides.isEmpty() && !busy && !hasMatchingCompanions) item {
             val text = when {
                 !packages && installedOnly && (extensionFilter != null || activeQuery.isNotEmpty()) ->
                     stringResource(R.string.plugin_extensions_no_matching_installed)

@@ -25,6 +25,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.oryn.terminal.LocalKlyroMotionEnabled
+import com.oryn.terminal.plugins.CompanionInventory
+import com.oryn.terminal.plugins.CompanionManager
+import com.oryn.terminal.plugins.CompanionPackage
 import com.oryn.terminal.plugins.KlyroPackageProgress
 import org.junit.After
 import org.junit.Before
@@ -230,6 +233,42 @@ class InstallablePluginsUiTest {
         ui.waitUntil(5_000) { writes.get() == 1 }
         ui.onNodeWithTag("klyro_plugin_catalog").performScrollToNode(hasText("1 package updated."))
         ui.onNodeWithText("1 package updated.").assertIsDisplayed()
+    }
+
+    @Test fun installedToolsAreGroupedByManagerWithoutChangingAnything() {
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        ui.setContent { MaterialTheme {
+            KlyroInstallablePluginsPage(
+                KlyroWorkspaceReport("Example", 0, 0),
+                readPackageSnapshot = {
+                    com.oryn.terminal.plugins.KlyroPackageSnapshot(
+                        com.oryn.terminal.plugins.PackageIndexStatus.CURRENT, mapOf("git" to "1.0"), true
+                    )
+                },
+                readCompanionInventory = {
+                    reads.incrementAndGet()
+                    listOf(
+                        CompanionInventory(CompanionManager.NPM, listOf(CompanionPackage("prettier", "3.5.0"))),
+                        CompanionInventory(CompanionManager.PIP, listOf(CompanionPackage("rich", "14.1.0")))
+                    )
+                }
+            ) {}
+        } }
+        ui.onNodeWithText("Packages").performClick()
+        org.junit.Assert.assertEquals(0, reads.get())
+        ui.onNodeWithTag("plugin-catalog-installed").performClick()
+        ui.waitUntil(5_000) { reads.get() == 1 }
+        val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
+        catalog.performScrollToNode(hasText("npm · Global packages"))
+        ui.onNodeWithText("npm · Global packages").assertIsDisplayed()
+        catalog.performScrollToNode(hasText("prettier"))
+        ui.onNodeWithText("prettier").assertIsDisplayed()
+        catalog.performScrollToNode(hasText("pip · Default Python"))
+        ui.onNodeWithText("pip · Default Python").assertIsDisplayed()
+        catalog.performScrollToNode(hasText("rich"))
+        ui.onNodeWithText("rich").assertIsDisplayed()
+        catalog.performScrollToNode(hasText("APT packages"))
+        ui.onNodeWithText("APT packages").assertIsDisplayed()
     }
 
     private fun scrollToThemeRail(): androidx.compose.ui.test.SemanticsNodeInteraction {
