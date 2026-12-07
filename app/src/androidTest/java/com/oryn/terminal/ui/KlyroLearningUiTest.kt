@@ -2,10 +2,12 @@ package com.oryn.terminal.ui
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.view.View
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -92,19 +94,23 @@ class KlyroLearningUiTest {
         val testFile = "learning-parity-ai-${System.nanoTime()}"
         val prompt = checkNotNull(LearningCurriculum.tracks.first { it.id == "assisted" }.lessons.last().copyablePrompt)
         var french = false
+        var view: View? = null
         try {
             ui.setContent { MaterialTheme {
                 french = LocalConfiguration.current.locales[0].language == "fr"
+                view = LocalView.current
                 KlyroLearningPage({}, preferenceFile = testFile)
             } }
             ui.onNodeWithTag("learning-track-assisted").performScrollTo().performClick()
             ui.onNodeWithTag("learning-lesson-assisted-parity-action-plan").performScrollTo().performClick()
             ui.onNodeWithTag("learning-parity-prompt").performScrollTo().assertExists()
+            // Android restricts system clipboard reads/writes to the focused window.
+            ui.waitUntil(7_500) { ui.runOnIdle { view?.hasWindowFocus() == true } }
             ui.onNodeWithTag("learning-copy-parity-prompt").performScrollTo().performClick()
             ui.onNodeWithText(text(R.string.learn_parity_prompt_copied)).assertExists()
-            ui.runOnIdle {
-                val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
-                assertEquals(prompt.inFrench(french), clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+            val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
+            ui.waitUntil(7_500) {
+                ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == prompt.inFrench(french) }
             }
             ui.onNodeWithText(text(R.string.learn_parity_prompt)).performScrollTo().performClick()
             ui.onNodeWithTag("learning-parity-prompt-text").assertExists()

@@ -75,7 +75,7 @@ class KlyroSavedAccentUiTest {
         val current = mutableStateOf("custom:#FFFFBCD9")
         ui.setContent { SettingsFixture(current.value) { current.value = it } }
         openLibrary()
-        ui.onNodeWithText("Save current color").performScrollTo().performClick()
+        ui.onNodeWithText("Save current color").assertIsDisplayed().performClick()
         ui.onNodeWithText("Done").performClick()
         ui.onNodeWithText("Cancel").performClick()
         val saved = ui.onNodeWithContentDescription("Cotton Candy, #FFBCD9")
@@ -115,7 +115,7 @@ class KlyroSavedAccentUiTest {
         val current = mutableStateOf("custom:#FFFFBCD9")
         ui.setContent { SettingsFixture(current.value) { current.value = it } }
         openLibrary()
-        ui.onNodeWithText("Save current color").performScrollTo().performClick()
+        ui.onNodeWithText("Save current color").assertIsDisplayed().performClick()
         ui.onNodeWithText("Done").performClick()
         ui.onNodeWithTag("archived-color-use-berry").performScrollTo().performClick()
         scrollToSwatch("Berry accent")
