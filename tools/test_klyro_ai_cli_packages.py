@@ -12,7 +12,9 @@ class AICliCatalogContractTest(unittest.TestCase):
         source = CATALOG.read_text()
         self.assertIn('pkg("codex", "Codex CLI"', source)
         self.assertIn('pkg("aichat", "AIChat"', source)
-        self.assertIn('featured.firstOrNull', source[source.index('fun search('):])
+        self.assertIn('KlyroInstallableCatalog.knownPackage(entry.id)', source[source.index('fun search('):])
+        known_packages = source.split('fun knownPackage(', 1)[1].split('fun pkg(', 1)[0]
+        self.assertIn('featured.firstOrNull', known_packages)
         self.assertIn('runPackage(Operation.INSTALL, selected.id, selected.version)', source)
 
     def test_cli_packages_appear_in_a_distinct_shelf_and_use_normal_install(self):

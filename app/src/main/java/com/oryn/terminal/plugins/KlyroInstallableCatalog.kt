@@ -50,6 +50,11 @@ internal object KlyroInstallableCatalog {
         pkg("nano", "GNU nano", "Edit text files directly in the terminal.")
     ) + aiCli
 
+    fun knownPackage(id: String?): KlyroInstallable? =
+        featured.firstOrNull { it.id == id } ?: id?.let { key ->
+            KlyroCliTools[key]?.let { pkg(it.id, it.name) }
+        }
+
     fun pkg(id: String, name: String = id, description: String = "") =
         KlyroInstallable(id, name, description, InstallableKind.PACKAGE, "Private Termux APT")
 }
@@ -185,9 +190,9 @@ internal class KlyroCatalogRuntime(context: Context) {
         if (KlyroPackageIndexPolicy.searchPattern(query) == null) return emptyList()
         if (signedIndexFiles().isEmpty()) throw IOException("Refresh the package index first.")
         return KlyroPackageIndexPolicy.searchResults(runPackage(Operation.SEARCH, query), 60).map { entry ->
-            val featured = KlyroInstallableCatalog.featured.firstOrNull { it.id == entry.id }
-            if (featured?.id == "gradle") featured
-            else KlyroInstallableCatalog.pkg(entry.id, featured?.name ?: entry.id, entry.description)
+            val known = KlyroInstallableCatalog.knownPackage(entry.id)
+            if (known?.id == "gradle") known
+            else KlyroInstallableCatalog.pkg(entry.id, known?.name ?: entry.id, entry.description)
         }
     }
 

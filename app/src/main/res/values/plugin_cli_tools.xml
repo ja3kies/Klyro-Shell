@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugin_cli_tools">CLI tools</string>
+    <string name="plugin_cli_shelf_hint">Discover tools by task. Nothing is installed until you choose.</string>
+    <string name="plugin_cli_navigate">Find and navigate</string>
+    <string name="plugin_cli_read">Read files and data</string>
+    <string name="plugin_cli_git">Work with Git</string>
+    <string name="plugin_cli_build">Build and check</string>
+    <string name="plugin_cli_system">Manage terminal and files</string>
+    <string name="plugin_cli_fzf">Fuzzy-pick from a list of files or text.</string>
+    <string name="plugin_cli_fd">Find files by name while respecting Git ignore rules.</string>
+    <string name="plugin_cli_zoxide">Jump to frequently used directories after optional shell setup.</string>
+    <string name="plugin_cli_eza">List directory contents with optional Git status.</string>
+    <string name="plugin_cli_bat">Read source files with syntax highlighting and line numbers.</string>
+    <string name="plugin_cli_glow">Read Markdown documentation in the terminal.</string>
+    <string name="plugin_cli_hexyl">Inspect the bytes of a local file in hexadecimal.</string>
+    <string name="plugin_cli_yq">Query and transform YAML configuration data.</string>
+    <string name="plugin_cli_miller">Filter, group, and reshape CSV or TSV tables.</string>
+    <string name="plugin_cli_sqlite">Open and query a local SQLite database.</string>
+    <string name="plugin_cli_lazygit">Browse branches, commits, staging and diffs in a keyboard-driven Git UI.</string>
+    <string name="plugin_cli_git_delta">Read Git patches with side-by-side presentation and syntax highlighting.</string>
+    <string name="plugin_cli_difftastic">Compare source files by syntax structure rather than lines alone.</string>
+    <string name="plugin_cli_gh">Work with GitHub issues and pull requests after sign-in.</string>
+    <string name="plugin_cli_git_lfs">Track large binary assets in Git projects that support LFS.</string>
+    <string name="plugin_cli_just">Find and run a project recipe after reading its justfile.</string>
+    <string name="plugin_cli_shellcheck">Find mistakes in Shell scripts without running those scripts.</string>
+    <string name="plugin_cli_shfmt">Preview formatting changes for Shell scripts.</string>
+    <string name="plugin_cli_hyperfine">Compare timings of commands you choose to benchmark.</string>
+    <string name="plugin_cli_tokei">Count code, comment and blank lines by language.</string>
+    <string name="plugin_cli_tmux">Split a terminal and detach from sessions while the runtime lives.</string>
+    <string name="plugin_cli_htop">Inspect live processes and resource usage visible to Android.</string>
+    <string name="plugin_cli_dust">Find the directories occupying the most storage.</string>
+    <string name="plugin_cli_rsync">Preview or synchronize file trees you explicitly choose.</string>
+    <string name="plugin_cli_zstd">Compress or decompress local files with Zstandard.</string>
+</resources>

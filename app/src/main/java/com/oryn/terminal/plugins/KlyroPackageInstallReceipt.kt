@@ -24,7 +24,7 @@ internal data class KlyroPackageNextStep(val command: String, val action: Action
             "file" -> check("file --version")
             "llama-cpp" -> help("llama-cli --help")
             "ollama" -> help("ollama --help")
-            else -> null
+            else -> KlyroCliTools[id]?.let { check(it.checkCommand) }
         }
 
         private fun launch(command: String) = KlyroPackageNextStep(command, Action.LAUNCH)

@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import com.oryn.terminal.R
 import com.oryn.terminal.plugins.InstallableKind
 import com.oryn.terminal.plugins.KlyroCatalogRuntime
+import com.oryn.terminal.plugins.KlyroCliSection
+import com.oryn.terminal.plugins.KlyroCliTools
 import com.oryn.terminal.plugins.KlyroInstallable
 import com.oryn.terminal.plugins.KlyroInstallableCatalog
 import com.oryn.terminal.plugins.KlyroInstallablePolicy
@@ -123,6 +125,7 @@ internal fun KlyroInstallablePluginsPage(
     runtimeChanging: Boolean = false,
     entryPackage: String? = null,
     readPackageSnapshot: (KlyroCatalogRuntime) -> KlyroPackageSnapshot = KlyroCatalogRuntime::snapshot,
+    readPackageCandidate: (KlyroCatalogRuntime, String) -> KlyroPackageIndexPolicy.Candidate? = KlyroCatalogRuntime::candidate,
     updateInstalledPackages: (KlyroCatalogRuntime) -> Int = KlyroCatalogRuntime::upgradeInstalledPackages,
     readCompanionInventory: (KlyroCatalogRuntime) -> List<CompanionInventory> = KlyroCatalogRuntime::companionInventory,
     onBack: () -> Unit
@@ -136,8 +139,11 @@ internal fun KlyroInstallablePluginsPage(
     val packs = rememberTerminalPackState()
     val scope = rememberCoroutineScope()
     var installedOnly by rememberSaveable { mutableStateOf(false) }
-    val initialPackage = remember(entryPackage) {
-        KlyroInstallableCatalog.featured.firstOrNull { it.id == entryPackage }
+    var expandedCliSection by rememberSaveable { mutableStateOf<String?>(null) }
+    val initialPackage = remember(entryPackage, context) {
+        KlyroInstallableCatalog.knownPackage(entryPackage)?.let { entry ->
+            KlyroCliTools[entry.id]?.let { entry.copy(description = context.getString(it.summary)) } ?: entry
+        }
     }
     var category by rememberSaveable {
         mutableStateOf(if (initialPackage != null) InstallableKind.PACKAGE.name else InstallableKind.EXTENSION.name)
@@ -235,7 +241,7 @@ internal fun KlyroInstallablePluginsPage(
         candidateReady = false
         if (entry?.kind != InstallableKind.PACKAGE || !canSearchIndex || busy || runtimeChanging) return@LaunchedEffect
         try {
-            candidate = runInterruptible(Dispatchers.IO) { runtime.candidate(entry.id) }
+            candidate = runInterruptible(Dispatchers.IO) { readPackageCandidate(runtime, entry.id) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -316,17 +322,26 @@ internal fun KlyroInstallablePluginsPage(
         !checkingSnapshot && !lookupFailed && !runtimeChanging
     }.orEmpty()
     val extensions = remember { KlyroInstallableCatalog.extensions }
+    val curatedCliResults = if (packages && !installedOnly) KlyroCliTools.entries.mapNotNull { tool ->
+        val summary = context.getString(tool.summary)
+        if (tool.matches(activeQuery, summary)) KlyroInstallableCatalog.pkg(tool.id, tool.name, summary) else null
+    } else emptyList()
     val entries = if (packages) {
         if (installedOnly) snapshot?.installed.orEmpty().keys.sorted().map { id ->
-            KlyroInstallableCatalog.featured.firstOrNull { it.id == id } ?: KlyroInstallableCatalog.pkg(id)
-        } else if (indexResults != null) {
-            indexResults
+            KlyroInstallableCatalog.knownPackage(id) ?: KlyroInstallableCatalog.pkg(id)
         } else {
-            KlyroInstallableCatalog.featured
+            // Search names and use cases from the bundled shelf, even when APT
+            // doesn't speak the user's language. Only an APT-verified candidate can install.
+            ((indexResults ?: KlyroInstallableCatalog.featured) + curatedCliResults).distinctBy { it.id }
         }
     } else extensions
-    val filtered = entries.filter { entry ->
-        val localMatch = activeQuery.isEmpty() || "${entry.id} ${entry.name} ${entry.description}".contains(activeQuery, true)
+    val filtered = entries.map { entry ->
+        KlyroCliTools[entry.id]?.takeIf { packages }?.let {
+            entry.copy(description = context.getString(it.summary))
+        } ?: entry
+    }.filter { entry ->
+        val localMatch = KlyroCliTools[entry.id]?.takeIf { packages }?.matches(activeQuery, entry.description)
+            ?: (activeQuery.isEmpty() || "${entry.id} ${entry.name} ${entry.description}".contains(activeQuery, true))
         val searchMatch = packages && !installedOnly && indexResults != null
         val categoryMatch = packages || extensionFilter == null || ExtensionSection.forId(entry.id) == extensionFilter
         categoryMatch && (searchMatch || localMatch) && (!installedOnly || packages || entry.id in packs.installed ||
@@ -336,6 +351,13 @@ internal fun KlyroInstallablePluginsPage(
     val (aiPackages, generalPackages) = if (packages) {
         filtered.partition { entry -> KlyroInstallableCatalog.aiCli.any { it.id == entry.id } }
     } else emptyList<KlyroInstallable>() to emptyList()
+
+    val showCliSections = packages && !installedOnly && activeQuery.isEmpty()
+    val cliSections = if (showCliSections) generalPackages.mapNotNull { entry ->
+        KlyroCliTools[entry.id]?.let { it.section to entry }
+    }.groupBy({ it.first }, { it.second }) else emptyMap()
+    val ungroupedPackages = if (showCliSections) generalPackages.filter { KlyroCliTools[it.id] == null }
+        else generalPackages
 
     val (providers, guides) = if (packages && !installedOnly) {
         AiReference.entries.filter { it.label.contains(activeQuery, ignoreCase = true) }.partition { it.provider }
@@ -500,7 +522,7 @@ internal fun KlyroInstallablePluginsPage(
                     Text(stringResource(R.string.plugin_search_retry), color = colors.accent)
                 }
             }
-            if (!installedOnly && activeQuery.isNotEmpty() && !queryValid) {
+            if (!installedOnly && activeQuery.isNotEmpty() && !queryValid && curatedCliResults.isEmpty()) {
                 Text(stringResource(R.string.plugin_search_query_help), color = colors.muted)
             }
             Box(Modifier.fillMaxWidth().height(KlyroUiMetrics.spaceXs)) {
@@ -587,6 +609,31 @@ internal fun KlyroInstallablePluginsPage(
             }
         }
         if (packages) {
+            if (cliSections.isNotEmpty()) item("cli-tools-heading") {
+                Text(stringResource(R.string.plugin_cli_tools),
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleSmall, color = colors.foreground)
+                Text(stringResource(R.string.plugin_cli_shelf_hint),
+                    style = MaterialTheme.typography.bodySmall, color = colors.muted)
+            }
+            KlyroCliSection.entries.forEach { section ->
+                val tools = cliSections[section].orEmpty()
+                if (tools.isNotEmpty()) {
+                    val expanded = expandedCliSection == section.name
+                    item("cli-section-${section.name}") {
+                        KlyroSettingsControl(
+                            title = stringResource(section.title),
+                            modifier = Modifier.testTag("cli-section-${section.name}"),
+                            icon = R.drawable.hugeicons_terminal,
+                            expanded = expanded
+                        ) { expandedCliSection = if (expanded) null else section.name }
+                    }
+                    if (expanded) items(tools, key = { "cli-tool-${it.id}" }) { entry ->
+                        val status = trustedInstalled[entry.id]?.let { "Installed · $it" }
+                        CatalogRow(entry, status, !busy) { showEntry(entry) }
+                    }
+                }
+            }
             if (aiPackages.isNotEmpty() || guides.isNotEmpty()) {
                 item("ai-cli-heading") {
                     Text(stringResource(R.string.plugin_packages_ai_cli),
@@ -620,11 +667,11 @@ internal fun KlyroInstallablePluginsPage(
                         R.drawable.hugeicons_terminal, null, !busy) { selectedReference = provider }
                 }
             }
-            if (generalPackages.isNotEmpty() && !installedOnly && activeQuery.isEmpty()) item("featured-packages") {
+            if (ungroupedPackages.isNotEmpty() && !installedOnly && activeQuery.isEmpty()) item("featured-packages") {
                 Text("Featured", style = MaterialTheme.typography.titleSmall, color = colors.foreground,
                     modifier = Modifier.semantics { heading() })
             }
-            items(generalPackages, key = { "${it.kind}:${it.id}" }) { entry ->
+            items(ungroupedPackages, key = { "${it.kind}:${it.id}" }) { entry ->
                 val status = trustedInstalled[entry.id]?.let { "Installed · $it" }
                 CatalogRow(entry, status, !busy) { showEntry(entry) }
             }

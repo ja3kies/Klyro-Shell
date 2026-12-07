@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasTestTag
@@ -29,6 +30,9 @@ import com.oryn.terminal.plugins.CompanionInventory
 import com.oryn.terminal.plugins.CompanionManager
 import com.oryn.terminal.plugins.CompanionPackage
 import com.oryn.terminal.plugins.KlyroPackageProgress
+import com.oryn.terminal.plugins.KlyroPackageIndexPolicy
+import com.oryn.terminal.plugins.KlyroPackageSnapshot
+import com.oryn.terminal.plugins.PackageIndexStatus
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -136,6 +140,58 @@ class InstallablePluginsUiTest {
         ui.onNodeWithText("AIChat").assertIsDisplayed()
         catalog.performScrollToNode(hasText("Python"))
         ui.onNodeWithText("Python").assertIsDisplayed()
+    }
+
+    @Test fun curatedCliSectionsOpenInPackagesAndNeverOfferAnUnverifiedInstall() {
+        ui.setContent { MaterialTheme {
+            KlyroInstallablePluginsPage(
+                KlyroWorkspaceReport("Example", 0, 0),
+                readPackageSnapshot = {
+                    KlyroPackageSnapshot(PackageIndexStatus.OFFLINE_NO_INDEX, emptyMap(), true)
+                }
+            ) {}
+        } }
+        ui.onNodeWithText("Packages").performClick()
+        val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
+        val section = "cli-section-NAVIGATE"
+        catalog.performScrollToNode(hasTestTag(section))
+        ui.onNodeWithText("fzf", substring = false).assertDoesNotExist()
+        ui.onNodeWithTag(section).performClick()
+        catalog.performScrollToNode(hasText("fzf", substring = false))
+        ui.onNodeWithText("fzf", substring = false).performClick()
+        ui.onNodeWithText("Scope: Private Termux").assertIsDisplayed()
+        ui.onNodeWithText("Install", substring = false).assertDoesNotExist()
+        ui.onNodeWithText("Close", substring = false).performClick()
+        catalog.performScrollToNode(hasTestTag(section))
+        ui.onNodeWithTag(section).performClick()
+        ui.onNodeWithText("fzf", substring = false).assertDoesNotExist()
+    }
+
+    @Test fun curatedCliSearchFindsTheBinaryNameAndRetainsTheVerifiedInstallGate() {
+        val sqlite = KlyroPackageIndexPolicy.indexedCandidate(
+            "sqlite", "Candidate: 3.54.1-2",
+            "sqlite | 3.54.1-2 | https://packages-cf.termux.dev/apt/termux-main stable/main aarch64 Packages"
+        )
+        ui.setContent { MaterialTheme {
+            KlyroInstallablePluginsPage(
+                KlyroWorkspaceReport("Example", 0, 0),
+                readPackageSnapshot = {
+                    KlyroPackageSnapshot(PackageIndexStatus.CURRENT, emptyMap(), true)
+                },
+                readPackageCandidate = { _, id -> sqlite.takeIf { id == "sqlite" } }
+            ) {}
+        } }
+        ui.onNodeWithText("Packages").performClick()
+        val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
+        catalog.performScrollToNode(hasTestTag("plugin-catalog-search"))
+        ui.onNodeWithTag("plugin-catalog-search").performTextReplacement("sqlite3 database")
+        catalog.performScrollToNode(hasText("SQLite", substring = false))
+        ui.onNodeWithText("SQLite", substring = false).performClick()
+        ui.waitUntil(10_000) {
+            ui.onAllNodesWithText("Install", substring = false).fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNodeWithText("Install", substring = false).assertIsEnabled()
+        ui.onNodeWithText("Scope: Private Termux").assertIsDisplayed()
     }
 
     @Test fun aiGuidesAndProvidersNeverOfferAFalseInstall() {
