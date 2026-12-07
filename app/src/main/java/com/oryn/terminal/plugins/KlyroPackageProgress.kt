@@ -10,7 +10,8 @@ internal enum class PackagePhase { CHECKING, DOWNLOADING, INSTALLING, VERIFYING,
 internal data class PackageProgress(
     val name: String?,
     val phase: PackagePhase,
-    val percent: Int? = null
+    val percent: Int? = null,
+    val upgrading: Boolean = false
 ) {
     fun withStatusLine(line: String): PackageProgress {
         if (phase == PackagePhase.REFRESHING || phase == PackagePhase.VERIFYING) return this
@@ -44,11 +45,12 @@ internal object KlyroPackageProgress {
     fun recordInstall(receipt: KlyroPackageInstallReceipt) { lastInstall.value = receipt }
     fun dismissInstall(receipt: KlyroPackageInstallReceipt) { lastInstall.compareAndSet(receipt, null) }
 
-    fun begin(name: String?, refresh: Boolean) {
+    fun begin(name: String?, refresh: Boolean, upgrading: Boolean = false) {
         lastInstall.value = null
-        current.value = PackageProgress(name, if (refresh) PackagePhase.REFRESHING else PackagePhase.CHECKING)
+        current.value = PackageProgress(name, if (refresh) PackagePhase.REFRESHING else PackagePhase.CHECKING, upgrading = upgrading)
     }
 
+    fun checking() = current.update { it?.copy(phase = PackagePhase.CHECKING, percent = null) }
     fun statusLine(line: String) = current.update { it?.withStatusLine(line) }
     fun verifying() = current.update { it?.copy(phase = PackagePhase.VERIFYING, percent = null) }
     fun finish() { current.value = null }

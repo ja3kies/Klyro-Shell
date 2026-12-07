@@ -1684,6 +1684,7 @@ private fun OrynTerminalApp(
                 onCloseTab = onCloseTab,
                 onNewTab = onNewTab,
                 onReturnHome = onReturnHome,
+                onOpenPlugins = { showPlugins = true },
                 onImportFile = onImportFile,
                 onExportFile = onExportFile,
                 onSetupStorage = onSetupStorage,

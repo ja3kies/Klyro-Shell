@@ -27,4 +27,12 @@
     <string name="plugin_package_command_copied">Commande copiée</string>
     <string name="plugin_package_command_copy_error">Impossible de copier la commande.</string>
     <string name="plugin_package_command_shell">Shell</string>
+    <string name="plugin_package_update_all">Tout mettre à jour</string>
+    <string name="plugin_package_update_scope">Met à jour les packages APT de Klyro sans en supprimer. Certaines versions peuvent être conservées.</string>
+    <string name="plugin_package_update_none">Aucun package modifié. APT a peut-être conservé certaines versions.</string>
+    <string name="plugin_failure_upgrade">Mise à jour des packages non confirmée</string>
+    <plurals name="plugin_package_updated_count">
+        <item quantity="one">%d package mis à jour.</item>
+        <item quantity="other">%d packages mis à jour.</item>
+    </plurals>
 </resources>

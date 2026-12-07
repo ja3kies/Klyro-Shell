@@ -206,6 +206,32 @@ class InstallablePluginsUiTest {
         org.junit.Assert.assertEquals(2, reads.get())
     }
 
+    @Test fun updatingInstalledPackagesRequiresAnExplicitTap() {
+        val writes = java.util.concurrent.atomic.AtomicInteger()
+        ui.setContent { MaterialTheme {
+            KlyroInstallablePluginsPage(
+                KlyroWorkspaceReport("Example", 0, 0),
+                readPackageSnapshot = {
+                    com.oryn.terminal.plugins.KlyroPackageSnapshot(
+                        com.oryn.terminal.plugins.PackageIndexStatus.CURRENT, mapOf("git" to "1.0"), true
+                    )
+                },
+                updateInstalledPackages = { writes.incrementAndGet(); 1 }
+            ) {}
+        } }
+        ui.onNodeWithText("Packages").performClick()
+        ui.onNodeWithTag("plugin-update-all-installed").assertDoesNotExist()
+        ui.onNodeWithTag("plugin-catalog-installed").performClick()
+        ui.waitUntil(5_000) {
+            ui.onAllNodesWithText("Update all").fetchSemanticsNodes().isNotEmpty()
+        }
+        org.junit.Assert.assertEquals(0, writes.get())
+        ui.onNodeWithTag("plugin-update-all-installed").assertIsDisplayed().performClick()
+        ui.waitUntil(5_000) { writes.get() == 1 }
+        ui.onNodeWithTag("klyro_plugin_catalog").performScrollToNode(hasText("1 package updated."))
+        ui.onNodeWithText("1 package updated.").assertIsDisplayed()
+    }
+
     private fun scrollToThemeRail(): androidx.compose.ui.test.SemanticsNodeInteraction {
         ui.onNodeWithTag("klyro_plugin_catalog").performScrollToNode(hasTestTag("terminal-theme-carousel"))
         return ui.onNodeWithTag("terminal-theme-carousel").assertIsDisplayed()

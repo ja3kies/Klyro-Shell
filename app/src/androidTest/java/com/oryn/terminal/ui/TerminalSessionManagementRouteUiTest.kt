@@ -165,9 +165,20 @@ class TerminalSessionManagementRouteUiTest {
         ui.onNodeWithTag("terminal-selection-page").assertIsDisplayed()
     }
 
+    @Test fun pluginsOpensFromTerminalMoreMenu() {
+        var opens = 0
+        withTerminal(onOpenPlugins = { opens++ }) {
+            ui.onNodeWithContentDescription("More actions").performClick()
+            ui.onNodeWithText("Plugins").performScrollTo().assertIsDisplayed().performClick()
+            ui.onNodeWithTag("terminal-actions-menu").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Terminal 8, workspace General").assertIsDisplayed()
+            ui.runOnIdle { assertEquals(1, opens) }
+        }
+    }
+
     private fun withTerminal(
         fontScale: Float = 1f, tabCount: Int = 8, minWidthDp: Float = 0f,
-        outputLines: Int = 0, checkRoute: () -> Unit
+        outputLines: Int = 0, onOpenPlugins: (() -> Unit)? = null, checkRoute: () -> Unit
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val client = OrynTerminalSessionClient(context, null)
@@ -207,7 +218,7 @@ class TerminalSessionManagementRouteUiTest {
                         onRenameWorkspace = { _, _ -> true }, onDeleteWorkspace = { true },
                         onAssignWorkspace = { _, _ -> false }, diagnosticReport = "Fixture", onRecheck = {},
                         currentSessionId = { activeId }, onSelectTab = {}, onRenameTab = { _, _ -> },
-                        onCloseTab = {}, onNewTab = {}, onReturnHome = {}, onImportFile = {},
+                        onCloseTab = {}, onNewTab = {}, onReturnHome = {}, onOpenPlugins = onOpenPlugins, onImportFile = {},
                         onExportFile = {}, onSetupStorage = {}, onImportStorageFolder = {},
                         sessionClient = client, viewClient = viewClient, sessionFailureMessage = null,
                         nativePasteRequest = null, onNativePasteConsumed = {}, onClose = {}

@@ -298,10 +298,17 @@ public final class TermuxBootstrapInstaller {
                         "-o", "Acquire::AllowDowngradeToInsecureRepositories=false", "update");
                 break;
             case INSTALL:
+            case UPGRADE:
                 java.util.Collections.addAll(command, "DEBIAN_FRONTEND=noninteractive", bin + "apt-get",
                         "-o", "APT::Status-Fd=1", "--no-remove", "-o", "APT::Get::AllowUnauthenticated=false",
-                        "-o", "Acquire::AllowInsecureRepositories=false");
-                command.addAll(com.oryn.terminal.plugins.KlyroPackageIndexPolicy.installArguments(value, version));
+                        "-o", "Acquire::AllowInsecureRepositories=false",
+                        "-o", "Acquire::AllowDowngradeToInsecureRepositories=false");
+                if (op == com.oryn.terminal.plugins.KlyroPackageIndexPolicy.Operation.UPGRADE) {
+                    if (value != null || version != null) throw new IllegalArgumentException("Unexpected upgrade argument.");
+                    command.addAll(com.oryn.terminal.plugins.KlyroPackageIndexPolicy.upgradeArguments());
+                } else {
+                    command.addAll(com.oryn.terminal.plugins.KlyroPackageIndexPolicy.installArguments(value, version));
+                }
                 break;
         }
         return command.toArray(new String[0]);

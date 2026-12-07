@@ -217,7 +217,8 @@ fun TerminalPane(
     verifyingRuntime: Boolean = false,
     modifier: Modifier = Modifier,
     onReorderWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
-    onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false }
+    onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
+    onOpenPlugins: (() -> Unit)? = null
 ) {
     val ui = LocalKlyroColors.current
     val terminalPacks = rememberTerminalPackState()
@@ -749,6 +750,13 @@ fun TerminalPane(
                 KlyroMenuItem("Workspaces", R.drawable.hugeicons_grid2x2) {
                     showToolsMenu = false
                     showWorkspaceSheet = true
+                }
+                onOpenPlugins?.let { openPlugins ->
+                    KlyroMenuItem(stringResource(R.string.plugin_catalog_title), R.drawable.hugeicons_puzzle) {
+                        showToolsMenu = false
+                        keyboard?.hide()
+                        openPlugins()
+                    }
                 }
                 KlyroMenuItem("Settings", R.drawable.hugeicons_settings_01) {
                     showToolsMenu = false

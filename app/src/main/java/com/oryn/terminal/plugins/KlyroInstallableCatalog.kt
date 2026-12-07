@@ -159,13 +159,28 @@ internal class KlyroCatalogRuntime(context: Context) {
         }
         val before = packageVersions()[selected.id]
         if (before == selected.version) return before
-        if (before != null) throw IOException("This package is already installed. Use Termux to update it.")
+        if (before != null) throw IOException("This package is already installed. Use Update all in Installed packages.")
         runPackage(Operation.INSTALL, selected.id, selected.version)
         KlyroPackageProgress.verifying()
         if (packageVersions()[selected.id] != selected.version) {
             throw IOException("Termux did not verify the requested installation.")
         }
         return selected.version
+    }
+
+    fun upgradeInstalledPackages(): Int {
+        refresh()
+        val before = packageVersions()
+        if (before.isEmpty()) return 0
+        KlyroPackageProgress.checking()
+        if (signedIndexFiles().isEmpty()) throw KlyroPackageFailure(Operation.UPGRADE, KlyroPackageFailure.Reason.TRUST)
+        runPackage(Operation.UPGRADE)
+        KlyroPackageProgress.verifying()
+        val after = packageVersions()
+        if (!after.keys.containsAll(before.keys)) {
+            throw KlyroPackageFailure(Operation.UPGRADE, KlyroPackageFailure.Reason.CONFIGURATION)
+        }
+        return before.count { (id, version) -> after[id] != version }
     }
 
     fun extensionEnabled(): Boolean = preferences.getBoolean("workspace-report", false)
@@ -196,7 +211,7 @@ internal class KlyroCatalogRuntime(context: Context) {
                         val available = (256 * 1024 - captured.size()).coerceAtLeast(0)
                         if (count > available) tooMuchOutput = true
                         captured.write(buffer, 0, minOf(count, available))
-                        if (operation == Operation.INSTALL) {
+                        if (operation == Operation.INSTALL || operation == Operation.UPGRADE) {
                             for (i in 0 until count) {
                                 val byte = buffer[i]
                                 if (byte == '\n'.code.toByte() || byte == '\r'.code.toByte()) {
@@ -210,7 +225,7 @@ internal class KlyroCatalogRuntime(context: Context) {
                                 } else skipStatusLine = true
                             }
                         }
-                        if (operation == Operation.INSTALL || operation == Operation.REFRESH) {
+                        if (operation == Operation.INSTALL || operation == Operation.UPGRADE || operation == Operation.REFRESH) {
                             val start = (tailSize % tail.size).toInt()
                             val first = minOf(count, tail.size - start)
                             buffer.copyInto(tail, start, 0, first)
@@ -227,7 +242,7 @@ internal class KlyroCatalogRuntime(context: Context) {
             process.outputStream.close()
             reader.start()
             val timeout = when (operation) {
-                Operation.INSTALL -> 600L
+                Operation.INSTALL, Operation.UPGRADE -> 600L
                 Operation.REFRESH -> 120L
                 else -> 12L
             }
@@ -245,7 +260,7 @@ internal class KlyroCatalogRuntime(context: Context) {
                         String(tail, 0, tailStart, Charsets.UTF_8) else output
                 throw KlyroPackageFailure(operation, KlyroPackageFailure.classify(diagnostic), process.exitValue())
             }
-            if (!tooMuchOutput || operation == Operation.INSTALL || operation == Operation.REFRESH) return output
+            if (!tooMuchOutput || operation == Operation.INSTALL || operation == Operation.UPGRADE || operation == Operation.REFRESH) return output
             if (operation == Operation.SEARCH) return output.substringBeforeLast('\n', "")
             throw IOException("The Termux response is too large to verify.")
         } finally {

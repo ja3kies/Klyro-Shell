@@ -123,6 +123,7 @@ internal fun KlyroInstallablePluginsPage(
     runtimeChanging: Boolean = false,
     entryPackage: String? = null,
     readPackageSnapshot: (KlyroCatalogRuntime) -> KlyroPackageSnapshot = KlyroCatalogRuntime::snapshot,
+    updateInstalledPackages: (KlyroCatalogRuntime) -> Int = KlyroCatalogRuntime::upgradeInstalledPackages,
     onBack: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -233,6 +234,7 @@ internal fun KlyroInstallablePluginsPage(
         packageWrite: Boolean = false,
         reopenAfterRefresh: KlyroInstallable? = null,
         installing: KlyroInstallable? = null,
+        updatingInstalled: Boolean = false,
         action: () -> String
     ) {
         if (busy) return
@@ -249,7 +251,9 @@ internal fun KlyroInstallablePluginsPage(
         failedPackage = null
         if (packageWrite) {
             progressMinimized = false
-            KlyroPackageProgress.begin(installing?.name, refresh = installing == null)
+            KlyroPackageProgress.begin(
+                installing?.name, refresh = installing == null, upgrading = updatingInstalled
+            )
             candidate = null
             candidateReady = false
         }
@@ -452,6 +456,28 @@ internal fun KlyroInstallablePluginsPage(
                     }
                 }
             }
+            if (installedOnly && snapshot?.installed?.isNotEmpty() == true) {
+                val canUpgrade = !busy && !runtimeChanging && !checkingSnapshot && !lookupFailed &&
+                    snapshot?.versionsVerified == true && when (index) {
+                        PackageIndexStatus.MISSING, PackageIndexStatus.STALE, PackageIndexStatus.CURRENT -> true
+                        else -> false
+                    }
+                Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
+                    CatalogButton(
+                        stringResource(R.string.plugin_package_update_all),
+                        enabled = canUpgrade,
+                        modifier = Modifier.testTag("plugin-update-all-installed")
+                    ) {
+                        perform(packageWrite = true, updatingInstalled = true) {
+                            val count = updateInstalledPackages(runtime)
+                            if (count == 0) context.getString(R.string.plugin_package_update_none)
+                            else context.resources.getQuantityString(R.plurals.plugin_package_updated_count, count, count)
+                        }
+                    }
+                    Text(stringResource(R.string.plugin_package_update_scope),
+                        color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (packageSearch.showsRetry(request) && !installedOnly && canSearchIndex && !runtimeChanging) {
                 TextButton(onClick = { searchAttempt++ }, enabled = searchFailed && !busy,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
@@ -582,8 +608,9 @@ internal fun KlyroInstallablePluginsPage(
     }
 
     packageWork?.takeUnless { progressMinimized }?.let { work ->
-        val title = work.name?.let { stringResource(R.string.work_package_title, it) }
-            ?: stringResource(R.string.plugin_refresh_index)
+        val title = if (work.upgrading) stringResource(R.string.plugin_package_update_all)
+            else work.name?.let { stringResource(R.string.work_package_title, it) }
+                ?: stringResource(R.string.plugin_refresh_index)
         val phase = packagePhaseLabel(work.phase)
         KlyroDialog(
             onDismissRequest = {},
@@ -630,6 +657,7 @@ internal fun KlyroInstallablePluginsPage(
             title = { Text(stringResource(when (failure.operation) {
                 KlyroPackageIndexPolicy.Operation.INSTALL -> R.string.plugin_failure_install
                 KlyroPackageIndexPolicy.Operation.REFRESH -> R.string.plugin_failure_refresh
+                KlyroPackageIndexPolicy.Operation.UPGRADE -> R.string.plugin_failure_upgrade
                 else -> R.string.plugin_failure_check
             }), modifier = Modifier.semantics { heading() }) },
             text = {
@@ -895,9 +923,14 @@ private fun packagePhaseLabel(phase: PackagePhase) = stringResource(when (phase)
 })
 
 @Composable
-private fun CatalogButton(label: String, onClick: () -> Unit) {
+private fun CatalogButton(
+    label: String,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     val colors = LocalKlyroColors.current
-    Button(onClick = onClick, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
+    Button(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = KlyroUiMetrics.minTouch),
         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) { Text(label) }
 }

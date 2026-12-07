@@ -34,6 +34,14 @@ public final class KlyroPackageIndexPolicyTest {
             KlyroPackageIndexPolicy.installArguments("openjdk-17-x", "17.0.21.1"));
     }
 
+    @Test public void upgradesNeverRemoveDowngradeOrOverrideHeldPackages() {
+        assertEquals(Arrays.asList("upgrade", "-y", "--no-remove", "--with-new-pkgs",
+            "-o", "APT::Get::Allow-Downgrades=false",
+            "-o", "APT::Get::Allow-Change-Held-Packages=false",
+            "-o", "Dpkg::Options::=--force-confold"),
+            KlyroPackageIndexPolicy.upgradeArguments());
+    }
+
     @Test public void searchResultsAreDeduplicatedAndBounded() {
         var result = KlyroPackageIndexPolicy.searchResults(
             "W: warning\nfoo - First\nfoo - Duplicate\ninvalid;id - Untrusted\nfoobar - Second\nfooextra - Third\n", 2);

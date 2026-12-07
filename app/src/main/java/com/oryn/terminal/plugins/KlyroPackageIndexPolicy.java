@@ -12,7 +12,7 @@ public final class KlyroPackageIndexPolicy {
     private static final Pattern PACKAGE = Pattern.compile("[a-z0-9][a-z0-9+.-]{1,63}");
     private static final Pattern VERSION = Pattern.compile("[0-9][A-Za-z0-9.+:~\\-]{0,127}");
     private static final String LISTS = "/data/data/com.termux/files/usr/var/lib/apt/lists/";
-    public enum Operation { INSTALLED, INDEXES, SEARCH, POLICY, MADISON, REFRESH, INSTALL }
+    public enum Operation { INSTALLED, INDEXES, SEARCH, POLICY, MADISON, REFRESH, INSTALL, UPGRADE }
 
     public static final class Entry {
         public final String id;
@@ -54,6 +54,14 @@ public final class KlyroPackageIndexPolicy {
             return Arrays.asList("install", "-y", "--no-install-recommends", name + "=" + version);
         }
         return Arrays.asList("install", "-y", name + "=" + version);
+    }
+
+    /** APT may add required dependencies, but cannot remove, downgrade or change held packages. */
+    public static List<String> upgradeArguments() {
+        return Arrays.asList("upgrade", "-y", "--no-remove", "--with-new-pkgs",
+                "-o", "APT::Get::Allow-Downgrades=false",
+                "-o", "APT::Get::Allow-Change-Held-Packages=false",
+                "-o", "Dpkg::Options::=--force-confold");
     }
 
     public static List<Entry> searchResults(String output, int maxItems) {
