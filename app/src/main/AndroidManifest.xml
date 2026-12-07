@@ -34,6 +34,30 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize">
         </activity>
+        <activity
+            android:name=".KlyroOpenTextActivity"
+            android:exported="false" />
+        <activity-alias
+            android:name=".KlyroOpenTextReceiver"
+            android:targetActivity=".KlyroOpenTextActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="application/javascript" />
+                <data android:mimeType="application/yaml" />
+                <data android:mimeType="application/x-yaml" />
+                <data android:mimeType="application/toml" />
+                <data android:mimeType="application/x-kotlin" />
+                <data android:mimeType="application/x-kotlin-script" />
+                <!-- Some providers use this fallback for Kotlin and other source files. -->
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias
             android:name="com.oryn.terminal.LauncherB"
             android:enabled="true"
