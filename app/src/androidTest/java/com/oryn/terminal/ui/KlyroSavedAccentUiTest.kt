@@ -1,6 +1,7 @@
 package com.oryn.terminal.ui
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import androidx.activity.ComponentActivity
@@ -8,6 +9,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -207,6 +212,32 @@ class KlyroSavedAccentUiTest {
             assertFalse(visible.value)
             assertEquals(2, KlyroFavoriteColors.decode(
                 prefs.getString("custom_favorites", null)).size)
+        }
+    }
+
+    @Test fun compactPickerKeepsSaveReachableWhileEditingTheName() {
+        prefs.edit().remove("custom_favorites").remove("visible_accents")
+            .remove("archived_accents").remove("recent_visible_accents").commit()
+        ui.setContent {
+            val compact = Configuration(LocalConfiguration.current).apply { screenHeightDp = 360 }
+            CompositionLocalProvider(
+                LocalConfiguration provides compact,
+                LocalKlyroColors provides KlyroColors.create(false, "lime")
+            ) {
+                MaterialTheme {
+                    KlyroColorPickerDialog(AndroidColor.parseColor("#FF4488CC"),
+                        onApply = {}, onDismiss = {})
+                }
+            }
+        }
+        ui.onNodeWithText("Opacity & saved colors").performScrollTo().performClick()
+        ui.onNodeWithTag("klyro-accent-favorite-name").performScrollTo().performClick()
+        ui.onNodeWithTag("klyro-accent-favorite-name").performTextReplacement("Océan")
+        // The confirmation belongs to the dialog footer, not the scrollable body.
+        ui.onNodeWithText("Save current color").assertIsDisplayed().performTouchInput { click() }
+        ui.runOnIdle {
+            assertEquals("Océan", KlyroFavoriteColors.decode(
+                prefs.getString("custom_favorites", null)).single { it.hex == "#FF4488CC" }.label)
         }
     }
 

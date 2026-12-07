@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import kotlin.math.roundToInt
 
 /**
@@ -143,16 +145,20 @@ internal fun KlyroColorPickerDialog(
     KlyroModalTheme {
         if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset) AlertDialog(
             onDismissRequest = { if (!hasUnsavedColor) onDismiss() },
-            properties = androidx.compose.ui.window.DialogProperties(
-                dismissOnBackPress = !hasUnsavedColor, dismissOnClickOutside = !hasUnsavedColor),
+            modifier = Modifier.imePadding(),
+            properties = DialogProperties(
+                dismissOnBackPress = !hasUnsavedColor,
+                dismissOnClickOutside = !hasUnsavedColor,
+                decorFitsSystemWindows = false
+            ),
             containerColor = colors.sheet,
             shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = { Text("Custom accent", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(
-                    modifier = if (smallWindow) Modifier.fillMaxWidth()
-                        .heightIn(max = 360.dp).verticalScroll(rememberScrollState())
-                        else Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = if (smallWindow) 360.dp else 460.dp)
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (hasUnsavedColor) KlyroInlineNotice("Apply or Cancel to close this color draft.")
@@ -377,8 +383,12 @@ internal fun KlyroColorPickerDialog(
             }
         )
         if (showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset) {
+            val currentFavoriteHex = "#%08X".format(argb())
+            val hasFavoriteSpace = KlyroFavoriteColors.canSaveWithoutEviction(favorites, currentFavoriteHex)
             AlertDialog(
                 onDismissRequest = { showAdvanced = false },
+                modifier = Modifier.imePadding(),
+                properties = DialogProperties(decorFitsSystemWindows = false),
                 containerColor = colors.sheet,
                 shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                 title = { Text("Opacity & saved colors") },
@@ -400,7 +410,6 @@ internal fun KlyroColorPickerDialog(
                             }
                         )
                         Text("My colors", style = MaterialTheme.typography.titleSmall)
-                        val currentFavoriteHex = "#%08X".format(argb())
                         val previousLabel = favorites.firstOrNull { it.hex == currentFavoriteHex }?.label
                         val colorName = KlyroColorNames.label(argb())
                         val currentHexLabel = KlyroColorNames.hexLabel(argb())
@@ -414,10 +423,9 @@ internal fun KlyroColorPickerDialog(
                             supportingText = { Text(KlyroCounts.remainingCharacters(
                                 22 - KlyroTextLimit.codePointCount(favoriteName))) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        val hasFavoriteSpace = KlyroFavoriteColors.canSaveWithoutEviction(
-                            favorites, currentFavoriteHex
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { keyboardController?.hide() }),
+                            modifier = Modifier.fillMaxWidth().testTag("klyro-accent-favorite-name")
                         )
                         if (!hasFavoriteSpace) {
                             Text(
@@ -425,19 +433,6 @@ internal fun KlyroColorPickerDialog(
                                 color = colors.muted, style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        Button(
-                            onClick = {
-                                val previous = paletteStore.state
-                                val next = previous.save(currentFavoriteHex, favoriteName)
-                                if (previous.visible.any { it.id == colors.accentId } &&
-                                    next.visible.none { it.id == colors.accentId }) commitPalette(next)
-                                else paletteStore.update(next)
-                                favoriteName = ""
-                            },
-                            enabled = KlyroHexInput.isComplete(hexInput) && hasFavoriteSpace,
-                            modifier = Modifier.fillMaxWidth()
-                                .heightIn(min = KlyroUiMetrics.minTouch)
-                        ) { Text("Save current color") }
                         if (favorites.isNotEmpty()) Text(stringResource(R.string.accent_hidden_hint),
                             color = colors.muted, style = MaterialTheme.typography.labelSmall)
                         favorites.forEach { favorite ->
@@ -522,6 +517,21 @@ internal fun KlyroColorPickerDialog(
                     }
                 },
                 confirmButton = {
+                    Button(
+                        onClick = {
+                            val previous = paletteStore.state
+                            val next = previous.save(currentFavoriteHex, favoriteName)
+                            if (previous.visible.any { it.id == colors.accentId } &&
+                                next.visible.none { it.id == colors.accentId }) commitPalette(next)
+                            else paletteStore.update(next)
+                            favoriteName = ""
+                            keyboardController?.hide()
+                        },
+                        enabled = KlyroHexInput.isComplete(hexInput) && hasFavoriteSpace,
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                    ) { Text("Save current color") }
+                },
+                dismissButton = {
                     TextButton(onClick = { showAdvanced = false },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                         Text("Done")
