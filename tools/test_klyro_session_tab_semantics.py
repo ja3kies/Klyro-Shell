@@ -39,7 +39,7 @@ class SessionTabActionContract(unittest.TestCase):
     def test_more_menu_names_the_active_session_but_management_stays_on_its_tab(self):
         menu = PANE.split("val toolsMenu:", 1)[1].split("val tabStripScroll", 1)[0]
         self.assertIn("Text(activeSession.second", menu)
-        self.assertIn("tabs.firstOrNull { it.first == activeTabId }", PANE)
+        self.assertIn("scopedTabs.firstOrNull { it.first == activeTabId }", PANE)
         self.assertIn("activeSession != null", menu)
         self.assertNotIn("openSessionSheet", menu)
         self.assertIn("onManage = { openSessionSheet(id) }", PANE)
@@ -65,7 +65,7 @@ class SessionTabActionContract(unittest.TestCase):
 
     def test_rainline_stays_static_without_a_real_foreground_job_or_motion(self):
         tab = TAB_PATH.read_text()
-        self.assertIn('rememberKlyroRainlinePhase(headerMotion && tabs.any', PANE)
+        self.assertIn('rememberKlyroRainlinePhase(headerMotion && scopedTabs.any', PANE)
         self.assertIn('compactActivity(it.first) == "JOB"', PANE)
         self.assertIn('Lifecycle.State.RESUMED', PANE)
         self.assertIn('if (!enabled) return null', tab)

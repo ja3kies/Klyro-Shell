@@ -55,7 +55,7 @@ class ThreeMajorUiRegressions(unittest.TestCase):
         self.assertNotIn('newSession()', rail)
         self.assertIn('newSession()', region.split('if (compact) {', 1)[1])
         self.assertIn('newSession()', region.split('// With more than two sessions', 1)[0])
-        self.assertIn('enabled = tabs.size < 8 && !launchingBash', region)
+        self.assertIn('enabled = canStartSession', region)
         self.assertIn('contentDescription = if (launchingBash) "Starting Bash…"', region)
         self.assertIn('else if (tabs.size < 8) "New terminal"', region)
 

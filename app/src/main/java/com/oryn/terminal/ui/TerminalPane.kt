@@ -141,6 +141,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.oryn.terminal.TerminalSessionViewModel
 import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+import com.oryn.terminal.workspace.WorkspaceSessionFocus
 import com.oryn.terminal.core.OrynPaths
 import com.oryn.terminal.plugins.KlyroPluginManager
 import com.oryn.terminal.plugins.KlyroTerminalPacks
@@ -248,14 +249,18 @@ fun TerminalPane(
     var showWorkspaceSheet by remember(session) { mutableStateOf(false) }
     var showCommandPalette by remember(session) { mutableStateOf(false) }
     val currentProject = workspaces.firstOrNull { it.id == selectedWorkspaceId }?.displayName ?: "General"
-    val activeSession = tabs.firstOrNull { it.first == activeTabId }
+    val scopedTabs = remember(tabs, tabWorkspaces, selectedWorkspaceId) {
+        tabs.filter { WorkspaceSessionFocus.owns(tabWorkspaces, selectedWorkspaceId, it.first) }
+    }
+    val canStartSession = tabs.size < 8 && !launchingBash
+    val activeSession = scopedTabs.firstOrNull { it.first == activeTabId }
     var showTerminalSettings by remember(session) { mutableStateOf(false) }
     var initialSettingsSection by remember(session) { mutableStateOf("home") }
     var sessionSheetId by remember(session) { mutableStateOf<Long?>(null) }
     var renameDialogId by remember(session) { mutableStateOf<Long?>(null) }
     // A session can be closed while its sheet or rename dialog is open.
-    LaunchedEffect(tabs, sessionSheetId, renameDialogId) {
-        val availableIds = tabs.map { it.first }.toSet()
+    LaunchedEffect(scopedTabs, sessionSheetId, renameDialogId) {
+        val availableIds = scopedTabs.map { it.first }.toSet()
         if (sessionSheetId != null && sessionSheetId !in availableIds) sessionSheetId = null
         if (renameDialogId != null && renameDialogId !in availableIds) renameDialogId = null
     }
@@ -585,7 +590,7 @@ fun TerminalPane(
         pendingSearch = null
     }
     fun openSessionSheet(id: Long) {
-        if (tabs.any { it.first == id }) {
+        if (scopedTabs.any { it.first == id }) {
             sessionSheetId = id
         }
     }
@@ -594,8 +599,8 @@ fun TerminalPane(
     val shiftActive = viewClient.isShiftDown()
     val fnActive = viewClient.isFnDown()
     var endSessionTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
-    LaunchedEffect(tabs, endSessionTargetId) {
-        if (endSessionTargetId != null && tabs.none { it.first == endSessionTargetId }) endSessionTargetId = null
+    LaunchedEffect(scopedTabs, endSessionTargetId) {
+        if (endSessionTargetId != null && scopedTabs.none { it.first == endSessionTargetId }) endSessionTargetId = null
     }
     val showEndSessionConfirmation = endSessionTargetId != null
     var warningNoteDismissed by rememberSaveable(session, runtimeHasWarnings) { mutableStateOf(false) }
@@ -641,7 +646,7 @@ fun TerminalPane(
         sessionDrawerEnabled = fontPreferences.getBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, false)
     )
     val compact = terminalLayout.compactHeader
-    val showReturnToLive = readingHistory && maxWidth >= (if (tabs.size == 2) 408.dp else 380.dp)
+    val showReturnToLive = readingHistory && maxWidth >= (if (scopedTabs.size == 2) 408.dp else 380.dp)
     fun selectTerminalOutput(expectedSelection: Boolean) {
         // Honor the action shown at touch-down, not a different action caused
         // by terminal output changing between composition and the tap.
@@ -773,10 +778,10 @@ fun TerminalPane(
     val tabStripScroll = rememberScrollState()
     val selectedTabRequester = remember { BringIntoViewRequester() }
     val inlineSessionCount = KlyroTerminalLayoutPolicy.inlineSessionCount(
-        tabs.size, maxWidth.value, density.fontScale, terminalLayout
+        scopedTabs.size, maxWidth.value, density.fontScale, terminalLayout
     )
-    val inlineTabs = tabs.take(inlineSessionCount)
-    val overflowTabs = tabs.drop(inlineSessionCount)
+    val inlineTabs = scopedTabs.take(inlineSessionCount)
+    val overflowTabs = scopedTabs.drop(inlineSessionCount)
     val lifecycleState = lifecycleOwner?.lifecycle?.currentStateFlow?.collectAsState()
     val headerMotion = keyboardMotionEnabled && lifecycleState?.value?.isAtLeast(Lifecycle.State.RESUMED) == true
     val framePhase = rememberTerminalFramePhase(frameMotif.shouldAnimate(
@@ -789,7 +794,7 @@ fun TerminalPane(
         TerminalFrameScene(frameMotif, framePhase,
             androidx.compose.ui.graphics.lerp(TerminalAccent, TerminalText, .12f), TerminalBackground, frameAnchor)
     }
-    val rainline = rememberKlyroRainlinePhase(headerMotion && tabs.any { compactActivity(it.first) == "JOB" })
+    val rainline = rememberKlyroRainlinePhase(headerMotion && scopedTabs.any { compactActivity(it.first) == "JOB" })
     LaunchedEffect(activeTabId, overflowTabs, compact) {
         if (activeTabId != null && overflowTabs.any { it.first == activeTabId }) {
             withFrameNanos { }
@@ -818,7 +823,7 @@ fun TerminalPane(
             modifier = Modifier
                 .size(48.dp)
                 .clickable(
-                    enabled = tabs.size < 8 && !launchingBash,
+                    enabled = canStartSession,
                     role = Role.Button,
                     onClickLabel = if (launchingBash) "Starting Bash…"
                         else if (tabs.size < 8) "New terminal" else
@@ -835,8 +840,8 @@ fun TerminalPane(
             Surface(
                 modifier = Modifier.size(38.dp),
                 // A translucent affordance, distinct from the active tab.
-                color = if (tabs.size < 8 && !launchingBash) TerminalAccent.copy(alpha = 0.14f) else inactiveTabSurface,
-                contentColor = if (tabs.size < 8 && !launchingBash) TerminalAccent else TerminalMuted,
+                color = if (canStartSession) TerminalAccent.copy(alpha = 0.14f) else inactiveTabSurface,
+                contentColor = if (canStartSession) TerminalAccent else TerminalMuted,
                 shape = androidx.compose.foundation.shape.CircleShape,
                 border = null
             ) {
@@ -938,7 +943,7 @@ fun TerminalPane(
                         key(tab.first) {
                             if (index > 0) Spacer(Modifier.width(KlyroUiMetrics.spaceXs))
                             sessionTab(tab, Modifier.weight(1f).then(
-                                if (index == 1 && tabs.size < 8 && !launchingBash)
+                                if (index == 1 && canStartSession)
                                     Modifier.sessionAddCutout(TerminalSurface) else Modifier
                             ))
                         }
@@ -1396,12 +1401,13 @@ fun TerminalPane(
 
     KlyroSessionDrawer(
         open = showSessionDrawer && terminalLayout.sessionDrawerEnabled,
-        tabs = tabs,
+        tabs = scopedTabs,
         activeTabId = activeTabId,
         finishedTabIds = finishedTabIds,
         unreadTabIds = tabsWithUnreadOutput,
         onSelectTab = onSelectTab,
         onNewTerminal = onNewTab,
+        canCreateSession = canStartSession,
         onDismiss = { showSessionDrawer = false }
     )
 
@@ -1635,7 +1641,7 @@ fun TerminalPane(
     }
 
     sessionSheetId?.let { id ->
-        val name = tabs.firstOrNull { it.first == id }?.second
+        val name = scopedTabs.firstOrNull { it.first == id }?.second
         if (name != null) {
             KlyroSessionSheet(
                 sessionId = id,
@@ -1660,9 +1666,9 @@ fun TerminalPane(
                     sessionSheetId = null
                     // Bash is the only verified shell in Klyro's private runtime;
                     // don't insert an extra one-item sheet before creating it.
-                    if (tabs.size < 8 && !launchingBash) onNewTab()
+                    if (canStartSession) onNewTab()
                 },
-                canCreateSession = tabs.size < 8 && !launchingBash,
+                canCreateSession = canStartSession,
                 launchingBash = launchingBash,
                 onActivate = {
                     sessionSheetId = null
@@ -1676,7 +1682,7 @@ fun TerminalPane(
         }
     }
     renameDialogId?.let { id ->
-        val name = tabs.firstOrNull { it.first == id }?.second
+        val name = scopedTabs.firstOrNull { it.first == id }?.second
         if (name != null) {
             KlyroRenameSessionDialog(
                 name = name,
@@ -2124,7 +2130,7 @@ isPluginCommandActive = pluginManager::isActiveCommand,
     }
 
     if (showEndSessionConfirmation) {
-        val targetName = tabs.firstOrNull { it.first == endSessionTargetId }?.second ?: "session"
+        val targetName = scopedTabs.firstOrNull { it.first == endSessionTargetId }?.second ?: "session"
         KlyroCloseSessionDialog(
             sessionName = targetName,
             sessionRunning = session.isRunning(),
@@ -2132,7 +2138,7 @@ isPluginCommandActive = pluginManager::isActiveCommand,
             onConfirm = {
                 val expected = endSessionTargetId
                 endSessionTargetId = null
-                if (expected != null && expected == currentSessionId() && tabs.any { it.first == expected }) {
+                if (expected != null && expected == currentSessionId() && scopedTabs.any { it.first == expected }) {
                     onCloseTab(expected)
                 } else {
                     Toast.makeText(context, "Session changed; close cancelled", Toast.LENGTH_SHORT).show()

@@ -14,4 +14,5 @@
         <item quantity="one">Project · %1$d session</item>
         <item quantity="other">Project · %1$d sessions</item>
     </plurals>
+    <string name="workspace_selection_failed">Could not open this workspace. The current workspace has not changed.</string>
 </resources>

@@ -80,8 +80,8 @@ class AsyncBashLaunchUX(unittest.TestCase):
 
     def test_tab_plus_and_session_sheet_respect_pending_launch(self):
         self.assertIn("launchingBash: Boolean", PANE)
-        self.assertIn("enabled = tabs.size < 8 && !launchingBash", PANE)
-        self.assertIn("canCreateSession = tabs.size < 8 && !launchingBash", PANE)
+        self.assertIn("enabled = canStartSession", PANE)
+        self.assertIn("canCreateSession = canStartSession", PANE)
         self.assertIn("launchingBash = launchingBash", PANE)
         self.assertIn("launchingBash: Boolean", SHEETS)
         self.assertIn('"Starting Bash…"', SHEETS)

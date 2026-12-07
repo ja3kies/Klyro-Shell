@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import com.oryn.terminal.workspace.WorkspaceSessionBatch
+import com.oryn.terminal.workspace.WorkspaceSessionFocus
 import androidx.compose.runtime.snapshots.Snapshot
 import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.ui.OrynTerminalViewClient
@@ -65,6 +66,7 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
     val sessions: List<ShellTab> get() = tabs.toList()
     /** Exited PTYs retain their output until the user closes the tab. */
     val finishedTabIds: Set<Long> get() = tabs.filter { it.exitStatus != null }.map { it.id }.toSet()
+    private val lastTabByWorkspace = mutableMapOf<String, Long>()
     private var nextId = 1L
     var activeTabId by mutableStateOf<Long?>(null)
         private set
@@ -96,6 +98,7 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
     }
 
     fun resetWorkspace(workspaceId: String) {
+        lastTabByWorkspace.remove(workspaceId)
         tabs.indices.forEach { index ->
             if (tabs[index].workspaceId == workspaceId) {
                 tabs[index] = tabs[index].copy(workspaceId = KlyroWorkspaceCatalog.GENERAL)
@@ -179,7 +182,8 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         client: OrynTerminalSessionClient,
         terminalViewClient: OrynTerminalViewClient,
         tabId: Long = reserveTabId(),
-        workspaceId: String = KlyroWorkspaceCatalog.GENERAL
+        workspaceId: String = KlyroWorkspaceCatalog.GENERAL,
+        foreground: Boolean = true
     ) {
         require(tabs.none { it.id == tabId }) { "Duplicate terminal tab ID" }
         require(tabId > 0 && tabId < Long.MAX_VALUE) { "Terminal tab ID must be positive and reservable" }
@@ -187,14 +191,26 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         nextId = maxOf(nextId, tabId + 1)
         tabs.add(ShellTab(tabId, session, client, terminalViewClient,
             title = "Session $tabId", workspaceId = workspaceId.ifBlank { KlyroWorkspaceCatalog.GENERAL }))
-        selectTab(tabId)
-        sessionStatus = "Starting private Bash session…"
-        sessionFailureMessage = null
+        if (foreground) {
+            selectTab(tabId)
+            sessionStatus = "Starting private Bash session…"
+            sessionFailureMessage = null
+        }
         notifyRunningPtyInventoryChanged()
     }
 
+    fun focusWorkspace(workspaceId: String) {
+        val members = WorkspaceSessionFocus.visible(tabs.map { it.id }, tabWorkspaceIds, workspaceId)
+        val current = activeTabId?.takeIf { it in members }
+        changeSelection(WorkspaceSessionFocus.choose(members, current ?: lastTabByWorkspace[workspaceId]))
+    }
+
     fun selectTab(id: Long) {
-        if (activeTabId == id || tabs.none { it.id == id }) return
+        if (tabs.any { it.id == id }) changeSelection(id)
+    }
+
+    private fun changeSelection(id: Long?) {
+        if (activeTabId == id) return
         // Never confirm an old tab's multiline clipboard payload on a new tab.
         pendingNativePaste = null
         selected?.let {
@@ -203,7 +219,10 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         }
         activeTabId = id
         updateDiagnosticSession()
-        unreadActivity.remove(id)
+        if (id != null) {
+            selected?.let { lastTabByWorkspace[it.workspaceId] = id }
+            unreadActivity.remove(id)
+        }
         sessionFailureMessage = selected?.exitStatus?.takeIf { it != 0 }?.let(::exitMessage)
         sessionStatus = if (selected?.exitStatus != null) "Shell finished; output retained for inspection." else ""
     }
@@ -248,7 +267,10 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         val closing = tabs.filter { it.id in ids }
         if (closing.isEmpty()) return
         val previousActive = activeTabId
-        val replacement = WorkspaceSessionBatch.replacement(tabs.map { it.id }, previousActive, ids)
+        val activeWorkspace = selected?.workspaceId
+        val scope = tabs.filter { it.workspaceId == activeWorkspace }.map { it.id }
+        val replacement = WorkspaceSessionBatch.replacement(scope, previousActive, ids)
+        lastTabByWorkspace.entries.removeAll { it.value in ids }
         if (pendingNativePaste?.tabId?.let { it in ids } == true) pendingNativePaste = null
         tabs.removeAll { it.id in ids }
         for (entry in closing) {

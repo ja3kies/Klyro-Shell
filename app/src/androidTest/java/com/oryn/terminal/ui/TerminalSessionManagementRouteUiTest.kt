@@ -44,6 +44,17 @@ class TerminalSessionManagementRouteUiTest {
         ui.onNodeWithText("Close session").assertIsDisplayed()
     }
 
+    @Test fun headerDoesNotMixWorkspacesButKeepsTheGlobalSessionLimit() =
+        withTerminal(workspace = "beta", assignments = (1L..8L).associateWith {
+            if (it >= 7) "beta" else "general"
+        }) {
+            ui.onNodeWithContentDescription("Terminal 8, workspace Beta").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Terminal 7, workspace Beta").assertIsDisplayed()
+            for (id in 1..6)
+                ui.onNodeWithContentDescription("Terminal $id, workspace General").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Maximum 8 terminal sessions").assertIsDisplayed()
+        }
+
     @Test fun commandPaletteOpensFromTerminalMoreMenu() = withTerminal {
         ui.onNodeWithContentDescription("More actions").assertIsDisplayed().performClick()
         ui.onNodeWithText("Command Palette").assertIsDisplayed().performClick()
@@ -178,7 +189,8 @@ class TerminalSessionManagementRouteUiTest {
 
     private fun withTerminal(
         fontScale: Float = 1f, tabCount: Int = 8, minWidthDp: Float = 0f,
-        outputLines: Int = 0, onOpenPlugins: (() -> Unit)? = null, checkRoute: () -> Unit
+        outputLines: Int = 0, onOpenPlugins: (() -> Unit)? = null,
+        workspace: String = "general", assignments: Map<Long, String> = emptyMap(), checkRoute: () -> Unit
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val client = OrynTerminalSessionClient(context, null)
@@ -209,9 +221,10 @@ class TerminalSessionManagementRouteUiTest {
                         tabs = fixtures,
                         activeTabId = activeId, outputRevision = 0,
                         launchingBash = false,
-                        workspaces = listOf(KlyroWorkspaceCatalog.Entry("general", "General")),
-                        selectedWorkspaceId = "general",
-                        tabWorkspaces = (1L..8L).associateWith { "general" },
+                        workspaces = listOf(KlyroWorkspaceCatalog.Entry("general", "General"),
+                            KlyroWorkspaceCatalog.Entry("beta", "Beta")),
+                        selectedWorkspaceId = workspace,
+                        tabWorkspaces = assignments,
                         tabsWithUnreadOutput = emptySet(), finishedTabIds = emptySet(),
                         jobSessions = mapOf(activeId to session), lastOutputElapsedMs = emptyMap(),
                         onSelectWorkspace = {}, onCreateWorkspace = { true },

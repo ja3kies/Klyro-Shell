@@ -25,7 +25,7 @@ class ViewportWiringTest(unittest.TestCase):
         self.assertNotIn("view.setTopRow(", SESSION)
 
     def test_return_to_live_is_contextual_and_has_a_narrow_screen_fallback(self):
-        self.assertIn("readingHistory && maxWidth >= (if (tabs.size == 2) 408.dp else 380.dp)", PANE)
+        self.assertIn("readingHistory && maxWidth >= (if (scopedTabs.size == 2) 408.dp else 380.dp)", PANE)
         self.assertIn("if (!showReturnToLive)", PANE)
         self.assertIn('testTag("terminal-return-to-live")', PANE)
         self.assertIn("view.setScrollbackObserver(null)", PANE)

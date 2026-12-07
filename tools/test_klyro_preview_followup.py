@@ -13,8 +13,8 @@ class PreviewFollowupTest(unittest.TestCase):
         self.assertIn("KlyroSelectionPreview(activityContext)", PANE)
 
     def test_standard_header_uses_one_rail_when_overflow_appears(self):
-        self.assertIn("tabs.take(inlineSessionCount)", PANE)
-        self.assertIn("tabs.drop(inlineSessionCount)", PANE)
+        self.assertIn("scopedTabs.take(inlineSessionCount)", PANE)
+        self.assertIn("scopedTabs.drop(inlineSessionCount)", PANE)
         self.assertIn("fadeIn(tween(145)", PANE)
 
     def test_home_draws_against_active_chrome_instead_of_always_black(self):

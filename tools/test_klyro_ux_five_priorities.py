@@ -41,7 +41,7 @@ class UXFivePriorities(unittest.TestCase):
         self.assertNotIn("KlyroChooseShellSheet", self.sessions + self.terminal)
         self.assertIn('KlyroActionRow("New terminal"', self.sessions)
         self.assertIn("onNewTerminal", self.sessions)
-        self.assertIn("canCreateSession = tabs.size < 8 && !launchingBash", self.terminal)
+        self.assertIn("canCreateSession = canStartSession", self.terminal)
 
     def test_search_can_be_cleared(self):
         self.assertIn('R.drawable.hugeicons_cancel_circle), "Clear search"', self.palette)

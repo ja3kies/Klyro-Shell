@@ -124,6 +124,7 @@ import com.oryn.terminal.core.KlyroHealthReport
 import com.oryn.terminal.core.KlyroTextLimit
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
 import com.oryn.terminal.workspace.KlyroWorkspaceStore
+import com.oryn.terminal.workspace.WorkspaceSessionFocus
 import com.oryn.terminal.workspace.WorkspaceStartDirectory
 import com.oryn.terminal.termux.ProotRuntimeInstaller
 import com.oryn.terminal.termux.TermuxBootstrapInstaller
@@ -564,6 +565,7 @@ class MainActivity : ComponentActivity() {
         if (terminalState.hasLiveSessions()) KlyroSessionService.ensureRunning(this)
         // Navigation is Activity UI state, independent of live PTY ownership.
         showWelcomeScreen = savedInstanceState?.getBoolean("klyro_show_welcome", false) ?: false
+        terminalState.focusWorkspace(workspaceStore.activeId)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -739,7 +741,7 @@ class MainActivity : ComponentActivity() {
                     bootstrapInstalled = bootstrapInstalled,
                     runtimeInstalled = runtimeInstalled,
                     session = if (showWelcomeScreen) null else terminalState.activeSession,
-                    hasRunningSessions = terminalState.sessions.isNotEmpty(),
+                    hasRunningSessions = terminalState.activeTabId != null,
                     hasLiveSessions = terminalState.hasLiveSessions(),
                     tabs = terminalState.displayTabs,
                     activeTabId = terminalState.activeTabId,
@@ -751,19 +753,29 @@ class MainActivity : ComponentActivity() {
                     finishedTabIds = terminalState.finishedTabIds,
                     jobSessions = terminalState.sessions.associate { it.id to it.session },
                     lastOutputElapsedMs = { terminalState.lastOutputElapsedMs },
-                    onSelectWorkspace = { workspaceStore.select(it) },
-                    onCreateWorkspace = { workspaceStore.create(it) != null },
+                    onSelectWorkspace = { id ->
+                        if (id != workspaceStore.activeId && selectWorkspace(id)) terminalState.focusWorkspace(id)
+                    },
+                    onCreateWorkspace = { name ->
+                        workspaceStore.create(name)?.let { id ->
+                            terminalState.focusWorkspace(id)
+                            true
+                        } ?: false
+                    },
                     onRenameWorkspace = { id, name -> workspaceStore.rename(id, name) },
                     onDeleteWorkspace = { id ->
                         if (!workspaceStore.delete(id)) false
                         else {
                             terminalState.resetWorkspace(id)
+                            terminalState.focusWorkspace(workspaceStore.activeId)
                             true
                         }
                     },
                     onAssignWorkspace = { tabId, workspaceId ->
-                        workspaceStore.contains(workspaceId) &&
+                        val moved = workspaceStore.contains(workspaceId) &&
                             terminalState.assignWorkspace(tabId, workspaceId)
+                        if (moved) terminalState.focusWorkspace(workspaceStore.activeId)
+                        moved
                     },
                     currentSessionId = { terminalState.activeTabId },
                     onReorderWorkspaceSessions = { workspaceId, ids ->
@@ -775,7 +787,7 @@ class MainActivity : ComponentActivity() {
                         if (closed && !terminalState.hasRunningPtys()) KlyroSessionService.stopIfEmpty(this)
                         closed
                     },
-                    onSelectTab = terminalState::selectTab,
+                    onSelectTab = ::openWorkspaceTab,
                     onRenameTab = terminalState::renameTab,
                     onCloseTab = { id ->
                         terminalState.closeTab(id)
@@ -801,8 +813,8 @@ class MainActivity : ComponentActivity() {
                     onInstall = ::handlePrimaryAction,
                     onRepair = { installEnvironment(forceBootstrapRepair = true) },
                     onLaunch = {
-                        if (terminalState.sessions.isNotEmpty()) showWelcomeScreen = false
-                        else launchBash()
+                        terminalState.focusWorkspace(workspaceStore.activeId)
+                        if (terminalState.activeTabId != null) showWelcomeScreen = false else launchBash()
                     },
                     onClose = ::closeBash,
                     onRecheck = ::verifyRuntime
@@ -1271,7 +1283,8 @@ class MainActivity : ComponentActivity() {
             } else if (terminalState.sessions.size >= 8) {
                 DiagnosticStressResult(false, "Maximum 8 sessions; test not started.")
             } else {
-                terminalState.attachSession(session, client, OrynTerminalViewClient(applicationContext), id)
+                terminalState.attachSession(session, client, OrynTerminalViewClient(applicationContext), id,
+                    workspaceId = workspaceStore.activeId)
                 attached = true
                 terminalState.renameTab(id, "Stability test")
                 // Termux requires emulator initialization and callbacks on main.
@@ -1304,6 +1317,18 @@ class MainActivity : ComponentActivity() {
             if (!attached) client.dispose()
             diagnosticLaunchInProgress = false
         }
+    }
+
+    private fun selectWorkspace(id: String): Boolean {
+        if (workspaceStore.select(id)) return true
+        Toast.makeText(this, R.string.workspace_selection_failed, Toast.LENGTH_SHORT).show()
+        return false
+    }
+
+    private fun openWorkspaceTab(id: Long) {
+        val owner = terminalState.tabWorkspaceIds[id] ?: return
+        if (owner != workspaceStore.activeId && !selectWorkspace(owner)) return
+        terminalState.selectTab(id)
     }
 
     private fun launchBash() {
@@ -1342,17 +1367,19 @@ class MainActivity : ComponentActivity() {
                         "Maximum of 8 sessions. Close one to continue.", Toast.LENGTH_SHORT).show()
                     return@launch
                 }
-                if (workspaceStore.entries.firstOrNull { it.id == targetWorkspaceId }?.name != workspaceName) {
+                if ((targetWorkspaceId != KlyroWorkspaceCatalog.GENERAL && !workspaceStore.contains(targetWorkspaceId)) ||
+                    workspaceStore.entries.firstOrNull { it.id == targetWorkspaceId }?.name != workspaceName) {
                     Toast.makeText(this@MainActivity, R.string.workspace_changed_during_launch, Toast.LENGTH_SHORT).show()
                     return@launch
                 }
                 KlyroTerminalPalette.apply(activePalette, terminalState.sessions.map { it.session }, appliedTerminalPackId)
                 val newViewClient = OrynTerminalViewClient(applicationContext)
+                val foreground = workspaceStore.activeId == targetWorkspaceId
                 terminalState.attachSession(newSession, newSessionClient, newViewClient,
-                    tabId, workspaceId = workspaceStore.existingOrGeneral(targetWorkspaceId))
+                    tabId, workspaceId = workspaceStore.existingOrGeneral(targetWorkspaceId), foreground = foreground)
                 attached = true
                 KlyroSessionService.ensureRunning(this@MainActivity)
-                showWelcomeScreen = false
+                if (foreground) showWelcomeScreen = false
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 if (attached) {
                     terminalState.closeTab(tabId)
@@ -1639,7 +1666,7 @@ private fun OrynTerminalApp(
         ) {
         if (showPlugins) {
             val workspaceSessions = tabs.filter { (id, _) ->
-                (tabWorkspaces[id] ?: KlyroWorkspaceCatalog.GENERAL) == selectedWorkspaceId
+                WorkspaceSessionFocus.owns(tabWorkspaces, selectedWorkspaceId, id)
             }
             KlyroInstallablePluginsPage(
                 report = KlyroWorkspaceReport(homeWorkspaceName, workspaceSessions.size,

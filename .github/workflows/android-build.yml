@@ -478,7 +478,7 @@ jobs:
 
   update-navigation-ux-ui:
     name: Exercise updates, workspaces and terminal links on Android
-    if: github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/workspace-session-scope-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -514,9 +514,9 @@ jobs:
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           base=app/src/androidTest/java/com/oryn/terminal/ui
           expected="$(cat "$base/KlyroUpdateExperienceUiTest.kt" "$base/KlyroWorkspaceProtectedActionsUiTest.kt" "$base/KlyroTerminalLinksDialogUiTest.kt" "$base/KlyroTerminalLinkRenderUiTest.java" | grep -c '@Test')"
-          expected=$((expected + 1))
-          test "$expected" -ge 5
-          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroUpdateExperienceUiTest,com.oryn.terminal.ui.KlyroWorkspaceProtectedActionsUiTest,com.oryn.terminal.ui.KlyroTerminalLinksDialogUiTest,com.oryn.terminal.ui.KlyroTerminalLinkRenderUiTest,com.oryn.terminal.ui.TerminalSessionManagementRouteUiTest#liveOutputRemainsOneTapAwayWithoutStealingHistory' \
+          expected=$((expected + 4))
+          test "$expected" -ge 8
+          adb shell am instrument -w -e class 'com.oryn.terminal.session.FinishedSessionRetentionTest#workspaceSwitchRemembersItsTabAndDoesNotInterruptOtherSessions,com.oryn.terminal.session.FinishedSessionRetentionTest#movedAndDeletedTabsStayReachableButDoNotLeakIntoTheWrongWorkspace,com.oryn.terminal.ui.TerminalSessionManagementRouteUiTest#headerDoesNotMixWorkspacesButKeepsTheGlobalSessionLimit,com.oryn.terminal.ui.KlyroUpdateExperienceUiTest,com.oryn.terminal.ui.KlyroWorkspaceProtectedActionsUiTest,com.oryn.terminal.ui.KlyroTerminalLinksDialogUiTest,com.oryn.terminal.ui.KlyroTerminalLinkRenderUiTest,com.oryn.terminal.ui.TerminalSessionManagementRouteUiTest#liveOutputRemainsOneTapAwayWithoutStealingHistory' \
             com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
           grep -Fq "OK ($expected tests)" "$out/instrumentation.txt"
@@ -555,6 +555,7 @@ jobs:
       github.ref_name != 'experiment/files-open-with-20261207' &&
       github.ref_name != 'experiment/learning-parity-audit-20261207' &&
       github.ref_name != 'experiment/terminal-link-wrap-20261207' &&
+      github.ref_name != 'experiment/workspace-session-scope-20261207' &&
       github.ref_name != 'experiment/kivii-cumulative-validation-20261207' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.debug-apk.outputs.preview_signed == 'true' &&
