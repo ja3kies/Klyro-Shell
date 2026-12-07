@@ -478,7 +478,7 @@ jobs:
 
   update-navigation-ux-ui:
     name: Exercise updates, workspaces and terminal links on Android
-    if: github.ref_name == 'experiment/kivii-prompt-cumulative-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/workspace-session-scope-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/workspace-session-scope-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -563,6 +563,7 @@ jobs:
       github.ref_name != 'experiment/workspace-session-scope-20261207' &&
       github.ref_name != 'experiment/kivii-cumulative-validation-20261207' &&
       github.ref_name != 'experiment/kivii-reference-picker-20261207' &&
+      github.ref_name != 'experiment/kivii-saved-color-grid-20261207' &&
       github.ref_name != 'experiment/kivii-prompt-cumulative-20261207' &&
       github.ref_name != 'experiment/prompt-suggestions-android-20261206' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
@@ -672,7 +673,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/kivii-prompt-cumulative-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -714,33 +715,33 @@ jobs:
           classes="$ns.KlyroLauncherIconUiTest,$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#labelledBackReturnsToRootAndCloseDismissesExactlyOnce,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy,$ns.SettingsRefinementUiTest#scopedAndDirectStorageActionsStaySeparate,$ns.SettingsRefinementUiTest#launcherIconGalleryHasItsOwnPageAndBackReturnsToAppearance,$ns.SettingsRefinementUiTest#ribbonGalleryWinkOccursOnlyOnceAndRespectsReducedMotion,$ns.SettingsRefinementUiTest#launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess,$ns.KlyroSavedAccentUiTest#editingSwatchOffersOnlyHiddenColorsAndReplacesThatExactSlot,$ns.KlyroUpdateExperienceUiTest#failedUpdateCheckOffersOneRetryAndKeepsTheRecoveryStateAccessible,$ns.KlyroAccentSwatchUiTest#allFiveGlyphsMoveInEditModeWithoutMovingTheirTargets,$ns.SettingsRefinementUiTest#longSettingsPageExpandsAndCollapsesInPlace,$ns.InstallablePluginsUiTest#clearFiltersRecoversInstalledThemesWithoutLeavingInstalled,$ns.InstallablePluginsUiTest#failedPackageReadCanBeRetriedLocallyWithoutOfferingIndexRefresh,$ns.ModalLifecycleUiTest#clearingRecentInsertionsDoesNotDismissOrErasePins,$ns.ModalLifecycleUiTest#appearanceSwipeRemovesWindowAndUnderlyingTapExecutes"
           expected=23
           if [[ "$GITHUB_REF_NAME" == "experiment/compose-accessibility-20261206" ||
-                "$GITHUB_REF_NAME" == "experiment/kivii-prompt-cumulative-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ||
+                "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ||
                 "$GITHUB_REF_NAME" == "integration/senior-release-20261121" ]]; then
             classes="$classes,$ns.KlyroWorkProgressUiTest#phaseChangeAnimatesOneLabelWithoutChangingMeasuredProgress,$ns.KlyroSavedAccentUiTest#compactPickerKeepsSaveReachableWhileEditingTheName,$ns.FinishedSessionUiTest#finishedTabRemovalExplainsTranscriptLossAndRequiresConfirmation,$ns.TerminalSessionManagementRouteUiTest#pluginsOpensFromTerminalMoreMenu,$ns.InstallablePluginsUiTest#updatingInstalledPackagesRequiresAnExplicitTap,$ns.InstallablePluginsUiTest#installedToolsAreGroupedByManagerWithoutChangingAnything"
             expected=29
           fi
-          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-prompt-cumulative-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ||
+          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ||
                 "$GITHUB_REF_NAME" == "experiment/action-hierarchy-20261207" ||
                 "$GITHUB_REF_NAME" == "experiment/cli-workbench-20261207" ]]; then
             classes="$classes,$ns.KlyroUpdateExperienceUiTest#releaseNotesAreVisibleBeforeASingleDownloadActionAndHistoryStaysInThePage,$ns.KlyroWorkspaceProtectedActionsUiTest#bulkCloseCheckboxReportsAllThreeStatesBeforeConfirming,$ns.KlyroWorkspaceProtectedActionsUiTest#editAndDeleteAreDirectAndDeletionRequiresConfirmation,$ns.KlyroTerminalLinksDialogUiTest#exposedLinkCanBeFocusedAndActivatedWithEnter,$ns.KlyroPackageInstalledDialogUiTest#verifiedPackageShowsItsLiteralCommandWithAnExplicitCopyAction"
             expected=$((expected + 5))
           fi
-          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-prompt-cumulative-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ||
+          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ||
                 "$GITHUB_REF_NAME" == "experiment/cli-workbench-20261207" ]]; then
             classes="$classes,$ns.InstallablePluginsUiTest#curatedCliSectionsOpenInPackagesAndNeverOfferAnUnverifiedInstall,$ns.InstallablePluginsUiTest#curatedCliSearchFindsTheBinaryNameAndRetainsTheVerifiedInstallGate"
             expected=$((expected + 2))
           fi
-          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-prompt-cumulative-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-cumulative-validation-20261207" ]]; then
             classes="$classes,$ns.KlyroOpenTextUiTest"
             expected=$((expected + 3))
           fi
-          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-prompt-cumulative-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" ]]; then
             # This real-key test owns a fresh process in the navigation job.
             classes="${classes/,$ns.KlyroTerminalLinksDialogUiTest#exposedLinkCanBeFocusedAndActivatedWithEnter/}"
             classes="$classes,$ns.KiviiReferencePickerUiTest,$ns.KlyroSavedAccentUiTest#saveAppearsInFirstPanelAndOnlyFullResetErasesTheLibrary,$ns.KlyroSavedAccentUiTest#aDisplacedSwatchInCustomAppliesAndReturnsToTheFiveSlots"
-            expected=$((expected + 3))
+            expected=$((expected + 5))
           fi
-          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-prompt-cumulative-20261207" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" ]]; then
             classes="$classes,$ns.KlyroPromptPreferenceUiTest,com.oryn.terminal.commands.PromptEditorSessionsTransportTest"
             expected=$((expected + 2))
           fi
@@ -748,7 +749,7 @@ jobs:
           # Collect captures before checking the test count so a separate failure
           # cannot hide a valid capture from the visual review.
           for theme in light dark; do
-            if [[ "$GITHUB_REF_NAME" == "experiment/kivii-prompt-cumulative-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" ]]; then
+            if [[ "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" ]]; then
               adb exec-out run-as com.klyro.shell cat "files/reference-picker-$theme.png" > "$out/reference-picker-$theme.png" || true
             fi
           done
@@ -757,7 +758,7 @@ jobs:
           for theme in light dark; do
             adb exec-out run-as com.klyro.shell cat "files/settings-$theme.png" > "$out/settings-$theme.png"
             test -s "$out/settings-$theme.png"
-            if [[ "$GITHUB_REF_NAME" == "experiment/kivii-prompt-cumulative-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" ]]; then
+            if [[ "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" ]]; then
               adb exec-out run-as com.klyro.shell cat "files/reference-picker-$theme.png" > "$out/reference-picker-$theme.png"
               test -s "$out/reference-picker-$theme.png"
             fi
@@ -784,7 +785,7 @@ jobs:
 
   learning-experiment-ui:
     name: Exercise the learning entry and resume flow
-    if: github.ref_name == 'experiment/kivii-prompt-cumulative-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/home-mascot-runaway-20261206' || github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/harness-learning-20261206' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/home-mascot-runaway-20261206' || github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/harness-learning-20261206' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30

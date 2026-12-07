@@ -116,7 +116,6 @@ class KlyroSavedAccentUiTest {
         ui.setContent { SettingsFixture(current.value) { current.value = it } }
         openLibrary()
         ui.onNodeWithText("Save current color").assertIsDisplayed().performClick()
-        ui.onNodeWithText("Done").performClick()
         ui.onNodeWithTag("archived-color-use-berry").performScrollTo().performClick()
         scrollToSwatch("Berry accent")
         ui.onNodeWithContentDescription("Berry accent").assertIsSelected()

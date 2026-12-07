@@ -198,17 +198,6 @@ internal fun KlyroColorPickerDialog(
     val chooserTitle = stringResource(R.string.picker_title)
     val panel = if (colors.dark) colors.sheet else Color.White
     val stroke = colors.foreground.copy(alpha = if (colors.dark) .24f else .12f)
-    val paletteState = paletteStore.state
-    val referenceSwatches = remember(paletteState) {
-        val known = (paletteState.visible + paletteState.hidden).associateBy { it.id }
-        val recent = (paletteState.recent.mapNotNull(known::get) +
-            favorites.map { KlyroAccentPalette.Swatch.personal(it) } + paletteState.hidden)
-            .distinctBy { it.hex }.take(16)
-        recent.map { Triple(it.hex, it.label, it.id) } +
-            pickerPresets.filterNot { preset -> recent.any { it.hex.equals(preset, true) } }
-                .take(16 - recent.size)
-                .map { Triple(it, KlyroColorNames.label(AndroidColor.parseColor(it)), null) }
-    }
     KlyroModalTheme {
         if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null &&
             !showFullReset && photo == null
@@ -392,28 +381,26 @@ internal fun KlyroColorPickerDialog(
                                 PickerChevrons(colors.muted)
                             }
                         }
-                        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 9.dp)) {
+                        if (favorites.isEmpty()) Text(stringResource(R.string.picker_no_saved_colors),
+                            color = colors.muted, style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(vertical = 12.dp).testTag("kivii-picker-empty"))
+                        else BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 9.dp)) {
                             val columns = if (maxWidth < 254.dp || density.fontScale > 1.3f) 4 else 8
                             Column {
-                                referenceSwatches.chunked(columns).forEach { row ->
+                                favorites.chunked(columns).forEach { row ->
                                     Row(Modifier.fillMaxWidth()) {
-                                        row.forEach { (hex, label, id) ->
+                                        row.forEach { favorite ->
+                                            val (hex, label) = favorite
                                             val swatch = AndroidColor.parseColor(hex)
                                             val isCurrent = swatch == argb()
                                             Box(
                                                 Modifier.weight(1f).height(37.dp)
                                                     .clip(RoundedCornerShape(10.dp))
                                                     .clickable(role = Role.Button) {
-                                                        val archived = paletteStore.state.hidden.firstOrNull { it.id == id }
-                                                        if (archived != null) {
-                                                            applyLibraryColor(archived)
-                                                        } else {
-                                                            setFromRgb(swatch, updateOpacity = true)
-                                                            rgbDraft = null
-                                                        }
+                                                        setFromRgb(swatch, updateOpacity = true)
+                                                        rgbDraft = null
                                                     }.semantics { contentDescription = "$label, $hex"; selected = isCurrent }
-                                                    .testTag(if (id != null && paletteStore.state.hidden.any { it.id == id })
-                                                        "archived-color-use-$id" else "kivii-picker-swatch-$hex"),
+                                                    .testTag("kivii-picker-swatch-$hex"),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Surface(
@@ -595,6 +582,19 @@ internal fun KlyroColorPickerDialog(
                             }
                         }
 
+                        val removedSwatches = paletteStore.state.hidden.filter { item ->
+                            favorites.none { it.hex == item.hex }
+                        }
+                        if (removedSwatches.isNotEmpty()) {
+                            Text(stringResource(R.string.picker_archived_colors), style = MaterialTheme.typography.titleSmall)
+                            removedSwatches.forEach { archived ->
+                                TextButton(
+                                    onClick = { applyLibraryColor(archived) },
+                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                        .testTag("archived-color-use-${archived.id}")
+                                ) { Text(archived.label) }
+                            }
+                        }
                         TextButton(
                             onClick = { showFullReset = true },
                             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
@@ -692,12 +692,6 @@ internal fun KlyroColorPickerDialog(
         }
     }
 }
-
-private val pickerPresets = listOf(
-    "#FF357DED", "#FFFE7C15", "#FFAC55F3", "#FFAA48E9", "#FFED414A", "#FF20C469",
-    "#FFE5AA06", "#FFE942A1", "#FFF6A00A", "#FF05A6DC", "#FF18B0AA", "#FF88CE17",
-    "#FF08B5CE", "#FF0CB781", "#FFFF3558", "#FFD54AF7"
-)
 
 private val pickerHueStops = (0..60).map { index ->
     Color(AndroidColor.HSVToColor(floatArrayOf((index * 6f + 17f) % 360f, 1f, 1f)))

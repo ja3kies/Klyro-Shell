@@ -18,4 +18,6 @@
     <string name="picker_sample_hint">Tap the color you want to use.</string>
     <string name="picker_sample_failed">This image couldn’t be opened.</string>
     <string name="picker_apply">Apply</string>
+    <string name="picker_no_saved_colors">No saved colors yet</string>
+    <string name="picker_archived_colors">Colors removed from the palette</string>
 </resources>

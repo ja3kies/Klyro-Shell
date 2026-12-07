@@ -1,6 +1,7 @@
 package com.oryn.terminal.ui
 
 import android.graphics.Bitmap
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -24,6 +26,17 @@ import java.io.File
 
 class KiviiReferencePickerUiTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+
+    private val favorites get() = ui.activity.getSharedPreferences("klyro_ui_theme", Context.MODE_PRIVATE)
+
+    @After fun resetSavedColors() {
+        favorites.edit().remove("custom_favorites").commit()
+    }
+
+    private fun seedSaved(hexes: List<String>) {
+        val fixtures = hexes.mapIndexed { index, hex -> KlyroFavoriteColors.Favorite(hex, "Test ${index + 1}") }
+        favorites.edit().putString("custom_favorites", KlyroFavoriteColors.encode(fixtures)).commit()
+    }
 
     private fun picker(dark: Boolean = false, apply: (String) -> Unit = {}) {
         ui.setContent {
@@ -44,6 +57,12 @@ class KiviiReferencePickerUiTest {
 
     @Test fun lightPanelAndOpacityApplyOnlyOnConfirmation() {
         var applied: String? = null
+        seedSaved(listOf(
+            "#FF377EEA", "#FFDC521C", "#FFA04BF1", "#FFAB31DF",
+            "#FFF03957", "#FF30BD75", "#FFDDB21D", "#FFE63B9D",
+            "#FFF4AA26", "#FF13A4C4", "#FF39AFA1", "#FF73CC27",
+            "#FF1BBCCC", "#FF21B978", "#FFF7495C", "#FFD345ED"
+        ))
         picker { applied = it }
         capture("light")
         ui.onNodeWithTag("kivii-picker-plane").assertIsDisplayed()
@@ -56,6 +75,12 @@ class KiviiReferencePickerUiTest {
 
     @Test fun darkPanelSwitchesFormatsRejectsInvalidRgbAndPreservesExactColor() {
         var applied: String? = null
+        seedSaved(listOf(
+            "#FF377EEA", "#FFDC521C", "#FFA04BF1", "#FFAB31DF",
+            "#FFF03957", "#FF30BD75", "#FFDDB21D", "#FFE63B9D",
+            "#FFF4AA26", "#FF13A4C4", "#FF39AFA1", "#FF73CC27",
+            "#FF1BBCCC", "#FF21B978", "#FFF7495C", "#FFD345ED"
+        ))
         picker(dark = true) { applied = it }
         capture("dark")
         ui.onNodeWithText("Hex").performClick()
@@ -66,5 +91,27 @@ class KiviiReferencePickerUiTest {
         field.performTextReplacement("0, 7, 255")
         ui.onNodeWithText("Apply").assertIsDisplayed().performClick()
         ui.runOnIdle { assertEquals("custom:#FF0007FF", applied) }
+    }
+
+    @Test fun anEmptyLibraryDoesNotInventColors() {
+        resetSavedColors()
+        picker()
+        ui.onNodeWithTag("kivii-picker-empty").assertIsDisplayed()
+        ui.onNodeWithTag("kivii-picker-swatch-#FF357DED").assertDoesNotExist()
+        ui.onNodeWithTag("kivii-picker-last-colors").performClick()
+        ui.onNodeWithText("Save current color").assertIsDisplayed()
+    }
+
+    @Test fun onlySavedColorsAreShownAndSelectingOneDoesNotCommitIt() {
+        seedSaved(listOf("#80443322", "#FF275AC1"))
+        var applied: String? = null
+        picker { applied = it }
+        ui.onNodeWithTag("kivii-picker-swatch-#FF275AC1").assertIsDisplayed()
+        ui.onNodeWithTag("kivii-picker-swatch-#FF357DED").assertDoesNotExist()
+        ui.onNodeWithTag("kivii-picker-swatch-#80443322").performClick()
+        ui.onNodeWithText("50%").assertIsDisplayed()
+        ui.runOnIdle { assertEquals(null, applied) }
+        ui.onNodeWithText("Apply").performClick()
+        ui.runOnIdle { assertEquals("custom:#80443322", applied) }
     }
 }
