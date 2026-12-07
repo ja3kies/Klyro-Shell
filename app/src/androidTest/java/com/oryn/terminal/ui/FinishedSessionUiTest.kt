@@ -34,7 +34,8 @@ class FinishedSessionUiTest {
         ui.onNodeWithText("Keep session").performClick()
         ui.runOnIdle { assertEquals(0, removals) }
         ui.onNodeWithContentDescription("Close session").performClick()
-        ui.onNode(hasText("Close session") and hasAnyAncestor(isDialog())).performClick()
+        ui.onNode(hasText("Close session") and !hasContentDescription("Close session"))
+            .assertIsDisplayed().performClick()
         ui.runOnIdle { assertEquals(1, removals) }
     }
 
