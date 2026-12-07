@@ -45,6 +45,26 @@ class HomeLogoTest(unittest.TestCase):
         self.assertIn("remember(ui.accentId, ui.accent, hasError)", MAIN)
         self.assertIn("hasError -> palette.error", MAIN)
 
+    def test_blue_logo_and_neutral_mask_share_fold_geometry(self):
+        for name in ("ic_klyro_launcher_foreground", "ic_klyro_brand_a",
+                     "ic_klyro_brand_ribbon", "ic_klyro_ribbon_body"):
+            vector = (DRAWABLE / (name + ".xml")).read_text()
+            self.assertIn("#0007FF", vector)
+            for retired in ("#A3D72B", "#D8F653", "#E8F878", "#D6EB52", "#F1FC83", "#BDCC64"):
+                self.assertNotIn(retired, vector)
+        body, mask = [
+            ET.parse(DRAWABLE / (name + ".xml")).getroot().find("group")
+            for name in ("ic_klyro_ribbon_body", "ic_klyro_ribbon_tint_mask")
+        ]
+        self.assertEqual(body.attrib, mask.attrib)
+        self.assertEqual([p.get(A + "pathData") for p in body],
+                         [p.get(A + "pathData") for p in mask])
+        for node in mask.iter():
+            for color in (node.get(A + "color"), node.get(A + "strokeColor")):
+                if color:
+                    self.assertEqual(color[1:3], color[3:5])
+                    self.assertEqual(color[3:5], color[5:7])
+
     def test_only_confirmed_home_failures_override_the_greeting(self):
         app = (ROOT / "app/src/main/java/com/oryn/terminal/MainActivity.kt").read_text()
         state = app.split("val homeMascotError", 1)[1].split("val greeting", 1)[0]

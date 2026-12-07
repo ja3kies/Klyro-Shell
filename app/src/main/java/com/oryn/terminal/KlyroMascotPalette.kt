@@ -9,13 +9,13 @@ internal class KlyroMascotPalette(accent: Color, hasError: Boolean = false) {
     private val base = if (hasError) Color(0xFFFF687A) else accent
     private val light = readable(blend(base, Color.White, .24f), Color(0xFF252E3D))
     private val shadow = blend(Color.Black, light, .12f)
-    // #4B5B1D is the lightest fill in the prompt panel; its green channel is 91.
+    // #5B5B5B is the lightest fill in the prompt panel of the grayscale tint mask.
     val promptPanel = blend(shadow, light, 91f / 255f)
     val rest = readable(blend(light, Color.White, .42f), promptPanel)
     val greeting = readable(blend(rest, Color.White, .54f), promptPanel)
     val error = readable(Color(0xFFFFB5BA), promptPanel)
 
-    /** Map the source's green channel to accent shades; alpha and fold geometry are untouched. */
+    /** Map the grayscale mask to accent shades; alpha and fold geometry are untouched. */
     fun bodyMatrix() = ColorMatrix(floatArrayOf(
         0f, light.red - shadow.red, 0f, 0f, shadow.red * 255f,
         0f, light.green - shadow.green, 0f, 0f, shadow.green * 255f,

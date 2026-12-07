@@ -89,7 +89,7 @@ class KlyroAccentSwatchUiTest {
         assertTrue(initial.height == middle.height && middle.height == final.height)
         assertTrue(perimeterChanges(initial, middle) > 10)
         assertTrue(perimeterChanges(middle, final) > 10)
-        ui.onNodeWithTag("accent-Lime accent").assertIsNotSelected()
+        ui.onNodeWithTag("accent-Electric blue accent").assertIsNotSelected()
     }
     @Test fun allFiveGlyphsMoveInEditModeWithoutMovingTheirTargets() {
         val motion = mutableStateOf(true)

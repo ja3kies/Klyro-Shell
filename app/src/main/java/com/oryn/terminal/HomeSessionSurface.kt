@@ -232,7 +232,7 @@ internal fun HomeSessionSurface(
                     if (!running) {
                         val bodyTint = remember(palette) { ColorFilter.colorMatrix(palette.bodyMatrix()) }
                         val scale = Modifier.matchParentSize().graphicsLayer { scaleX = 1.36f; scaleY = 1.36f }
-                        Image(painterResource(R.drawable.ic_klyro_ribbon_body), null, scale, colorFilter = bodyTint)
+                        Image(painterResource(R.drawable.ic_klyro_ribbon_tint_mask), null, scale, colorFilter = bodyTint)
                         Image(
                             painterResource(when {
                                 hasError -> R.drawable.ic_klyro_ribbon_error

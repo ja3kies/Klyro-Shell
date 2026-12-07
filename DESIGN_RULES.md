@@ -21,7 +21,7 @@ Klyro design system and adapt its patterns instead of introducing a second UI.
   Brand marks, illustrations, platform-owned indicators, and literal terminal
   key labels are not functional icon-library assets. Animate the verified
   vector rather than replacing it with a custom glyph.
-- Accent: user-selected Lime/Cyan/Coral/Orchid/Custom. Accent highlights focus,
+- Accent: user-selected Electric blue/Cyan/Coral/Orchid/Custom. Accent highlights focus,
   selection and primary actions, not every background. Light and dark palettes
   must preserve contrast via KlyroColors.
 

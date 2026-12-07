@@ -85,12 +85,23 @@ class KlyroDesignTest {
         assertEquals(3, KlyroColors.extended.size)
         assertEquals(listOf("lime", "cyan", "coral", "orchid"),
             KlyroColors.primary.map { it.id })
-        assertEquals(listOf("#BDCC64", "#00F0FF", "#F57C41", "#CA5DEC"),
+        assertEquals(listOf("#8690FF", "#00F0FF", "#F57C41", "#CA5DEC"),
             KlyroColors.primary.map { it.darkHex })
         assertEquals(listOf("#8D0826", "#EBEF7E", "#DB0A71"),
             KlyroColors.extended.map { it.sourceHex })
-        assertEquals(listOf("#56620C", "#006779", "#A33C11", "#77349B"),
+        assertEquals(listOf("#0007FF", "#006779", "#A33C11", "#77349B"),
             KlyroColors.primary.map { it.lightHex })
+    }
+
+    @Test fun brandBlueUsesExactSourceAndRetainsContrast() {
+        assertEquals("#0007FF", KlyroColors.selectedOption("lime")?.sourceHex)
+        assertEquals(0xFF0007FF.toInt(), KlyroColors.create(false, "lime").accent.toArgb())
+        for (dark in listOf(false, true)) {
+            val colors = KlyroColors.create(dark, "lime")
+            assertTrue(contrast(colors.terminalPrompt, colors.terminal) >= 4.5)
+            assertTrue(contrast(colors.accent, colors.sheet) >= 4.5)
+            assertTrue(contrast(colors.onAccent, colors.accent) >= 4.5)
+        }
     }
 
     @Test fun customColorIsPersistentAndAlwaysReadable() {

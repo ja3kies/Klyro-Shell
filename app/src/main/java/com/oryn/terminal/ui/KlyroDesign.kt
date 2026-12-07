@@ -60,8 +60,10 @@ data class KlyroColors(
             val sourceHex: String = darkHex
         )
 
+        // The persisted slot ID remains compatible with existing installs.
+        const val ELECTRIC_BLUE_HEX = "#0007FF"
         val primary = listOf(
-            AccentOption("lime", "Lime", "#BDCC64", "#56620C"),
+            AccentOption("lime", "Electric blue", "#8690FF", ELECTRIC_BLUE_HEX, ELECTRIC_BLUE_HEX),
             AccentOption("cyan", "Cyan", "#00F0FF", "#006779"),
             AccentOption("coral", "Coral", "#F57C41", "#A33C11"),
             AccentOption("orchid", "Orchid", "#CA5DEC", "#77349B")

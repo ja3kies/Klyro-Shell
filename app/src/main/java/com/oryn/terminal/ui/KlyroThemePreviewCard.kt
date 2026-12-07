@@ -77,7 +77,7 @@ internal fun KlyroThemePreviewCard(
         if (motion) tween(240) else snap(), label = "theme-preview-corner")
     val labelColor by animateColorAsState(if (active) current.accent else current.foreground,
         if (motion) tween(220) else snap(), label = "theme-preview-label")
-    // Generate previews from the selected accent instead of a fixed Lime palette.
+    // Generate previews from the selected accent instead of a fixed brand palette.
     val preview = KlyroThemePreviewPalette.forMode(mode, accentId)
     val (lightPreview, darkPreview) = KlyroThemePreviewPalette.systemPair(accentId)
     val shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)

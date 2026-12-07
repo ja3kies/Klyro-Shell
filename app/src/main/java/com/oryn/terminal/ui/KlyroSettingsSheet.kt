@@ -1378,7 +1378,7 @@ internal fun KlyroSettingsSheet(
         if (showColorPicker) {
             val initialColor = remember(accentId) {
                 val hex = if (accentId.startsWith("custom:#")) accentId.removePrefix("custom:")
-                    else (KlyroColors.selectedOption(accentId)?.sourceHex ?: "#BDCC64")
+                    else (KlyroColors.selectedOption(accentId)?.sourceHex ?: KlyroColors.ELECTRIC_BLUE_HEX)
                 AndroidColor.parseColor(hex)
             }
             KlyroColorPickerDialog(

@@ -11,6 +11,20 @@ class KlyroAccentPaletteTest {
     )
     private val base = KlyroAccentPalette(defaults, emptyList())
 
+    @Test fun oldBuiltInLabelMigratesWithoutChangingCustomColorsOrNames() {
+        val bank = listOf(Swatch("lime", "#FF0007FF", "Electric blue"))
+        val oldFavorite = "#FFBDCC64|My lime"
+        fun palette(label: String) = KlyroAccentPalette.decode(
+            bank, "lime|$label\ncustom:#FFBDCC64|My lime", oldFavorite
+        )
+        assertEquals(bank.single(), palette("Lime").visible.first())
+        assertEquals("My preset", palette("My preset").visible.first().label)
+        val custom = palette("Lime").visible.last()
+        assertEquals("custom:#FFBDCC64", custom.id)
+        assertEquals("My lime", custom.label)
+        assertEquals("#FFBDCC64", palette("Lime").favorites.single().hex)
+    }
+
     @Test fun migrationKeepsExplicitNamesButRemovesLegacyApproximation() {
         val result = KlyroAccentPalette.decode(defaults, null,
             "#80FFBCD9|Jiji\n#FFFFBCD8|Near Cotton Candy\n#FFFFBCD7|Near Sunset")

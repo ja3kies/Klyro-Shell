@@ -223,7 +223,7 @@ class SettingsRefinementUiTest {
             }
         }
         ui.onNodeWithText("Custom").performScrollTo().assertIsDisplayed()
-        for (label in listOf("Lime accent", "Cyan accent", "Coral accent", "Orchid accent", "Choose custom accent")) {
+        for (label in listOf("Electric blue accent", "Cyan accent", "Coral accent", "Orchid accent", "Choose custom accent")) {
             ui.onNodeWithContentDescription(label).performScrollTo()
                 .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         }

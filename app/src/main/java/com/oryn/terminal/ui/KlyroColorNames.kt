@@ -18,6 +18,7 @@ internal object KlyroColorNames {
         0xFFFFC2 to "Cream",
         0x8C000F to "Crimson",
         0x00FFFF to "Cyan",
+        0x0007FF to "Electric blue",
         0x028F1E to "Emerald",
         0x154406 to "Forest Green",
         0xFFD700 to "Gold",

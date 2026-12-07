@@ -1,6 +1,6 @@
 # Neon Obsidian
 
-Klyro's default launcher identity follows the supplied Neon Obsidian study: a three-face lime ribbon on a dark neutral ground. The two gaps are negative space, never background-colored strokes, so the fold survives tinting. All three outlines share the same construction in the editable master, launcher and one-color exports. Color is branding only; no theme or accent setting is changed.
+Klyro's default launcher identity follows the supplied Neon Obsidian study: a three-face electric-blue ribbon on a dark neutral ground. The two gaps are negative space, never background-colored strokes, so the fold survives tinting. All three outlines share the same construction in the editable master, launcher and one-color exports. The standard artwork uses #0007FF and tonal blue folds. The in-app accent uses #0007FF in light mode and #8690FF in dark mode for legibility; monochrome artwork and user-owned colors are unchanged.
 
 The artwork is optically centered, roughly 49 × 57 dp on 108 dp adaptive layers. Keep the 66 dp centered safe zone. Do not stretch it, pre-round the launcher background, fill its seams, or render it with a shortcut-style stroke. The system owns the mask and Material You tint.
 

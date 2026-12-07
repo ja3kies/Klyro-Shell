@@ -72,7 +72,7 @@ internal fun HomeMascotEscape(
             }
         }
         val scale = Modifier.matchParentSize().graphicsLayer { scaleX = 1.275f; scaleY = 1.275f }
-        Image(painterResource(R.drawable.ic_klyro_ribbon_body), null, scale, colorFilter = tint)
+        Image(painterResource(R.drawable.ic_klyro_ribbon_tint_mask), null, scale, colorFilter = tint)
         Image(painterResource(R.drawable.ic_klyro_ribbon_rest), null, scale,
             colorFilter = ColorFilter.tint(palette.rest))
     }

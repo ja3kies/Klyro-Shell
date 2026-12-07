@@ -187,9 +187,12 @@ internal data class KlyroAccentPalette(
                 val hex = known[id]?.hex ?: id.takeIf { it.startsWith("custom:") }
                     ?.removePrefix("custom:")?.let(KlyroFavoriteColors::normalizeHex)
                     ?: return@mapNotNull null
-                val label = pieces.getOrNull(1)?.takeIf { it.isNotBlank() }
+                val storedLabel = pieces.getOrNull(1)?.takeIf { it.isNotBlank() }
                     ?.let(KlyroFavoriteColors::normalizeLabel)
-                    ?: known[id]?.label ?: KlyroFavoriteColors.automatic(hex).label
+                // Only the old built-in name migrates; edited names and user hex values stay intact.
+                val label = if (id == "lime" && storedLabel == "Lime" && known[id] != null) {
+                    known.getValue(id).label
+                } else storedLabel ?: known[id]?.label ?: KlyroFavoriteColors.automatic(hex).label
                 Swatch(known[id]?.id ?: "custom:$hex", hex, label)
             }.distinctBy { it.id }.toList()
 
