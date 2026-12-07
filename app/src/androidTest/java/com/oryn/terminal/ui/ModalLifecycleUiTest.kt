@@ -326,7 +326,7 @@ class ModalLifecycleUiTest {
         var terminated=0
         host { close -> KlyroSessionSheet(sessionId=42,sessionName="Fixture",isActive=true,
             onDismiss=close,onRename={},onNewTerminal={},onActivate={},onCloseSession={terminated++}) }
-        ui.onNodeWithContentDescription("Close terminal").performClick()
+        ui.onNodeWithContentDescription("Close session").performClick()
         ui.onNodeWithText("Keep session").performClick()
         swipeAway(); assertRemovedAndTapUnderlying();assertEquals(0,terminated)
     }

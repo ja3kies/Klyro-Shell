@@ -25,7 +25,7 @@ class FinishedSessionUiTest {
                     onActivate = {}, onCloseSession = { removals++ })
             }
         }
-        ui.onNodeWithContentDescription("Close terminal").performClick()
+        ui.onNodeWithContentDescription("Close session").performClick()
         ui.onNodeWithText("Close Finished?").assert(
             SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         )
@@ -33,8 +33,8 @@ class FinishedSessionUiTest {
             .assertExists()
         ui.onNodeWithText("Keep session").performClick()
         ui.runOnIdle { assertEquals(0, removals) }
-        ui.onNodeWithContentDescription("Close terminal").performClick()
-        ui.onNodeWithText("Close session").performClick()
+        ui.onNodeWithContentDescription("Close session").performClick()
+        ui.onNode(hasText("Close session") and hasAnyAncestor(isDialog())).performClick()
         ui.runOnIdle { assertEquals(1, removals) }
     }
 

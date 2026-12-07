@@ -41,7 +41,7 @@ class TerminalSessionManagementRouteUiTest {
         ui.onNodeWithContentDescription("Terminal 8, workspace General")
             .assertIsDisplayed().performTouchInput { longClick() }
         ui.onNodeWithText("Rename").assertIsDisplayed()
-        ui.onNodeWithText("Close terminal").assertIsDisplayed()
+        ui.onNodeWithText("Close session").assertIsDisplayed()
     }
 
     @Test fun commandPaletteOpensFromTerminalMoreMenu() = withTerminal {
