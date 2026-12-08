@@ -45,6 +45,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -211,8 +214,9 @@ internal fun KlyroColorPickerDialog(
             )
         ) {
             Column(
-                Modifier.widthIn(max = 370.dp).fillMaxWidth().padding(horizontal = 16.dp)
-                    .imePadding().semantics { paneTitle = chooserTitle },
+                Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+                    .widthIn(max = 370.dp).fillMaxWidth().padding(horizontal = 16.dp)
+                    .semantics { paneTitle = chooserTitle },
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
@@ -313,12 +317,8 @@ internal fun KlyroColorPickerDialog(
                                 )
                             }
                         }
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(Modifier.weight(if (rgbMode) .8f else 1.08f)) {
+                        val formatControl: @Composable (Modifier) -> Unit = { modifier ->
+                            Box(modifier) {
                                 PickerCapsule(Modifier.fillMaxWidth(), panel, stroke) {
                                     Row(
                                         Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable(role = Role.Button) { showFormats = true }
@@ -340,8 +340,10 @@ internal fun KlyroColorPickerDialog(
                                     })
                                 }
                             }
+                        }
+                        val valueControl: @Composable (Modifier) -> Unit = { modifier ->
                             val inputLabel = stringResource(if (rgbMode) R.string.picker_rgb else R.string.picker_hex)
-                            PickerCapsule(Modifier.weight(if (rgbMode) 1.5f else 1f), panel,
+                            PickerCapsule(modifier, panel,
                                 if (hexFocused) colors.accent else stroke) {
                                 BasicTextField(
                                     value = if (rgbMode) rgbDraft ?: pickerRgbText(rgb()) else hexInput,
@@ -372,9 +374,36 @@ internal fun KlyroColorPickerDialog(
                                         .testTag("kivii-picker-value")
                                 )
                             }
-                            PickerCapsule(Modifier.weight(.7f), panel, stroke) {
+                        }
+                        val opacityControl: @Composable (Modifier) -> Unit = { modifier ->
+                            PickerCapsule(modifier, panel, stroke) {
                                 Text("${(alpha * 100).roundToInt()}%", maxLines = 1,
                                     modifier = Modifier.testTag("kivii-picker-opacity-value"))
+                            }
+                        }
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            // At large system text, keep the full editable value on its own row.
+                            val stack = maxWidth < 220.dp || (maxWidth < 330.dp && density.fontScale > 1.3f)
+                            if (stack) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        formatControl(Modifier.weight(1f))
+                                        opacityControl(Modifier.weight(1f))
+                                    }
+                                    valueControl(Modifier.fillMaxWidth())
+                                }
+                            } else {
+                                Row(Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    formatControl(Modifier.weight(if (rgbMode) .8f else 1.08f))
+                                    valueControl(Modifier.weight(if (rgbMode) 1.5f else 1f))
+                                    opacityControl(Modifier.weight(.7f))
+                                }
                             }
                         }
                         if (!validDraft) Text(stringResource(if (rgbMode) R.string.picker_invalid_rgb else R.string.picker_invalid_hex),

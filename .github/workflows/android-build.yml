@@ -820,6 +820,15 @@ jobs:
             fi
           done
           if [[ "$GITHUB_REF_NAME" == "experiment/kivii-picker-compact-20261208" ]]; then
+            # Keep the reference layout and draft behavior covered at Android's default font size.
+            adb shell am force-stop com.klyro.shell
+            adb shell am instrument -w -e class "$ns.KiviiReferencePickerUiTest" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/reference-instrumentation.txt"
+            for theme in light dark blue-edge; do
+              adb exec-out run-as com.klyro.shell cat "files/reference-picker-$theme.png" > "$out/reference-picker-$theme.png"
+              test -s "$out/reference-picker-$theme.png"
+            done
+            ! grep -q 'FAILURES!!!' "$out/reference-instrumentation.txt"
+            grep -q 'OK (5 tests)' "$out/reference-instrumentation.txt"
             # Run last so the system setting does not affect regular-settings evidence.
             adb shell am force-stop com.klyro.shell
             adb shell wm density 320
