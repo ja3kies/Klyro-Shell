@@ -380,9 +380,24 @@ internal fun KlyroInstallablePluginsPage(
         selected = entry
     }
 
+    // Capture the list structure in composition. Reading live delegated state while the
+    // lazy provider measures could pair an old item count with the new interval table.
+    val progressRow = packageWork?.takeIf { progressMinimized }
+    val showInlineBusy = busy && packageWork == null
+    val currentNotice = notice
+    val visibleInstalled = packages && installedOnly && !runtimeChanging
+    val companionRows = if (visibleInstalled) companions else emptyList()
+    val showCompanionLoading = visibleInstalled && readingCompanions && companionRows.isEmpty()
+    val hasMatchingCompanions = companionRows.any { inventory ->
+        inventory.packages?.any { it.name.contains(activeQuery, ignoreCase = true) } == true
+    }
+    val showEmptyState = filtered.isEmpty() && providers.isEmpty() && guides.isEmpty() &&
+        !showFigCraft && !busy && !hasMatchingCompanions
+    val showFeatured = ungroupedPackages.isNotEmpty() && !installedOnly && activeQuery.isEmpty()
+    val expandedSection = expandedCliSection
     val catalogList = rememberLazyListState()
-    LaunchedEffect(progressMinimized, packageWork != null) {
-        if (progressMinimized && packageWork != null) catalogList.scrollToItem(1)
+    LaunchedEffect(progressRow != null) {
+        if (progressRow != null) catalogList.scrollToItem(0)
     }
     LazyColumn(
         state = catalogList,
@@ -390,7 +405,7 @@ internal fun KlyroInstallablePluginsPage(
             .padding(horizontal = KlyroUiMetrics.sheetGutter),
         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
     ) {
-        item {
+        item("catalog-header") {
             TextButton(onClick = onBack, enabled = !busy,
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                 Text(stringResource(R.string.plugin_catalog_back), color = colors.foreground)
@@ -398,8 +413,8 @@ internal fun KlyroInstallablePluginsPage(
             Text(stringResource(R.string.plugin_catalog_title), style = MaterialTheme.typography.headlineMedium, color = colors.foreground,
                 modifier = Modifier.semantics { heading() })
         }
-        packageWork?.takeIf { progressMinimized }?.let { work ->
-            item {
+        progressRow?.let { work ->
+            item("catalog-package-progress") {
                 KlyroWorkProgress(packagePhaseLabel(work.phase),
                     fraction = work.percent?.let { it / 100f },
                     detail = work.name)
@@ -542,18 +557,18 @@ internal fun KlyroInstallablePluginsPage(
                 }
             }
         }
-        if (busy && packageWork == null) {
-            item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.accent) }
+        item("catalog-operation-status") {
+            if (showInlineBusy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.accent)
+            currentNotice?.let { value ->
+                Text(value, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.foreground)
+            }
         }
-        notice?.let { value -> item {
-            Text(value, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.foreground)
-        } }
-        if (packages && installedOnly && !runtimeChanging) {
-            if (readingCompanions && companions.isEmpty()) item("companion-reading") {
+        if (visibleInstalled) {
+            if (showCompanionLoading) item("companion-reading") {
                 Text(stringResource(R.string.plugin_package_companion_loading), color = colors.muted,
                     style = MaterialTheme.typography.bodySmall)
             }
-            companions.forEach { inventory ->
+            companionRows.forEach { inventory ->
                 val packagesForManager = inventory.packages?.filter { it.name.contains(activeQuery, ignoreCase = true) }
                 if (activeQuery.isEmpty() || !packagesForManager.isNullOrEmpty()) {
                     val manager = inventory.manager
@@ -582,10 +597,7 @@ internal fun KlyroInstallablePluginsPage(
                     style = MaterialTheme.typography.titleSmall, color = colors.foreground)
             }
         }
-        val hasMatchingCompanions = packages && installedOnly && companions.any { inventory ->
-            inventory.packages?.any { it.name.contains(activeQuery, ignoreCase = true) } == true
-        }
-        if (filtered.isEmpty() && providers.isEmpty() && guides.isEmpty() && !showFigCraft && !busy && !hasMatchingCompanions) item {
+        if (showEmptyState) item("catalog-empty") {
             val text = when {
                 !packages && installedOnly && (extensionFilter != null || activeQuery.isNotEmpty()) ->
                     stringResource(R.string.plugin_extensions_no_matching_installed)
@@ -630,7 +642,7 @@ internal fun KlyroInstallablePluginsPage(
             KlyroCliSection.entries.forEach { section ->
                 val tools = cliSections[section].orEmpty()
                 if (tools.isNotEmpty()) {
-                    val expanded = expandedCliSection == section.name
+                    val expanded = expandedSection == section.name
                     item("cli-section-${section.name}") {
                         KlyroSettingsControl(
                             title = stringResource(section.title),
@@ -690,7 +702,7 @@ internal fun KlyroInstallablePluginsPage(
                         R.drawable.hugeicons_terminal, null, !busy) { selectedReference = provider }
                 }
             }
-            if (ungroupedPackages.isNotEmpty() && !installedOnly && activeQuery.isEmpty()) item("featured-packages") {
+            if (showFeatured) item("featured-packages") {
                 Text("Featured", style = MaterialTheme.typography.titleSmall, color = colors.foreground,
                     modifier = Modifier.semantics { heading() })
             }
