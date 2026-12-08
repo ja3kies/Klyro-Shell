@@ -41,7 +41,9 @@ class KlyroSavedAccentUiTest {
 
     @After fun cleanup() {
         prefs.edit().remove("custom_favorites").remove("visible_accents")
-            .remove("archived_accents").remove("recent_visible_accents").remove("accent_id").commit()
+            .remove("archived_accents").remove("recent_visible_accents").remove("accent_id")
+            .remove("accent_rotation_mode").remove("accent_rotation_remaining")
+            .remove("accent_rotation_next").commit()
     }
 
     @Composable private fun SettingsFixture(accentId: String, onChange: (String) -> Unit) {
@@ -70,13 +72,69 @@ class KlyroSavedAccentUiTest {
             .performScrollToNode(hasContentDescription(description))
     }
 
+    @Test fun previousReleasePreferencesSurvivePaletteMigrationAndExplicitOffStaysOff() {
+        val active = "custom:#FFFFBCD9"
+        val other = "custom:#FF44AA66"
+        val originalDeadline = System.currentTimeMillis() + 60_000L
+        ui.runOnUiThread {
+            // Fields emitted by the original rotation build, before recency was introduced.
+            prefs.edit().remove("recent_visible_accents")
+                .putString("accent_id", active)
+                .putString("visible_accents", "$active|Cotton Candy\n$other|Mint")
+                .putString("custom_favorites", "#FFFFBCD9|Cotton Candy\n#FF44AA66|Mint")
+                .putString("accent_rotation_mode", "THREE_DAYS")
+                .putString("accent_rotation_remaining", other)
+                .putLong("accent_rotation_next", originalDeadline).commit()
+
+            val migrated = KlyroAccentPalettePreferences(ui.activity)
+            assertEquals(listOf(active, other), migrated.state.visible.map { it.id })
+            val reloaded = KlyroAccentRotationPreferences(ui.activity)
+            assertEquals(KlyroAccentRotation(AccentRotationCadence.THREE_DAYS, listOf(other), originalDeadline),
+                reloaded.read())
+            assertEquals(active, reloaded.activeAccent())
+            assertEquals(listOf(active, other), reloaded.availableIds())
+            reloaded.setCadence(AccentRotationCadence.OFF)
+            KlyroAccentPalettePreferences(ui.activity)
+            assertEquals(AccentRotationCadence.OFF, KlyroAccentRotationPreferences(ui.activity).cadence)
+        }
+    }
+
+    @Test fun reapplyingTheSameSavedColorKeepsRotationButAnotherColorTurnsItOff() {
+        val active = "custom:#FFFFBCD9"
+        val other = "custom:#FF44AA66"
+        val rotation = KlyroAccentRotation(
+            AccentRotationCadence.THREE_DAYS, listOf(other),
+            System.currentTimeMillis() + 60_000L
+        )
+        prefs.edit().putString("accent_id", active)
+            .putString("custom_favorites", "#FFFFBCD9|Cotton Candy\n#FF44AA66|Mint").commit()
+        val store = KlyroAccentRotationPreferences(ui.activity)
+        store.store(rotation)
+        val current = mutableStateOf(active)
+        ui.setContent { SettingsFixture(current.value) { current.value = it } }
+
+        openLibrary()
+        ui.onNodeWithTag("saved-color-use-#FFFFBCD9").performScrollTo().performClick()
+        ui.runOnIdle {
+            assertEquals(rotation, store.read())
+            assertEquals(active, current.value)
+        }
+
+        openLibrary()
+        ui.onNodeWithTag("saved-color-use-#FF44AA66").performScrollTo().performClick()
+        ui.runOnIdle {
+            assertEquals(AccentRotationCadence.OFF, store.read().cadence)
+            assertEquals(other, current.value)
+        }
+    }
+
     @Test fun saveAppearsInFirstPanelAndOnlyFullResetErasesTheLibrary() {
         prefs.edit().remove("visible_accents").remove("custom_favorites").commit()
         val current = mutableStateOf("custom:#FFFFBCD9")
         ui.setContent { SettingsFixture(current.value) { current.value = it } }
         openLibrary()
         ui.onNodeWithText("Save current color").assertIsDisplayed().performClick()
-        ui.onNodeWithText("Done").performClick()
+        ui.onNodeWithText("Back").performClick()
         ui.onNodeWithText("Cancel").performClick()
         val saved = ui.onNodeWithContentDescription("Cotton Candy, #FFBCD9")
         scrollToSwatch("Cotton Candy, #FFBCD9")
@@ -250,9 +308,35 @@ class KlyroSavedAccentUiTest {
             }
         }
         ui.onNodeWithTag("kivii-picker-last-colors").performClick()
-        ui.onNodeWithText("Edit").performClick()
+        ui.onNodeWithTag("kivii-picker-library").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Edit Ocean").assertIsDisplayed()
+        val instrument = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val image = requireNotNull(instrument.uiAutomation.takeScreenshot())
+        try {
+            java.io.File(instrument.targetContext.filesDir, "reference-picker-library-populated.png")
+                .outputStream().use { check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+        } finally {
+            image.recycle()
+        }
+        ui.onNodeWithContentDescription("Edit Ocean").performClick()
         ui.waitForIdle()
         ui.runOnIdle { assertNull(applied.value) }
         ui.onNodeWithText("Edit color").assertExists()
+        ui.onNodeWithText("Color name").performTextReplacement("Tide")
+        ui.onNodeWithText("Save").performClick()
+        ui.onNodeWithTag("kivii-picker-library").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Edit Tide").assertExists()
+        ui.onNodeWithContentDescription("Remove saved color Tide").performClick()
+        ui.onNodeWithText("Remove saved color?").assertIsDisplayed()
+        ui.onNodeWithText("Cancel").performClick()
+        ui.onNodeWithText("Tide").assertExists()
+        ui.onNodeWithContentDescription("Remove saved color Tide").performClick()
+        ui.onNodeWithText("Remove").performClick()
+        ui.onNodeWithTag("saved-color-use-#FF3377AA").assertDoesNotExist()
+        ui.runOnIdle {
+            assertNull(applied.value)
+            assertFalse(KlyroFavoriteColors.decode(prefs.getString("custom_favorites", null))
+                .any { it.hex == "#FF3377AA" })
+        }
     }
 }

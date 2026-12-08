@@ -117,7 +117,6 @@ internal fun KlyroWorkspaceSheet(
     onAssignCurrentTab: (Long, String) -> Boolean,
     onSwitchTab: (Long) -> Unit,
     onRenameTab: (Long, String) -> Unit = { _, _ -> },
-    @Suppress("UNUSED_PARAMETER") onCloseTab: (Long) -> Unit = {},
     onReorderWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
     onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
     onDismiss: () -> Unit

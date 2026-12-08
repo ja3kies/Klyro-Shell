@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Slider
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,10 +30,10 @@ import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.oryn.terminal.core.KlyroCounts
 import com.oryn.terminal.core.KlyroTextLimit
 import android.graphics.Color as AndroidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -44,7 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
@@ -102,8 +103,8 @@ import androidx.compose.ui.window.DialogProperties
 import kotlin.math.roundToInt
 
 /**
- * Native HSV panel matching the selected reference, with a separate saved-color manager.
- * The editable card and explicit confirmation stay in one native dialog.
+ * Native HSV panel and saved-color routes share one dialog, one card and one footer.
+ * Entering or leaving the saved-color library never applies the color draft.
  * Custom ARGB colors persist, with AA contrast enforced by KlyroColors.
  */
 @Composable
@@ -116,7 +117,6 @@ internal fun KlyroColorPickerDialog(
 ) {
     val colors = LocalKlyroColors.current
     val context = LocalContext.current
-    val keyboardController = LocalSoftwareKeyboardController.current
     val paletteStore = palette ?: remember(context) { KlyroAccentPalettePreferences(context) }
     val favorites = paletteStore.state.favorites
     var favoriteName by rememberSaveable { mutableStateOf("") }
@@ -163,6 +163,9 @@ internal fun KlyroColorPickerDialog(
         mutableFloatStateOf((initialArgb ushr 24) / 255f)
     }
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    val pickerScroll = rememberScrollState()
+    val libraryScroll = rememberScrollState()
+    fun closeLibrary() { showAdvanced = false }
     val density = androidx.compose.ui.platform.LocalDensity.current
     var hexFocused by remember { mutableStateOf(false) }
     var hexInput by rememberSaveable(initialArgb) {
@@ -197,21 +200,40 @@ internal fun KlyroColorPickerDialog(
     val validDraft = KlyroHexInput.isComplete(hexInput) &&
         (rgbDraft == null || parsePickerRgb(rgbDraft.orEmpty()) != null)
     val hasUnsavedColor = argb() != initialArgb || !validDraft
-    val chooserTitle = stringResource(R.string.picker_title)
+    val chooserTitle = stringResource(if (showAdvanced) R.string.picker_last_colors else R.string.picker_title)
+    val currentArgb = argb()
+    val currentFavoriteHex = "#%08X".format(currentArgb)
+    val canSaveFavorite = KlyroFavoriteColors.canSaveWithoutEviction(favorites, currentFavoriteHex)
+    fun saveFavorite() {
+        if (!validDraft || !canSaveFavorite) return
+        val previous = paletteStore.state
+        val next = previous.save(currentFavoriteHex, favoriteName)
+        if (previous.visible.any { it.id == colors.accentId } &&
+            next.visible.none { it.id == colors.accentId }) commitPalette(next)
+        else paletteStore.update(next)
+        favoriteName = ""
+    }
     val panel = if (colors.dark) colors.sheet else Color.White
     val stroke = colors.modalOutline
     KlyroModalTheme {
-        if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null &&
-            !showFullReset && photo == null
-        ) Dialog(
-            onDismissRequest = { if (!hasUnsavedColor) onDismiss() },
+        if (pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset && photo == null) Dialog(
+            onDismissRequest = {
+                if (showAdvanced) closeLibrary()
+                else if (!hasUnsavedColor) onDismiss()
+            },
             properties = DialogProperties(
-                dismissOnBackPress = !hasUnsavedColor,
-                dismissOnClickOutside = !hasUnsavedColor,
+                dismissOnBackPress = showAdvanced || !hasUnsavedColor,
+                dismissOnClickOutside = !showAdvanced && !hasUnsavedColor,
                 decorFitsSystemWindows = false,
                 usePlatformDefaultWidth = false
             )
         ) {
+            val keyboardController = LocalSoftwareKeyboardController.current
+            val focusManager = LocalFocusManager.current
+            fun closeKeyboard() {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+            }
             Column(
                 Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
                     .widthIn(max = 370.dp).fillMaxWidth().padding(horizontal = 16.dp)
@@ -223,8 +245,25 @@ internal fun KlyroColorPickerDialog(
                     shape = RoundedCornerShape(KlyroUiMetrics.pickerCorner), color = panel, contentColor = colors.foreground,
                     border = BorderStroke(KlyroUiMetrics.modalOutlineWidth, stroke)
                 ) {
-                    Column(
-                        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 17.dp)
+                    if (showAdvanced) PickerSavedColors(
+                        favorites = favorites,
+                        removedSwatches = paletteStore.state.hidden.filter { item ->
+                            favorites.none { it.hex == item.hex }
+                        },
+                        draftArgb = currentArgb,
+                        draftHex = currentFavoriteHex,
+                        draftValid = validDraft,
+                        favoriteName = favoriteName,
+                        canSave = canSaveFavorite,
+                        onNameChange = { favoriteName = KlyroTextLimit.takeCodePoints(it, PICKER_NAME_LIMIT) },
+                        onImeDone = ::closeKeyboard,
+                        onUse = ::applyLibraryColor,
+                        onEdit = { editingFavoriteHex = it },
+                        onRemove = { pendingFavoriteDeletionHex = it },
+                        onReset = { showFullReset = true },
+                        modifier = Modifier.verticalScroll(libraryScroll).padding(17.dp)
+                    ) else Column(
+                        Modifier.verticalScroll(pickerScroll).padding(17.dp)
                     ) {
                         val hueColor = Color(AndroidColor.HSVToColor(floatArrayOf(hue, 1f, 1f)))
                         val opaque = Color(rgb())
@@ -414,13 +453,16 @@ internal fun KlyroColorPickerDialog(
                         val lastColors = stringResource(R.string.picker_last_colors)
                         PickerCapsule(Modifier.fillMaxWidth().padding(top = 10.dp), panel, stroke) {
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable(role = Role.Button) { showAdvanced = true }
-                                    .padding(horizontal = 16.dp).testTag("kivii-picker-last-colors"),
+                                Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).clickable(role = Role.Button) {
+                                    closeKeyboard()
+                                    showAdvanced = true
+                                }.padding(horizontal = 16.dp).testTag("kivii-picker-last-colors"),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(lastColors)
-                                PickerChevrons(colors.muted)
+                                Icon(painterResource(R.drawable.hugeicons_chevron_right), null,
+                                    Modifier.size(KlyroUiMetrics.glyphSmall), tint = colors.muted)
                             }
                         }
                         if (favorites.isEmpty()) Text(stringResource(R.string.picker_no_saved_colors),
@@ -436,7 +478,7 @@ internal fun KlyroColorPickerDialog(
                                         row.forEach { favorite ->
                                             val (hex, label) = favorite
                                             val swatch = AndroidColor.parseColor(hex)
-                                            val isCurrent = swatch == argb()
+                                            val isCurrent = swatch == currentArgb
                                             Box(
                                                 Modifier.weight(1f).height(KlyroUiMetrics.minTouch)
                                                     .clip(RoundedCornerShape(10.dp))
@@ -479,11 +521,22 @@ internal fun KlyroColorPickerDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        KlyroModalQuietButton(onClick = onDismiss) {
-                            Text(stringResource(R.string.accent_cancel))
-                        }
-                        KlyroModalPrimaryButton(enabled = validDraft, onClick = { onApply(KlyroColors.customId(argb())) }) {
-                            Text(stringResource(R.string.picker_apply))
+                        if (showAdvanced) {
+                            KlyroModalQuietButton(onClick = { closeKeyboard(); closeLibrary() }) {
+                                Text(stringResource(R.string.picker_library_back))
+                            }
+                            KlyroModalPrimaryButton(enabled = validDraft && canSaveFavorite,
+                                onClick = { saveFavorite(); closeKeyboard() }) {
+                                Text(stringResource(R.string.picker_library_save),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
+                        } else {
+                            KlyroModalQuietButton(onClick = onDismiss) {
+                                Text(stringResource(R.string.accent_cancel))
+                            }
+                            KlyroModalPrimaryButton(enabled = validDraft, onClick = { onApply(KlyroColors.customId(argb())) }) {
+                                Text(stringResource(R.string.picker_apply))
+                            }
                         }
                     }
                 }
@@ -518,164 +571,6 @@ internal fun KlyroColorPickerDialog(
                     }
                 },
                 confirmButton = { TextButton(onClick = { photo = null }) { Text(stringResource(R.string.accent_cancel)) } }
-            )
-        }
-        if (showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset) {
-            val currentFavoriteHex = "#%08X".format(argb())
-            val hasFavoriteSpace = KlyroFavoriteColors.canSaveWithoutEviction(favorites, currentFavoriteHex)
-            KlyroDialog(
-                onDismissRequest = { showAdvanced = false },
-                modifier = Modifier.imePadding(),
-                properties = DialogProperties(decorFitsSystemWindows = false),
-                containerColor = colors.sheet,
-                title = { Text(stringResource(R.string.accent_library)) },
-                text = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("My colors", style = MaterialTheme.typography.titleSmall)
-                        val previousLabel = favorites.firstOrNull { it.hex == currentFavoriteHex }?.label
-                        val colorName = KlyroColorNames.label(argb())
-                        val currentHexLabel = KlyroColorNames.hexLabel(argb())
-                        Text(if (colorName == currentHexLabel) colorName else "$colorName · $currentHexLabel",
-                            style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(
-                            value = favoriteName,
-                            onValueChange = { favoriteName = KlyroTextLimit.takeCodePoints(it, 22) },
-                            label = { Text("Custom name (optional)") },
-                            placeholder = { Text(previousLabel ?: colorName) },
-                            supportingText = { Text(KlyroCounts.remainingCharacters(
-                                22 - KlyroTextLimit.codePointCount(favoriteName))) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { keyboardController?.hide() }),
-                            modifier = Modifier.fillMaxWidth().testTag("klyro-accent-favorite-name")
-                        )
-                        if (!hasFavoriteSpace) {
-                            Text(
-                                "Saved colors are full. Remove a color before adding another.",
-                                color = colors.muted, style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        if (favorites.isNotEmpty()) Text(stringResource(R.string.accent_hidden_hint),
-                            color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                        favorites.forEach { favorite ->
-                            val reusableId = KlyroFavoriteColors.selectableAccentId(favorite)
-                            val active = reusableId == colors.accentId
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .heightIn(min = KlyroUiMetrics.minTouch),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f)
-                                        .heightIn(min = KlyroUiMetrics.minTouch)
-                                        .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
-                                        .clickable(
-                                            enabled = reusableId != null,
-                                            role = Role.Button,
-                                            onClickLabel = if (reusableId != null)
-                                                "Use saved color ${favorite.label}" else null
-                                        ) {
-                                            if (reusableId != null) {
-                                                applyLibraryColor(KlyroAccentPalette.Swatch.personal(favorite))
-                                            }
-                                        }
-                                        .semantics {
-                                            contentDescription = if (reusableId != null)
-                                                "Use saved color ${favorite.label}"
-                                            else "Saved color ${favorite.label}, not available as an accent"
-                                            if (active) {
-                                                selected = true
-                                                stateDescription = "Current accent"
-                                            } else if (reusableId == null) {
-                                                stateDescription = "Only colors from the app palette can be set as the accent"
-                                            }
-                                        }
-                                        .testTag("saved-color-use-${favorite.hex}")
-                                        .padding(horizontal = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                                ) {
-                                    Surface(
-                                        modifier = Modifier.size(24.dp),
-                                        color = androidx.compose.ui.graphics.lerp(colors.sheet,
-                                            Color(AndroidColor.parseColor(favorite.hex)).copy(alpha = 1f),
-                                            (AndroidColor.parseColor(favorite.hex) ushr 24) / 255f),
-                                        shape = CircleShape,
-                                        border = androidx.compose.foundation.BorderStroke(.5.dp, colors.foreground.copy(alpha = .28f))
-                                    ) {}
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(favorite.label, maxLines = 1,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.bodySmall)
-                                        Text(
-                                            when {
-                                                active -> "In use"
-                                                reusableId == null -> "Not an accent color"
-                                                else -> "Use"
-                                            },
-                                            color = if (active) colors.accent else colors.muted,
-                                            style = MaterialTheme.typography.labelSmall)
-                                    }
-                                }
-                                TextButton(
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                        .semantics { contentDescription = "Edit saved color ${favorite.label}" },
-                                    onClick = { editingFavoriteHex = favorite.hex }
-                                ) { Text("Edit") }
-                                TextButton(
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                        .semantics { contentDescription = "Remove saved color ${favorite.label}" },
-                                    onClick = { pendingFavoriteDeletionHex = favorite.hex }
-                                ) { Text("Remove") }
-                            }
-                        }
-
-                        val removedSwatches = paletteStore.state.hidden.filter { item ->
-                            favorites.none { it.hex == item.hex }
-                        }
-                        if (removedSwatches.isNotEmpty()) {
-                            Text(stringResource(R.string.picker_archived_colors), style = MaterialTheme.typography.titleSmall)
-                            removedSwatches.forEach { archived ->
-                                TextButton(
-                                    onClick = { applyLibraryColor(archived) },
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                        .testTag("archived-color-use-${archived.id}")
-                                ) { Text(archived.label) }
-                            }
-                        }
-                        TextButton(
-                            onClick = { showFullReset = true },
-                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                        ) { Text(stringResource(R.string.accent_full_reset)) }
-
-                    }
-                },
-                confirmButton = {
-                    KlyroModalPrimaryButton(
-                        onClick = {
-                            val previous = paletteStore.state
-                            val next = previous.save(currentFavoriteHex, favoriteName)
-                            if (previous.visible.any { it.id == colors.accentId } &&
-                                next.visible.none { it.id == colors.accentId }) commitPalette(next)
-                            else paletteStore.update(next)
-                            favoriteName = ""
-                            keyboardController?.hide()
-                        },
-                        enabled = validDraft && hasFavoriteSpace,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text("Save current color") }
-                },
-                dismissButton = {
-                    KlyroModalQuietButton(onClick = { showAdvanced = false },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text("Done")
-                    }
-                }
             )
         }
         editingFavorite?.let { favorite ->
@@ -727,27 +622,177 @@ internal fun KlyroColorPickerDialog(
             KlyroDialog(
                 onDismissRequest = { pendingFavoriteDeletionHex = null },
                 containerColor = colors.sheet,
-                title = { Text("Remove saved color?") },
-                text = { Text("Remove \"${favorite.label}\" from your saved colors?") },
+                title = { Text(stringResource(R.string.picker_library_delete_title)) },
+                text = { Text(stringResource(R.string.picker_library_delete_body, favorite.label)) },
                 confirmButton = {
                     KlyroModalDangerButton(onClick = {
                         commitPalette(paletteStore.state.removeFavorite(favorite.hex))
                         pendingFavoriteDeletionHex = null
                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text("Remove")
+                        Text(stringResource(R.string.accent_remove))
                     }
                 },
                 dismissButton = {
                     KlyroModalQuietButton(onClick = { pendingFavoriteDeletionHex = null },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.accent_cancel)) }
                 }
             )
         }
     }
 }
 
+/** Management is a page in the picker, not another window. Only Edit and irreversible
+ * decisions open their own explicit short dialogs. The footer stays outside this scroll. */
+@Composable
+private fun PickerSavedColors(
+    favorites: List<KlyroFavoriteColors.Favorite>,
+    removedSwatches: List<KlyroAccentPalette.Swatch>,
+    draftArgb: Int,
+    draftHex: String,
+    draftValid: Boolean,
+    favoriteName: String,
+    canSave: Boolean,
+    onNameChange: (String) -> Unit,
+    onImeDone: () -> Unit,
+    onUse: (KlyroAccentPalette.Swatch) -> Unit,
+    onEdit: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalKlyroColors.current
+    val currentHexLabel = KlyroColorNames.hexLabel(draftArgb)
+    val automaticLabel = KlyroColorNames.label(draftArgb)
+    val savedLabel = favorites.firstOrNull { it.hex == draftHex }?.label
+    Column(
+        modifier.fillMaxWidth().testTag("kivii-picker-library"),
+        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+    ) {
+        Text(stringResource(R.string.picker_last_colors), style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() })
+        Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)) {
+            Column(
+                Modifier.fillMaxWidth().padding(KlyroUiMetrics.spaceMd),
+                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                    PickerLibrarySwatch(draftArgb)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.picker_library_current_color),
+                            style = MaterialTheme.typography.titleSmall)
+                        Text(currentHexLabel, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                    }
+                }
+                OutlinedTextField(
+                    value = favoriteName,
+                    onValueChange = onNameChange,
+                    label = { Text(stringResource(R.string.picker_library_optional_name)) },
+                    placeholder = { Text(savedLabel ?: automaticLabel) },
+                    supportingText = {
+                        Text(stringResource(R.string.picker_library_name_count,
+                            KlyroTextLimit.codePointCount(favoriteName), PICKER_NAME_LIMIT))
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onImeDone() }),
+                    modifier = Modifier.fillMaxWidth().testTag("klyro-accent-favorite-name")
+                )
+                if (!draftValid) {
+                    Text(stringResource(R.string.picker_library_invalid), color = colors.danger,
+                        style = MaterialTheme.typography.bodySmall)
+                } else if (!canSave) {
+                    Text(stringResource(R.string.picker_library_full), color = colors.muted,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (favorites.isEmpty()) {
+            Text(stringResource(R.string.picker_no_saved_colors), color = colors.muted,
+                style = MaterialTheme.typography.bodySmall)
+        }
+        favorites.forEach { favorite ->
+            val favoriteArgb = AndroidColor.parseColor(favorite.hex)
+            val reusableId = KlyroFavoriteColors.selectableAccentId(favorite)
+            val active = reusableId == colors.accentId
+            val use = stringResource(R.string.picker_library_use_named, favorite.label)
+            val unavailable = stringResource(R.string.picker_library_unavailable)
+            val current = stringResource(R.string.picker_library_active)
+            Surface(shape = RoundedCornerShape(KlyroUiMetrics.controlCorner), color = colors.tile) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
+                        .padding(end = KlyroUiMetrics.spaceXs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)
+                            .clickable(enabled = reusableId != null, role = Role.Button,
+                                onClickLabel = use) {
+                                if (reusableId != null) onUse(KlyroAccentPalette.Swatch.personal(favorite))
+                            }
+                            .semantics {
+                                if (active) {
+                                    selected = true
+                                    stateDescription = current
+                                } else if (reusableId == null) stateDescription = unavailable
+                            }
+                            .testTag("saved-color-use-${favorite.hex}")
+                            .padding(start = KlyroUiMetrics.spaceSm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                    ) {
+                        PickerLibrarySwatch(favoriteArgb)
+                        Column(Modifier.weight(1f).padding(vertical = KlyroUiMetrics.spaceXs)) {
+                            Text(favorite.label, style = MaterialTheme.typography.bodyMedium)
+                            Text(when {
+                                active -> current
+                                reusableId == null -> unavailable
+                                else -> KlyroColorNames.hexLabel(favoriteArgb)
+                            }, color = if (active) colors.accent else colors.muted,
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    IconButton(onClick = { onEdit(favorite.hex) }, modifier = Modifier.size(KlyroUiMetrics.minTouch)) {
+                        Icon(painterResource(R.drawable.hugeicons_pen_01),
+                            stringResource(R.string.accent_edit_named, favorite.label),
+                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                    }
+                    IconButton(onClick = { onRemove(favorite.hex) }, modifier = Modifier.size(KlyroUiMetrics.minTouch)) {
+                        Icon(painterResource(R.drawable.hugeicons_trash),
+                            stringResource(R.string.picker_library_remove_named, favorite.label),
+                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                    }
+                }
+            }
+        }
+        if (removedSwatches.isNotEmpty()) {
+            Text(stringResource(R.string.picker_archived_colors), style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() })
+            removedSwatches.forEach { archived ->
+                TextButton(onClick = { onUse(archived) },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                        .testTag("archived-color-use-${archived.id}")) { Text(archived.label) }
+            }
+        }
+        KlyroModalQuietButton(onClick = onReset) { Text(stringResource(R.string.accent_full_reset)) }
+    }
+}
+
+@Composable
+private fun PickerLibrarySwatch(argb: Int) {
+    val colors = LocalKlyroColors.current
+    Surface(
+        modifier = Modifier.size(24.dp),
+        shape = CircleShape,
+        color = androidx.compose.ui.graphics.lerp(colors.tile, Color(argb).copy(alpha = 1f),
+            (argb ushr 24) / 255f),
+        border = BorderStroke(1.dp, colors.modalOutline)
+    ) {}
+}
+
 // Match the reference’s lighter field while keeping black reachable at the
 // very bottom. Use the same invertible curves for the field, touch and thumb.
+private const val PICKER_NAME_LIMIT = 22
 private const val PICKER_VALUE_KNEE = .955f
 private const val PICKER_VALUE_AT_KNEE = .32f
 

@@ -322,16 +322,22 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Home mascot").performScrollTo().assertIsDisplayed()
         ui.onNodeWithTag("terminal-theme-picker").assertDoesNotExist()
         ui.onNodeWithText("Font size").assertDoesNotExist()
-        ui.onNodeWithText("Advanced appearance").performScrollTo().performClick()
         ui.onNodeWithText("Terminal controls").assertDoesNotExist()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        ui.onNodeWithText(context.getString(R.string.appearance_advanced)).assertDoesNotExist()
         ui.onNodeWithText(context.getString(R.string.launcher_icon_page)).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun launcherIconGalleryHasItsOwnPageAndBackReturnsToAppearance() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val title = context.getString(R.string.launcher_icon_page)
-        ui.setContent { MaterialTheme { Fixture("appearance") } }
+        val advanced = context.getString(R.string.appearance_advanced)
+        val fromHome = mutableStateOf(false)
+        ui.setContent { MaterialTheme { Fixture("appearance", fromHome = fromHome.value) } }
+        ui.onNodeWithText("Terminal controls").assertDoesNotExist()
+        ui.onNodeWithText(advanced).performScrollTo().performClick()
+        ui.onNodeWithText("Terminal controls").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Compact key bar").performScrollTo().assertIsDisplayed().assertHasClickAction()
         ui.onNodeWithTag("launcher-choice-ribbon").assertDoesNotExist()
         ui.onNodeWithText(title).performScrollTo().performClick()
         ui.onNodeWithTag("klyro-settings-heading").assertTextEquals(title).assertIsDisplayed()
@@ -343,7 +349,13 @@ class SettingsRefinementUiTest {
             .assertWidthIsAtLeast(48.dp).performClick()
         ui.onNodeWithTag("klyro-settings-heading").assertTextEquals("Appearance").assertIsDisplayed()
         ui.onNodeWithTag("launcher-choice-ribbon").assertDoesNotExist()
-        ui.onNodeWithText(title).assertIsDisplayed()
+        ui.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+        ui.runOnIdle { fromHome.value = true }
+        ui.onNodeWithText(advanced).assertDoesNotExist()
+        ui.onNodeWithText("Terminal controls").assertDoesNotExist()
+        assertEquals(1, ui.onAllNodesWithText(title).fetchSemanticsNodes().size)
+        ui.onNodeWithText(title).performScrollTo().performClick()
+        ui.onNodeWithTag("klyro-settings-heading").assertTextEquals(title).assertIsDisplayed()
     }
 
     @Test fun launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess() {

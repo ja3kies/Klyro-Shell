@@ -21,4 +21,17 @@
     <string name="picker_no_saved_colors">No saved colors yet</string>
     <string name="picker_archived_colors">Colors removed from the palette</string>
     <string name="appearance_home_illustration_heading">Home illustration</string>
+    <string name="picker_library_back">Back</string>
+    <string name="picker_library_save">Save current color</string>
+    <string name="picker_library_current_color">Current draft</string>
+    <string name="picker_library_optional_name">Name (optional)</string>
+    <string name="picker_library_invalid">Check the color value before saving.</string>
+    <string name="picker_library_full">The library is full. Remove one of your saved colors to make space.</string>
+    <string name="picker_library_use_named">Use %1$s</string>
+    <string name="picker_library_unavailable">Unavailable as an accent</string>
+    <string name="picker_library_active">Current accent</string>
+    <string name="picker_library_remove_named">Remove saved color %1$s</string>
+    <string name="picker_library_delete_title">Remove saved color?</string>
+    <string name="picker_library_delete_body">Remove “%1$s” from your saved colors?</string>
+    <string name="picker_library_name_count">%1$d / %2$d</string>
 </resources>

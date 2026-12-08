@@ -2,6 +2,7 @@ package com.oryn.terminal.ui
 
 import android.graphics.Bitmap
 import android.content.Context
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -113,8 +115,17 @@ class KiviiReferencePickerUiTest {
         picker()
         ui.onNodeWithTag("kivii-picker-empty").assertIsDisplayed()
         ui.onNodeWithTag("kivii-picker-swatch-#FF357DED").assertDoesNotExist()
-        ui.onNodeWithTag("kivii-picker-last-colors").performClick()
+        ui.onNodeWithContentDescription("Opacity").performSemanticsAction(SemanticsActions.SetProgress) { it(.5f) }
+        ui.onNodeWithTag("kivii-picker-last-colors").performScrollTo().performClick()
+        ui.onNodeWithTag("kivii-reference-picker").assertIsDisplayed()
+        ui.onNodeWithTag("kivii-picker-library").assertIsDisplayed()
+        ui.onNodeWithTag("kivii-picker-plane").assertDoesNotExist()
         ui.onNodeWithText("Save current color").assertIsDisplayed()
+        capture("library")
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        ui.onNodeWithTag("kivii-picker-library").assertDoesNotExist()
+        ui.onNodeWithTag("kivii-picker-plane").assertExists()
+        ui.onNodeWithText("50%").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun onlySavedColorsAreShownAndSelectingOneDoesNotCommitIt() {

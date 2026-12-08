@@ -13,17 +13,17 @@ class KlyroPairABTest(unittest.TestCase):
         self.assertIn("onChange = { alpha = it }", picker)
         self.assertNotIn("pendingPreset", picker)
         self.assertIn('onApply(KlyroColors.customId(argb()))', picker)
-        self.assertIn('applyLibraryColor(archived)', picker)
+        self.assertIn('onUse(archived)', picker)
         self.assertNotIn('onApply(preset.id)', picker)
         # Preview was a duplicate of Edit; editing still stages until Apply.
-        self.assertIn('Text("Edit")', picker)
+        self.assertIn('stringResource(R.string.accent_edit_named, favorite.label)', picker)
         self.assertNotIn('Text("Preview")', picker)
         self.assertIn('keyboardType = KeyboardType.Ascii', picker)
         self.assertIn('Modifier.weight(1f, fill = false)', picker)
         self.assertIn('Brush.horizontalGradient(', picker)
-        self.assertIn('if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null', picker)
+        self.assertIn('if (pendingFavoriteDeletion == null && editingFavorite == null', picker)
         self.assertIn('!showFullReset && photo == null', picker)
-        self.assertIn('if (showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null && !showFullReset)', picker)
+        self.assertIn('if (showAdvanced) PickerSavedColors(', picker)
 
     def test_modal_geometry_and_settings_density_are_shared(self):
         design = (UI/"KlyroDesign.kt").read_text()

@@ -1948,7 +1948,6 @@ fun TerminalPane(
             onAssignCurrentTab = onAssignWorkspace,
             onSwitchTab = onSelectTab,
             onRenameTab = onRenameTab,
-            onCloseTab = onCloseTab,
             onReorderWorkspaceSessions = onReorderWorkspaceSessions,
             onCloseWorkspaceSessions = onCloseWorkspaceSessions,
             onDismiss = { showWorkspaceSheet = false }

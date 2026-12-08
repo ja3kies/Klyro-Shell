@@ -35,6 +35,16 @@ class SettingsClarity(unittest.TestCase):
         for callback in ('onSetupStorage()', 'onSetupSharedStorage()', 'onImportStorageFolder()', 'onImportFile()', 'onExportFile()'):
             self.assertIn(callback, SHEET)
 
+    def test_moved_launcher_and_missing_folder_do_not_leave_duplicate_rows(self):
+        appearance = SHEET.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
+        self.assertEqual(appearance.count("R.string.launcher_icon_page"), 1)
+        self.assertIn('if (!fromHome) {\n                                KlyroAppearanceDisclosure(', appearance)
+        files = SHEET.split('"files" -> {', 1)[1].split('"privacy" -> {', 1)[0]
+        copy = files.split('SettingsRowLink("Copy from allowed folders"', 1)[0]
+        self.assertIn("if (authorized || authorizedFolderCount == -2)", copy)
+        self.assertNotIn("if (authorizedFolderCount == 0) onSetupStorage()", files)
+        self.assertIn("if (onImportStorageFolder()) onDismiss()", files)
+
     def test_updates_has_one_primary_action_per_idle_state(self):
         self.assertIn('if (!busy)', UPDATES)
         self.assertIn("R.string.updates_recheck_label", UPDATES)

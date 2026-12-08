@@ -168,7 +168,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn("windowInsetsPadding(WindowInsets.safeDrawing)", main_dialog)
         self.assertIn("semantics { paneTitle = chooserTitle }", main_dialog)
         self.assertIn("Modifier.weight(1f, fill = false)", picker)
-        self.assertIn("applyLibraryColor(archived)", picker)
+        self.assertIn("onUse(archived)", picker)
         self.assertIn("KlyroHexInput.isComplete(hexInput)", picker)
 
     def test_diagnostics_privacy_and_about_show_truthful_actions(self):

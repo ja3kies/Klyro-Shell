@@ -2104,7 +2104,7 @@ private fun OrynTerminalApp(
                 onSelectProject = onSelectWorkspace, onCreateProject = onCreateWorkspace,
                 onRenameProject = onRenameWorkspace, onDeleteProject = onDeleteWorkspace,
                 onAssignCurrentTab = onAssignWorkspace,
-                onSwitchTab = ::resumeHomeTab, onRenameTab = onRenameTab, onCloseTab = onCloseTab,
+                onSwitchTab = ::resumeHomeTab, onRenameTab = onRenameTab,
                 onReorderWorkspaceSessions = onReorderWorkspaceSessions,
                 onCloseWorkspaceSessions = onCloseWorkspaceSessions,
                 onDismiss = { showHomeWorkspaces = false }

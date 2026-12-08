@@ -10,5 +10,5 @@ class ColorDraftRotationTest(unittest.TestCase):
             self.assertIn(f"var {name} by rememberSaveable",S)
     def test_changes_not_applied_until_user_confirms(self):
         self.assertIn("onApply(KlyroColors.customId(argb()))",S)
-        self.assertIn("Text(\"Cancel\")",S)
+        self.assertIn("Text(stringResource(R.string.accent_cancel))",S)
 if __name__=="__main__": unittest.main()

@@ -169,7 +169,11 @@ internal fun KlyroSettingsSheet(
     val accentPalette = remember(context) { KlyroAccentPalettePreferences(context) }
     val accentRotation = remember(context) { KlyroAccentRotationPreferences(context) }
     fun selectManualAccent(id: String) {
-        accentRotation.setCadence(AccentRotationCadence.OFF)
+        // The picker can first persist the chosen swatch before invoking this
+        // callback. Compare with the appearance the user actually saw.
+        if (KlyroColors.normalizedAccent(id) != KlyroColors.normalizedAccent(accentId)) {
+            accentRotation.setCadence(AccentRotationCadence.OFF)
+        }
         accentPalette.update(accentPalette.state.use(id), activeId = id)
         onAccentIdChange(id)
     }
@@ -864,14 +868,13 @@ internal fun KlyroSettingsSheet(
                                 ribbonWinkEvent = 0
                                 section = "launcher-icons"
                             }
-                            KlyroAppearanceDisclosure(
-                                expanded = advancedAppearance,
-                                fromHome = fromHome,
-                                motionEnabled = motionEnabled,
-                                onClick = { advancedAppearance = !advancedAppearance }
-                            )
-                            if (advancedAppearance) {
-                                if (!fromHome) {
+                            if (!fromHome) {
+                                KlyroAppearanceDisclosure(
+                                    expanded = advancedAppearance,
+                                    motionEnabled = motionEnabled,
+                                    onClick = { advancedAppearance = !advancedAppearance }
+                                )
+                                if (advancedAppearance) {
                                     KlyroAppearanceGroup("Terminal controls") {
                                         val glassEnabled = rememberTerminalDockGlass()
                                         val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
@@ -1036,14 +1039,14 @@ internal fun KlyroSettingsSheet(
                             }
                         }
                         KlyroSectionHeading(stringResource(R.string.settings_transfers_heading))
-                        SettingsRowLink("Copy from allowed folders",
-                            if (authorized) "Copy up to 30 files into ~/storage-imports."
-                            else "Allow folder access first, then copy files into Klyro.",
-                            R.drawable.hugeicons_folder_01) {
-                            // No grant (including one revoked in Android): reconnect before copying.
-                            val accepted = if (authorizedFolderCount == 0) onSetupStorage()
-                                else onImportStorageFolder()
-                            if (accepted) onDismiss()
+                        // The access section owns connecting the first folder.
+                        // A failed check is not proof that existing access was revoked.
+                        if (authorized || authorizedFolderCount == -2) {
+                            SettingsRowLink("Copy from allowed folders",
+                                "Copy up to 30 files into ~/storage-imports.",
+                                R.drawable.hugeicons_folder_01) {
+                                if (onImportStorageFolder()) onDismiss()
+                            }
                         }
                         SettingsRowLink(stringResource(R.string.klyro_import_label),
                             stringResource(R.string.klyro_import_description),

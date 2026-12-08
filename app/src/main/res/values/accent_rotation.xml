@@ -7,5 +7,5 @@
     <string name="accent_rotation_on_open">When reopening the app</string>
     <string name="accent_rotation_waiting">Waiting for saved colors</string>
     <string name="accent_rotation_requires_saved">Save at least two custom colors to rotate them. Built-in accents do not count.</string>
-    <string name="accent_rotation_about">Randomly switches between your saved colors. Choosing a color yourself turns rotation off.</string>
+    <string name="accent_rotation_about">Randomly switches between your saved colors. Choosing a different color yourself turns rotation off.</string>
 </resources>

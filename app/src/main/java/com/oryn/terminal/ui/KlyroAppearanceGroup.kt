@@ -50,7 +50,7 @@ internal fun KlyroAppearanceGroup(title: String, content: @Composable ColumnScop
 
 @Composable
 internal fun KlyroAppearanceDisclosure(
-    expanded: Boolean, fromHome: Boolean, motionEnabled: Boolean, onClick: () -> Unit
+    expanded: Boolean, motionEnabled: Boolean, onClick: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
     val rotation by animateFloatAsState(
@@ -73,8 +73,7 @@ internal fun KlyroAppearanceDisclosure(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
                 Text(stringResource(R.string.appearance_advanced), color = colors.foreground,
                     style = MaterialTheme.typography.titleSmall)
-                Text(stringResource(if (fromHome) R.string.appearance_advanced_home_summary
-                    else R.string.appearance_advanced_summary), color = colors.muted,
+                Text(stringResource(R.string.appearance_advanced_summary), color = colors.muted,
                     style = MaterialTheme.typography.bodySmall)
             }
             Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = colors.muted,

@@ -21,5 +21,5 @@ class VisualStateGuards(unittest.TestCase):
         self.assertIn("|| !validDraft", draft)
         self.assertIn("val validDraft = KlyroHexInput.isComplete(hexInput)", source)
         self.assertIn("parsePickerRgb(rgbDraft.orEmpty()) != null", source)
-        self.assertIn("dismissOnBackPress = !hasUnsavedColor", source)
-        self.assertIn("dismissOnClickOutside = !hasUnsavedColor", source)
+        self.assertIn("dismissOnBackPress = showAdvanced || !hasUnsavedColor", source)
+        self.assertIn("dismissOnClickOutside = !showAdvanced && !hasUnsavedColor", source)

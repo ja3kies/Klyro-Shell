@@ -7,5 +7,5 @@
     <string name="accent_rotation_on_open">À la réouverture de l’application</string>
     <string name="accent_rotation_waiting">En attente de couleurs sauvegardées</string>
     <string name="accent_rotation_requires_saved">Sauvegardez au moins deux couleurs personnalisées pour activer la rotation. Les accents intégrés ne comptent pas.</string>
-    <string name="accent_rotation_about">Change de couleur au hasard parmi vos couleurs sauvegardées. Une sélection manuelle désactive la rotation.</string>
+    <string name="accent_rotation_about">Change de couleur au hasard parmi vos couleurs sauvegardées. Choisir une autre couleur manuellement désactive la rotation.</string>
 </resources>
