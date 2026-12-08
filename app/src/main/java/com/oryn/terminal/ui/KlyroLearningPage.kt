@@ -24,8 +24,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -336,11 +334,7 @@ private fun LearningCopyablePrompt(prompt: LearningText, french: Boolean) {
 
 @Composable
 private fun LearningPrimary(label: Int, enabled: Boolean = true, onClick: () -> Unit) {
-    val ui = LocalKlyroColors.current
-    Button(onClick = onClick, enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
-        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-        colors = ButtonDefaults.buttonColors(containerColor = ui.accent, contentColor = ui.onAccent)) {
+    KlyroPrimaryButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(label))
     }
 }

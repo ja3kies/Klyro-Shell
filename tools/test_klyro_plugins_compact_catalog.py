@@ -58,10 +58,11 @@ class PluginCompactCatalogTest(unittest.TestCase):
         empty_state = COMPONENTS.split('internal fun KlyroEmptyState(', 1)[1].split(
             '/** iOS-inspired restrained slider', 1
         )[0]
-        self.assertIn('Button(', empty_state)
-        self.assertIn('containerColor = colors.accent', empty_state)
+        self.assertIn('KlyroPrimaryButton(onClick = onAction)', empty_state)
         self.assertIn('Text(actionLabel, fontWeight = FontWeight.SemiBold)', empty_state)
-        self.assertIn('heightIn(min = KlyroUiMetrics.minTouch)', empty_state)
+        shared = (ROOT / 'app/src/main/java/com/oryn/terminal/ui/KlyroActionButtons.kt').read_text()
+        self.assertIn('containerColor = colors.accent', shared)
+        self.assertIn('heightIn(min = KlyroUiMetrics.minTouch)', shared)
         self.assertNotIn('TextButton(', empty_state)
 
     def test_reading_registry_does_not_disable_home_navigation(self):

@@ -138,8 +138,7 @@ internal fun KlyroWorkspaceSheet(
                 title = { Text("Workspaces unavailable") },
                 text = { Text("The workspace list is empty. Reopen this page after the workspace catalog loads.") },
                 confirmButton = {
-                    TextButton(onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Close") }
+                    KlyroModalQuietButton(onClick = onDismiss) { Text("Close") }
                 }
             )
         }

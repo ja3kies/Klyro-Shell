@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,8 +84,7 @@ internal fun KlyroSessionSheet(
                 ) {
                     KlyroSheetTitle(sessionName.ifBlank { "Session" },
                         modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    KlyroModalQuietButton(onClick = onDismiss) {
                         Text("Done")
                     }
                 }

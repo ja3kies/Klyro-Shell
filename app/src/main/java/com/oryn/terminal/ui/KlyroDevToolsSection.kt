@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -375,11 +373,11 @@ internal fun KlyroDevToolsSection(
                         if (needsArg) {
                             ArgumentPicker(entry, argumentInput, { argumentInput = KlyroTextLimit.takeCodePoints(it, KlyroDevToolsCatalog.MAX_ARGUMENT_LENGTH) })
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { selectedArgEntry = null; argumentInput = "" },
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
-                                Button(onClick = { confirmArgument(entry) }, enabled = canConfirmArgument(entry),
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).weight(1f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) {
+                                KlyroModalQuietButton(onClick = { selectedArgEntry = null; argumentInput = "" }) {
+                                    Text("Cancel")
+                                }
+                                KlyroPrimaryButton(onClick = { confirmArgument(entry) }, enabled = canConfirmArgument(entry),
+                                    modifier = Modifier.weight(1f)) {
                                     Text(if (entry.needsConfirmation) "Continue" else entry.execution.label)
                                 }
                             }

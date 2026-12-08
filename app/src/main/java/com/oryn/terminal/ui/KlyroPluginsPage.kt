@@ -619,8 +619,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                 title = { Text("Pack unavailable") },
                 text = { Text("This bundled pack is no longer available. Close this dialog.") },
                 confirmButton = {
-                    TextButton(onClick = { pendingBundledId = null; error = null },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    KlyroModalQuietButton(onClick = { pendingBundledId = null; error = null }) {
                         Text("Close")
                     }
                 }

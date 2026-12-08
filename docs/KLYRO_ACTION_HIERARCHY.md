@@ -27,3 +27,12 @@ actual Workspace, Updates, Package receipt, Settings and terminal link entry
 points. Do not call a build validated on the owner's phone from emulator results.
 The isolated experiment cannot publish or promote itself to the cumulative
 Preview.
+
+## Component contract in Kopa
+`KlyroPrimaryButton` is the filled action for a page or card; use the
+`KlyroModalPrimaryButton`, `KlyroModalQuietButton`, and `KlyroModalDangerButton`
+roles within decisions. Keep the dialog's pill and the page's 14 dp radius
+intentional. Use the same quiet modal action when closing an unavailable state
+or ending a sheet without saving; leave navigation, tabs, key-dock controls and
+the reference color picker distinct. The source gate blocks new raw filled
+buttons in feature screens.

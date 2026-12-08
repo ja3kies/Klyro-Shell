@@ -67,9 +67,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.material3.Text
@@ -1909,9 +1907,9 @@ fun TerminalPane(
                 }
             },
             confirmButton = {
-                Button(
+                KlyroModalPrimaryButton(
                     onClick = {
-                        val chosen = selectedMatch ?: return@Button
+                        val chosen = selectedMatch ?: return@KlyroModalPrimaryButton
                         // Snapshot the selected physical match before IME animation.
                         pendingSearchQuery = transcriptQuery
                         pendingSearchCase = findMatchCase
@@ -1921,9 +1919,7 @@ fun TerminalPane(
                         keyboard?.hide()
                         showTranscriptSearch = false
                     },
-                    enabled = selectedMatch != null && !searchingTranscript,
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                    enabled = selectedMatch != null && !searchingTranscript
                 ) { Text("Go to line") }
             },
             dismissButton = {
@@ -2270,16 +2266,7 @@ private fun KlyroTerminalDiagnosticsButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ui = LocalKlyroColors.current
-    Button(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = KlyroUiMetrics.minTouch),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(KlyroUiMetrics.controlCorner),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = ui.accent,
-            contentColor = ui.onAccent
-        )
-    ) { Text("Review diagnostics") }
+    KlyroPrimaryButton(onClick = onClick, modifier = modifier) { Text("Review diagnostics") }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

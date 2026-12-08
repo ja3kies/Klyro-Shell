@@ -44,7 +44,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.PaddingValues
@@ -60,7 +59,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -371,8 +369,7 @@ internal fun KlyroLicenseDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismissRequest,
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Close") }
+            KlyroModalQuietButton(onClick = onDismissRequest) { Text("Close") }
         }
     )
 }
@@ -413,15 +410,7 @@ internal fun KlyroEmptyState(
         ) {
             Text(title, color = colors.foreground, fontWeight = FontWeight.SemiBold)
             Text(detail, color = colors.muted, style = MaterialTheme.typography.bodySmall)
-            Button(
-                onClick = onAction,
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                ),
-                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-            ) {
+            KlyroPrimaryButton(onClick = onAction) {
                 Text(actionLabel, fontWeight = FontWeight.SemiBold)
                 if (trailing) {
                     Icon(
