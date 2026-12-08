@@ -13,11 +13,12 @@
     <string name="picker_rgb">Valeur RVB</string>
     <string name="picker_invalid_hex">Saisissez six caractères hexadécimaux (0–9, A–F).</string>
     <string name="picker_invalid_rgb">Saisissez trois nombres de 0 à 255, séparés par des virgules.</string>
-    <string name="picker_last_colors">Dernières couleurs</string>
+    <string name="picker_last_colors">Couleurs enregistrées</string>
     <string name="picker_sample">Prélever une couleur dans une image</string>
     <string name="picker_sample_hint">Touchez la couleur à prélever.</string>
     <string name="picker_sample_failed">Impossible d’ouvrir cette image.</string>
     <string name="picker_apply">Appliquer</string>
     <string name="picker_no_saved_colors">Aucune couleur enregistrée</string>
     <string name="picker_archived_colors">Couleurs retirées de la palette</string>
+    <string name="appearance_home_illustration_heading">Illustration de l’accueil</string>
 </resources>

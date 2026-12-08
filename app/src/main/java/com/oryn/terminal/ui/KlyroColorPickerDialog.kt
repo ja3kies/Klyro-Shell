@@ -235,7 +235,7 @@ internal fun KlyroColorPickerDialog(
                             stringResource(R.string.picker_less_brightness) to { brightness = (brightness - .05f).coerceIn(0f, 1f) }
                         )
                         Canvas(
-                            Modifier.fillMaxWidth().aspectRatio(1.90f).clip(RoundedCornerShape(22.dp))
+                            Modifier.fillMaxWidth().aspectRatio(1.90f)
                                 .testTag("kivii-picker-plane")
                                 .semantics {
                                     contentDescription = saturationDescription
@@ -254,16 +254,22 @@ internal fun KlyroColorPickerDialog(
                                     }
                                 }
                         ) {
-                            drawRect(Brush.horizontalGradient(
-                                0f to Color.White,
-                                .5f to androidx.compose.ui.graphics.lerp(Color.White, hueColor, .41f),
-                                1f to hueColor
-                            ))
-                            drawRect(Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                PICKER_VALUE_KNEE to Color.Black.copy(alpha = 1f - PICKER_VALUE_AT_KNEE),
-                                1f to Color.Black
-                            ))
+                            // Clip only the gradient, not the marker near rounded corners.
+                            val gradientClip = Path().apply {
+                                addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(22.dp.toPx())))
+                            }
+                            clipPath(gradientClip) {
+                                drawRect(Brush.horizontalGradient(
+                                    0f to Color.White,
+                                    .5f to androidx.compose.ui.graphics.lerp(Color.White, hueColor, .41f),
+                                    1f to hueColor
+                                ))
+                                drawRect(Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    PICKER_VALUE_KNEE to Color.Black.copy(alpha = 1f - PICKER_VALUE_AT_KNEE),
+                                    1f to Color.Black
+                                ))
+                            }
                             val gutter = 9.dp.toPx()
                             val center = Offset(
                                 (pickerPlaneX(saturation) * size.width).coerceIn(gutter, size.width - gutter),
@@ -393,7 +399,9 @@ internal fun KlyroColorPickerDialog(
                             color = colors.muted, style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(vertical = 12.dp).testTag("kivii-picker-empty"))
                         else BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 9.dp)) {
-                            val columns = if (maxWidth < 254.dp || density.fontScale > 1.3f) 4 else 8
+                            val columnLimit = if (density.fontScale > 1.3f) 4 else 8
+                            val columns = (maxWidth.value / KlyroUiMetrics.minTouch.value)
+                                .toInt().coerceIn(1, columnLimit)
                             Column {
                                 favorites.chunked(columns).forEach { row ->
                                     Row(Modifier.fillMaxWidth()) {
@@ -402,7 +410,7 @@ internal fun KlyroColorPickerDialog(
                                             val swatch = AndroidColor.parseColor(hex)
                                             val isCurrent = swatch == argb()
                                             Box(
-                                                Modifier.weight(1f).height(37.dp)
+                                                Modifier.weight(1f).height(KlyroUiMetrics.minTouch)
                                                     .clip(RoundedCornerShape(10.dp))
                                                     .clickable(role = Role.Button) {
                                                         setFromRgb(swatch, updateOpacity = true)
@@ -411,11 +419,18 @@ internal fun KlyroColorPickerDialog(
                                                     .testTag("kivii-picker-swatch-$hex"),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Surface(
-                                                    Modifier.size(19.dp), RoundedCornerShape(4.dp),
-                                                    color = Color(swatch), border = BorderStroke(1.dp,
-                                                        Color.Black.copy(alpha = .24f))
-                                                ) {}
+                                                Box(
+                                                    Modifier.size(27.dp).border(2.dp,
+                                                        if (isCurrent) colors.foreground else Color.Transparent,
+                                                        RoundedCornerShape(7.dp)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Surface(
+                                                        Modifier.size(19.dp), RoundedCornerShape(4.dp),
+                                                        color = Color(swatch),
+                                                        border = BorderStroke(1.dp, colors.foreground.copy(alpha = .23f))
+                                                    ) {}
+                                                }
                                             }
                                         }
                                         repeat(columns - row.size) { Box(Modifier.weight(1f)) }
@@ -427,10 +442,13 @@ internal fun KlyroColorPickerDialog(
                 }
                 // Outside the reproduced card: Android action footer keeps Apply explicit and
                 // reachable when the keyboard or a short window clips the scrolling body.
-                Surface(shape = RoundedCornerShape(26.dp), color = panel, border = BorderStroke(1.dp, stroke)) {
+                Surface(
+                    modifier = Modifier.testTag("kivii-picker-footer"),
+                    shape = RoundedCornerShape(26.dp), color = panel, border = BorderStroke(1.dp, stroke)
+                ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 9.dp),
-                        horizontalArrangement = Arrangement.End,
+                        Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {

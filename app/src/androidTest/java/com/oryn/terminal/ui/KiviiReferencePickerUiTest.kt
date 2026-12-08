@@ -8,6 +8,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -38,11 +41,11 @@ class KiviiReferencePickerUiTest {
         favorites.edit().putString("custom_favorites", KlyroFavoriteColors.encode(fixtures)).commit()
     }
 
-    private fun picker(dark: Boolean = false, apply: (String) -> Unit = {}) {
+    private fun picker(dark: Boolean = false, color: Int = 0xFF087DDF.toInt(), apply: (String) -> Unit = {}) {
         ui.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(dark, "lime")) {
-                    KlyroColorPickerDialog(0xFF087DDF.toInt(), onApply = apply, onDismiss = {})
+                    KlyroColorPickerDialog(color, onApply = apply, onDismiss = {})
                 }
             }
         }
@@ -91,6 +94,18 @@ class KiviiReferencePickerUiTest {
         field.performTextReplacement("0, 7, 255")
         ui.onNodeWithText("Apply").assertIsDisplayed().performClick()
         ui.runOnIdle { assertEquals("custom:#FF0007FF", applied) }
+    }
+
+    @Test fun saturatedBlueAndNineSavedColorsKeepTheirControlsClear() {
+        seedSaved(listOf(
+            "#FF00BDEA", "#FFA5FF00", "#FFDFF1A2", "#FF803800", "#FFFF0000",
+            "#FF9900FF", "#FFFF0099", "#FF00F2D1", "#FF0007FF"
+        ))
+        picker(dark = true, color = 0xFF0007FF.toInt())
+        ui.onNodeWithTag("kivii-picker-footer").assertIsDisplayed().assertHeightIsAtLeast(60.dp)
+        ui.onNodeWithTag("kivii-picker-swatch-#FF0007FF")
+            .performScrollTo().assertIsDisplayed().assertIsSelected().assertHeightIsAtLeast(48.dp)
+        capture("blue-edge")
     }
 
     @Test fun anEmptyLibraryDoesNotInventColors() {

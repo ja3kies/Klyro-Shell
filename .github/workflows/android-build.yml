@@ -794,7 +794,7 @@ jobs:
             # This real-key test owns a fresh process in the navigation job.
             classes="${classes/,$ns.KlyroTerminalLinksDialogUiTest#exposedLinkCanBeFocusedAndActivatedWithEnter/}"
             classes="$classes,$ns.KiviiReferencePickerUiTest,$ns.KlyroSavedAccentUiTest#saveAppearsInFirstPanelAndOnlyFullResetErasesTheLibrary,$ns.KlyroSavedAccentUiTest#aDisplacedSwatchInCustomAppliesAndReturnsToTheFiveSlots"
-            expected=$((expected + 5))
+            expected=$((expected + 6))
           fi
           if [[ "$full_beta" == true || "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" ]]; then
             classes="$classes,$ns.KlyroPromptPreferenceUiTest,com.oryn.terminal.commands.PromptEditorSessionsTransportTest"
@@ -803,14 +803,14 @@ jobs:
           adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           # Collect captures before checking the test count so a separate failure
           # cannot hide a valid capture from the visual review.
-          for theme in light dark; do
+          for theme in light dark blue-edge; do
             if [[ "$full_beta" == true || "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" ]]; then
               adb exec-out run-as com.klyro.shell cat "files/reference-picker-$theme.png" > "$out/reference-picker-$theme.png" || true
             fi
           done
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
           grep -q "OK ($expected tests)" "$out/instrumentation.txt"
-          for theme in light dark; do
+          for theme in light dark blue-edge; do
             adb exec-out run-as com.klyro.shell cat "files/settings-$theme.png" > "$out/settings-$theme.png"
             test -s "$out/settings-$theme.png"
             if [[ "$full_beta" == true || "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" ]]; then

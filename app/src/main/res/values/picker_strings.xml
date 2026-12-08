@@ -13,11 +13,12 @@
     <string name="picker_rgb">RGB color value</string>
     <string name="picker_invalid_hex">Enter six hexadecimal digits (0–9, A–F).</string>
     <string name="picker_invalid_rgb">Enter three numbers from 0 to 255, separated by commas.</string>
-    <string name="picker_last_colors">Last Colors</string>
+    <string name="picker_last_colors">Saved colors</string>
     <string name="picker_sample">Sample a color from an image</string>
     <string name="picker_sample_hint">Tap the color you want to use.</string>
     <string name="picker_sample_failed">This image couldn’t be opened.</string>
     <string name="picker_apply">Apply</string>
     <string name="picker_no_saved_colors">No saved colors yet</string>
     <string name="picker_archived_colors">Colors removed from the palette</string>
+    <string name="appearance_home_illustration_heading">Home illustration</string>
 </resources>

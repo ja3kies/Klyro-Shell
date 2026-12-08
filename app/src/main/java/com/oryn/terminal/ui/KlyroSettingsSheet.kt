@@ -768,7 +768,7 @@ internal fun KlyroSettingsSheet(
                                 }
                             } else {
                                 KlyroSectionHeading(stringResource(R.string.appearance_home_section))
-                                KlyroAppearanceGroup("Home illustration") {
+                                KlyroAppearanceGroup(stringResource(R.string.appearance_home_illustration_heading)) {
                                     KlyroAnimatedSwitchRow(
                                         stringResource(R.string.home_mascot),
                                         stringResource(R.string.appearance_home_mascot_help),
