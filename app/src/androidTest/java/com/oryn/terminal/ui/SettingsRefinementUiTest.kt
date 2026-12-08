@@ -67,6 +67,19 @@ class SettingsRefinementUiTest {
         )
     }
 
+    @Test fun privacyExplainsSharedStorageAndOffersAWorkingFileSettingsRoute() {
+        var closes = 0
+        ui.setContent { MaterialTheme { Fixture("privacy", onDismiss = { closes++ }) } }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        ui.onNodeWithText(context.getString(R.string.settings_privacy_storage))
+            .performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText(context.getString(R.string.settings_privacy_files))
+            .performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        ui.onNodeWithTag("klyro-settings-heading")
+            .assertTextEquals(context.getString(R.string.settings_route_files))
+        ui.runOnIdle { assertEquals(0, closes) }
+    }
+
     @Test fun refusedStorageActionsKeepSettingsOpenAndAcceptedActionDismissesOnce() {
         var imports = 0
         var shared = 0

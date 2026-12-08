@@ -174,7 +174,12 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
     def test_diagnostics_privacy_and_about_show_truthful_actions(self):
         settings = READ(UI / "KlyroSettingsSheet.kt")
         pane = READ(UI / "TerminalPane.kt")
-        self.assertIn("Swipe the key bar left and use Select output", settings)
+        self.assertIn("R.string.settings_privacy_terminal", settings)
+        strings = READ(ROOT / "app/src/main/res/values/settings_hierarchy.xml")
+        self.assertIn("swipe the key bar left and use Select output", strings)
+        self.assertIn("by default", strings)
+        self.assertIn('R.string.settings_privacy_files_summary', settings)
+        self.assertIn('{ section = "files" }', settings)
         self.assertNotIn("Select output in the terminal menu", settings)
         self.assertIn('R.drawable.ic_klyro_launcher_foreground', (UI / 'KlyroLauncherIconGallery.kt').read_text())
         self.assertIn('Text("Copy")', settings)

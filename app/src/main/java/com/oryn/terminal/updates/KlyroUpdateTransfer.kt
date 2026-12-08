@@ -7,9 +7,20 @@ import java.security.MessageDigest
 
 internal data class UpdateTransferResult(val size: Long, val sha256: String)
 
+/** A socket read timeout covers silence, not a transfer that keeps making slow progress. */
+internal class UpdateReadDeadline(private val limitNanos: Long, private val now: () -> Long = System::nanoTime) {
+    private val started = now()
+
+    fun check() {
+        if (Thread.currentThread().isInterrupted) throw UpdateException("Update transfer cancelled")
+        if (now() - started >= limitNanos) throw UpdateException("Update transfer timed out. Try again.")
+    }
+}
+
 /** Hash during the bounded copy, without a second full read of the APK. */
 internal fun copyAndHashUpdate(
     input: InputStream, output: OutputStream, maxBytes: Long,
+    checkDeadline: () -> Unit = {},
     onProgress: (Long) -> Unit
 ): UpdateTransferResult {
     require(maxBytes > 0)
@@ -17,10 +28,13 @@ internal fun copyAndHashUpdate(
     val buffer = ByteArray(32 * 1024)
     var total = 0L
     while (true) {
+        checkDeadline()
         var count = input.read(buffer)
+        checkDeadline()
         if (count < 0) break
         if (count == 0) {
             val byte = input.read()
+            checkDeadline()
             if (byte < 0) break
             buffer[0] = byte.toByte()
             count = 1

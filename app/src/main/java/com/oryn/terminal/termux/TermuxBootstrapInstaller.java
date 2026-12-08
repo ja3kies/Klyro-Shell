@@ -14,7 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.charset.CharacterCodingException;
 import java.nio.ByteBuffer;
@@ -452,16 +452,35 @@ public final class TermuxBootstrapInstaller {
         }
     }
 
+    private static HttpURLConnection openBootstrapConnection(String url, long started) throws IOException {
+        URI address = BootstrapDownloadRoute.start(url);
+        for (int followed = 0; ; followed++) {
+            ensureWorkAllowed(started, DOWNLOAD_DEADLINE_NANOS);
+            HttpURLConnection connection = (HttpURLConnection) address.toURL().openConnection();
+            boolean returnConnection = false;
+            try {
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(45000);
+                connection.setUseCaches(false);
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("User-Agent", "KlyroShell/0.1");
+                int status = connection.getResponseCode();
+                if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308) {
+                    returnConnection = true;
+                    return connection;
+                }
+                address = BootstrapDownloadRoute.redirect(connection.getHeaderField("Location"), followed);
+            } finally {
+                if (!returnConnection) connection.disconnect();
+            }
+        }
+    }
+
     private void download(String url, File destination, Listener listener) throws IOException {
         final long started = System.nanoTime();
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(url).openConnection();
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(45000);
-            connection.setUseCaches(false);
-            connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("User-Agent", "KlyroShell/0.1");
+            connection = openBootstrapConnection(url, started);
             ensureWorkAllowed(started, DOWNLOAD_DEADLINE_NANOS);
             int status = connection.getResponseCode();
             if (status != HttpURLConnection.HTTP_OK) {

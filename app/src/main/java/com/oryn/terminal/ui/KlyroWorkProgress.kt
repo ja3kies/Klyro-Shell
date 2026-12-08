@@ -87,7 +87,13 @@ internal fun KlyroWorkProgress(
             LinearProgressIndicator(progress = { known }, modifier = Modifier.fillMaxWidth(),
                 color = colors.accent, trackColor = colors.tile)
         }
-        detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.muted) }
+        detail?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = colors.muted
+            )
+        }
     }
 }
 

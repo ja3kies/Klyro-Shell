@@ -3,6 +3,9 @@ package com.oryn.terminal.updates;
 import java.net.URI;
 import java.util.regex.Pattern;
 
+import static com.oryn.terminal.core.GitHubReleaseTransport.isAssetHost;
+import static com.oryn.terminal.core.GitHubReleaseTransport.isTrustedHttps;
+
 /** Only the project's known release and asset routes can supply app updates. */
 final class UpdateRoutePolicy {
     private static final String REPO = "/ja3kies/Klyro-Shell";
@@ -17,7 +20,7 @@ final class UpdateRoutePolicy {
 
     static boolean metadata(String address) {
         URI uri = parse(address);
-        if (!trusted(uri)) return false;
+        if (!isTrustedHttps(uri)) return false;
         if ("api.github.com".equals(uri.getHost()) &&
                 ("/repos" + REPO + "/releases").equals(uri.getRawPath())) {
             return "per_page=12".equals(uri.getRawQuery());
@@ -34,10 +37,10 @@ final class UpdateRoutePolicy {
 
     static URI redirect(URI current, String location, int followed) {
         URI next = parse(location);
-        if (next == null || followed < 0 || followed >= MAX_REDIRECTS || !trusted(current)) return null;
+        if (next == null || followed < 0 || followed >= MAX_REDIRECTS || !isTrustedHttps(current)) return null;
         next = current.resolve(next);
-        if (!trusted(next) || !cdn(next.getHost())) return null;
-        if (!asset(current) && !cdn(current.getHost())) return null;
+        if (!isTrustedHttps(next) || !isAssetHost(next.getHost())) return null;
+        if (!asset(current) && !isAssetHost(current.getHost())) return null;
         return next;
     }
 
@@ -45,20 +48,8 @@ final class UpdateRoutePolicy {
         return publishedSize > 0 ? Math.min(publishedSize, hardLimit) : hardLimit;
     }
 
-    private static boolean cdn(String host) {
-        return "release-assets.githubusercontent.com".equals(host)
-                || "objects.githubusercontent.com".equals(host)
-                || "github-releases.githubusercontent.com".equals(host);
-    }
-
     private static boolean asset(URI uri) {
-        return trusted(uri) && "github.com".equals(uri.getHost()) && ASSETS.matcher(uri.getRawPath()).matches();
-    }
-
-    private static boolean trusted(URI uri) {
-        return uri != null && "https".equals(uri.getScheme()) && uri.getHost() != null
-                && uri.getRawUserInfo() == null && uri.getRawFragment() == null
-                && (uri.getPort() == -1 || uri.getPort() == 443);
+        return isTrustedHttps(uri) && "github.com".equals(uri.getHost()) && ASSETS.matcher(uri.getRawPath()).matches();
     }
 
     private static URI parse(String raw) {

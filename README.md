@@ -41,6 +41,11 @@ Klyro gets its own Android application identity, private storage, home directory
 
 The project is currently in its foundation phase. The interface and architecture are being built before the terminal runtime is considered production-ready.
 
+Kivii is local-first, not offline-only: the app connects for updates and package setup,
+and commands or tools you run can make their own network requests. Android controls
+optional shared-file access. See **Settings → Privacy** for the storage boundary and
+local diagnostics, and the [upstream notices](docs/UPSTREAM_NOTICES.md) for third-party code.
+
 ## ✦ At a glance
 
 | Design | Runtime | Isolation | Developer workflow |

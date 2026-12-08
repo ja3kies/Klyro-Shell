@@ -126,7 +126,7 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('MAX_APK_BYTES = 250L * 1024L * 1024L', POLICY)
         self.assertIn('MAX_PREVIEW_ZIP_BYTES = 300L * 1024L * 1024L', POLICY)
         self.assertIn('actual != expected', REPO)
-        self.assertIn('copyAndHashUpdate(input, output, maxBytes)', REPO)
+        self.assertIn('copyAndHashUpdate(input, output, maxBytes, deadline::check)', REPO)
         self.assertIn('sha256(file) != digest', INSTALLER)
         transfer = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdateTransfer.kt").read_text()
         self.assertIn('total > maxBytes', transfer)

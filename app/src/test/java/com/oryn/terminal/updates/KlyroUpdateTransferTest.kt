@@ -46,6 +46,26 @@ class KlyroUpdateTransferTest {
         }
     }
 
+    @Test fun deadlineStopsBeforeWritingBytesThatArriveLate() {
+        var ticks = 0L
+        val deadline = UpdateReadDeadline(5L) { ticks }
+        val out = ByteArrayOutputStream()
+        val input = object : ByteArrayInputStream(byteArrayOf(1, 2)) {
+            override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+                return super.read(bytes, offset, length).also { ticks = 5L }
+            }
+        }
+        try {
+            copyAndHashUpdate(input, out, maxBytes = 20, checkDeadline = deadline::check) {
+                fail("Expired bytes cannot report progress")
+            }
+            fail("Expected transfer deadline")
+        } catch (failure: UpdateException) {
+            assertTrue(failure.message.orEmpty().contains("timed out"))
+            assertEquals(0, out.size())
+        }
+    }
+
     @Test fun cacheRejectsChangedPublicationAndNeverStoresIt() {
         val cache = VerifiedManifestCache()
         val old = "{}".toByteArray()

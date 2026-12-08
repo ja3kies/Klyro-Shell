@@ -13,4 +13,15 @@
     <string name="settings_release_channel_heading">Canal de mise à jour</string>
     <string name="settings_back_to_settings">Retour aux réglages</string>
     <string name="settings_back_to_diagnostics">Retour aux diagnostics</string>
+    <string name="settings_privacy_storage">Par défaut, Kivii conserve les fichiers du terminal dans son espace Android privé. Un fichier enregistré dans le stockage partagé ou exporté avec le sélecteur Android se trouve hors de cet espace.</string>
+    <string name="settings_privacy_terminal">La sortie du terminal peut contenir des secrets. Balaye la barre de touches vers la gauche, puis utilise Sélectionner la sortie pour la copier. Les diagnostics locaux ne contiennent pas le texte de la session.</string>
+    <string name="settings_privacy_network_heading">Quand Kivii utilise le réseau</string>
+    <string name="settings_privacy_network">Kivii contacte son service de mises à jour et les sources du système et des paquets. Les sites que tu ouvres, les commandes que tu lances et les outils que tu installes peuvent contacter leurs propres services.</string>
+    <string name="settings_privacy_files">Gérer l’accès aux fichiers</string>
+    <string name="settings_privacy_files_summary">Vérifie le stockage partagé et les dossiers choisis dans Android.</string>
+    <string name="settings_privacy_reports">Consulter les diagnostics locaux</string>
+    <string name="settings_privacy_reports_summary">Vérifie les rapports avant de les copier ou de les partager.</string>
+    <string name="settings_privacy_android">Autorisations Android</string>
+    <string name="settings_privacy_android_summary">Vérifie les accès de l’application dans les paramètres Android.</string>
+    <string name="settings_privacy_android_unavailable">Impossible d’ouvrir les paramètres Android. Ouvre la fiche de Kivii depuis les paramètres de ton appareil.</string>
 </resources>

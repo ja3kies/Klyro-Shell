@@ -67,8 +67,8 @@ internal fun KlyroTerminalSessionTab(
     val interactions = remember { MutableInteractionSource() }
     val focused = interactions.collectIsFocusedAsState()
     val pressed by interactions.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .96f else 1f,
-        animationSpec = if (motionEnabled) spring(dampingRatio = .85f, stiffness = 650f) else snap(),
+    val scale by animateFloatAsState(if (motionEnabled && pressed) .96f else 1f,
+        animationSpec = if (motionEnabled && !pressed) spring(dampingRatio = .85f, stiffness = 650f) else snap(),
         label = "sessionTabPress")
     Box(
         modifier = modifier
@@ -105,7 +105,11 @@ internal fun KlyroTerminalSessionTab(
         Surface(
             modifier = Modifier.heightIn(min = 40.dp).widthIn(min = 96.dp, max = 164.dp)
                 .graphicsLayer { scaleX = scale; scaleY = scale },
-            color = if (active) colors.accent.copy(alpha = .14f) else colors.chrome,
+            color = when {
+                pressed -> colors.key
+                active -> colors.accent.copy(alpha = .14f)
+                else -> colors.chrome
+            },
             contentColor = contentInk,
             border = when {
                 focused.value -> BorderStroke(2.dp, colors.foreground)

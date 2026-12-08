@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,8 +47,9 @@ internal fun KlyroAnimatedSwitchRow(
         label = "switchPosition"
     )
     val thumbScale by animateFloatAsState(
-        targetValue = if (pressed) 1.10f else 1f,
-        animationSpec = if (motionEnabled) spring(dampingRatio = .82f, stiffness = 750f) else snap(),
+        targetValue = if (motionEnabled && pressed) 1.10f else 1f,
+        animationSpec = if (!motionEnabled || pressed) snap()
+            else spring(dampingRatio = .82f, stiffness = 750f),
         label = "switchPress"
     )
     val track by animateColorAsState(
@@ -69,7 +71,7 @@ internal fun KlyroAnimatedSwitchRow(
             Text(title, color = colors.foreground, style = MaterialTheme.typography.bodyMedium)
             Text(subtitle, color = colors.muted, style = MaterialTheme.typography.bodySmall)
         }
-        Canvas(Modifier.size(width = 48.dp, height = 28.dp)) {
+        Canvas(Modifier.size(width = 48.dp, height = 28.dp).testTag("klyro-switch-drawing")) {
             val p = progress.coerceIn(0f, 1f)
             val direction = if (layoutDirection == LayoutDirection.Rtl) 1f - p else p
             val radius = 10.dp.toPx()

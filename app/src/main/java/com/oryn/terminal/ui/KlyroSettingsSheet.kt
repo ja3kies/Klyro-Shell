@@ -1058,27 +1058,22 @@ internal fun KlyroSettingsSheet(
                     }
                     "privacy" -> {
                         KlyroSectionHeading(stringResource(R.string.settings_local_data_heading))
-                        Text("Terminal output may contain secrets. Swipe the key bar left and use Select output to copy it. Multiline pastes require confirmation; diagnostics exclude transcripts.",
+                        Text(stringResource(R.string.settings_privacy_storage),
                             style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
-                        Surface(color = colors.tile,
-                            shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.spaceMd),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
-                            ) {
-                                Icon(painterResource(R.drawable.hugeicons_shield_01),
-                                    contentDescription = null, tint = colors.accent,
-                                    modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
-                                Text("Shell files stay inside Klyro's private app storage.",
-                                    modifier = Modifier.weight(1f),
-                                    color = colors.foreground,
-                                    style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
+                        Text(stringResource(R.string.settings_privacy_terminal),
+                            style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                        KlyroSectionHeading(stringResource(R.string.settings_privacy_network_heading))
+                        Text(stringResource(R.string.settings_privacy_network),
+                            style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
                         KlyroSectionHeading(stringResource(R.string.settings_permissions_heading))
-                        SettingsRowLink("Android permissions",
-                            "Review app access in Android system settings.",
+                        SettingsRowLink(stringResource(R.string.settings_privacy_files),
+                            stringResource(R.string.settings_privacy_files_summary),
+                            R.drawable.hugeicons_folder_01) { section = "files" }
+                        SettingsRowLink(stringResource(R.string.settings_privacy_reports),
+                            stringResource(R.string.settings_privacy_reports_summary),
+                            R.drawable.hugeicons_pulse_rectangle_01) { section = "diagnostics" }
+                        SettingsRowLink(stringResource(R.string.settings_privacy_android),
+                            stringResource(R.string.settings_privacy_android_summary),
                             R.drawable.hugeicons_settings_01) {
                             cannotOpenPermissions = !runCatching {
                                 context.startActivity(
@@ -1090,13 +1085,12 @@ internal fun KlyroSettingsSheet(
                         }
                         if (cannotOpenPermissions) {
                             KlyroInlineNotice(
-                                "Android settings could not be opened. You can open App info from " +
-                                    "the Android Settings app instead.",
+                                stringResource(R.string.settings_privacy_android_unavailable),
                                 isError = true
                             )
                             TextButton(onClick = { cannotOpenPermissions = false },
                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                Text("Dismiss")
+                                Text(stringResource(android.R.string.cancel))
                             }
                         }
                     }

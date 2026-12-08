@@ -11,6 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 
 internal data class KlyroUpdateCandidate(
@@ -370,10 +371,13 @@ internal class KlyroUpdateRepository(private val context: Context) {
         return match
     }
 
-    private fun openUpdateConnection(url: String, timeout: Int, json: Boolean): HttpURLConnection {
+    private fun openUpdateConnection(
+        url: String, timeout: Int, json: Boolean, deadline: UpdateReadDeadline
+    ): HttpURLConnection {
         var address = URI.create(url)
         var followed = 0
         while (true) {
+            deadline.check()
             val connection = address.toURL().openConnection() as HttpURLConnection
             try {
                 connection.instanceFollowRedirects = false
@@ -383,7 +387,9 @@ internal class KlyroUpdateRepository(private val context: Context) {
                 connection.setRequestProperty("Cache-Control", "no-cache")
                 connection.setRequestProperty("User-Agent", "Klyro-Shell-Updater")
                 if (json) connection.setRequestProperty("Accept", "application/vnd.github+json")
-                if (connection.responseCode !in setOf(301, 302, 303, 307, 308)) return connection
+                val status = connection.responseCode
+                deadline.check()
+                if (status !in setOf(301, 302, 303, 307, 308)) return connection
                 address = UpdateRoutePolicy.redirect(address, connection.getHeaderField("Location"), followed++)
                     ?: throw UpdateException("Unexpected update redirect")
             } catch (failure: Throwable) {
@@ -407,7 +413,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
         // Always retrieve a fresh release snapshot; reuse only content-addressed,
         // previously verified manifest bytes. No TTL-based update staleness.
         key?.let { manifests.get(it) }?.let { return it }
-        val connection = openUpdateConnection(url, 20_000, json = true)
+        val deadline = UpdateReadDeadline(TimeUnit.SECONDS.toNanos(45))
+        val connection = openUpdateConnection(url, 20_000, json = true, deadline = deadline)
         try {
             if (connection.responseCode !in 200..299) throw UpdateException("GitHub returned HTTP ${connection.responseCode}")
             val bytes = connection.inputStream.use { input ->
@@ -415,8 +422,11 @@ internal class KlyroUpdateRepository(private val context: Context) {
                 val buffer = ByteArray(8 * 1024)
                 var total = 0
                 while (true) {
+                    deadline.check()
                     val count = input.read(buffer)
+                    deadline.check()
                     if (count < 0) break
+                    if (count == 0) throw UpdateException("Update metadata response made no progress")
                     total += count
                     if (total > 512 * 1024) throw UpdateException("Update metadata exceeds size limit")
                     output.write(buffer, 0, count)
@@ -436,7 +446,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
         if (!UpdateRoutePolicy.download(url)) {
             throw UpdateException("Unexpected download URL")
         }
-        val connection = openUpdateConnection(url, 30_000, json = false)
+        val deadline = UpdateReadDeadline(TimeUnit.MINUTES.toNanos(10))
+        val connection = openUpdateConnection(url, 30_000, json = false, deadline = deadline)
         try {
             if (connection.responseCode !in 200..299) {
                 if (isPreview && connection.responseCode in setOf(404, 410)) {
@@ -452,7 +463,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
             val declared = connection.contentLengthLong
             if (declared > maxBytes) throw UpdateException("Download exceeds the size limit")
             return connection.inputStream.use { input -> FileOutputStream(destination).use { output ->
-                val result = copyAndHashUpdate(input, output, maxBytes) { total ->
+                val result = copyAndHashUpdate(input, output, maxBytes, deadline::check) { total ->
                     onProgress(total, declared.takeIf { it > 0 } ?: -1L)
                 }
                 if (declared > 0 && result.size != declared)

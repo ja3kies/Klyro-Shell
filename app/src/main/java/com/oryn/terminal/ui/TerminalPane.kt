@@ -2367,8 +2367,8 @@ internal fun TerminalExtraKey(
         label = "keyTone"
     )
     val keyScale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (held && enabled) .98f else 1f,
-        animationSpec = if (motion) androidx.compose.animation.core.spring(dampingRatio = .82f, stiffness = 750f)
+        targetValue = if (motion && held && enabled) .98f else 1f,
+        animationSpec = if (motion && !held) androidx.compose.animation.core.spring(dampingRatio = .82f, stiffness = 750f)
             else androidx.compose.animation.core.snap(), label = "keyPress"
     )
     val stateBorder = if (focused && enabled) BorderStroke(1.dp, colors.accent) else null
