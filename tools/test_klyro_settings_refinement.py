@@ -1,6 +1,7 @@
 """Settings layout/state contracts; real rendering still requires Android QA."""
 from pathlib import Path
 import unittest
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / 'app/src/main/java/com/oryn/terminal/ui'
@@ -33,7 +34,12 @@ class SettingsRefinement(unittest.TestCase):
         self.assertIn('if (!fromHome) {', appearance)
         self.assertIn('KlyroSectionHeading(stringResource(R.string.appearance_home_section))', appearance)
         self.assertIn('R.string.home_mascot', appearance)
-        self.assertLess(appearance.index('KlyroAppearanceGroup("Home illustration")'), appearance.index("if (advancedAppearance)"))
+        heading = "appearance_home_illustration_heading"
+        localized = f"KlyroAppearanceGroup(stringResource(R.string.{heading}))"
+        self.assertLess(appearance.index(localized), appearance.index("if (advancedAppearance)"))
+        for folder, label in (("values", "Home illustration"), ("values-fr", "Illustration de l’accueil")):
+            resources = ElementTree.parse(ROOT / "app/src/main/res" / folder / "picker_strings.xml")
+            self.assertEqual(resources.findtext(f".//string[@name='{heading}']"), label)
         home = UI.parent / "MainActivity.kt"
         self.assertIn('fromHome = true', home.read_text())
 
