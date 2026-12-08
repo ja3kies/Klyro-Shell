@@ -5,7 +5,7 @@ Scope: Android app production Kotlin, based on Preview 2255. Counts are call sit
 ## Shared contract
 
 - One shared alert host and one shared sheet host. The color picker is the intentional dedicated window: it keeps its adaptive, scrollable card and independent footer.
-- The picker, alerts and sheets use the same neutral surface family and low-contrast outline. An alert title is a heading. Supporting text stays below the title and is not styled like an action.
+- The picker, alerts and sheets use the same neutral surface family. The picker and alerts get a low-contrast outline; the sliding sheet keeps Material's native rounded boundary, with no border on its outer modifier (which would cut across the moving panel). An alert title is a heading. Supporting text stays below the title and is not styled like an action.
 - Filled accent: make forward progress or commit a change. Quiet: cancel, back out or acknowledge. Danger container: the final confirmation of irreversible loss, not an ordinary row that opens a review.
 - Controls doing different things retain their own roles: permission hand-offs, links, option rows, previews and bottom sheets are not turned into identical buttons. Keep Android Back, safe insets, scrolling, focus, busy state and 48 dp targets.
 - Reserve a blocking alert for a necessary decision or consent with one or two explicit actions; call out irreversible loss before the destructive action. Use a dismissible bottom sheet for contextual lists, choices, or detail that do not require a decision. A committed choice must survive sheet dismissal and dismissing must never commit a draft.

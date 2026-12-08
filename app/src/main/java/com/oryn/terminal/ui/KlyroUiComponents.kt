@@ -28,7 +28,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -183,9 +182,10 @@ internal fun KlyroSheet(
     val outlineShape = RoundedCornerShape(
         topStart = KlyroUiMetrics.sheetCorner, topEnd = KlyroUiMetrics.sheetCorner
     )
+    // Material owns the rounded surface and its moving anchor. A border on
+    // the caller modifier paints before that offset and cuts across the sheet.
     ModalBottomSheet(
         modifier = Modifier.testTag("klyro-modal-sheet")
-            .border(KlyroUiMetrics.modalOutlineWidth, colors.modalOutline, outlineShape)
             .then(if (homePattern != null) Modifier.onSizeChanged {
                 measuredSheetSize = it
             } else Modifier),

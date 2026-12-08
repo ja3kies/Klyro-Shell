@@ -111,6 +111,53 @@ class ModalLifecycleUiTest {
         assertRemovedAndTapUnderlying()
     }
 
+    @Test fun nativeSheetDoesNotDrawAnOutlineAcrossItsContent() {
+        // Use the real window over a dark backdrop. Its two positions put the
+        // old un-offset stroke in the white, empty content area.
+        val expanded = mutableStateOf(false)
+        ui.setContent {
+            CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(false, "lime")) {
+                MaterialTheme(colorScheme = lightColorScheme()) {
+                    Surface(color = androidx.compose.ui.graphics.Color.Black) {
+                        Box(Modifier.fillMaxSize()) {
+                            val portion = if (expanded.value) .81f else .68f
+                            val height = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * portion
+                            KlyroSheet(onDismissRequest = {}, showDragHandle = false) {
+                                Spacer(Modifier.fillMaxWidth().height(height))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val automation = instrument.uiAutomation
+        fun assertClean(label: String) {
+            ui.waitForIdle()
+            automation.waitForIdle(400, 5_000)
+            val bitmap = requireNotNull(automation.takeScreenshot())
+            try {
+                java.io.File(instrument.targetContext.filesDir, "native-sheet-$label.png")
+                    .outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+                fun bright(y: Int): Int = (28..72 step 2).count { percent ->
+                    val pixel = bitmap.getPixel(bitmap.width * percent / 100, y)
+                    android.graphics.Color.red(pixel) >= 249 &&
+                        android.graphics.Color.green(pixel) >= 249 && android.graphics.Color.blue(pixel) >= 249
+                }
+                val panel = (bitmap.height * 45 / 100)..(bitmap.height * 87 / 100)
+                assertTrue("The expanded light panel must be visible", bright(panel.first) >= 21)
+                val crossing = panel.firstOrNull { bright(it) < 21 }
+                assertNull("An unexpected horizontal stroke crosses the panel at y=$crossing ($label)", crossing)
+            } finally {
+                bitmap.recycle()
+            }
+        }
+        ui.onNodeWithTag("klyro-modal-sheet").assertExists()
+        assertClean("compact")
+        ui.runOnIdle { expanded.value = true }
+        assertClean("expanded")
+    }
+
     @Test fun clearingRecentInsertionsDoesNotDismissOrErasePins() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = context.getSharedPreferences("klyro_command_quick_access", android.content.Context.MODE_PRIVATE)

@@ -21,6 +21,15 @@ class SettingsBottomInsets(unittest.TestCase):
         self.assertIn("dragHandle = if (dismissEnabled && showDragHandle)", sheet)
         self.assertIn("dismissal.dismiss(enabled.value, !sheetState.isVisible)", sheet)
 
+    def test_sheet_does_not_draw_a_stroke_before_the_native_drag_offset(self):
+        sheet = SHARED_SHEETS.split("internal fun KlyroSheet(", 1)[1].split(
+            "internal fun KlyroSheetTitle(", 1)[0]
+        self.assertIn('modifier = Modifier.testTag("klyro-modal-sheet")', sheet)
+        self.assertIn("containerColor = colors.sheet", sheet)
+        self.assertIn("shape = outlineShape", sheet)
+        self.assertNotIn(".border(", sheet,
+                         "A caller border wraps the swipe offset and crosses the panel.")
+
     def test_bottom_action_has_minimum_touch_height(self):
         section = SETTINGS.split('"diagnostics" -> {', 1)[1].split('"about" -> {', 1)[0]
         self.assertIn('onClick = onRecheckEnvironment', section)

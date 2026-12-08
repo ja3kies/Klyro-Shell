@@ -254,8 +254,9 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertEqual(raw_dialog_hosts, {"KlyroDialog.kt"})
         dialog = READ(UI / "KlyroDialog.kt")
         picker = READ(UI / "KlyroColorPickerDialog.kt")
-        sheets = READ(UI / "KlyroUiComponents.kt")
-        for host in (dialog, picker, sheets):
+        # Dialogs and the picker own their windows and can safely stroke them.
+        # The native sliding sheet draws its own rounded boundary.
+        for host in (dialog, picker):
             self.assertIn("colors.modalOutline", host)
             self.assertIn("KlyroUiMetrics.modalOutlineWidth", host)
         self.assertIn("KlyroModalPrimaryButton(enabled = validDraft", picker)

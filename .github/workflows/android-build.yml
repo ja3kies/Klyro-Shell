@@ -519,7 +519,7 @@ jobs:
 
   update-navigation-ux-ui:
     name: Exercise updates, workspaces and terminal links on Android
-    if: github.ref_name == 'experiment/kivii-modal-settings-20261208' || github.ref_name == 'experiment/kivii-full-reference-audit-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/workspace-session-scope-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kivii-modal-settings-20261208' || github.ref_name == 'experiment/kivii-full-reference-audit-20261208' || github.ref_name == 'experiment/kivii-sheet-outline-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/workspace-session-scope-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/klyro-preview-opt-in-20261205' || github.ref_name == 'experiment/update-and-navigation-ux-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -618,6 +618,7 @@ jobs:
       github.ref_name != 'experiment/settings-live-actions-20261208' &&
       github.ref_name != 'experiment/kivii-modal-settings-20261208' &&
       github.ref_name != 'experiment/kivii-full-reference-audit-20261208' &&
+      github.ref_name != 'experiment/kivii-sheet-outline-20261208' &&
       github.ref_name != 'experiment/kivii-picker-compact-20261208' &&
       github.ref_name != 'experiment/kivii-050-beta-20261207' &&
       github.ref_name != 'experiment/kivii-prompt-cumulative-20261207' &&
@@ -729,7 +730,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/kivii-modal-settings-20261208' || github.ref_name == 'experiment/kivii-full-reference-audit-20261208' || github.ref_name == 'experiment/settings-live-actions-20261208' || github.ref_name == 'experiment/kivii-modal-hierarchy-20261208' || github.ref_name == 'experiment/kivii-picker-compact-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kivii-modal-settings-20261208' || github.ref_name == 'experiment/kivii-full-reference-audit-20261208' || github.ref_name == 'experiment/kivii-sheet-outline-20261208' || github.ref_name == 'experiment/settings-live-actions-20261208' || github.ref_name == 'experiment/kivii-modal-hierarchy-20261208' || github.ref_name == 'experiment/kivii-picker-compact-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -771,7 +772,7 @@ jobs:
           classes="$ns.KlyroLauncherIconUiTest,$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#labelledBackReturnsToRootAndCloseDismissesExactlyOnce,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy,$ns.SettingsRefinementUiTest#scopedAndDirectStorageActionsStaySeparate,$ns.SettingsRefinementUiTest#launcherIconGalleryHasItsOwnPageAndBackReturnsToAppearance,$ns.SettingsRefinementUiTest#ribbonGalleryWinkOccursOnlyOnceAndRespectsReducedMotion,$ns.SettingsRefinementUiTest#launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess,$ns.KlyroSavedAccentUiTest#editingSwatchOffersOnlyHiddenColorsAndReplacesThatExactSlot,$ns.KlyroUpdateExperienceUiTest#failedUpdateCheckOffersOneRetryAndKeepsTheRecoveryStateAccessible,$ns.KlyroAccentSwatchUiTest#allFiveGlyphsMoveInEditModeWithoutMovingTheirTargets,$ns.SettingsRefinementUiTest#longSettingsPageExpandsAndCollapsesInPlace,$ns.InstallablePluginsUiTest#clearFiltersRecoversInstalledThemesWithoutLeavingInstalled,$ns.InstallablePluginsUiTest#failedPackageReadCanBeRetriedLocallyWithoutOfferingIndexRefresh,$ns.ModalLifecycleUiTest#clearingRecentInsertionsDoesNotDismissOrErasePins,$ns.ModalLifecycleUiTest#appearanceSwipeRemovesWindowAndUnderlyingTapExecutes"
           expected=23
           full_beta=false
-          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-050-beta-20261207" || "$GITHUB_REF_NAME" == "integration/senior-release-20261121" || "$GITHUB_REF_NAME" == "experiment/kivii-modal-settings-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-full-reference-audit-20261208" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-050-beta-20261207" || "$GITHUB_REF_NAME" == "integration/senior-release-20261121" || "$GITHUB_REF_NAME" == "experiment/kivii-modal-settings-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-full-reference-audit-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-sheet-outline-20261208" ]]; then
             full_beta=true
           fi
           if [[ "$GITHUB_REF_NAME" == "experiment/compose-accessibility-20261206" ||
@@ -806,8 +807,8 @@ jobs:
             expected=$((expected + 2))
           fi
           if [[ "$full_beta" == true ]]; then
-            classes="$classes,$ns.InstallablePluginsUiTest#settingsOnlyShowsInstalledThemesAndAnInformationalPluginsHint,$ns.SettingsRefinementUiTest#privacyExplainsSharedStorageAndOffersAWorkingFileSettingsRoute,$ns.KlyroStateMotionTest#holdingSwitchDoesNotResizeThumbWithReducedMotion"
-            expected=$((expected + 3))
+            classes="$classes,$ns.InstallablePluginsUiTest#settingsOnlyShowsInstalledThemesAndAnInformationalPluginsHint,$ns.SettingsRefinementUiTest#privacyExplainsSharedStorageAndOffersAWorkingFileSettingsRoute,$ns.KlyroStateMotionTest#holdingSwitchDoesNotResizeThumbWithReducedMotion,$ns.ModalLifecycleUiTest#nativeSheetDoesNotDrawAnOutlineAcrossItsContent"
+            expected=$((expected + 4))
           fi
           classes="$classes,$ns.SettingsRefinementUiTest#refusedStorageActionsKeepSettingsOpenAndAcceptedActionDismissesOnce"
           expected=$((expected + 1))
@@ -819,6 +820,11 @@ jobs:
               adb exec-out run-as com.klyro.shell cat "files/reference-picker-$theme.png" > "$out/reference-picker-$theme.png" || true
             fi
           done
+          if [[ "$full_beta" == true ]]; then
+            for state in compact expanded; do
+              adb exec-out run-as com.klyro.shell cat "files/native-sheet-$state.png" > "$out/native-sheet-$state.png" || true
+            done
+          fi
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
           grep -q "OK ($expected tests)" "$out/instrumentation.txt"
           for theme in light dark blue-edge; do
@@ -892,7 +898,7 @@ jobs:
 
   learning-experiment-ui:
     name: Exercise the learning entry and resume flow
-    if: github.ref_name == 'experiment/kivii-modal-settings-20261208' || github.ref_name == 'experiment/kivii-full-reference-audit-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/home-mascot-runaway-20261206' || github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/harness-learning-20261206' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kivii-modal-settings-20261208' || github.ref_name == 'experiment/kivii-full-reference-audit-20261208' || github.ref_name == 'experiment/kivii-sheet-outline-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/home-mascot-runaway-20261206' || github.ref_name == 'experiment/home-learning-20261205' || github.ref_name == 'experiment/harness-learning-20261206' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
