@@ -556,15 +556,21 @@ jobs:
           base=app/src/androidTest/java/com/oryn/terminal/ui
           expected="$(cat "$base/KlyroUpdateExperienceUiTest.kt" "$base/KlyroWorkspaceProtectedActionsUiTest.kt" "$base/KlyroTerminalLinksDialogUiTest.kt" "$base/KlyroTerminalLinkRenderUiTest.java" | grep -c '@Test')"
           # Real keyboard focus requires an interactive, unlocked Android display.
-          adb shell input keyevent KEYCODE_WAKEUP
-          adb shell wm dismiss-keyguard
           adb shell svc power stayon true
-          for method in emptyListClearlyReportsNoLinks exposedLinkCanBeFocusedAndActivatedWithEnter; do
+          # Like the clipboard check, exercise OS focus on the first cold launch.
+          # The non-focus test comes second, so no previous test activity can be
+          # finishing when the keyboard-focused dialog gets its window.
+          for method in exposedLinkCanBeFocusedAndActivatedWithEnter emptyListClearlyReportsNoLinks; do
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
             log="$out/links-$method.txt"
             adb shell am instrument -w -e class "com.oryn.terminal.ui.KlyroTerminalLinksDialogUiTest#$method" \
               com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
-            ! grep -q 'FAILURES!!!' "$log"
-            grep -Fq 'OK (1 test)' "$log"
+            if grep -q 'FAILURES!!!' "$log" || ! grep -Fq 'OK (1 test)' "$log"; then
+              adb shell dumpsys window windows > "$out/links-window-failure.txt"
+              adb shell dumpsys power > "$out/links-power-failure.txt"
+              exit 1
+            fi
           done
           expected=$((expected + 2))
           test "$expected" -ge 8
