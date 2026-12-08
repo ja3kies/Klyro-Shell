@@ -620,6 +620,7 @@ jobs:
       github.ref_name != 'experiment/kivii-full-reference-audit-20261208' &&
       github.ref_name != 'experiment/kivii-sheet-outline-20261208' &&
       github.ref_name != 'experiment/kivii-appearance-followup-20261208' &&
+      github.ref_name != 'verification/kivii-settings-evidence-2271' &&
       github.ref_name != 'experiment/kivii-picker-compact-20261208' &&
       github.ref_name != 'experiment/kivii-050-beta-20261207' &&
       github.ref_name != 'experiment/kivii-prompt-cumulative-20261207' &&
@@ -831,9 +832,12 @@ jobs:
           fi
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
           grep -q "OK ($expected tests)" "$out/instrumentation.txt"
-          for theme in light dark blue-edge; do
+          # Diagnostics captures light/dark. Blue edge belongs to the color picker only.
+          for theme in light dark; do
             adb exec-out run-as com.klyro.shell cat "files/settings-$theme.png" > "$out/settings-$theme.png"
             test -s "$out/settings-$theme.png"
+          done
+          for theme in light dark blue-edge; do
             if [[ "$full_beta" == true || "$GITHUB_REF_NAME" == "experiment/kivii-saved-color-grid-20261207" || "$GITHUB_REF_NAME" == "experiment/kivii-reference-picker-20261207" ]]; then
               adb exec-out run-as com.klyro.shell cat "files/reference-picker-$theme.png" > "$out/reference-picker-$theme.png"
               test -s "$out/reference-picker-$theme.png"
@@ -879,6 +883,9 @@ jobs:
             for state in saved keyboard back; do
               test -s "$out/reference-picker-compact-$state.png"
             done
+          fi
+          if [[ "$full_beta" == true ]]; then
+            python3 tools/verify_kivii_settings_evidence.py "$out" --settings-tests "$expected"
           fi
           BASH
       - name: Run UI tests on Android 35
