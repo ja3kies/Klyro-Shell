@@ -1060,7 +1060,10 @@ internal fun KlyroSettingsSheet(
                             R.drawable.hugeicons_upload_01) {
                             if (onExportFile()) onDismiss()
                         }
-                        LocalKopaMigration.current?.let { KopaMigrationSetting(it) }
+                        LocalKopaMigration.current?.let {
+                            KopaMigrationSetting(it)
+                            KopaProjectBackupSetting()
+                        }
                     }
                     "privacy" -> {
                         KlyroSectionHeading(stringResource(R.string.settings_local_data_heading))

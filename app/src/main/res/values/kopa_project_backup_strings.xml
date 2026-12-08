@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kopa_project_title">Project backups</string>
+    <string name="kopa_project_scope">Back up a project folder from private HOME/projects. Only supported text files are included. Secrets can still be present in source files; inspect the file list and review their contents before saving.</string>
+    <string name="kopa_project_choose">Choose a project</string>
+    <string name="kopa_project_no_projects">No project folders in HOME/projects.</string>
+    <string name="kopa_project_refresh">Refresh projects</string>
+    <string name="kopa_project_preview_export">Review backup</string>
+    <string name="kopa_project_choose_archive">Choose a project backup</string>
+    <string name="kopa_project_checking">Waiting for Android or checking the project backup…</string>
+    <string name="kopa_project_manifest">%1$d file(s) · %2$s</string>
+    <string name="kopa_project_skipped">%1$d file(s) or folder(s) excluded</string>
+    <string name="kopa_project_local_note">Choose Downloads in the Android picker to keep this backup on your device. Backups are not encrypted.</string>
+    <string name="kopa_project_save_file">Save this backup</string>
+    <string name="kopa_project_restore_note">Files go to a new private restore folder. They do not replace any existing file or become an active workspace.</string>
+    <string name="kopa_project_restore_name">New folder name</string>
+    <string name="kopa_project_confirm_restore">Restore to a new folder</string>
+    <string name="kopa_project_name_exists">That restore folder already exists. Choose a different name.</string>
+    <string name="kopa_project_saved">Project backup saved.</string>
+    <string name="kopa_project_restored">Restored to private folder “%1$s”. No workspace was changed.</string>
+    <string name="kopa_project_more">Show 20 more files</string>
+    <string name="kopa_project_failed">Could not complete the project backup action. Check the file, project, or available storage and try again.</string>
+</resources>

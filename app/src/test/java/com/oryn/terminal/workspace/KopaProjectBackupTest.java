@@ -69,7 +69,7 @@ public final class KopaProjectBackupTest {
         Path outside = create("outside");
         Files.createDirectory(home.resolve("projects"));
         Files.createSymbolicLink(home.resolve("projects/alias"), outside);
-        Files.writeString(outside.resolve("NotYours.kt"), "private");
+        Files.write(outside.resolve("NotYours.kt"), "private".getBytes(StandardCharsets.UTF_8));
         for (String selection : Arrays.asList("../outside", "/outside", "alias", "alias/code", ".ssh")) {
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             assertThrows(IOException.class, () -> KopaProjectBackup.exportProject(home, selection, cache, output));
@@ -108,9 +108,9 @@ public final class KopaProjectBackupTest {
         assertThrows(IOException.class, () -> KopaProjectBackup.restore(stream(changed), reviewed, cache, restores, "New"));
         assertTrue(children(restores).isEmpty());
         Path target = Files.createDirectory(restores.resolve("New"));
-        Files.writeString(target.resolve("README.md"), "original");
+        Files.write(target.resolve("README.md"), "original".getBytes(StandardCharsets.UTF_8));
         assertThrows(IOException.class, () -> KopaProjectBackup.restore(stream(good), reviewed, cache, restores, "New"));
-        assertEquals("original", Files.readString(target.resolve("README.md")));
+        assertEquals("original", new String(Files.readAllBytes(target.resolve("README.md")), StandardCharsets.UTF_8));
         assertEquals(Arrays.asList("New"), children(restores));
         assertTrue(children(cache).isEmpty());
     }
