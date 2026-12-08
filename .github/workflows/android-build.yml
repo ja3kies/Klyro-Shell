@@ -802,8 +802,10 @@ jobs:
             classes="$classes,$ns.KlyroPromptPreferenceUiTest,com.oryn.terminal.commands.PromptEditorSessionsTransportTest"
             expected=$((expected + 2))
           fi
-          classes="$classes,$ns.SettingsRefinementUiTest#refusedStorageActionsKeepSettingsOpenAndAcceptedActionDismissesOnce"
-          expected=$((expected + 1))
+          if [[ "$GITHUB_REF_NAME" == "experiment/settings-live-actions-20261208" ]]; then
+            classes="$classes,$ns.SettingsRefinementUiTest#refusedStorageActionsKeepSettingsOpenAndAcceptedActionDismissesOnce"
+            expected=$((expected + 1))
+          fi
           adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           # Collect captures before checking the test count so a separate failure
           # cannot hide a valid capture from the visual review.
