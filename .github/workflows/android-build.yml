@@ -814,6 +814,10 @@ jobs:
             classes="$classes,$ns.InstallablePluginsUiTest#settingsOnlyShowsInstalledThemesAndAnInformationalPluginsHint,$ns.SettingsRefinementUiTest#privacyExplainsSharedStorageAndOffersAWorkingFileSettingsRoute,$ns.KlyroStateMotionTest#holdingSwitchDoesNotResizeThumbWithReducedMotion,$ns.ModalLifecycleUiTest#nativeSheetDoesNotDrawAnOutlineAcrossItsContent,$ns.KlyroSavedAccentUiTest#editingFavoriteDoesNotApplyItUntilConfirmed,$ns.KlyroSavedAccentUiTest#reapplyingTheSameSavedColorKeepsRotationButAnotherColorTurnsItOff,$ns.KlyroSavedAccentUiTest#previousReleasePreferencesSurvivePaletteMigrationAndExplicitOffStaysOff,$ns.InstallablePluginsUiTest#figCraftMcpIsAnOfflineGuideNotAnInstalledPackage,$ns.KopaMigrationIntegrationTest,$ns.KopaSshProfileSheetUiTest#savingAProfileNeverConnectsAndTheExplicitActionUsesTheSelectedHost,$ns.SettingsRefinementUiTest#diagnosticRecheckIsUnavailableUntilTheRuntimeCanBeProbedAndReportsCompletion,$ns.KopaProjectBackupAndroidTest"
             expected=$((expected + 13))
           fi
+          if [[ "$GITHUB_REF_NAME" == "experiment/kopa-essential-workflows-20261208" ]]; then
+            classes="$classes,$ns.KopaSavedOutputUiTest"
+            expected=$((expected + 2))
+          fi
           classes="$classes,$ns.SettingsRefinementUiTest#refusedStorageActionsKeepSettingsOpenAndAcceptedActionDismissesOnce"
           expected=$((expected + 1))
           adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"

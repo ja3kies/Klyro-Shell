@@ -30,7 +30,11 @@ class KlyroBetaReleaseGate(unittest.TestCase):
         self.assertEqual(release, self.matrix("experiment/kivii-sheet-outline-20261208"))
         self.assertEqual(release, self.matrix("experiment/kivii-appearance-followup-20261208"))
         self.assertEqual(release, self.matrix("experiment/kivii-figcraft-mcp-20261208"))
-        self.assertEqual(release, self.matrix("experiment/kopa-essential-workflows-20261208"))
+        recovery_count, recovery_selectors = self.matrix("experiment/kopa-essential-workflows-20261208")
+        self.assertEqual(recovery_count, expected + 2)
+        recovery_only = "com.oryn.terminal.ui.KopaSavedOutputUiTest"
+        self.assertIn(recovery_only, recovery_selectors)
+        self.assertEqual([x for x in recovery_selectors if x != recovery_only], selectors)
         self.assertEqual(len(selectors), len(set(selectors)))
         for suffix in ("KlyroOpenTextUiTest", "KiviiReferencePickerUiTest",
                        "KlyroPromptPreferenceUiTest", "PromptEditorSessionsTransportTest",

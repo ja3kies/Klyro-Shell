@@ -34,10 +34,11 @@ import kotlinx.coroutines.withContext
 internal fun KlyroSavedTerminalOutput(
     workspaces: List<KlyroWorkspaceCatalog.Entry>,
     canReopen: Boolean,
+    privateStore: SessionRecoveryStore? = null,
     onOpenNewShell: (String, String) -> Unit
 ) {
     val context = LocalContext.current
-    val store = remember(context) { SessionRecoveryStore(context.noBackupFilesDir) }
+    val store = remember(context, privateStore) { privateStore ?: SessionRecoveryStore(context.noBackupFilesDir) }
     val scope = rememberCoroutineScope()
     var available by remember(store) { mutableStateOf<SessionRecoverySnapshot?>(null) }
     var viewing by remember { mutableStateOf(false) }
