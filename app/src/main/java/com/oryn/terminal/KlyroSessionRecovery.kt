@@ -4,7 +4,7 @@ package com.oryn.terminal
 internal object KlyroSessionRecovery {
     const val PROCESS_DEATH_MESSAGE =
         "Android restarted Kopa. Previous shell processes ended; open a new session. " +
-            "No command is replayed automatically. Retained terminal output and scrollback are not restored. Saved workspaces, favorites and files are unchanged."
+            "No command is replayed automatically. Saved excerpts are readable from Home; live scrollback is not restored. Saved workspaces, favorites and files are unchanged."
 
     fun shouldNotify(previouslyHadSessions: Boolean, liveCount: Int): Boolean =
         previouslyHadSessions && liveCount == 0

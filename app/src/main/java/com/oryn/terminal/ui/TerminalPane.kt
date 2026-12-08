@@ -79,6 +79,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.res.painterResource
 import com.oryn.terminal.R
+import com.oryn.terminal.core.KlyroHealthReport
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
@@ -215,13 +216,16 @@ fun TerminalPane(
     onNativePasteConsumed: (TerminalSessionViewModel.NativePasteRequest) -> Unit,
     onClose: () -> Unit,
     runtimeHasWarnings: Boolean = false,
-    verifyingRuntime: Boolean = false,
+    healthPhase: KlyroHealthReport.Phase = KlyroHealthReport.Phase.UNCHECKED,
+    lastEnvironmentCheck: KlyroHealthReport.Check? = null,
     modifier: Modifier = Modifier,
     onReorderWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
     onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
-    onOpenPlugins: (() -> Unit)? = null
+    onOpenPlugins: (() -> Unit)? = null,
+    onLaunchSsh: ((com.oryn.terminal.ssh.KopaSshProfile) -> Unit)? = null
 ) {
     val ui = LocalKlyroColors.current
+    var showSshProfiles by rememberSaveable { mutableStateOf(false) }
     val terminalPacks = rememberTerminalPackState()
     val terminalCanvas = KlyroTerminalPalette.canvas(ui, terminalPacks.theme)
     // TerminalView stays dark for ANSI contrast; only surrounding chrome changes.
@@ -748,6 +752,19 @@ fun TerminalPane(
                         Toast.makeText(context, R.string.transcript_export_empty, Toast.LENGTH_SHORT).show()
                     }
                 }
+                KlyroMenuItem(stringResource(R.string.session_recovery_action), R.drawable.hugeicons_download_01,
+                    enabled = session.emulator != null && activeSession != null && !transcriptExport.active) {
+                    showToolsMenu = false
+                    val owner = activeSession?.first?.takeIf { it == currentSessionId() }
+                        ?.let(tabWorkspaces::get)?.let { id -> workspaces.firstOrNull { it.id == id } }
+                    val snapshot = session.emulator?.screen?.getVisibleTranscriptTail(
+                        com.oryn.terminal.session.SessionRecoveryStore.MAX_UTF16_UNITS
+                    )
+                    if (owner == null || !transcriptExport.offerRecovery(snapshot,
+                            KlyroTranscriptExportState.RecoveryTarget(owner.id, owner.name))) {
+                        Toast.makeText(context, R.string.session_recovery_unavailable, Toast.LENGTH_SHORT).show()
+                    }
+                }
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceXs, horizontal = KlyroUiMetrics.spaceLg),
                     color = ui.muted.copy(alpha = .24f)
@@ -761,6 +778,13 @@ fun TerminalPane(
                         showToolsMenu = false
                         keyboard?.hide()
                         openPlugins()
+                    }
+                }
+                if (onLaunchSsh != null) {
+                    KlyroMenuItem(stringResource(R.string.ssh_profiles), R.drawable.hugeicons_terminal) {
+                        showToolsMenu = false
+                        keyboard?.hide()
+                        showSshProfiles = true
                     }
                 }
                 KlyroMenuItem("Settings", R.drawable.hugeicons_settings_01) {
@@ -1399,6 +1423,10 @@ fun TerminalPane(
         }
     }
 
+    if (showSshProfiles && onLaunchSsh != null) {
+        KopaSshProfileSheet(launching = launchingBash, onDismiss = { showSshProfiles = false }, onConnect = onLaunchSsh)
+    }
+
     KlyroSessionDrawer(
         open = showSessionDrawer && terminalLayout.sessionDrawerEnabled,
         tabs = scopedTabs,
@@ -1558,7 +1586,8 @@ fun TerminalPane(
             onExportFile = onExportFile,
             diagnosticReport = diagnosticReport,
             onRecheckEnvironment = onRecheck,
-            verifyingRuntime = verifyingRuntime,
+            healthPhase = healthPhase,
+            lastEnvironmentCheck = lastEnvironmentCheck,
             onCopyDiagnostic = {
                 val copied = runCatching {
                     val clipboard = clipboardManager ?: error("Clipboard unavailable")

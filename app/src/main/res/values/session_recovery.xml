@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_recovery_action">Keep recent output</string>
+    <string name="session_recovery_warning">Review this excerpt before saving. Visible terminal output can contain passwords, tokens or private paths. Saving replaces any previous excerpt. It stays in Klyro’s local storage and is available for up to 24 hours. Do not save an excerpt with confidential information.</string>
+    <string name="session_recovery_keep">Keep on this device</string>
+    <string name="session_recovery_writing">Keeping the excerpt on this device…</string>
+    <string name="session_recovery_saved">Excerpt kept. Read it later from Home.</string>
+    <string name="session_recovery_save_failed">Couldn’t keep the excerpt. Any previous saved excerpt is unchanged.</string>
+    <string name="session_recovery_unavailable">No visible terminal output is available to keep.</string>
+    <string name="session_recovery_view">Read saved terminal output</string>
+    <string name="session_recovery_readonly">Saved excerpt, not a restored terminal. A new shell starts in the workspace’s configured folder. No commands are replayed.</string>
+    <string name="session_recovery_workspace_missing">The original workspace has changed or is no longer available.</string>
+    <string name="session_recovery_reopen">Open new shell</string>
+    <string name="session_recovery_forget">Forget excerpt</string>
+    <string name="session_recovery_forget_failed">Couldn’t forget this excerpt. Try again.</string>
+    <string name="session_recovery_forget_title">Forget saved output?</string>
+    <string name="session_recovery_forget_details">This permanently removes the local excerpt. It does not change any workspace files.</string>
+    <string name="session_recovery_reopen_unavailable">If you cannot open a new shell yet, check the terminal status on Home. Setup may be incomplete or all eight terminal slots may be in use.</string>
+</resources>

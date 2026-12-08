@@ -138,6 +138,7 @@ internal fun KlyroSheet(
     onDismissRequest: () -> Unit,
     dismissEnabled: Boolean = true,
     showDragHandle: Boolean = true,
+    secure: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -189,7 +190,10 @@ internal fun KlyroSheet(
             .then(if (homePattern != null) Modifier.onSizeChanged {
                 measuredSheetSize = it
             } else Modifier),
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = dismissEnabled),
+        properties = if (secure) ModalBottomSheetProperties(
+            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn,
+            shouldDismissOnBackPress = dismissEnabled
+        ) else ModalBottomSheetProperties(shouldDismissOnBackPress = dismissEnabled),
         sheetState = sheetState,
         onDismissRequest = { dismissal.dismiss(enabled.value, !sheetState.isVisible) { closeOwner.value() } },
         containerColor = colors.sheet,

@@ -18,6 +18,18 @@ public class OutputBoundsTest {
         System.out.println("bounded_tail_ns="+(System.nanoTime()-started));
         assertTrue(tail.text.length()<=4096);assertTrue(tail.truncated);assertTrue(tail.text.contains("X"));
     }
+    @Test public void recoveryTailNeverContainsConcealedOrWideHiddenCells() {
+        TerminalBuffer b = new TerminalBuffer(20, 100, 4);
+        long invisible = TextStyle.encode(TextStyle.COLOR_INDEX_FOREGROUND,
+                TextStyle.COLOR_INDEX_BACKGROUND, TextStyle.CHARACTER_ATTRIBUTE_INVISIBLE);
+        b.setChar(0, 0, 'A', TextStyle.NORMAL);
+        b.setChar(1, 0, 'Q', invisible);
+        b.setChar(2, 0, 0x1f600, invisible);
+        b.setChar(4, 0, 'B', TextStyle.NORMAL);
+        assertEquals("AQ😀B", b.getTranscriptTail(1000).text);
+        assertEquals("A   B", b.getVisibleTranscriptTail(1000).text);
+    }
+
     @Test public void selectionBoundaryNeverSplitsUtf16Pair() {
         TerminalBuffer b=new TerminalBuffer(10,30,2);
         b.setChar(0,0,0x1f600,TextStyle.NORMAL);

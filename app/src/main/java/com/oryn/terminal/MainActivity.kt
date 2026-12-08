@@ -163,6 +163,8 @@ class MainActivity : ComponentActivity() {
     private var diagnosticLaunchInProgress = false
     private var showWelcomeScreen by mutableStateOf(false)
     private var isVerifyingRuntime by mutableStateOf(false)
+    private var readinessInspected by mutableStateOf(false)
+    private var lastEnvironmentCheck by mutableStateOf<KlyroHealthReport.Check?>(null)
     private var observingPreviousInstall = false
     private val terminalState: TerminalSessionViewModel get() = KlyroSessionRuntime.sessions
     private val workspaceStore by lazy { KlyroWorkspaceStore(applicationContext) }
@@ -611,8 +613,10 @@ class MainActivity : ComponentActivity() {
             statusMessage = manager.getReadinessMessage()
             bootstrapInstalled = manager.getPaths().isBootstrapInstalled()
             runtimeInstalled = manager.isRuntimeInstalled()
+            readinessInspected = true
         } catch (error: IOException) {
             technicalErrorDetails = KlyroDiagnostics.summarize(error)
+            readinessInspected = false
             statusMessage = "Klyro couldn't verify its private environment."
         }
 
@@ -647,8 +651,9 @@ class MainActivity : ComponentActivity() {
             }
             androidx.compose.runtime.DisposableEffect(themePreferences) {
                 val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
-                    if (key == "accent_id") {
-                        accentId = KlyroColors.normalizedAccent(preferences?.getString("accent_id", null))
+                    when (key) {
+                        "accent_id" -> accentId = KlyroColors.normalizedAccent(preferences?.getString("accent_id", null))
+                        "theme_mode" -> themeMode = KlyroColors.normalizedThemeMode(preferences?.getString("theme_mode", null))
                     }
                 }
                 themePreferences.registerOnSharedPreferenceChangeListener(listener)
@@ -687,8 +692,12 @@ class MainActivity : ComponentActivity() {
             // their final values, avoiding per-frame native and Binder updates.
             val motionEnabled = rememberHomeMotionEnabled()
             val visualPalette = com.oryn.terminal.ui.rememberAnimatedKlyroPalette(palette, motionEnabled)
+            val migrationAccess = remember(themePreferences) {
+                com.oryn.terminal.ui.KopaMigrationAccess(workspaceStore, themePreferences)
+            }
             CompositionLocalProvider(LocalKlyroColors provides visualPalette,
-                LocalKlyroMotionEnabled provides motionEnabled) {
+                LocalKlyroMotionEnabled provides motionEnabled,
+                com.oryn.terminal.ui.LocalKopaMigration provides migrationAccess) {
                 MaterialTheme(
                     colorScheme = if (darkTheme) darkColorScheme(
                         surface = visualPalette.chrome,
@@ -747,6 +756,9 @@ class MainActivity : ComponentActivity() {
                     runtimeHasWarnings = runtimeHasWarnings,
                     bashStarted = bashStarted,
                     verifyingRuntime = isVerifyingRuntime,
+                    healthPhase = environmentCheckPhase(),
+                    lastEnvironmentCheck = lastEnvironmentCheck,
+                    runningPtyCount = terminalState.liveSessionCount,
                     technicalErrorDetails = technicalErrorDetails,
                     showTechnicalDetails = showTechnicalDetails,
                     onToggleTechnicalDetails = {
@@ -824,6 +836,7 @@ class MainActivity : ComponentActivity() {
                         if (!terminalState.hasRunningPtys()) KlyroSessionService.stopIfEmpty(this)
                     },
                     onNewTab = ::launchBash,
+                    onLaunchSsh = { launchSession(it) },
                     onReturnHome = { showWelcomeScreen = true },
                     onImportFile = ::chooseFileToImport,
                     onExportFile = ::chooseFileToExport,
@@ -852,8 +865,17 @@ class MainActivity : ComponentActivity() {
                         terminalState.focusWorkspace(workspaceStore.activeId)
                         if (terminalState.activeTabId != null) showWelcomeScreen = false else launchBash()
                     },
+                    onOpenRecoveredWorkspace = { id, name ->
+                        if (!workspaceStore.contains(id) || workspaceStore.entries.none { it.id == id && it.name == name }) {
+                            Toast.makeText(this, R.string.session_recovery_workspace_missing, Toast.LENGTH_SHORT).show()
+                        } else if (workspaceStore.activeId == id || selectWorkspace(id)) {
+                            terminalState.focusWorkspace(id)
+                            // Intentionally the ordinary new-shell path: no old PTY, command or cwd is replayed.
+                            launchBash()
+                        }
+                    },
                     onClose = ::closeBash,
-                    onRecheck = ::verifyRuntime
+                    onRecheck = ::requestEnvironmentRecheck
                 )
                 fileImportError?.let { message ->
                     KlyroModalTheme {
@@ -1107,7 +1129,7 @@ class MainActivity : ComponentActivity() {
                         bootstrapInstalled && !runtimeInstalled && terminalState.hasLiveSessions() ->
                             statusMessage = "Sessions preserved. Close them before installing PRoot."
                         bootstrapInstalled && !runtimeInstalled -> installProotRuntime()
-                        runtimeInstalled -> verifyRuntime()
+                        runtimeInstalled -> verifyRuntime(prepareProfile = true)
                         else -> statusMessage = "Setup stopped before completion. Retry installation."
                     }
                 }
@@ -1118,7 +1140,7 @@ class MainActivity : ComponentActivity() {
     private fun handlePrimaryAction() {
         if (isInstalling || isVerifyingRuntime) return
         if (runtimeInstalled) {
-            verifyRuntime()
+            verifyRuntime(prepareProfile = true)
         } else if (terminalState.hasLiveSessions()) {
             Toast.makeText(this, "Close running sessions before installing the runtime",
                 Toast.LENGTH_LONG).show()
@@ -1127,8 +1149,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun verifyRuntime() {
+    private fun environmentCheckPhase(): KlyroHealthReport.Phase =
+        KlyroHealthReport.phase(readinessInspected, runtimeInstalled, runtimeMutationInProgress(),
+            isVerifyingRuntime, lastEnvironmentCheck)
+
+    private fun requestEnvironmentRecheck() {
+        if (!environmentCheckPhase().canRecheck()) {
+            Toast.makeText(this, R.string.health_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        verifyRuntime(prepareProfile = false)
+    }
+
+    private fun verifyRuntime(prepareProfile: Boolean) {
         if (isVerifyingRuntime || isInstalling || !runtimeInstalled) return
+        // Installer completion callbacks may arrive immediately before their worker
+        // clears its global busy flag. Only the explicit, independent probe needs
+        // that additional guard; setup retains its existing callback ordering.
+        if (!prepareProfile && !environmentCheckPhase().canRecheck()) return
         // Runtime verification must not dismiss an unrelated PTY failure.
         isVerifyingRuntime = true
         runtimeVerified = false
@@ -1138,8 +1176,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    TermuxBootstrapInstaller(applicationContext).migrateShellProfile()
-                    TerminalSessionManager(applicationContext).verifyBash()
+                    // A diagnostics action measures the current environment; only setup
+                    // or its explicit Home action may prepare the generated profile.
+                    if (prepareProfile) TermuxBootstrapInstaller(applicationContext).migrateShellProfile()
+                    TerminalSessionManager(applicationContext).verifyBash(prepareProfile)
                 }
             }
             isVerifyingRuntime = false
@@ -1152,6 +1192,9 @@ class MainActivity : ComponentActivity() {
                     !KlyroVerificationWarnings.suppressHarmlessWarning(
                         verification.diagnostics, verification.hasWarnings, runtimeVerified
                     )
+                lastEnvironmentCheck = KlyroHealthReport.Check.completed(System.currentTimeMillis(),
+                    runtimeVerified, verification.bashStarted, verification.uidValid,
+                    verification.aptResponds, verification.pkgResponds, runtimeHasWarnings)
                 val cleanStderr = !runtimeHasWarnings
                 technicalErrorDetails = if (runtimeVerified && cleanStderr) null else verification.diagnostics
                 showTechnicalDetails = false
@@ -1162,6 +1205,8 @@ class MainActivity : ComponentActivity() {
                     else -> "Bash startup failed. Review diagnostics."
                 }
             }.onFailure { error ->
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                lastEnvironmentCheck = KlyroHealthReport.Check.failed(System.currentTimeMillis())
                 runtimeVerified = false
                 runtimeHasWarnings = false
                 bashStarted = false
@@ -1209,6 +1254,7 @@ class MainActivity : ComponentActivity() {
         runtimeHasWarnings = false
         isInstalling = true
         statusMessage = "Preparing Klyro's private environment…"
+        lastEnvironmentCheck = null
         KlyroSetupLedger.begin("bootstrap", statusMessage)
 
         activeInstaller.install(object : TermuxBootstrapInstaller.Listener {
@@ -1261,6 +1307,7 @@ class MainActivity : ComponentActivity() {
         runtimeVerified = false
         runtimeHasWarnings = false
         isInstalling = true
+        lastEnvironmentCheck = null
         statusMessage = "Installing Klyro's verified ARM64 PRoot runtime…"
         KlyroSetupLedger.begin("proot", statusMessage)
 
@@ -1286,7 +1333,7 @@ class MainActivity : ComponentActivity() {
                         showTechnicalDetails = false
                         statusMessage = message
                     } else if (runtimeInstalled) {
-                        verifyRuntime()
+                        verifyRuntime(prepareProfile = true)
                     }
                 }
             }
@@ -1368,7 +1415,9 @@ class MainActivity : ComponentActivity() {
         terminalState.selectTab(id)
     }
 
-    private fun launchBash() {
+    private fun launchBash() = launchSession(null)
+
+    private fun launchSession(profile: com.oryn.terminal.ssh.KopaSshProfile?) {
         if (bashLaunchInProgress) return
         if (runtimeMutationInProgress()) {
             Toast.makeText(this, "Wait for runtime setup to finish", Toast.LENGTH_SHORT).show()
@@ -1391,7 +1440,9 @@ class MainActivity : ComponentActivity() {
                 // Private directory and PRoot path resolution belongs on IO.
                 val newSession = withContext(Dispatchers.IO) {
                     val manager = TerminalSessionManager(applicationContext)
-                    manager.startBash("Bash", newSessionClient, workspaceName, targetWorkspaceId.toString())
+                    if (profile == null)
+                        manager.startBash("Bash", newSessionClient, workspaceName, targetWorkspaceId.toString())
+                    else manager.startSsh(profile, newSessionClient)
                 }
                 // Recheck because setup or another entry point can run while IO prepares Bash.
                 if (runtimeMutationInProgress()) {
@@ -1404,7 +1455,8 @@ class MainActivity : ComponentActivity() {
                         "Maximum of 8 sessions. Close one to continue.", Toast.LENGTH_SHORT).show()
                     return@launch
                 }
-                if ((targetWorkspaceId != KlyroWorkspaceCatalog.GENERAL && !workspaceStore.contains(targetWorkspaceId)) ||
+                if ((profile != null && targetWorkspaceId != workspaceStore.activeId) ||
+                    (targetWorkspaceId != KlyroWorkspaceCatalog.GENERAL && !workspaceStore.contains(targetWorkspaceId)) ||
                     workspaceStore.entries.firstOrNull { it.id == targetWorkspaceId }?.name != workspaceName) {
                     Toast.makeText(this@MainActivity, R.string.workspace_changed_during_launch, Toast.LENGTH_SHORT).show()
                     return@launch
@@ -1423,6 +1475,12 @@ class MainActivity : ComponentActivity() {
                     KlyroSessionService.stopIfEmpty(this@MainActivity)
                 }
                 throw cancelled
+            } catch (unavailable: TermuxBootstrapInstaller.SshLaunchUnavailable) {
+                val message = when (unavailable.reason) {
+                    TermuxBootstrapInstaller.SshLaunchUnavailable.Reason.CLIENT -> R.string.ssh_client_missing
+                    TermuxBootstrapInstaller.SshLaunchUnavailable.Reason.KEY -> R.string.ssh_key_unavailable
+                }
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
             } catch (missing: WorkspaceStartDirectory.Unavailable) {
                 Toast.makeText(this@MainActivity,
                     getString(R.string.workspace_folder_unavailable, missing.projectPath),
@@ -1431,6 +1489,10 @@ class MainActivity : ComponentActivity() {
                 if (attached) {
                     terminalState.closeTab(tabId)
                     KlyroSessionService.stopIfEmpty(this@MainActivity)
+                }
+                if (profile != null) {
+                    Toast.makeText(this@MainActivity, R.string.ssh_launch_failed, Toast.LENGTH_LONG).show()
+                    return@launch
                 }
                 runtimeVerified = false
                 bashStarted = false
@@ -1452,10 +1514,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshReadiness() {
+        lastEnvironmentCheck = null
         try {
             val manager = TerminalSessionManager(this)
             bootstrapInstalled = manager.getPaths().isBootstrapInstalled()
             runtimeInstalled = manager.isRuntimeInstalled()
+            readinessInspected = true
             runtimeVerified = false
             runtimeHasWarnings = false
             bashStarted = false
@@ -1465,6 +1529,7 @@ class MainActivity : ComponentActivity() {
                 statusMessage = manager.getReadinessMessage()
             }
         } catch (error: IOException) {
+            readinessInspected = false
             bootstrapInstalled = false
             runtimeInstalled = false
             technicalErrorDetails = KlyroDiagnostics.summarize(error)
@@ -1490,6 +1555,9 @@ private fun OrynTerminalApp(
     runtimeHasWarnings: Boolean,
     bashStarted: Boolean,
     verifyingRuntime: Boolean,
+    healthPhase: KlyroHealthReport.Phase,
+    lastEnvironmentCheck: KlyroHealthReport.Check?,
+    runningPtyCount: Int,
     technicalErrorDetails: String?,
     showTechnicalDetails: Boolean,
     onToggleTechnicalDetails: () -> Unit,
@@ -1521,6 +1589,7 @@ private fun OrynTerminalApp(
     onRenameTab: (Long, String) -> Unit,
     onCloseTab: (Long) -> Unit,
     onNewTab: () -> Unit,
+    onLaunchSsh: ((com.oryn.terminal.ssh.KopaSshProfile) -> Unit)? = null,
     onReturnHome: () -> Unit,
     onImportFile: () -> Boolean,
     onExportFile: () -> Boolean,
@@ -1536,6 +1605,7 @@ private fun OrynTerminalApp(
     onInstall: () -> Unit,
     onRepair: () -> Unit,
     onLaunch: () -> Unit,
+    onOpenRecoveredWorkspace: (String, String) -> Unit,
     onClose: () -> Unit,
     onRecheck: () -> Unit
 ) {
@@ -1634,8 +1704,8 @@ private fun OrynTerminalApp(
     // recomposition, including when Settings wasn't visible. A saturated
     // filesystem can stall the Android main thread for multiple seconds.
     var appVersion by remember(context) { mutableStateOf("unknown") }
-    var diskFreeAtLaunch by remember(context) { mutableStateOf(-1L) }
-    LaunchedEffect(context) {
+    var lastMeasuredFreeBytes by remember(context) { mutableStateOf(-1L) }
+    LaunchedEffect(context, lastEnvironmentCheck?.completedAtMillis) {
         // Initial diagnostics are intentionally asynchronous. Both filesystem
         // statfs and PackageManager may stall behind dpkg/other binder work.
         val snapshot = withContext(Dispatchers.IO) {
@@ -1644,22 +1714,22 @@ private fun OrynTerminalApp(
                     context.packageManager.getPackageInfo(context.packageName, 0)
                         .versionName ?: "unknown"
                 }.getOrDefault("unknown"),
-                runCatching { context.filesDir.usableSpace }.getOrDefault(-1L)
+                runCatching {
+                    android.os.StatFs(context.filesDir.absolutePath).availableBytes
+                }.getOrDefault(-1L)
             )
         }
         appVersion = snapshot.first
-        diskFreeAtLaunch = snapshot.second
+        lastMeasuredFreeBytes = snapshot.second
     }
     val diagnosticReport = remember(
-        appVersion, bootstrapInstalled, runtimeInstalled, runtimeVerified,
-        runtimeHasWarnings, tabs.size, workspaces.size,
-        diskFreeAtLaunch, technicalErrorDetails
+        appVersion, bootstrapInstalled, runtimeInstalled, healthPhase, lastEnvironmentCheck,
+        runningPtyCount, workspaces.size, lastMeasuredFreeBytes, technicalErrorDetails != null
     ) {
         KlyroHealthReport.format(
             appVersion, android.os.Build.VERSION.SDK_INT,
-            bootstrapInstalled, runtimeInstalled, runtimeVerified,
-            runtimeHasWarnings, tabs.size, workspaces.size,
-            diskFreeAtLaunch, technicalErrorDetails
+            bootstrapInstalled, runtimeInstalled, healthPhase, lastEnvironmentCheck,
+            runningPtyCount, workspaces.size, lastMeasuredFreeBytes, !technicalErrorDetails.isNullOrBlank()
         )
     }
     val screenChrome = ui.chrome
@@ -1739,6 +1809,8 @@ private fun OrynTerminalApp(
                 onDeleteWorkspace = onDeleteWorkspace,
                 onAssignWorkspace = onAssignWorkspace,
                 diagnosticReport = diagnosticReport,
+                healthPhase = healthPhase,
+                lastEnvironmentCheck = lastEnvironmentCheck,
                 onRecheck = onRecheck,
                 currentSessionId = currentSessionId,
                 onReorderWorkspaceSessions = onReorderWorkspaceSessions,
@@ -1747,6 +1819,7 @@ private fun OrynTerminalApp(
                 onRenameTab = onRenameTab,
                 onCloseTab = onCloseTab,
                 onNewTab = onNewTab,
+                onLaunchSsh = onLaunchSsh,
                 onReturnHome = onReturnHome,
                 onOpenPlugins = { showPlugins = true },
                 onImportFile = onImportFile,
@@ -1760,7 +1833,6 @@ private fun OrynTerminalApp(
                 nativePasteRequest = nativePasteRequest,
                 onNativePasteConsumed = onNativePasteConsumed,
                 runtimeHasWarnings = runtimeHasWarnings,
-                verifyingRuntime = verifyingRuntime,
                 onClose = onClose
             )
         } else {
@@ -1875,6 +1947,12 @@ private fun OrynTerminalApp(
                         }
                     }
 
+                    com.oryn.terminal.ui.KlyroSavedTerminalOutput(
+                        workspaces = workspaces,
+                        canReopen = runtimeVerified && !installing && !launchingBash && tabs.size < 8,
+                        onOpenNewShell = onOpenRecoveredWorkspace
+                    )
+
                     KlyroHomeDestinations(
                         workspaceName = homeWorkspaceName,
                         onWorkspaces = { showHomeWorkspaces = true },
@@ -1906,12 +1984,13 @@ private fun OrynTerminalApp(
                             val recheckAction: @Composable () -> Unit = {
                                 KlyroSecondaryButton(
                                     onClick = onRecheck,
-                                    enabled = !verifyingRuntime && !installing,
+                                    enabled = healthPhase.canRecheck(),
                                     modifier = Modifier.heightIn(min = 48.dp)
                                         .semantics {
                                             contentDescription = "Recheck environment"
                                             if (verifyingRuntime) stateDescription = "Checking environment"
                                             else if (installing) stateDescription = "Unavailable during installation"
+                                            else if (!healthPhase.canRecheck()) stateDescription = "Environment unavailable"
                                         },
                                     accentAction = false,
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
@@ -2155,7 +2234,8 @@ private fun OrynTerminalApp(
             onExportFile = onExportFile,
             diagnosticReport = diagnosticReport,
             onRecheckEnvironment = onRecheck,
-            verifyingRuntime = verifyingRuntime,
+            healthPhase = healthPhase,
+            lastEnvironmentCheck = lastEnvironmentCheck,
             onCopyDiagnostic = {
                 val copied = runCatching {
                     val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)

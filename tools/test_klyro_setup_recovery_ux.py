@@ -7,14 +7,14 @@ HOME = (ROOT / "MainActivity.kt").read_text(encoding="utf-8")
 
 class SetupRecoveryUXContract(unittest.TestCase):
     def test_runtime_check_keeps_existing_terminal_failure_visible(self):
-        section = HOME.split("private fun verifyRuntime()",1)[1].split(
+        section = HOME.split("private fun verifyRuntime(prepareProfile: Boolean)",1)[1].split(
             "private fun installEnvironment(",1)[0]
         self.assertNotIn("terminalState.clearSessionFailure()", section)
         self.assertIn("runtimeVerified = verification.isEnvironmentReady()", section)
 
     def test_live_sessions_block_runtime_mutations_not_checks(self):
         section = HOME.split("private fun handlePrimaryAction()",1)[1].split(
-            "private fun verifyRuntime()",1)[0]
+            "private fun verifyRuntime(prepareProfile: Boolean)",1)[0]
         self.assertIn("if (runtimeInstalled)", section)
         self.assertIn("terminalState.hasLiveSessions()", section)
         self.assertIn("installEnvironment()", section)

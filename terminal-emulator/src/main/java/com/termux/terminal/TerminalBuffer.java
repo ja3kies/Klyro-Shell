@@ -45,6 +45,15 @@ public final class TerminalBuffer {
 
     /** Snapshot only a bounded suffix; never allocate the entire scrollback before trimming. */
     public TranscriptText getTranscriptTail(int limit) {
+        return getTranscriptTail(limit, false);
+    }
+
+    /** Recovery for visible output only: never place concealed cells on disk. */
+    public TranscriptText getVisibleTranscriptTail(int limit) {
+        return getTranscriptTail(limit, true);
+    }
+
+    private TranscriptText getTranscriptTail(int limit, boolean visibleOnly) {
         if (limit <= 0) throw new IllegalArgumentException("Positive text limit required");
         final int oldest = -mActiveTranscriptRows;
         int last = mScreenRows - 1;
@@ -64,7 +73,7 @@ public final class TerminalBuffer {
             first--;
         }
         first = Math.max(first, oldest);
-        String text = getSelectedText(0, first, mColumns, last);
+        String text = getSelectedText(0, first, mColumns, last, true, false, visibleOnly);
         int start = 0, end = text.length();
         while (end > 0 && text.charAt(end - 1) == '\n') end--;
         while (start < end && text.charAt(start) == '\n') start++;
@@ -96,6 +105,10 @@ public final class TerminalBuffer {
     }
 
     public String getSelectedText(int selX1, int selY1, int selX2, int selY2, boolean joinBackLines, boolean joinFullLines) {
+        return getSelectedText(selX1, selY1, selX2, selY2, joinBackLines, joinFullLines, false);
+    }
+
+    private String getSelectedText(int selX1, int selY1, int selX2, int selY2, boolean joinBackLines, boolean joinFullLines, boolean visibleOnly) {
         final StringBuilder builder = new StringBuilder();
         final int columns = mColumns;
 
@@ -131,8 +144,12 @@ public final class TerminalBuffer {
                     if (c != ' ') lastPrintingCharIndex = i;
                 }
             }
-            if (lastPrintingCharIndex != -1)
+            if (lastPrintingCharIndex != -1) {
+                int start = builder.length();
                 builder.append(line, x1Index, lastPrintingCharIndex - x1Index + 1);
+                if (visibleOnly) maskInvisibleCells(builder, start, lineObject, x1Index,
+                        lastPrintingCharIndex + 1, ' ');
+            }
             boolean lineFillsWidth = lastPrintingCharIndex == x2Index - 1;
             if ((!joinBackLines || !rowLineWrap) && (!joinFullLines || !lineFillsWidth)
                 && row < selY2 && row < mScreenRows - 1) builder.append('\n');
@@ -197,16 +214,27 @@ public final class TerminalBuffer {
             int lineStart = text.length();
             text.append(line.mText, 0, length);
             if (forLinks) {
-                for (int c = 0; c < mColumns; c++) {
-                    if ((TextStyle.decodeEffect(line.getStyle(c)) & TextStyle.CHARACTER_ATTRIBUTE_INVISIBLE) == 0) continue;
-                    int from = line.findStartOfColumn(c);
-                    int to = Math.min(length, line.findStartOfColumn(c + 1));
-                    // Use a non-delimiting control unit: never turn a partial URL into a new link.
-                    for (int pos = from; pos < to; pos++) text.setCharAt(lineStart + pos, '\0');
-                }
+                // Use a non-delimiting control unit: never turn a partial URL into a new link.
+                maskInvisibleCells(text, lineStart, line, 0, length, '\0');
             }
         }
         return new LogicalLineHit(text.toString(), offset, rowEndOffset);
+    }
+
+    private void maskInvisibleCells(StringBuilder target, int targetStart, TerminalRow row,
+                                    int firstUnit, int endUnit, char replacement) {
+        for (int c = 0; c < mColumns; c++) {
+            if ((TextStyle.decodeEffect(row.getStyle(c)) & TextStyle.CHARACTER_ATTRIBUTE_INVISIBLE) == 0) continue;
+            int cellStart = row.findStartOfColumn(c);
+            int nextCell = row.findStartOfColumn(c + 1);
+            // The first half of a wide glyph and its continuation map to one offset.
+            if (nextCell == cellStart && c + 2 <= mColumns) nextCell = row.findStartOfColumn(c + 2);
+            int from = Math.max(firstUnit, cellStart);
+            int to = Math.min(endUnit, nextCell);
+            for (int pos = from; pos < to; pos++) {
+                target.setCharAt(targetStart + pos - firstUnit, replacement);
+            }
+        }
     }
 
     public String getWordAtLocation(int x, int y) {

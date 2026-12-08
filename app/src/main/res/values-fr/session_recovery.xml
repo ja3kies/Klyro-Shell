@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_recovery_action">Garder un extrait du terminal</string>
+    <string name="session_recovery_warning">Vérifiez cet extrait avant de le garder. Le texte visible peut contenir des mots de passe, des jetons ou des chemins privés. Cet extrait remplace le précédent. Il reste sur cet appareil dans Klyro, disponible pendant 24 heures au plus. Ne gardez pas d’informations confidentielles.</string>
+    <string name="session_recovery_keep">Garder sur cet appareil</string>
+    <string name="session_recovery_writing">Enregistrement sur cet appareil…</string>
+    <string name="session_recovery_saved">Extrait conservé. Retrouvez-le dans l’accueil.</string>
+    <string name="session_recovery_save_failed">Impossible de garder l’extrait. L’ancien extrait est inchangé.</string>
+    <string name="session_recovery_unavailable">Aucun texte visible à garder dans le terminal.</string>
+    <string name="session_recovery_view">Lire l’extrait du terminal</string>
+    <string name="session_recovery_readonly">Extrait conservé, pas un terminal restauré. Un nouveau shell démarre dans le dossier configuré de l’espace. Aucune commande n’est rejouée.</string>
+    <string name="session_recovery_workspace_missing">L’espace d’origine a changé ou n’est plus disponible.</string>
+    <string name="session_recovery_reopen">Ouvrir un nouveau shell</string>
+    <string name="session_recovery_forget">Oublier l’extrait</string>
+    <string name="session_recovery_forget_failed">Impossible d’oublier l’extrait. Réessayez.</string>
+    <string name="session_recovery_forget_title">Oublier l’extrait conservé ?</string>
+    <string name="session_recovery_forget_details">Cet extrait local sera supprimé définitivement. Les fichiers de l’espace restent inchangés.</string>
+    <string name="session_recovery_reopen_unavailable">Si le nouveau shell ne peut pas s’ouvrir, vérifiez l’état du terminal dans l’accueil. La préparation peut être incomplète ou les huit places déjà occupées.</string>
+</resources>

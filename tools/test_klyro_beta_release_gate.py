@@ -24,12 +24,13 @@ class KlyroBetaReleaseGate(unittest.TestCase):
         release = self.matrix(CANONICAL)
         self.assertEqual(release, self.matrix(CANDIDATE))
         expected, selectors = release
-        self.assertEqual(expected, 56)
+        self.assertEqual(expected, 59)
         self.assertEqual(release, self.matrix("experiment/kivii-modal-settings-20261208"))
         self.assertEqual(release, self.matrix("experiment/kivii-full-reference-audit-20261208"))
         self.assertEqual(release, self.matrix("experiment/kivii-sheet-outline-20261208"))
         self.assertEqual(release, self.matrix("experiment/kivii-appearance-followup-20261208"))
         self.assertEqual(release, self.matrix("experiment/kivii-figcraft-mcp-20261208"))
+        self.assertEqual(release, self.matrix("experiment/kopa-essential-workflows-20261208"))
         self.assertEqual(len(selectors), len(set(selectors)))
         for suffix in ("KlyroOpenTextUiTest", "KiviiReferencePickerUiTest",
                        "KlyroPromptPreferenceUiTest", "PromptEditorSessionsTransportTest",
@@ -40,7 +41,10 @@ class KlyroBetaReleaseGate(unittest.TestCase):
                        "#editingFavoriteDoesNotApplyItUntilConfirmed",
                        "#reapplyingTheSameSavedColorKeepsRotationButAnotherColorTurnsItOff",
                        "#previousReleasePreferencesSurvivePaletteMigrationAndExplicitOffStaysOff",
-                       "#figCraftMcpIsAnOfflineGuideNotAnInstalledPackage"):
+                       "#figCraftMcpIsAnOfflineGuideNotAnInstalledPackage",
+                       "KopaMigrationIntegrationTest",
+                       "#savingAProfileNeverConnectsAndTheExplicitActionUsesTheSelectedHost",
+                       "#diagnosticRecheckIsUnavailableUntilTheRuntimeCanBeProbedAndReportsCompletion"):
             self.assertTrue(any(x.endswith(suffix) for x in selectors), suffix)
 
     def test_experiment_cannot_publish_and_preview_uses_separately_verified_apk(self):
@@ -49,6 +53,7 @@ class KlyroBetaReleaseGate(unittest.TestCase):
         self.assertIn("github.ref_name != 'experiment/kivii-full-reference-audit-20261208'", preview)
         self.assertIn("github.ref_name != 'experiment/kivii-appearance-followup-20261208'", preview)
         self.assertIn("github.ref_name != 'experiment/kivii-figcraft-mcp-20261208'", preview)
+        self.assertIn("github.ref_name != 'experiment/kopa-essential-workflows-20261208'", preview)
         self.assertIn("name: klyro-shell-user-preview", preview)
         self.assertNotIn("name: klyro-shell-debug", preview)
         self.assertIn('APK="$RUNNER_TEMP/stable-candidate/klyro-shell.apk"', WORKFLOW)

@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.oryn.terminal.R
+import com.oryn.terminal.session.SessionRecoveryStore
 import com.termux.terminal.TerminalBuffer
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -51,7 +52,20 @@ internal class KlyroTranscriptExportState {
         return true
     }
 
-    fun clear() { draft = null }
+    data class RecoveryTarget(val workspaceId: String, val workspaceName: String)
+    var recoveryTarget by mutableStateOf<RecoveryTarget?>(null)
+        private set
+
+    fun offerRecovery(snapshot: TerminalBuffer.TranscriptText?, target: RecoveryTarget): Boolean {
+        if (snapshot == null || SessionRecoveryStore.plainText(snapshot.text).isBlank() || !offer(snapshot)) return false
+        recoveryTarget = target
+        return true
+    }
+
+    fun clear() {
+        draft = null
+        recoveryTarget = null
+    }
 }
 
 @Composable
@@ -61,7 +75,7 @@ internal fun KlyroTranscriptExportDialog(state: KlyroTranscriptExportState) {
     val colors = LocalKlyroColors.current
     fun feedback(message: Int) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        val approved = state.choosing
+        val approved = state.choosing && state.recoveryTarget == null
         val snapshot = state.draft
         state.choosing = false
         if (uri != null) {
@@ -92,26 +106,35 @@ internal fun KlyroTranscriptExportDialog(state: KlyroTranscriptExportState) {
     }
 
     val snapshot = state.draft ?: return
-    val pages = remember(snapshot) { TerminalActionPolicy.selectionPages(snapshot.text) }
+    val recoveryTarget = state.recoveryTarget
+    val isRecovery = recoveryTarget != null
+    val reviewedText = remember(snapshot, isRecovery) {
+        if (isRecovery) SessionRecoveryStore.plainText(snapshot.text) else snapshot.text
+    }
+    val pages = remember(reviewedText) { TerminalActionPolicy.selectionPages(reviewedText) }
     var pageIndex by remember(snapshot) { mutableStateOf(0) }
     val pageText = remember(snapshot, pageIndex) {
-        pages[pageIndex].let { snapshot.text.substring(it.start, it.end) }
+        pages[pageIndex].let { reviewedText.substring(it.start, it.end) }
     }
     val busy = state.choosing || state.writing
     KlyroModalTheme {
         KlyroDialog(
             onDismissRequest = { if (!busy) state.clear() },
+            properties = androidx.compose.ui.window.DialogProperties(
+                securePolicy = if (isRecovery) androidx.compose.ui.window.SecureFlagPolicy.SecureOn
+                else androidx.compose.ui.window.SecureFlagPolicy.Inherit
+            ),
             containerColor = colors.sheet,
-            title = { Text(stringResource(R.string.transcript_export_title), color = colors.foreground) },
+            title = { Text(stringResource(if (isRecovery) R.string.session_recovery_action else R.string.transcript_export_title), color = colors.foreground) },
             text = {
                 Column(
                     Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                 ) {
                     if (state.writing) {
-                        KlyroWorkProgress(stringResource(R.string.transcript_export_writing))
+                        KlyroWorkProgress(stringResource(if (isRecovery) R.string.session_recovery_writing else R.string.transcript_export_writing))
                     } else {
-                        Text(stringResource(R.string.transcript_export_review),
+                        Text(stringResource(if (isRecovery) R.string.session_recovery_warning else R.string.transcript_export_review),
                             style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         if (snapshot.truncated) {
                             Text(stringResource(R.string.transcript_export_truncated),
@@ -162,7 +185,21 @@ internal fun KlyroTranscriptExportDialog(state: KlyroTranscriptExportState) {
                 KlyroModalPrimaryButton(
                     enabled = !busy,
                     onClick = {
-                        if (!state.choosing && !state.writing && state.draft === snapshot) {
+                        if (!state.choosing && !state.writing && state.draft === snapshot && recoveryTarget != null) {
+                            state.writing = true
+                            scope.launch {
+                                try {
+                                    val saved = withContext(Dispatchers.IO) {
+                                        SessionRecoveryStore(context.noBackupFilesDir)
+                                            .save(recoveryTarget.workspaceId, recoveryTarget.workspaceName, reviewedText, snapshot.truncated)
+                                    }
+                                    feedback(if (saved) R.string.session_recovery_saved else R.string.session_recovery_save_failed)
+                                } finally {
+                                    state.writing = false
+                                    state.clear()
+                                }
+                            }
+                        } else if (!state.choosing && !state.writing && state.draft === snapshot) {
                             state.choosing = true
                             try {
                                 createDocument.launch("klyro-terminal.txt")
@@ -176,7 +213,7 @@ internal fun KlyroTranscriptExportDialog(state: KlyroTranscriptExportState) {
                         }
                     },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                ) { Text(stringResource(R.string.transcript_export_choose)) }
+                ) { Text(stringResource(if (isRecovery) R.string.session_recovery_keep else R.string.transcript_export_choose)) }
             }
         )
     }
