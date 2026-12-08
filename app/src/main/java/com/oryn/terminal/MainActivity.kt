@@ -647,8 +647,9 @@ class MainActivity : ComponentActivity() {
             }
             androidx.compose.runtime.DisposableEffect(themePreferences) {
                 val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
-                    if (key == "accent_id") {
-                        accentId = KlyroColors.normalizedAccent(preferences?.getString("accent_id", null))
+                    when (key) {
+                        "accent_id" -> accentId = KlyroColors.normalizedAccent(preferences?.getString("accent_id", null))
+                        "theme_mode" -> themeMode = KlyroColors.normalizedThemeMode(preferences?.getString("theme_mode", null))
                     }
                 }
                 themePreferences.registerOnSharedPreferenceChangeListener(listener)
@@ -687,8 +688,12 @@ class MainActivity : ComponentActivity() {
             // their final values, avoiding per-frame native and Binder updates.
             val motionEnabled = rememberHomeMotionEnabled()
             val visualPalette = com.oryn.terminal.ui.rememberAnimatedKlyroPalette(palette, motionEnabled)
+            val migrationAccess = remember(themePreferences) {
+                com.oryn.terminal.ui.KopaMigrationAccess(workspaceStore, themePreferences)
+            }
             CompositionLocalProvider(LocalKlyroColors provides visualPalette,
-                LocalKlyroMotionEnabled provides motionEnabled) {
+                LocalKlyroMotionEnabled provides motionEnabled,
+                com.oryn.terminal.ui.LocalKopaMigration provides migrationAccess) {
                 MaterialTheme(
                     colorScheme = if (darkTheme) darkColorScheme(
                         surface = visualPalette.chrome,

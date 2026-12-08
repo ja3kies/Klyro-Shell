@@ -72,6 +72,14 @@ class KlyroWorkspaceStore internal constructor(private val prefs: android.conten
         return saved
     }
 
+    /** Return the number appended, or null if the current data could not be saved safely. */
+    internal fun importMissing(snapshot: KopaTransfer.Snapshot): Int? {
+        if (readFailed) return null
+        val candidate = copyCatalog()
+        val added = KopaTransfer.appendMissing(candidate, snapshot)
+        return if (added == 0 || persist(candidate)) added else null
+    }
+
     fun create(name: String): String? {
         if (readFailed) return null
         val candidate = copyCatalog()

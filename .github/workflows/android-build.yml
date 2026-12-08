@@ -620,6 +620,7 @@ jobs:
       github.ref_name != 'experiment/kivii-full-reference-audit-20261208' &&
       github.ref_name != 'experiment/kivii-sheet-outline-20261208' &&
       github.ref_name != 'experiment/kivii-appearance-followup-20261208' &&
+      github.ref_name != 'experiment/kopa-local-transfer-20261208' &&
       github.ref_name != 'experiment/kivii-picker-compact-20261208' &&
       github.ref_name != 'experiment/kivii-050-beta-20261207' &&
       github.ref_name != 'experiment/kivii-prompt-cumulative-20261207' &&
@@ -731,7 +732,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/kivii-modal-settings-20261208' || github.ref_name == 'experiment/kivii-full-reference-audit-20261208' || github.ref_name == 'experiment/kivii-sheet-outline-20261208' || github.ref_name == 'experiment/kivii-appearance-followup-20261208' || github.ref_name == 'experiment/settings-live-actions-20261208' || github.ref_name == 'experiment/kivii-modal-hierarchy-20261208' || github.ref_name == 'experiment/kivii-picker-compact-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kivii-modal-settings-20261208' || github.ref_name == 'experiment/kivii-full-reference-audit-20261208' || github.ref_name == 'experiment/kivii-sheet-outline-20261208' || github.ref_name == 'experiment/kivii-appearance-followup-20261208' || github.ref_name == 'experiment/kopa-local-transfer-20261208' || github.ref_name == 'experiment/settings-live-actions-20261208' || github.ref_name == 'experiment/kivii-modal-hierarchy-20261208' || github.ref_name == 'experiment/kivii-picker-compact-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -813,6 +814,10 @@ jobs:
           fi
           classes="$classes,$ns.SettingsRefinementUiTest#refusedStorageActionsKeepSettingsOpenAndAcceptedActionDismissesOnce"
           expected=$((expected + 1))
+          if [[ "$GITHUB_REF_NAME" == "experiment/kopa-local-transfer-20261208" ]]; then
+            classes="$classes,$ns.KopaMigrationIntegrationTest"
+            expected=$((expected + 1))
+          fi
           adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           # Collect captures before checking the test count so a separate failure
           # cannot hide a valid capture from the visual review.
