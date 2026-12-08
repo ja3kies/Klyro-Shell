@@ -30,7 +30,9 @@ class AccentHierarchyContract(unittest.TestCase):
         self.assertNotIn('colors.accent', section)
 
     def test_actions_keep_semantic_accent(self):
-        self.assertIn('containerColor = colors.accent', PLUGINS)
+        self.assertIn('KlyroModalPrimaryButton(', PLUGINS)
+        dialog = (APP / "ui/KlyroDialog.kt").read_text(encoding="utf-8")
+        self.assertIn('containerColor = colors.accent, contentColor = colors.onAccent', dialog)
         self.assertIn('containerColor = ui.accent', HOME)
         self.assertIn('stateColor = when (badge.severity)', HOME)
 

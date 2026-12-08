@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -156,14 +154,12 @@ internal fun KlyroTranscriptExportDialog(state: KlyroTranscriptExportState) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = state::clear, enabled = !busy,
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.foreground)) {
+                KlyroModalQuietButton(onClick = state::clear, enabled = !busy) {
                     Text(stringResource(R.string.transcript_export_cancel))
                 }
             },
             confirmButton = {
-                Button(
+                KlyroModalPrimaryButton(
                     enabled = !busy,
                     onClick = {
                         if (!state.choosing && !state.writing && state.draft === snapshot) {
@@ -179,8 +175,7 @@ internal fun KlyroTranscriptExportDialog(state: KlyroTranscriptExportState) {
                             }
                         }
                     },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                 ) { Text(stringResource(R.string.transcript_export_choose)) }
             }
         )

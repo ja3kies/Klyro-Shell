@@ -276,7 +276,7 @@ internal fun KlyroPinnedCommandBar(
                 }
             },
             confirmButton = {
-                Button(enabled = !inputRejected && KlyroPinnedCommandPolicy.valid(label, command) &&
+                KlyroModalPrimaryButton(enabled = !inputRejected && KlyroPinnedCommandPolicy.valid(label, command) &&
                     (!runImmediately || KlyroPinnedCommandPolicy.canRunImmediately(command)), onClick = {
                     val original = editing
                     val item = KlyroPinnedCommand(original?.id ?: UUID.randomUUID().toString(),
@@ -287,7 +287,7 @@ internal fun KlyroPinnedCommandBar(
                     else if (next == null) error = "Each workspace can show four commands, including global commands. Remove one or change its scope."
                     else error = "Saved commands changed. Review the current list and try again."
                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Save") }
-            }, dismissButton = { TextButton(onClick = { editorOpen = false },
+            }, dismissButton = { KlyroModalQuietButton(onClick = { editorOpen = false },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") } })
     }
     remove?.let { item ->
@@ -299,12 +299,12 @@ internal fun KlyroPinnedCommandBar(
                     if (deleteFailed) KlyroInlineNotice("Delete did not save; the command is still here. Try again, or Cancel and check the command list.", isError = true)
                 }
             },
-            confirmButton = { TextButton(onClick = {
+            confirmButton = { KlyroModalDangerButton(onClick = {
                 if (item in store.commands && store.save(store.commands.filterNot { it.id == item.id })) remove = null
                 else deleteFailed = true
             }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                Text("Delete", color = colors.danger, fontWeight = FontWeight.SemiBold)
-            } }, dismissButton = { TextButton(onClick = { remove = null },
+                Text("Delete")
+            } }, dismissButton = { KlyroModalQuietButton(onClick = { remove = null },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") } })
     }
     if (reorder) {
@@ -359,7 +359,7 @@ internal fun KlyroPinnedCommandBar(
                 }
             },
             confirmButton = {
-                TextButton(
+                KlyroModalPrimaryButton(
                     enabled = canExecute,
                     onClick = {
                         if (canExecute && pendingRun.id == command.id) {
@@ -371,7 +371,7 @@ internal fun KlyroPinnedCommandBar(
                 ) { Text("Run command") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRunId = null },
+                KlyroModalQuietButton(onClick = { pendingRunId = null },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text("Cancel")
                 }

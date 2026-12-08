@@ -641,7 +641,7 @@ internal fun KlyroCommandPalette(
                     }
                 },
                 confirmButton = {
-                    Button(
+                    KlyroModalPrimaryButton(
                         onClick = {
                             val id = pendingCautionId
                             pendingCautionCommand = null
@@ -655,14 +655,11 @@ internal fun KlyroCommandPalette(
                                 info = "Command changed or is no longer available. Review it again."
                             }
                         },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent, contentColor = colors.onAccent
-                        )
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) { Text("Insert command") }
                 },
                 dismissButton = {
-                    TextButton(onClick = {
+                    KlyroModalQuietButton(onClick = {
                         pendingCautionCommand = null
                         pendingCautionId = null
                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {

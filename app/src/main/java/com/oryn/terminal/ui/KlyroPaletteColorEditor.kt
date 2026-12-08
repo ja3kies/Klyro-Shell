@@ -125,7 +125,7 @@ internal fun KlyroPaletteColorEditor(
                         TextButton(onClick = { confirmingRemoval = true },
                             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                                 .testTag("accent-edit-delete")) {
-                            Text(stringResource(R.string.accent_remove), color = colors.danger)
+                            Text(stringResource(R.string.accent_remove))
                         }
                     } else {
                         Text(
@@ -138,21 +138,20 @@ internal fun KlyroPaletteColorEditor(
             },
             confirmButton = {
                 if (confirmingRemoval) {
-                    TextButton(onClick = { onRemove?.invoke() },
+                    KlyroModalDangerButton(onClick = { onRemove?.invoke() },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text(stringResource(R.string.accent_remove), color = colors.danger)
+                        Text(stringResource(R.string.accent_remove))
                     }
-                } else Button(
+                } else KlyroModalPrimaryButton(
                     enabled = valid != null,
                     onClick = {
                         valid?.let { onSave(it, name.takeUnless { candidate -> candidate == item.label }) }
                     },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                 ) { Text(stringResource(R.string.accent_save)) }
             },
             dismissButton = {
-                TextButton(onClick = dismiss,
+                KlyroModalQuietButton(onClick = dismiss,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text(stringResource(R.string.accent_cancel), color = colors.foreground)
                 }

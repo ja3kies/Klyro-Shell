@@ -2,7 +2,6 @@ package com.oryn.terminal.ui
 
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -36,7 +35,7 @@ internal fun KlyroCloseSessionDialog(
                 }
             },
             dismissButton = {
-                TextButton(
+                KlyroModalQuietButton(
                     onClick = onDismiss,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                 ) { Text("Keep session") }

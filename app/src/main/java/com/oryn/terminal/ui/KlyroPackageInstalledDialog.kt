@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -120,7 +119,7 @@ internal fun KlyroPackageInstalledDialog(receipt: KlyroPackageInstallReceipt, on
             }
         },
         confirmButton = {
-            KlyroPrimaryButton(onClick = onClose, modifier = Modifier.testTag("klyro_package_close")) {
+            KlyroModalQuietButton(onClick = onClose, modifier = Modifier.testTag("klyro_package_close")) {
                 Text(stringResource(R.string.terminal_theme_close))
             }
         },

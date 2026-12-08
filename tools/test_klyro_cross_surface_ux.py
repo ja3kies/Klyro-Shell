@@ -220,13 +220,15 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
 
     def test_all_dialogs_use_klyro_surface_and_touch_targets(self):
         """Every AlertDialog stays on the Klyro sheet surface with themed corners."""
-        for path in sorted(UI.glob("*.kt")) + [APP / "MainActivity.kt"]:
+        raw_dialog_hosts = set()
+        for path in sorted(APP.rglob("*.kt")):
             source = READ(path)
             index = 0
             while True:
                 start = source.find("AlertDialog(", index)
                 if start < 0:
                     break
+                raw_dialog_hosts.add(path.name)
                 depth = 0
                 end = start + len("AlertDialog")
                 while end < len(source):
@@ -244,6 +246,15 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
                 self.assertIn("shape", call,
                               f"{path.name} has an uncornered AlertDialog")
                 index = end
+        self.assertEqual(raw_dialog_hosts, {"KlyroDialog.kt"})
+        dialog = READ(UI / "KlyroDialog.kt")
+        picker = READ(UI / "KlyroColorPickerDialog.kt")
+        sheets = READ(UI / "KlyroUiComponents.kt")
+        for host in (dialog, picker, sheets):
+            self.assertIn("colors.modalOutline", host)
+            self.assertIn("KlyroUiMetrics.modalOutlineWidth", host)
+        self.assertIn("KlyroModalPrimaryButton(enabled = validDraft", picker)
+        self.assertIn("KlyroModalQuietButton(onClick = onDismiss)", picker)
 
     def test_generic_reset_actions_carry_context_for_screen_readers(self):
         settings = READ(UI / "KlyroSettingsSheet.kt")

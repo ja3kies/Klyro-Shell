@@ -180,8 +180,12 @@ internal fun KlyroSheet(
             }
         }
     }
+    val outlineShape = RoundedCornerShape(
+        topStart = KlyroUiMetrics.sheetCorner, topEnd = KlyroUiMetrics.sheetCorner
+    )
     ModalBottomSheet(
         modifier = Modifier.testTag("klyro-modal-sheet")
+            .border(KlyroUiMetrics.modalOutlineWidth, colors.modalOutline, outlineShape)
             .then(if (homePattern != null) Modifier.onSizeChanged {
                 measuredSheetSize = it
             } else Modifier),
@@ -190,10 +194,7 @@ internal fun KlyroSheet(
         onDismissRequest = { dismissal.dismiss(enabled.value, !sheetState.isVisible) { closeOwner.value() } },
         containerColor = colors.sheet,
         contentColor = colors.foreground,
-        shape = RoundedCornerShape(
-            topStart = KlyroUiMetrics.sheetCorner,
-            topEnd = KlyroUiMetrics.sheetCorner
-        ),
+        shape = outlineShape,
         dragHandle = if (dismissEnabled && showDragHandle) { { BottomSheetDefaults.DragHandle(color = colors.muted) } } else null,
         content = {
             if (homePattern != null) {

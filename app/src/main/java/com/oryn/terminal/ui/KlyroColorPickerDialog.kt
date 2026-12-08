@@ -63,7 +63,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -200,7 +199,7 @@ internal fun KlyroColorPickerDialog(
     val hasUnsavedColor = argb() != initialArgb || !validDraft
     val chooserTitle = stringResource(R.string.picker_title)
     val panel = if (colors.dark) colors.sheet else Color.White
-    val stroke = colors.foreground.copy(alpha = if (colors.dark) .24f else .12f)
+    val stroke = colors.modalOutline
     KlyroModalTheme {
         if (!showAdvanced && pendingFavoriteDeletion == null && editingFavorite == null &&
             !showFullReset && photo == null
@@ -221,8 +220,8 @@ internal fun KlyroColorPickerDialog(
             ) {
                 Surface(
                     modifier = Modifier.weight(1f, fill = false).testTag("kivii-reference-picker"),
-                    shape = RoundedCornerShape(29.dp), color = panel, contentColor = colors.foreground,
-                    border = BorderStroke(1.dp, stroke)
+                    shape = RoundedCornerShape(KlyroUiMetrics.pickerCorner), color = panel, contentColor = colors.foreground,
+                    border = BorderStroke(KlyroUiMetrics.modalOutlineWidth, stroke)
                 ) {
                     Column(
                         Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 17.dp)
@@ -473,18 +472,17 @@ internal fun KlyroColorPickerDialog(
                 // reachable when the keyboard or a short window clips the scrolling body.
                 Surface(
                     modifier = Modifier.testTag("kivii-picker-footer"),
-                    shape = RoundedCornerShape(26.dp), color = panel, border = BorderStroke(1.dp, stroke)
+                    shape = RoundedCornerShape(KlyroUiMetrics.modalFooterCorner), color = panel, border = BorderStroke(KlyroUiMetrics.modalOutlineWidth, stroke)
                 ) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        KlyroModalQuietButton(onClick = onDismiss) {
                             Text(stringResource(R.string.accent_cancel))
                         }
-                        Button(enabled = validDraft, onClick = { onApply(KlyroColors.customId(argb())) },
-                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        KlyroModalPrimaryButton(enabled = validDraft, onClick = { onApply(KlyroColors.customId(argb())) }) {
                             Text(stringResource(R.string.picker_apply))
                         }
                     }
@@ -633,7 +631,7 @@ internal fun KlyroColorPickerDialog(
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                                         .semantics { contentDescription = "Remove saved color ${favorite.label}" },
                                     onClick = { pendingFavoriteDeletionHex = favorite.hex }
-                                ) { Text("Remove", color = colors.danger) }
+                                ) { Text("Remove") }
                             }
                         }
 
@@ -653,12 +651,12 @@ internal fun KlyroColorPickerDialog(
                         TextButton(
                             onClick = { showFullReset = true },
                             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                        ) { Text(stringResource(R.string.accent_full_reset), color = colors.danger) }
+                        ) { Text(stringResource(R.string.accent_full_reset)) }
 
                     }
                 },
                 confirmButton = {
-                    Button(
+                    KlyroModalPrimaryButton(
                         onClick = {
                             val previous = paletteStore.state
                             val next = previous.save(currentFavoriteHex, favoriteName)
@@ -673,7 +671,7 @@ internal fun KlyroColorPickerDialog(
                     ) { Text("Save current color") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showAdvanced = false },
+                    KlyroModalQuietButton(onClick = { showAdvanced = false },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                         Text("Done")
                     }
@@ -707,7 +705,7 @@ internal fun KlyroColorPickerDialog(
                 title = { Text(stringResource(R.string.accent_full_reset_request)) },
                 text = { Text(stringResource(R.string.accent_full_reset_description)) },
                 confirmButton = {
-                    TextButton(
+                    KlyroModalDangerButton(
                         onClick = {
                             KlyroAccentRotationPreferences(context).setCadence(AccentRotationCadence.OFF)
                             commitPalette(paletteStore.fullReset())
@@ -715,10 +713,10 @@ internal fun KlyroColorPickerDialog(
                             onDismiss()
                         },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text(stringResource(R.string.accent_full_reset), color = colors.danger) }
+                    ) { Text(stringResource(R.string.accent_full_reset)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showFullReset = false },
+                    KlyroModalQuietButton(onClick = { showFullReset = false },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                         Text(stringResource(R.string.accent_cancel))
                     }
@@ -732,15 +730,15 @@ internal fun KlyroColorPickerDialog(
                 title = { Text("Remove saved color?") },
                 text = { Text("Remove \"${favorite.label}\" from your saved colors?") },
                 confirmButton = {
-                    TextButton(onClick = {
+                    KlyroModalDangerButton(onClick = {
                         commitPalette(paletteStore.state.removeFavorite(favorite.hex))
                         pendingFavoriteDeletionHex = null
                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text("Remove", color = colors.danger)
+                        Text("Remove")
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingFavoriteDeletionHex = null },
+                    KlyroModalQuietButton(onClick = { pendingFavoriteDeletionHex = null },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
                 }
             )
@@ -788,7 +786,7 @@ private fun pickerRgbText(value: Int): String =
 @Composable
 private fun PickerCapsule(modifier: Modifier, surface: Color, stroke: Color, content: @Composable () -> Unit) {
     Surface(modifier, RoundedCornerShape(percent = 50), color = surface,
-        border = BorderStroke(1.dp, stroke), shadowElevation = 1.dp) {
+        border = BorderStroke(KlyroUiMetrics.modalOutlineWidth, stroke), shadowElevation = 1.dp) {
         Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
             ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
         }

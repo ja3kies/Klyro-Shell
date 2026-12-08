@@ -37,7 +37,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -587,7 +586,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                     }
                 },
                 confirmButton = {
-                    Button(
+                    KlyroModalPrimaryButton(
                         enabled = !registryLoading && !mutationBusy && !confirmedMutationPending && !registryReadFailed,
                         onClick = {
                             confirmedBundledId = id
@@ -597,16 +596,11 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                                 page = "installed"
                             }
                         },
-                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = colors.onAccent
-                        ),
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) { if (confirmedBundledId == id) Text("Adding…") else Text("Add pack") }
                 },
                 dismissButton = {
-                    TextButton(
+                    KlyroModalQuietButton(
                         enabled = !registryLoading && !mutationBusy && !confirmedMutationPending,
                         onClick = {
                             pendingBundledId = null; confirmedBundledId = null; error = null
@@ -663,7 +657,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                 }
             },
             confirmButton = {
-                Button(enabled = !registryLoading && !mutationBusy && !confirmedMutationPending && !registryReadFailed, onClick = {
+                KlyroModalPrimaryButton(enabled = !registryLoading && !mutationBusy && !confirmedMutationPending && !registryReadFailed, onClick = {
                     confirmedImportId = record.id
                     applyChange({ manager.installPreview(record) }) {
                         pendingImport = null
@@ -671,13 +665,10 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                         confirmedImportId = null
                         page = "installed"
                     }
-                }, shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.accent, contentColor = colors.onAccent
-                    ), modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { if (confirmedImportId == record.id) Text("Installing…") else Text("Install") }
+                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { if (confirmedImportId == record.id) Text("Installing…") else Text("Install") }
             },
             dismissButton = {
-                TextButton(
+                KlyroModalQuietButton(
                     onClick = {
                         pendingImport = null; pendingImportUri = null
                         confirmedImportId = null; error = null
@@ -716,11 +707,9 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                 }
             },
             confirmButton = {
-                TextButton(enabled = item != null && !mutationBusy && !confirmedMutationPending && !registryReadFailed && !registryLoading,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = colors.danger, disabledContentColor = colors.muted
-                    ), onClick = {
-                    if (item == null) return@TextButton
+                KlyroModalDangerButton(enabled = item != null && !mutationBusy && !confirmedMutationPending && !registryReadFailed && !registryLoading,
+                    onClick = {
+                    if (item == null) return@KlyroModalDangerButton
                     confirmedRemovalId = id
                     applyChange({ manager.uninstall(id) }) {
                         removeId = null
@@ -729,7 +718,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(if (confirmedRemovalId == id) "Removing…" else "Remove", fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
-                TextButton(
+                KlyroModalQuietButton(
                     onClick = {
                         removeId = null; confirmedRemovalId = null; error = null
                     },

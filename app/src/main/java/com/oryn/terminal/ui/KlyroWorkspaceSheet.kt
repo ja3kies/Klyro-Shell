@@ -796,7 +796,7 @@ internal fun KlyroWorkspaceSheet(
                     ) { Text("Confirm close") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { closeReview = null },
+                    KlyroModalQuietButton(onClick = { closeReview = null },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Keep sessions") }
                 }
             )
@@ -830,7 +830,7 @@ internal fun KlyroWorkspaceSheet(
                     ) { Text("Delete") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { deletingId = null },
+                    KlyroModalQuietButton(onClick = { deletingId = null },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
                 }
             )

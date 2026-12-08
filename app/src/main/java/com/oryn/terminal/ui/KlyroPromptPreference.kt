@@ -1,9 +1,7 @@
 package com.oryn.terminal.ui
 
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,7 +26,6 @@ import kotlinx.coroutines.withContext
 internal fun KlyroPromptPreference(motionEnabled: Boolean) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    val colors = LocalKlyroColors.current
     var enabled by remember(context) { mutableStateOf(PromptEditorSessions.isEnabled(context)) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -80,14 +77,12 @@ internal fun KlyroPromptPreference(motionEnabled: Boolean) {
     }
 
     if (confirmClear) KlyroModalTheme {
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = { if (!busy) confirmClear = false },
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
-            containerColor = colors.sheet,
             title = { Text(stringResource(R.string.prompt_suggestions_clear_title)) },
             text = { Text(stringResource(R.string.prompt_suggestions_clear_help)) },
             confirmButton = {
-                TextButton(
+                KlyroModalDangerButton(
                     enabled = !busy,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                     onClick = {
@@ -106,10 +101,10 @@ internal fun KlyroPromptPreference(motionEnabled: Boolean) {
                             }
                         }
                     }
-                ) { Text(stringResource(R.string.prompt_suggestions_clear_action), color = MaterialTheme.colorScheme.error) }
+                ) { Text(stringResource(R.string.prompt_suggestions_clear_action)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }, enabled = !busy,
+                KlyroModalQuietButton(onClick = { confirmClear = false }, enabled = !busy,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text(stringResource(android.R.string.cancel))
                 }

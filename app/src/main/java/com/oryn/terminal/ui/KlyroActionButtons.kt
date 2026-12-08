@@ -43,17 +43,7 @@ internal fun KlyroDestructiveConfirmation(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
-    val colors = LocalKlyroColors.current
-    Button(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = KlyroUiMetrics.minTouch),
-        enabled = enabled,
-        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = colors.dangerContainer, contentColor = colors.danger
-        ),
-        content = content
-    )
+    KlyroModalDangerButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
 }
 
 /** The label remains visible and the arrow signals that the app will hand off to another surface. */

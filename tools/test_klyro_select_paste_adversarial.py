@@ -81,7 +81,7 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
     def test_copy_footer_is_one_whole_session_action(self):
         dialog = self.pane.split('title = { Text("Select terminal output") }', 1)[1]
         footer = dialog.split('confirmButton = {', 1)[1].split('dismissButton = {', 1)[0]
-        self.assertEqual(1, footer.count('TextButton('))
+        self.assertEqual(1, footer.count('KlyroModalPrimaryButton('))
         self.assertIn('enabled = canCopySession', footer)
         self.assertIn('copySession()', footer)
         self.assertIn('TerminalActionPolicy.canCopySession(output, truncated)', self.pane)

@@ -22,5 +22,7 @@ class CautionReview(unittest.TestCase):
   self.assertIn('not run automatically',S)
  def test_neutral_warning_copy_and_adaptive_tokens(self):
   self.assertIn('Surface(color = colors.key',S)
-  self.assertIn('containerColor = colors.accent, contentColor = colors.onAccent',S)
+  self.assertIn('KlyroModalPrimaryButton(', S)
+  dialog = (Path(__file__).resolve().parents[1] / 'app/src/main/java/com/oryn/terminal/ui/KlyroDialog.kt').read_text()
+  self.assertIn('containerColor = colors.accent, contentColor = colors.onAccent', dialog)
 if __name__=="__main__":unittest.main()

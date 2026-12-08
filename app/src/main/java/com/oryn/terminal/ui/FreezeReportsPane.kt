@@ -104,8 +104,8 @@ internal fun FreezeReportsPane(
                     deleteError?.let { KlyroInlineNotice(it, isError = true) }
                 }
             },
-            confirmButton = { TextButton(enabled = !busy && !deleting, onClick = {
-                if (deleting) return@TextButton
+            confirmButton = { KlyroModalDangerButton(enabled = !busy && !deleting, onClick = {
+                if (deleting) return@KlyroModalDangerButton
                 deleting = true
                 deleteError = null
                 scope.launch {
@@ -122,9 +122,9 @@ internal fun FreezeReportsPane(
                     }
                 }
             }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                Text(if (deleting) "Deleting…" else "Delete report", color = ui.danger)
+                Text(if (deleting) "Deleting…" else "Delete report")
             } },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }, enabled = !deleting,
+            dismissButton = { KlyroModalQuietButton(onClick = { deleteTarget = null }, enabled = !deleting,
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Keep report") } })
     }
 }
@@ -216,10 +216,10 @@ internal fun FreezeRecoveryNotice() {
                 containerColor = ui.sheet,
                 title = { Text("Klyro stopped responding") },
                 text = { Text("Klyro was unresponsive for several seconds, or Android recorded an ANR. A local diagnostic is available. This is not a root-cause determination.") },
-                confirmButton = { TextButton(onClick = {
+                confirmButton = { KlyroModalPrimaryButton(onClick = {
                     FreezeRecorder.acknowledgeNotice(id); FreezeRecorder.openReports.value = true
                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("View / Export diagnostic") } },
-                dismissButton = { TextButton(onClick = { FreezeRecorder.acknowledgeNotice(id) },
+                dismissButton = { KlyroModalQuietButton(onClick = { FreezeRecorder.acknowledgeNotice(id) },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Later") } })
         }
     }
@@ -302,7 +302,7 @@ private fun FreezeStabilityControls(onStabilityTestStarted: () -> Unit) {
                 containerColor = ui.sheet,
                 title = { Text("Block the interface for $blockSeconds seconds?") },
                 text = { Text("This deliberate test may cause Android to terminate Klyro. No sessions may be open. The independent recorder should capture before recovery.") },
-                confirmButton = { TextButton(onClick = {
+                confirmButton = { KlyroModalPrimaryButton(onClick = {
                     val seconds = blockSeconds; blockSeconds = 0
                     if (!com.oryn.terminal.KlyroSessionRuntime.sessions.hasOpenSessions())
                         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
@@ -313,7 +313,7 @@ private fun FreezeStabilityControls(onStabilityTestStarted: () -> Unit) {
                     colors = ButtonDefaults.textButtonColors(contentColor = ui.danger)) {
                     Text("Run deliberate test", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 } },
-                dismissButton = { TextButton(onClick = { blockSeconds = 0 },
+                dismissButton = { KlyroModalQuietButton(onClick = { blockSeconds = 0 },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") } })
         }
     }

@@ -222,10 +222,10 @@ internal fun KlyroRenameSessionDialog(
                 )
             },
             confirmButton = {
-                KlyroPrimaryButton(enabled = canSave, onClick = { saveRename() }) { Text("Save") }
+                KlyroModalPrimaryButton(enabled = canSave, onClick = { saveRename() }) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { keyboard?.hide(); onDismiss() },
+                KlyroModalQuietButton(onClick = { keyboard?.hide(); onDismiss() },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )

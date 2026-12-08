@@ -1512,14 +1512,14 @@ fun TerminalPane(
                 }
             },
             confirmButton = {
-                TextButton(
+                KlyroModalPrimaryButton(
                     enabled = canCopySession,
                     onClick = { copySession() },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                 ) { Text(stringResource(R.string.terminal_selection_copy_session)) }
             },
             dismissButton = {
-                TextButton(onClick = { closeSelection() },
+                KlyroModalQuietButton(onClick = { closeSelection() },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Close") }
             }
         )
@@ -1617,7 +1617,7 @@ fun TerminalPane(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                KlyroModalPrimaryButton(onClick = {
                     val requested = pendingMultilinePaste
                     pendingMultilinePaste = null
                     val emulator = session.emulator
@@ -1633,7 +1633,7 @@ fun TerminalPane(
                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Paste all ${review.lineCount} lines") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingMultilinePaste = null },
+                KlyroModalQuietButton(onClick = { pendingMultilinePaste = null },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
@@ -1926,7 +1926,7 @@ fun TerminalPane(
                 ) { Text("Go to line") }
             },
             dismissButton = {
-                TextButton(onClick = { showTranscriptSearch = false },
+                KlyroModalQuietButton(onClick = { showTranscriptSearch = false },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )

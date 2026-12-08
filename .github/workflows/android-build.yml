@@ -614,6 +614,7 @@ jobs:
       github.ref_name != 'experiment/kivii-cumulative-validation-20261207' &&
       github.ref_name != 'experiment/kivii-reference-picker-20261207' &&
       github.ref_name != 'experiment/kivii-saved-color-grid-20261207' &&
+      github.ref_name != 'experiment/kivii-modal-hierarchy-20261208' &&
       github.ref_name != 'experiment/kivii-picker-compact-20261208' &&
       github.ref_name != 'experiment/kivii-050-beta-20261207' &&
       github.ref_name != 'experiment/kivii-prompt-cumulative-20261207' &&
@@ -725,7 +726,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/kivii-picker-compact-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kivii-modal-hierarchy-20261208' || github.ref_name == 'experiment/kivii-picker-compact-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -819,7 +820,7 @@ jobs:
               test -s "$out/reference-picker-$theme.png"
             fi
           done
-          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-picker-compact-20261208" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-picker-compact-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-modal-hierarchy-20261208" ]]; then
             # Keep the reference layout and draft behavior covered at Android's default font size.
             adb shell am force-stop com.klyro.shell
             adb shell am instrument -w -e class "$ns.KiviiReferencePickerUiTest" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/reference-instrumentation.txt"
@@ -830,7 +831,17 @@ jobs:
             ! grep -q 'FAILURES!!!' "$out/reference-instrumentation.txt"
             grep -q 'OK (5 tests)' "$out/reference-instrumentation.txt"
           fi
-          if [[ "$full_beta" == true || "$GITHUB_REF_NAME" == "experiment/kivii-picker-compact-20261208" ]]; then
+          if [[ "$full_beta" == true || "$GITHUB_REF_NAME" == "experiment/kivii-modal-hierarchy-20261208" ]]; then
+            adb shell am force-stop com.klyro.shell
+            adb shell am instrument -w -e class "$ns.KiviiModalHierarchyUiTest" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/modal-hierarchy-instrumentation.txt"
+            for variant in primary danger; do
+              adb exec-out run-as com.klyro.shell cat "files/modal-hierarchy-$variant.png" > "$out/modal-hierarchy-$variant.png"
+              test -s "$out/modal-hierarchy-$variant.png"
+            done
+            ! grep -q 'FAILURES!!!' "$out/modal-hierarchy-instrumentation.txt"
+            grep -q 'OK (1 test)' "$out/modal-hierarchy-instrumentation.txt"
+          fi
+          if [[ "$full_beta" == true || "$GITHUB_REF_NAME" == "experiment/kivii-picker-compact-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-modal-hierarchy-20261208" ]]; then
             # Run last so the system setting does not affect regular-settings evidence.
             adb shell am force-stop com.klyro.shell
             adb shell wm density 320
