@@ -286,7 +286,6 @@ internal fun KlyroCommandPalette(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                     )
                     // Keep the search and results visible even when the IME is open.
                     if (query.isBlank() && recentIds.isEmpty() && pinnedIds.isEmpty()) {

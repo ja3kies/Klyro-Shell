@@ -481,7 +481,6 @@ internal fun KlyroWorkspaceSheet(
                                 modifier = Modifier.fillMaxWidth().bringIntoViewRequester(editorBringIntoView).focusRequester(editorFocus),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(onDone = { if (canSave) saveWorkspaceEdit() }),
-                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                             )
                             if (editing && editTarget == null) {
                                 Text("Workspace no longer exists. Cancel this edit.",

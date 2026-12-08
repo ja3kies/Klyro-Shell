@@ -931,7 +931,6 @@ class MainActivity : ComponentActivity() {
                                             else Modifier
                                         )
                                     },
-                                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                                 )
                             },
                             confirmButton = {
