@@ -3,11 +3,12 @@ package com.oryn.terminal.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -27,13 +28,15 @@ internal fun KlyroTerminalLinksDialog(
 ) {
     val colors = LocalKlyroColors.current
     KlyroModalTheme(colors) {
-        KlyroDialog(
-            onDismissRequest = onDismiss,
-            containerColor = colors.sheet,
-            title = { Text(stringResource(R.string.terminal_visible_links)) },
-            text = {
+        KlyroSheet(onDismissRequest = onDismiss) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceMd)) {
+                KlyroSheetTitle(stringResource(R.string.terminal_visible_links))
                 if (links.isEmpty()) {
-                    Text(stringResource(R.string.terminal_visible_links_empty))
+                    Text(
+                        stringResource(R.string.terminal_visible_links_empty),
+                        color = colors.muted,
+                        modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceSm)
+                    )
                 } else {
                     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                         links.forEach { url ->
@@ -55,12 +58,13 @@ internal fun KlyroTerminalLinksDialog(
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                    Text(stringResource(android.R.string.cancel))
+                KlyroModalQuietButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text(stringResource(R.string.terminal_theme_close))
                 }
             }
-        )
+        }
     }
 }

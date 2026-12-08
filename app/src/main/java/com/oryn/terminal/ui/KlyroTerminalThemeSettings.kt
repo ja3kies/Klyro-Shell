@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import com.oryn.terminal.R
 import com.oryn.terminal.plugins.KlyroTerminalPackState
 import com.oryn.terminal.plugins.KlyroTerminalPacks
@@ -103,56 +102,52 @@ internal fun KlyroTerminalThemeSettings() {
     if (showPicker) {
         fun select(id: String?) = save { it.selectTheme(id) }
         KlyroModalTheme {
-            KlyroDialog(
-                onDismissRequest = ::dismiss,
-                properties = DialogProperties(dismissOnBackPress = !saving, dismissOnClickOutside = !saving),
-                containerColor = colors.sheet,
-                titleContentColor = colors.foreground,
-                textContentColor = colors.foreground,
-                title = { Text(stringResource(R.string.terminal_theme_choose)) },
-                text = {
-                    LazyColumn(
-                        Modifier.fillMaxWidth().heightIn(max = 320.dp).selectableGroup(),
-                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+            // The parent Settings sheet owns the Home backdrop, not its nested chooser.
+            androidx.compose.runtime.CompositionLocalProvider(com.oryn.terminal.LocalHomePatternVisibility provides null) {
+                KlyroSheet(onDismissRequest = ::dismiss, dismissEnabled = !saving) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceMd),
+                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                     ) {
-                        item {
-                            ThemeSelectionRow(
-                                stringResource(R.string.terminal_theme_default),
-                                description = stringResource(R.string.terminal_theme_default_help),
-                                selected = current == null,
-                                enabled = !saving,
-                                modifier = Modifier.testTag("terminal-theme-default")
-                            ) { select(null) }
+                        KlyroSheetTitle(stringResource(R.string.terminal_theme_choose))
+                        LazyColumn(
+                            Modifier.fillMaxWidth().heightIn(max = 320.dp).selectableGroup(),
+                            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+                        ) {
+                            item {
+                                ThemeSelectionRow(
+                                    stringResource(R.string.terminal_theme_default),
+                                    description = stringResource(R.string.terminal_theme_default_help),
+                                    selected = current == null,
+                                    enabled = !saving,
+                                    modifier = Modifier.testTag("terminal-theme-default")
+                                ) { select(null) }
+                            }
+                            if (available.isEmpty()) item {
+                                Text(stringResource(R.string.terminal_theme_no_installed), color = colors.muted)
+                            }
+                            items(available, key = { it.id }) { theme ->
+                                ThemeSelectionRow(
+                                    theme.name,
+                                    description = theme.themeFamily?.let { stringResource(it.labelResource()) },
+                                    selected = current?.id == theme.id,
+                                    enabled = !saving,
+                                    modifier = Modifier.testTag("terminal-theme-choice-${theme.id}")
+                                ) { select(theme.id) }
+                            }
+                            if (saveFailed) item { ThemeWriteError() }
                         }
-                        if (available.isEmpty()) item {
-                            Text(stringResource(R.string.terminal_theme_no_installed), color = colors.muted)
-                        }
-                        items(available, key = { it.id }) { theme ->
-                            ThemeSelectionRow(
-                                theme.name,
-                                description = theme.themeFamily?.let { stringResource(it.labelResource()) },
-                                selected = current?.id == theme.id,
-                                enabled = !saving,
-                                modifier = Modifier.testTag("terminal-theme-choice-${theme.id}")
-                            ) { select(theme.id) }
-                        }
-                        if (saveFailed) item { ThemeWriteError() }
-                    }
-                },
-                dismissButton = {
-                    if (packs.themeHistory.isNotEmpty()) KlyroModalPrimaryButton(
-                        onClick = { save { it.restore(TerminalPackKind.THEME) } },
-                        enabled = !saving,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text(stringResource(R.string.terminal_theme_restore)) }
-                },
-                confirmButton = {
-                    KlyroModalQuietButton(onClick = ::dismiss, enabled = !saving,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text(stringResource(R.string.terminal_theme_close))
+                        if (packs.themeHistory.isNotEmpty()) KlyroModalQuietButton(
+                            onClick = { save { it.restore(TerminalPackKind.THEME) } },
+                            enabled = !saving
+                        ) { Text(stringResource(R.string.terminal_theme_restore)) }
+                        KlyroModalQuietButton(
+                            onClick = ::dismiss, enabled = !saving,
+                            modifier = Modifier.align(Alignment.End)
+                        ) { Text(stringResource(R.string.terminal_theme_close)) }
                     }
                 }
-            )
+            }
         }
     }
 }

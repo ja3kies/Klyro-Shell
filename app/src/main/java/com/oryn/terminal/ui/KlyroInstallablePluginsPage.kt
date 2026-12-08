@@ -792,31 +792,27 @@ internal fun KlyroInstallablePluginsPage(
             close()
             if (runCatching { uriHandler.openUri(reference.url) }.isFailure) notice = linkError
         }
-        KlyroDialog(
-            onDismissRequest = close,
-            containerColor = colors.sheet,
-            titleContentColor = colors.foreground,
-            textContentColor = colors.foreground,
-            title = { Text(reference.label, modifier = Modifier.semantics { heading() }) },
-            text = { Text(stringResource(if (reference.provider) R.string.plugin_ai_provider_setup else reference.description),
-                color = colors.muted, style = MaterialTheme.typography.bodyMedium) },
-            dismissButton = {
-                if (reference.provider) {
-                    KlyroExternalLink(stringResource(R.string.plugin_ai_documentation), onClick = openDocs)
-                } else {
-                    KlyroModalQuietButton(onClick = close, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text(stringResource(R.string.terminal_theme_close))
-                    }
-                }
-            },
-            confirmButton = {
+        KlyroSheet(onDismissRequest = close) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceMd),
+                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+            ) {
+                KlyroSheetTitle(reference.label)
+                Text(
+                    stringResource(if (reference.provider) R.string.plugin_ai_provider_setup else reference.description),
+                    color = colors.muted, style = MaterialTheme.typography.bodyMedium
+                )
+                KlyroExternalLink(stringResource(R.string.plugin_ai_documentation), onClick = openDocs)
                 if (reference.provider) ModalCatalogButton(stringResource(R.string.plugin_ai_view_aichat)) {
                     close()
                     showEntry(KlyroInstallableCatalog.aiCli.first { it.id == "aichat" }.copy(
                         description = context.getString(R.string.plugin_package_aichat_description)))
-                } else ModalCatalogButton(stringResource(R.string.plugin_ai_documentation), onClick = openDocs)
+                }
+                KlyroModalQuietButton(
+                    onClick = close, modifier = Modifier.align(Alignment.End)
+                ) { Text(stringResource(R.string.terminal_theme_close)) }
             }
-        )
+        }
     }
 
     selected?.takeIf { packageWork == null }?.let { entry ->
@@ -925,22 +921,21 @@ internal fun KlyroInstallablePluginsPage(
         )
     }
 
-    if (showReport && reportEnabled) KlyroDialog(
-        onDismissRequest = { showReport = false },
-        containerColor = colors.sheet,
-        titleContentColor = colors.foreground,
-        textContentColor = colors.foreground,
-        title = { Text("Workspace report") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(report.name, style = MaterialTheme.typography.titleSmall)
-                Text("Sessions in this workspace: ${report.total}")
-                Text("Running shells: ${(report.total - report.finished).coerceAtLeast(0)}")
-                Text("Finished sessions: ${report.finished}")
-            }
-        },
-        confirmButton = { KlyroModalQuietButton(onClick = { showReport = false }) { Text("Done") } }
-    )
+    if (showReport && reportEnabled) KlyroSheet(onDismissRequest = { showReport = false }) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceMd),
+            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+        ) {
+            KlyroSheetTitle("Workspace report")
+            Text(report.name, style = MaterialTheme.typography.titleSmall)
+            Text("Sessions in this workspace: ${report.total}")
+            Text("Running shells: ${(report.total - report.finished).coerceAtLeast(0)}")
+            Text("Finished sessions: ${report.finished}")
+            KlyroModalQuietButton(
+                onClick = { showReport = false }, modifier = Modifier.align(Alignment.End)
+            ) { Text("Done") }
+        }
+    }
 }
 
 @Composable

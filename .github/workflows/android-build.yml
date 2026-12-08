@@ -804,6 +804,10 @@ jobs:
             classes="$classes,$ns.KlyroPromptPreferenceUiTest,com.oryn.terminal.commands.PromptEditorSessionsTransportTest"
             expected=$((expected + 2))
           fi
+          if [[ "$full_beta" == true ]]; then
+            classes="$classes,$ns.InstallablePluginsUiTest#settingsOnlyShowsInstalledThemesAndAnInformationalPluginsHint"
+            expected=$((expected + 1))
+          fi
           classes="$classes,$ns.SettingsRefinementUiTest#refusedStorageActionsKeepSettingsOpenAndAcceptedActionDismissesOnce"
           expected=$((expected + 1))
           adb shell am instrument -w -e class "$classes" com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"

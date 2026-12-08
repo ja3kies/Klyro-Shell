@@ -386,6 +386,7 @@ class InstallablePluginsUiTest {
         ui.onNodeWithTag("terminal-theme-browse").assertDoesNotExist()
         ui.onNodeWithText("Browse terminal themes").assertDoesNotExist()
         ui.onNodeWithTag("terminal-theme-picker").performClick()
+        ui.onNodeWithTag("klyro-modal-sheet").assertExists()
         ui.onNodeWithTag("terminal-theme-default").assertIsSelected()
         ui.onNodeWithTag("terminal-theme-choice-blue-hour").assertDoesNotExist()
         ui.onNodeWithText("No additional themes installed. Find them in Plugins → Extensions → Themes.")

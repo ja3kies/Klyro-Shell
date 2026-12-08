@@ -6,7 +6,12 @@ import android.view.ViewGroup
 import android.view.inspector.WindowInspector
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.activity.ComponentActivity
@@ -74,9 +79,21 @@ class KlyroTerminalLinksDialogUiTest {
 
     @Test fun emptyListClearlyReportsNoLinks() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        compose.setContent { KlyroTerminalLinksDialog(emptyList(), onDismiss = {}) {} }
+        val shown = mutableStateOf(true)
+        var dismissals = 0
+        compose.setContent {
+            if (shown.value) KlyroTerminalLinksDialog(emptyList(), onDismiss = {
+                dismissals++
+                shown.value = false
+            }) {}
+        }
         val emptyLabel = context.getString(R.string.terminal_visible_links_empty)
         awaitDialogText(emptyLabel)
         compose.onNodeWithText(emptyLabel).assertIsDisplayed()
+        compose.onNodeWithTag("klyro-modal-sheet").performTouchInput {
+            swipe(start = Offset(center.x, 12f), end = Offset(center.x, height + 300f), durationMillis = 350)
+        }
+        compose.onNodeWithTag("klyro-modal-sheet").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, dismissals) }
     }
 }

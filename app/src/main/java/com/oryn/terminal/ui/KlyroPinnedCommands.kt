@@ -309,10 +309,13 @@ internal fun KlyroPinnedCommandBar(
     }
     if (reorder) {
         var reorderFailed by remember { mutableStateOf(false) }
-        KlyroDialog(onDismissRequest = { reorder = false }, containerColor = colors.sheet,
-            title = { Text("Reorder commands") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+        KlyroSheet(onDismissRequest = { reorder = false }) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceMd),
+                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+            ) {
+                KlyroSheetTitle("Reorder commands")
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     if (reorderFailed) KlyroInlineNotice("Commands changed. Review their new order before trying again.", isError = true)
                     shown.forEachIndexed { index, item ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -328,8 +331,12 @@ internal fun KlyroPinnedCommandBar(
                         }
                     }
                 }
-            }, confirmButton = { TextButton(onClick = { reorder = false },
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Done") } })
+                KlyroModalQuietButton(
+                    onClick = { reorder = false },
+                    modifier = Modifier.align(Alignment.End)
+                ) { Text("Done") }
+            }
+        }
     }
     pendingRun?.let { command ->
         KlyroDialog(
