@@ -14,4 +14,9 @@
     <string name="plugin_cli_claude">See the supported systems and installation guide from Anthropic. Not yet tested inside Klyro.</string>
     <string name="plugin_cli_opencode">Open-source coding agent. No verified Klyro installation yet.</string>
     <string name="plugin_cli_ori">Official OpenRouter CLI for routing existing agents. No verified Klyro installation yet.</string>
+    <string name="plugin_mcp_heading">MCP servers</string>
+    <string name="plugin_mcp_figcraft_summary">Connect Codex to FigCraft. Setup guide only.</string>
+    <string name="plugin_mcp_figcraft_setup">On a supported computer, install FigCraft and make figcraft-cli available, then run this command where Codex runs. Kivii does not install or start this server on Android.</string>
+    <string name="plugin_mcp_command_copied">Command copied.</string>
+    <string name="plugin_mcp_command_copy_error">Could not copy the command.</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.oryn.terminal.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -93,6 +95,8 @@ import kotlinx.coroutines.withContext
 
 internal data class KlyroWorkspaceReport(val name: String, val total: Int, val finished: Int)
 
+private const val FIGCRAFT_MCP_CODEX = "codex mcp add figcraft -- figcraft-cli mcp"
+
 private enum class AiReference(val label: String, val url: String, val description: Int, val provider: Boolean = false) {
     ANTIGRAVITY("Antigravity CLI", "https://antigravity.google/docs/cli/getting-started?app=antigravity",
         R.string.plugin_cli_antigravity),
@@ -100,6 +104,8 @@ private enum class AiReference(val label: String, val url: String, val descripti
     OPENCODE("OpenCode", "https://opencode.ai/docs", R.string.plugin_cli_opencode),
     ORI("OpenRouter Ori", "https://learn.openrouter.ai/courses/get-started-with-ori/connect-your-agent",
         R.string.plugin_cli_ori),
+    FIGCRAFT("FigCraft MCP", "https://craft.wiki/apps/connect-ai/codex-chatgpt/",
+        R.string.plugin_mcp_figcraft_summary),
     DEEPSEEK("DeepSeek", "https://api-docs.deepseek.com/", R.string.plugin_provider_deepseek, true),
     OPENROUTER("OpenRouter", "https://openrouter.ai/docs/quickstart", R.string.plugin_provider_openrouter, true)
 }
@@ -360,8 +366,13 @@ internal fun KlyroInstallablePluginsPage(
         else generalPackages
 
     val (providers, guides) = if (packages && !installedOnly) {
-        AiReference.entries.filter { it.label.contains(activeQuery, ignoreCase = true) }.partition { it.provider }
+        AiReference.entries.filter { it != AiReference.FIGCRAFT && it.label.contains(activeQuery, ignoreCase = true) }
+            .partition { it.provider }
     } else emptyList<AiReference>() to emptyList()
+    val showFigCraft = packages && !installedOnly &&
+        activeQuery.split(Regex("\\s+")).all { term ->
+            "FigCraft MCP ArtCraft Codex figcraft-cli".contains(term, ignoreCase = true)
+        }
 
     fun showEntry(entry: KlyroInstallable) {
         candidateReady = false
@@ -574,7 +585,7 @@ internal fun KlyroInstallablePluginsPage(
         val hasMatchingCompanions = packages && installedOnly && companions.any { inventory ->
             inventory.packages?.any { it.name.contains(activeQuery, ignoreCase = true) } == true
         }
-        if (filtered.isEmpty() && providers.isEmpty() && guides.isEmpty() && !busy && !hasMatchingCompanions) item {
+        if (filtered.isEmpty() && providers.isEmpty() && guides.isEmpty() && !showFigCraft && !busy && !hasMatchingCompanions) item {
             val text = when {
                 !packages && installedOnly && (extensionFilter != null || activeQuery.isNotEmpty()) ->
                     stringResource(R.string.plugin_extensions_no_matching_installed)
@@ -654,6 +665,18 @@ internal fun KlyroInstallablePluginsPage(
                 items(guides, key = { "ai-guide-${it.name}" }) { guide ->
                     CatalogRow(guide.label, stringResource(guide.description), R.drawable.hugeicons_terminal,
                         null, !busy) { selectedReference = guide }
+                }
+            }
+            if (showFigCraft) {
+                item("mcp-heading") {
+                    Text(stringResource(R.string.plugin_mcp_heading),
+                        Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall,
+                        color = colors.foreground)
+                }
+                item("figcraft-mcp") {
+                    val reference = AiReference.FIGCRAFT
+                    CatalogRow(reference.label, stringResource(reference.description),
+                        R.drawable.hugeicons_terminal, null, !busy) { selectedReference = reference }
                 }
             }
             if (providers.isNotEmpty()) {
@@ -788,21 +811,39 @@ internal fun KlyroInstallablePluginsPage(
     selectedReference?.let { reference ->
         val close = { selectedReference = null }
         val linkError = stringResource(R.string.plugin_ai_documentation_error)
+        var guideFeedback by remember(reference) { mutableStateOf<String?>(null) }
         val openDocs = {
-            close()
-            if (runCatching { uriHandler.openUri(reference.url) }.isFailure) notice = linkError
+            if (runCatching { uriHandler.openUri(reference.url) }.isFailure) guideFeedback = linkError
         }
         KlyroSheet(onDismissRequest = close) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceMd),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = KlyroUiMetrics.spaceMd),
                 verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
             ) {
                 KlyroSheetTitle(reference.label)
-                Text(
-                    stringResource(if (reference.provider) R.string.plugin_ai_provider_setup else reference.description),
-                    color = colors.muted, style = MaterialTheme.typography.bodyMedium
-                )
+                val detail = when {
+                    reference == AiReference.FIGCRAFT -> R.string.plugin_mcp_figcraft_setup
+                    reference.provider -> R.string.plugin_ai_provider_setup
+                    else -> reference.description
+                }
+                Text(stringResource(detail), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+                if (reference == AiReference.FIGCRAFT) {
+                    Text(FIGCRAFT_MCP_CODEX, color = colors.foreground, fontFamily = FontFamily.Monospace)
+                    val copied = stringResource(R.string.plugin_mcp_command_copied)
+                    val copyError = stringResource(R.string.plugin_mcp_command_copy_error)
+                    ModalCatalogButton(stringResource(R.string.plugin_package_command_copy)) {
+                        val success = runCatching {
+                            checkNotNull(context.getSystemService(ClipboardManager::class.java))
+                                .setPrimaryClip(ClipData.newPlainText(reference.label, FIGCRAFT_MCP_CODEX))
+                        }.isSuccess
+                        guideFeedback = if (success) copied else copyError
+                    }
+                }
                 KlyroExternalLink(stringResource(R.string.plugin_ai_documentation), onClick = openDocs)
+                guideFeedback?.let {
+                    Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.foreground)
+                }
                 if (reference.provider) ModalCatalogButton(stringResource(R.string.plugin_ai_view_aichat)) {
                     close()
                     showEntry(KlyroInstallableCatalog.aiCli.first { it.id == "aichat" }.copy(

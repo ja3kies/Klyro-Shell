@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.runtime.CompositionLocalProvider
@@ -193,6 +195,44 @@ class InstallablePluginsUiTest {
         }
         ui.onNodeWithText("Install", substring = false).assertIsEnabled()
         ui.onNodeWithText("Installs in Klyro’s private Termux environment.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun figCraftMcpIsAnOfflineGuideNotAnInstalledPackage() {
+        var opened: String? = null
+        val docs = object : UriHandler {
+            override fun openUri(uri: String) { opened = uri }
+        }
+        ui.setContent { MaterialTheme {
+            CompositionLocalProvider(LocalUriHandler provides docs) {
+                KlyroInstallablePluginsPage(
+                    KlyroWorkspaceReport("Example", 0, 0),
+                    readPackageSnapshot = {
+                        KlyroPackageSnapshot(PackageIndexStatus.OFFLINE_NO_INDEX, emptyMap(), true)
+                    }
+                ) {}
+            }
+        } }
+        ui.onNodeWithText("Packages").performClick()
+        val catalog = ui.onNodeWithTag("klyro_plugin_catalog")
+        catalog.performScrollToNode(hasTestTag("plugin-catalog-search"))
+        ui.onNodeWithTag("plugin-catalog-search").performTextReplacement("mcp figcraft")
+        catalog.performScrollToNode(hasText("MCP servers"))
+        catalog.performScrollToNode(hasText("FigCraft MCP", substring = false))
+        ui.onNodeWithText("FigCraft MCP", substring = false).performClick()
+        ui.onNodeWithText("Kivii does not install or start this server on Android.", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("codex mcp add figcraft -- figcraft-cli mcp").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Copy command").performScrollTo().assertIsEnabled().performClick()
+        ui.onNodeWithText("Command copied.").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Official docs").performScrollTo().performClick()
+        ui.runOnIdle {
+            org.junit.Assert.assertEquals("https://craft.wiki/apps/connect-ai/codex-chatgpt/", opened)
+        }
+        ui.onNodeWithText("Install", substring = false).assertDoesNotExist()
+        ui.onNodeWithText("Close", substring = false).performScrollTo().performClick()
+        catalog.performScrollToNode(hasTestTag("plugin-catalog-installed"))
+        ui.onNodeWithTag("plugin-catalog-installed").performClick()
+        ui.onNodeWithText("FigCraft MCP", substring = false).assertDoesNotExist()
     }
 
     @Test fun aiGuidesAndProvidersNeverOfferAFalseInstall() {
