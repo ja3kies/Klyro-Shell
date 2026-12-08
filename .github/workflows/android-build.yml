@@ -556,13 +556,10 @@ jobs:
           base=app/src/androidTest/java/com/oryn/terminal/ui
           expected="$(cat "$base/KlyroUpdateExperienceUiTest.kt" "$base/KlyroWorkspaceProtectedActionsUiTest.kt" "$base/KlyroTerminalLinksDialogUiTest.kt" "$base/KlyroTerminalLinkRenderUiTest.java" | grep -c '@Test')"
           # Real keyboard focus requires an interactive, unlocked Android display.
-          adb shell svc power stayon true
-          # Like the clipboard check, exercise OS focus on the first cold launch.
-          # The non-focus test comes second, so no previous test activity can be
-          # finishing when the keyboard-focused dialog gets its window.
+          # Exercise OS focus before the non-focus test. Give each process a
+          # clean Android window; launcher overlays are recorded for diagnosis.
           for method in exposedLinkCanBeFocusedAndActivatedWithEnter emptyListClearlyReportsNoLinks; do
-            adb shell input keyevent KEYCODE_WAKEUP
-            adb shell wm dismiss-keyguard
+            bash tools/prepare_android_input_emulator.sh "$out/links-${method}-preflight"
             log="$out/links-$method.txt"
             adb shell am instrument -w -e class "com.oryn.terminal.ui.KlyroTerminalLinksDialogUiTest#$method" \
               com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
@@ -881,9 +878,7 @@ jobs:
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           # Android clipboard access requires a focused window. Give that test a fresh process
           # on an interactive display instead of inheriting the prior activity's focus.
-          adb shell input keyevent KEYCODE_WAKEUP
-          adb shell wm dismiss-keyguard
-          adb shell svc power stayon true
+          bash tools/prepare_android_input_emulator.sh "$out/clipboard-preflight"
           if ! adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroLearningUiTest#assistedParityLessonCanCopyTheCompleteLiteralPrompt' \
             com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/clipboard.txt" ||
             grep -q 'FAILURES!!!' "$out/clipboard.txt" || ! grep -Fq 'OK (1 test)' "$out/clipboard.txt"; then
