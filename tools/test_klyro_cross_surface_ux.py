@@ -163,7 +163,10 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn("CustomAccessibilityAction(label)", picker)
         self.assertIn("density.fontScale > 1.3f", picker)
         self.assertIn('stateDescription =', picker)
-        self.assertIn(".imePadding().semantics", picker)
+        main_dialog = picker.split(") Dialog(", 1)[1].split("photo?.let", 1)[0]
+        self.assertIn("decorFitsSystemWindows = false", main_dialog)
+        self.assertIn("windowInsetsPadding(WindowInsets.safeDrawing)", main_dialog)
+        self.assertIn("semantics { paneTitle = chooserTitle }", main_dialog)
         self.assertIn("Modifier.weight(1f, fill = false)", picker)
         self.assertIn("applyLibraryColor(archived)", picker)
         self.assertIn("KlyroHexInput.isComplete(hexInput)", picker)
