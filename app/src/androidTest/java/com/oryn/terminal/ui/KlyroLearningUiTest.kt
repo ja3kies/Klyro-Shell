@@ -5,7 +5,8 @@ import android.content.Context
 import android.view.View
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.onNodeWithTag
@@ -23,7 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class KlyroLearningUiTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun text(id: Int) = context.getString(id)
 
@@ -91,6 +92,7 @@ class KlyroLearningUiTest {
     }
 
     @Test fun assistedParityLessonCanCopyTheCompleteLiteralPrompt() {
+        ui.activityRule.scenario.onActivity { activity -> activity.prepareForegroundInputTest() }
         val testFile = "learning-parity-ai-${System.nanoTime()}"
         val prompt = checkNotNull(LearningCurriculum.tracks.first { it.id == "assisted" }.lessons.last().copyablePrompt)
         var french = false
@@ -104,9 +106,10 @@ class KlyroLearningUiTest {
             ui.onNodeWithTag("learning-track-assisted").performScrollTo().performClick()
             ui.onNodeWithTag("learning-lesson-assisted-parity-action-plan").performScrollTo().performClick()
             ui.onNodeWithTag("learning-parity-prompt").performScrollTo().assertExists()
+            val copy = ui.onNodeWithTag("learning-copy-parity-prompt").performScrollTo()
             // Android restricts system clipboard reads/writes to the focused window.
-            ui.waitUntil(7_500) { ui.runOnIdle { view?.hasWindowFocus() == true } }
-            ui.onNodeWithTag("learning-copy-parity-prompt").performScrollTo().performClick()
+            ui.waitUntil(10_000) { ui.runOnIdle { view?.hasWindowFocus() == true } }
+            copy.performClick()
             ui.onNodeWithText(text(R.string.learn_parity_prompt_copied)).assertExists()
             val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
             ui.waitUntil(7_500) {

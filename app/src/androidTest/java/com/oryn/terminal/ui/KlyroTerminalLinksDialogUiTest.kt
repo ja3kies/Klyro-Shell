@@ -9,7 +9,8 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -21,10 +22,11 @@ import org.junit.Rule
 import org.junit.Test
 
 class KlyroTerminalLinksDialogUiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @SdkSuppress(minSdkVersion = 29)
     @Test fun exposedLinkCanBeFocusedAndActivatedWithEnter() {
+        compose.activityRule.scenario.onActivity { activity -> activity.prepareForegroundInputTest() }
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         // The modal has its own Android window. Switch out of touch mode and
         // send a real key through the window instead of to a test root.
