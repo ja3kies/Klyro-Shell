@@ -829,6 +829,8 @@ jobs:
             done
             ! grep -q 'FAILURES!!!' "$out/reference-instrumentation.txt"
             grep -q 'OK (5 tests)' "$out/reference-instrumentation.txt"
+          fi
+          if [[ "$full_beta" == true || "$GITHUB_REF_NAME" == "experiment/kivii-picker-compact-20261208" ]]; then
             # Run last so the system setting does not affect regular-settings evidence.
             adb shell am force-stop com.klyro.shell
             adb shell wm density 320
