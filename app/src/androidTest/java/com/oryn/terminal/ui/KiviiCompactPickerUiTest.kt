@@ -97,6 +97,8 @@ class KiviiCompactPickerUiTest {
         ui.onNodeWithTag("kivii-picker-footer").assertIsDisplayed()
         ui.runOnIdle { assertEquals(false, dismissed) }
         capture("back")
+        // A visible semantics node can still render only a fragment of the value.
+        editor.assertWidthIsAtLeast(190.dp)
         ui.onNodeWithText("Apply").assertIsDisplayed().performClick()
         ui.runOnIdle { assertEquals("custom:#FF123ABC", applied) }
     }
