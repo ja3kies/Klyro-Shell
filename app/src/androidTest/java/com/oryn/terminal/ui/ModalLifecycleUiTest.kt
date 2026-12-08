@@ -120,10 +120,16 @@ class ModalLifecycleUiTest {
                 MaterialTheme(colorScheme = lightColorScheme()) {
                     Surface(color = androidx.compose.ui.graphics.Color.Black) {
                         Box(Modifier.fillMaxSize()) {
-                            val portion = if (expanded.value) .81f else .68f
+                            val tall = expanded.value
+                            val portion = if (tall) .81f else .57f
                             val height = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * portion
-                            KlyroSheet(onDismissRequest = {}, showDragHandle = false) {
-                                Spacer(Modifier.fillMaxWidth().height(height))
+                            // Open a distinct window so the two measured anchors cannot share
+                            // a stale offset or a previously captured frame.
+                            key(tall) {
+                                KlyroSheet(onDismissRequest = {}, showDragHandle = false) {
+                                    Spacer(Modifier.fillMaxWidth().height(height)
+                                        .testTag(if (tall) "sheet-height-tall" else "sheet-height-short"))
+                                }
                             }
                         }
                     }
@@ -132,7 +138,7 @@ class ModalLifecycleUiTest {
         }
         val instrument = InstrumentationRegistry.getInstrumentation()
         val automation = instrument.uiAutomation
-        fun assertClean(label: String) {
+        fun assertClean(label: String): Int {
             ui.waitForIdle()
             automation.waitForIdle(400, 5_000)
             val bitmap = requireNotNull(automation.takeScreenshot())
@@ -145,17 +151,21 @@ class ModalLifecycleUiTest {
                         android.graphics.Color.green(pixel) >= 249 && android.graphics.Color.blue(pixel) >= 249
                 }
                 val panel = (bitmap.height * 45 / 100)..(bitmap.height * 87 / 100)
-                assertTrue("The expanded light panel must be visible", bright(panel.first) >= 21)
+                assertTrue("The light panel must be visible ($label)", bright(panel.first) >= 21)
                 val crossing = panel.firstOrNull { bright(it) < 21 }
                 assertNull("An unexpected horizontal stroke crosses the panel at y=$crossing ($label)", crossing)
+                return (bitmap.height / 12..panel.first).first { bright(it) >= 21 }
             } finally {
                 bitmap.recycle()
             }
         }
-        ui.onNodeWithTag("klyro-modal-sheet").assertExists()
-        assertClean("compact")
+        ui.onNodeWithTag("sheet-height-short").assertIsDisplayed()
+        val compactTop = assertClean("compact")
         ui.runOnIdle { expanded.value = true }
-        assertClean("expanded")
+        ui.onNodeWithTag("sheet-height-tall").assertIsDisplayed()
+        val expandedTop = assertClean("expanded")
+        assertTrue("The two tested panel positions must actually differ: $compactTop, $expandedTop",
+            compactTop - expandedTop >= 24)
     }
 
     @Test fun clearingRecentInsertionsDoesNotDismissOrErasePins() {
