@@ -257,6 +257,34 @@ public final class TermuxBootstrapInstaller {
         return buildCommand(null, cwd, sharedPrimary.get());
     }
 
+    /** Starts the stock interactive client directly, without Bash or shared-storage binds. */
+    public String[] buildSshCommand(com.oryn.terminal.ssh.KopaSshProfile profile) throws IOException {
+        java.nio.file.Path ssh = paths.getPrefix().toPath().resolve("bin/ssh");
+        if (!Files.isRegularFile(ssh, java.nio.file.LinkOption.NOFOLLOW_LINKS) || !Files.isExecutable(ssh)) {
+            throw new SshLaunchUnavailable(SshLaunchUnavailable.Reason.CLIENT);
+        }
+        if (profile.keyName != null &&
+                !com.oryn.terminal.ssh.KopaSshProfile.isPrivateKey(paths.getHome().toPath(), profile.keyName)) {
+            throw new SshLaunchUnavailable(SshLaunchUnavailable.Reason.KEY);
+        }
+        java.util.List<String> login = java.util.Arrays.asList(
+                buildCommand(null, OrynPaths.TERMUX_VIRTUAL_HOME, null));
+        java.util.ArrayList<String> argv = new java.util.ArrayList<>(
+                login.subList(0, login.size() - 2)); // Replace private Bash and --login, not PRoot env.
+        argv.add(OrynPaths.TERMUX_VIRTUAL_PREFIX + "/bin/ssh");
+        java.util.Collections.addAll(argv, profile.arguments(OrynPaths.TERMUX_VIRTUAL_HOME));
+        return argv.toArray(new String[0]);
+    }
+
+    public static final class SshLaunchUnavailable extends IOException {
+        public enum Reason { CLIENT, KEY }
+        public final Reason reason;
+        public SshLaunchUnavailable(Reason reason) {
+            super("SSH launch unavailable");
+            this.reason = reason;
+        }
+    }
+
     /** Adds the opted-in editor and its session-private mailbox to an ordinary login argv. */
     public String[] buildSuggestionLoginCommand(String[] login, File mailbox) throws IOException {
         final String prefix = OrynPaths.TERMUX_VIRTUAL_PREFIX;

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kopa_transfer_title">Transfer to Kopa</string>
+    <string name="kopa_transfer_scope">Transfer workspace names and appearance settings through a local file. Project files, terminal sessions, commands, secrets, and folder authorizations are not included.</string>
+    <string name="kopa_transfer_export">Create transfer file</string>
+    <string name="kopa_transfer_select">Choose a transfer file</string>
+    <string name="kopa_transfer_review">Review import · %1$d workspace name(s)</string>
+    <string name="kopa_transfer_appearance">Theme: %1$s · Accent: %2$s</string>
+    <string name="kopa_transfer_preserve">New workspace names are added where there is room. Existing workspaces and preferences are kept. Project folders must be moved separately.</string>
+    <string name="kopa_transfer_apply">Add missing data</string>
+    <string name="kopa_transfer_wait">Waiting for the Android picker or local file…</string>
+    <string name="kopa_transfer_exported">Transfer file saved. Your original data is unchanged.</string>
+    <string name="kopa_transfer_applied">Import complete: %1$d workspace(s), %2$d appearance setting(s) added.</string>
+    <string name="kopa_transfer_partial">Added %1$d workspace(s), but appearance settings could not be saved.</string>
+    <string name="kopa_transfer_failed">The transfer could not be completed. Check the file or storage access, then try again.</string>
+</resources>

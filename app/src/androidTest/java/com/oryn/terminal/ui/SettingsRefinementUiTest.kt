@@ -34,6 +34,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.oryn.terminal.R
+import com.oryn.terminal.core.KlyroHealthReport
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -50,6 +53,9 @@ class SettingsRefinementUiTest {
         onThemeModeChange: (String) -> Unit = {},
         onFontChange: (Float) -> Unit = {},
         report: String = "Fixture report",
+        healthPhase: KlyroHealthReport.Phase = KlyroHealthReport.Phase.UNCHECKED,
+        lastEnvironmentCheck: KlyroHealthReport.Check? = null,
+        onRecheckEnvironment: () -> Unit = {},
         onDismiss: () -> Unit = {},
         fromHome: Boolean = false,
         onSharedStorage: (() -> Boolean)? = null,
@@ -62,7 +68,8 @@ class SettingsRefinementUiTest {
             fontFamilyId = "system", onFontFamilyChange = {}, onFontChange = onFontChange,
             onResetFont = {}, onResetModifiers = {}, activeModifiers = emptySet(),
             onSetupStorage = onChooseFolder, onSetupSharedStorage = onSharedStorage, onImportStorageFolder = { true }, onImportFile = onImportFile, onExportFile = { true },
-            diagnosticReport = report, onRecheckEnvironment = {}, onCopyDiagnostic = {},
+            diagnosticReport = report, healthPhase = healthPhase, lastEnvironmentCheck = lastEnvironmentCheck,
+            onRecheckEnvironment = onRecheckEnvironment, onCopyDiagnostic = {},
             onShareDiagnostic = {}, onDismiss = onDismiss, fromHome = fromHome
         )
     }
@@ -432,8 +439,10 @@ class SettingsRefinementUiTest {
     }
 
     @Test fun diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently() {
-        val report = "KLYRO HEALTH SNAPSHOT\nBash verification in current app state: PASS"
-        ui.setContent { MaterialTheme { Fixture("diagnostics", report = report) } }
+        val report = "KLYRO HEALTH SNAPSHOT\nEnvironment check: READY"
+        ui.setContent { MaterialTheme {
+            Fixture("diagnostics", report = report, healthPhase = KlyroHealthReport.Phase.READY)
+        } }
         ui.onNodeWithTag("klyro-settings-heading").assertIsDisplayed()
         ui.onNodeWithText("Environment ready").assertIsDisplayed()
         ui.onNodeWithText("Recheck environment").assertIsDisplayed()
@@ -446,12 +455,44 @@ class SettingsRefinementUiTest {
         ui.onNodeWithTag("klyro-settings-heading").assertIsDisplayed()
     }
 
+    @Test fun diagnosticRecheckIsUnavailableUntilTheRuntimeCanBeProbedAndReportsCompletion() {
+        val phase = mutableStateOf(KlyroHealthReport.Phase.MISSING)
+        val check = mutableStateOf<KlyroHealthReport.Check?>(null)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var checksStarted = 0
+        ui.setContent { MaterialTheme {
+            Fixture("diagnostics", healthPhase = phase.value, lastEnvironmentCheck = check.value,
+                onRecheckEnvironment = {
+                    checksStarted++
+                    phase.value = KlyroHealthReport.Phase.CHECKING
+                })
+        } }
+        val action = ui.onNodeWithTag("diagnostics-recheck")
+        ui.onNodeWithText(context.getString(R.string.health_setup_missing)).assertIsDisplayed()
+        action.assertIsNotEnabled()
+        ui.runOnIdle { phase.value = KlyroHealthReport.Phase.INSTALLING }
+        action.assertIsNotEnabled()
+        ui.runOnIdle { phase.value = KlyroHealthReport.Phase.UNCHECKED }
+        action.assertIsEnabled().performClick()
+        action.assertIsNotEnabled()
+        ui.runOnIdle {
+            assertEquals(1, checksStarted)
+            check.value = KlyroHealthReport.Check.failed(1_000L)
+            phase.value = KlyroHealthReport.Phase.PROBE_FAILED
+        }
+        action.assertIsEnabled()
+        ui.onNodeWithText(context.getString(R.string.health_probe_failed)).assertIsDisplayed()
+        val timestamp = context.getString(R.string.health_last_check, "").trim()
+        ui.onNodeWithText(timestamp, substring = true).assertIsDisplayed()
+    }
+
     @Test fun captureDiagnosticActionHierarchy() {
         val dark = mutableStateOf(false)
         ui.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalKlyroColors provides KlyroColors.create(dark.value, "cyan")) {
-                    Fixture("diagnostics", report = "KLYRO HEALTH SNAPSHOT\nBash verification in current app state: PASS")
+                    Fixture("diagnostics", report = "KLYRO HEALTH SNAPSHOT\nEnvironment check: READY",
+                        healthPhase = KlyroHealthReport.Phase.READY)
                 }
             }
         }
