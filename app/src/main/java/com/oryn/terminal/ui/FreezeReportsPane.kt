@@ -216,7 +216,7 @@ internal fun FreezeRecoveryNotice() {
                 containerColor = ui.sheet,
                 title = { Text("Klyro stopped responding") },
                 text = { Text("Klyro was unresponsive for several seconds, or Android recorded an ANR. A local diagnostic is available. This is not a root-cause determination.") },
-                confirmButton = { KlyroModalPrimaryButton(onClick = {
+                confirmButton = { KlyroModalDangerButton(onClick = {
                     FreezeRecorder.acknowledgeNotice(id); FreezeRecorder.openReports.value = true
                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("View / Export diagnostic") } },
                 dismissButton = { KlyroModalQuietButton(onClick = { FreezeRecorder.acknowledgeNotice(id) },
@@ -309,8 +309,7 @@ private fun FreezeStabilityControls(onStabilityTestStarted: () -> Unit) {
                             if (!com.oryn.terminal.KlyroSessionRuntime.sessions.hasOpenSessions() && FreezeRecorder.lifecycle == "RESUMED")
                                 android.os.SystemClock.sleep(seconds * 1000L)
                         }, 1500)
-                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                    colors = ButtonDefaults.textButtonColors(contentColor = ui.danger)) {
+                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text("Run deliberate test", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 } },
                 dismissButton = { KlyroModalQuietButton(onClick = { blockSeconds = 0 },
