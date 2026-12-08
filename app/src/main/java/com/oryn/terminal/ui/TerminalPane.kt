@@ -1727,6 +1727,7 @@ fun TerminalPane(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(
+                        shape = KlyroUiMetrics.inputFieldShape,
                         value = transcriptQuery,
                         onValueChange = {
                             transcriptQuery = com.oryn.terminal.core.KlyroTextLimit.takeCodePoints(it, 128)

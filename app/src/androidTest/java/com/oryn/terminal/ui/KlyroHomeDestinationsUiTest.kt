@@ -40,7 +40,7 @@ class KlyroHomeDestinationsUiTest {
         val settings = ui.onNodeWithText("Settings")
         val semantics = settings.fetchSemanticsNode().config
         assertEquals(Role.Button, semantics[SemanticsProperties.Role])
-        assertEquals("Open Klyro settings", semantics[SemanticsActions.OnClick].label)
+        assertEquals("Open Kopa settings", semantics[SemanticsActions.OnClick].label)
         settings.performClick()
 
         ui.runOnIdle { assertEquals(listOf("workspaces", "plugins", "settings"), actions) }

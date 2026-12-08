@@ -105,12 +105,14 @@ internal fun KlyroPaletteColorEditor(
                         }
                     }
                     OutlinedTextField(
+                        shape = KlyroUiMetrics.inputFieldShape,
                         value = name, onValueChange = { name = KlyroTextLimit.takeCodePoints(it, 22) },
                         label = { Text(stringResource(R.string.accent_color_name)) },
                         placeholder = { valid?.let { Text(KlyroFavoriteColors.automatic(it).label) } },
                         singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
+                        shape = KlyroUiMetrics.inputFieldShape,
                         value = hex, onValueChange = { hex = it.trim().take(9) },
                         label = { Text("HEX") },
                         supportingText = {

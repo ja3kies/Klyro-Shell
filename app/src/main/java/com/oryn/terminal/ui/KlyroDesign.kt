@@ -1,6 +1,7 @@
 package com.oryn.terminal.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -192,6 +193,8 @@ object KlyroUiMetrics {
     val sheetCorner = 28.dp
     val cardCorner = 22.dp
     val controlCorner = 14.dp
+    // Boxed text input follows the control radius, not the surrounding container.
+    val inputFieldShape = RoundedCornerShape(controlCorner)
     val minTouch = 48.dp
     val sheetGutter = 16.dp
     val cardPadding = 12.dp

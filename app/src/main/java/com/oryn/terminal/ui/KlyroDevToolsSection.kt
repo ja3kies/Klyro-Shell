@@ -479,6 +479,6 @@ private fun ArgumentPicker(entry: KlyroDevToolEntry, value: String, onValueChang
             isError = entry.requiresArgument && value.isBlank(), singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 .testTag("devtool-argument-input"),
-            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner))
+            shape = KlyroUiMetrics.inputFieldShape)
     }
 }

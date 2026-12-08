@@ -75,24 +75,24 @@ internal fun KlyroHomeDestinations(
                     ) || (onLearn != null && maxWidth < 420.dp)) {
                     Column {
                         HomeDestination("Plugins", R.drawable.hugeicons_puzzle,
-                            "Open Klyro plugins", onPlugins, Modifier.fillMaxWidth())
+                            "Open Kopa plugins", onPlugins, Modifier.fillMaxWidth())
                         if (onLearn != null) HomeDestination(
                             stringResource(R.string.learn_title), R.drawable.hugeicons_clipboard_list,
                             stringResource(R.string.learn_open), onLearn, Modifier.fillMaxWidth()
                         )
                         HomeDestination("Settings", R.drawable.hugeicons_settings_01,
-                            "Open Klyro settings", onSettings, Modifier.fillMaxWidth())
+                            "Open Kopa settings", onSettings, Modifier.fillMaxWidth())
                     }
                 } else {
                     Row {
                         HomeDestination("Plugins", R.drawable.hugeicons_puzzle,
-                            "Open Klyro plugins", onPlugins, Modifier.weight(1f))
+                            "Open Kopa plugins", onPlugins, Modifier.weight(1f))
                         if (onLearn != null) HomeDestination(
                             stringResource(R.string.learn_title), R.drawable.hugeicons_clipboard_list,
                             stringResource(R.string.learn_open), onLearn, Modifier.weight(1f)
                         )
                         HomeDestination("Settings", R.drawable.hugeicons_settings_01,
-                            "Open Klyro settings", onSettings, Modifier.weight(1f))
+                            "Open Kopa settings", onSettings, Modifier.weight(1f))
                     }
                 }
             }

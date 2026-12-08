@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="klyro_import_label">Importer un fichier</string>
-    <string name="klyro_import_description">Choisissez un document. Klyro lit uniquement le fichier sélectionné.</string>
+    <string name="klyro_import_description">Choisissez un document. Kopa lit uniquement le fichier sélectionné.</string>
     <string name="klyro_import_success">Fichier importé : ~/imports/%1$s</string>
     <string name="klyro_import_failure_title">Impossible d’importer le fichier</string>
     <string name="klyro_import_retry">Choisir un fichier</string>

@@ -15,7 +15,7 @@
     <string name="updates_not_published">Aucune version publiée</string>
     <string name="updates_not_published_hint">Aucune version installable sur ce canal pour le moment.</string>
     <string name="updates_ahead">La version installée est plus récente</string>
-    <string name="updates_ahead_hint">Klyro ne reviendra pas à une version antérieure et ne supprimera pas tes données.</string>
+    <string name="updates_ahead_hint">Kopa ne reviendra pas à une version antérieure et ne supprimera pas tes données.</string>
     <string name="updates_stale">Nouvelle vérification nécessaire</string>
     <string name="updates_stale_hint">Informations de la dernière vérification</string>
     <string name="updates_check_error">Échec de la vérification</string>
@@ -49,8 +49,8 @@
     <string name="updates_post_done">Terminé</string>
     <string name="updates_close">Fermer</string>
     <string name="updates_back">Retour aux mises à jour</string>
-    <string name="updates_installer_permission">Autorise les installations depuis Klyro dans Android, puis reviens appuyer sur Installer.</string>
-    <string name="updates_installer_handoff">Confirme dans Android. Klyro ne sera à jour qu’après l’installation.</string>
+    <string name="updates_installer_permission">Autorise les installations depuis Kopa dans Android, puis reviens appuyer sur Installer.</string>
+    <string name="updates_installer_handoff">Confirme dans Android. Kopa ne sera à jour qu’après l’installation.</string>
     <string name="updates_cancelled">Téléchargement annulé. Tu peux réessayer.</string>
     <string name="updates_error_download">Échec du téléchargement ou de la vérification.</string>
     <string name="updates_error_install">L’installation n’a pas pu démarrer.</string>

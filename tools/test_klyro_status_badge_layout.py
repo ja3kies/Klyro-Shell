@@ -34,7 +34,7 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         destinations = (Path(__file__).resolve().parents[1] /
                         "app/src/main/java/com/oryn/terminal/ui/KlyroHomeDestinations.kt").read_text()
         self.assertLess(MAIN.index("KlyroHomeDestinations("), MAIN.index("val recheckAction:"))
-        for label in ('"Workspaces"', '"Open Klyro plugins"', '"Open Klyro settings"'):
+        for label in ('"Workspaces"', '"Open Kopa plugins"', '"Open Kopa settings"'):
             self.assertIn(label, destinations)
         self.assertIn("LocalDensity.current.fontScale", destinations)
         self.assertIn("KlyroHomeLayoutPolicy.stackDestinations(", destinations)

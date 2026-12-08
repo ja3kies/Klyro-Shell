@@ -19,7 +19,7 @@ BASE_URL = "https://github.com/ja3kies/Klyro-Shell/blob/" + quote(SOURCE_REV, sa
 
 SOURCE_ANCHORS = {
     "Initial Home": (MAIN, "HomeSessionSurface("),
-    "Navigate: Plugins": (HOME_DESTINATIONS, '"Open Klyro plugins"'),
+    "Navigate: Plugins": (HOME_DESTINATIONS, '"Open Kopa plugins"'),
     "Navigate: Home": (PLUGINS, 'Text("Home")'),
     "Navigate: Appearance": (SETTINGS, 'SettingsRowLink(settingsSectionTitle("appearance", false)'),
     "Navigate: Keyboard": (SETTINGS, 'SettingsRowLink(settingsSectionTitle("keyboard", false)'),
@@ -58,7 +58,7 @@ def source_for(action, from_stage, source_root):
     if action.startswith("Back to Settings: "):
         choice = (SETTINGS, "fun navigateBack()")
     elif action == "Navigate: Settings":
-        choice = ((HOME_DESTINATIONS, '"Open Klyro settings"')
+        choice = ((HOME_DESTINATIONS, '"Open Kopa settings"')
                   if from_stage in (None, "Home", "home")
                   else (SETTINGS, 'onClick = ::navigateBack'))
     else:
@@ -72,6 +72,9 @@ def source_for(action, from_stage, source_root):
                 "description": "Source Kotlin non inclus ; aucun code inventé"}
     lines = (Path(source_root) / path).read_text(encoding="utf-8").splitlines()
     index = next((i for i, line in enumerate(lines) if anchor in line), None)
+    if index is None and path == HOME_DESTINATIONS and "Open Kopa " in anchor:
+        legacy = anchor.replace("Open Kopa ", "Open Klyro ")
+        index = next((i for i, line in enumerate(lines) if legacy in line), None)
     if index is None:
         return {"status": "ANCHOR_MISSING", "path": path, "url": url,
                 "description": "Ancre source introuvable : " + anchor}

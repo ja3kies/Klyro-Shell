@@ -8,7 +8,7 @@ SETTINGS = (ROOT / "ui/KlyroSettingsSheet.kt").read_text(encoding="utf-8")
 
 class RobotAccessibleRoutesTests(unittest.TestCase):
     def test_home_route_text_and_button_semantics_remain_stable(self):
-        for title, action in (("Plugins", "Open Klyro plugins"), ("Settings", "Open Klyro settings")):
+        for title, action in (("Plugins", "Open Kopa plugins"), ("Settings", "Open Kopa settings")):
             with self.subTest(title=title):
                 start = DESTINATIONS.index(f'HomeDestination("{title}"')
                 self.assertIn(f'"{action}"', DESTINATIONS[start:start + 155])

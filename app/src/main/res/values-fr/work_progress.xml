@@ -6,7 +6,7 @@
     <string name="work_package_verify">Vérification de la version installée…</string>
     <string name="work_package_refresh">Récupération et vérification des index du dépôt…</string>
     <string name="work_package_percent">Téléchargement des paquets : %1$d %%</string>
-    <string name="work_setup_prepare">Préparation de l’environnement privé de Klyro…</string>
+    <string name="work_setup_prepare">Préparation de l’environnement privé de Kopa…</string>
     <string name="work_setup_download">Téléchargement de l’environnement privé…</string>
     <string name="work_setup_extract">Extraction des fichiers de l’environnement…</string>
     <string name="work_setup_links">Configuration des chemins du terminal…</string>

@@ -685,6 +685,7 @@ private fun PickerSavedColors(
                     }
                 }
                 OutlinedTextField(
+                    shape = KlyroUiMetrics.inputFieldShape,
                     value = favoriteName,
                     onValueChange = onNameChange,
                     label = { Text(stringResource(R.string.picker_library_optional_name)) },

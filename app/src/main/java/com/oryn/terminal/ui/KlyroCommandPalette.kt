@@ -232,7 +232,7 @@ internal fun KlyroCommandPalette(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    KlyroSheetTitle(if (showingGuide) "Welcome to Klyro" else "Command Palette",
+                    KlyroSheetTitle(if (showingGuide) "Welcome to Kopa" else "Command Palette",
                         modifier = Modifier.weight(1f))
                     TextButton(onClick = {
                         keyboard?.hide()
@@ -265,6 +265,7 @@ internal fun KlyroCommandPalette(
                         Text("Manage command packs")
                     }
                     OutlinedTextField(
+                        shape = KlyroUiMetrics.inputFieldShape,
                         value = query,
                         onValueChange = {
                             query = KlyroTextLimit.takeCodePoints(it, KlyroCommandSearch.MAX_QUERY_LENGTH)

@@ -7,7 +7,7 @@ package com.oryn.terminal.termux;
 public final class KlyroWelcomeGuide {
     public static final String MARKER = "# KLYRO_WELCOME_GUIDE_V1";
     public static final String MESSAGE =
-            "Welcome to Klyro Shell!\n" +
+            "Welcome to Kopa!\n" +
             "\n" +
             "A private Android terminal with Termux-compatible packages.\n" +
             "Termux docs:      https://termux.dev/docs\n" +
@@ -36,9 +36,9 @@ public final class KlyroWelcomeGuide {
             " - Leave:    exit\n" +
             "\n" +
             "Android files and storage:\n" +
-            " - Open Klyro Settings > Files & storage.\n" +
+            " - Open Kopa Settings > Files & storage.\n" +
             " - Storage: klyro-setup-storage (folder picker) or klyro-setup-storage --shared (optional direct access)\n" +
-            " - Status: termux-info (Klyro private environment)\n" +
+            " - Status: termux-info (Kopa private environment)\n" +
             " - Selected folders are not mounted as Unix paths.\n" +
             "\n" +
             "Open Command Palette to discover commands or read this guide.\n" +

@@ -913,6 +913,7 @@ class MainActivity : ComponentActivity() {
                             title = { Text("Export a private file") },
                             text = {
                                 OutlinedTextField(
+                                    shape = KlyroUiMetrics.inputFieldShape,
                                     value = exportRelativePath,
                                     onValueChange = {
                                         exportRelativePath = KlyroTextLimit.takeCodePoints(it, 512)

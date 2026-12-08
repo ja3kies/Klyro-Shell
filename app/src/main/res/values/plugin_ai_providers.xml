@@ -3,20 +3,20 @@
     <string name="plugin_ai_providers">AI providers</string>
     <string name="plugin_provider_deepseek">Connect to the DeepSeek API through AIChat.</string>
     <string name="plugin_provider_openrouter">Access models from several providers through AIChat.</string>
-    <string name="plugin_ai_provider_setup">Install AIChat, then configure the provider and model in AIChat. A provider API key is required. The Klyro catalog does not ask for this key.</string>
+    <string name="plugin_ai_provider_setup">Install AIChat, then configure the provider and model in AIChat. A provider API key is required. The Kopa catalog does not ask for this key.</string>
     <string name="plugin_ai_documentation">Official docs</string>
     <string name="plugin_ai_documentation_error">The documentation link could not be opened.</string>
     <string name="plugin_ai_view_aichat">View AIChat</string>
     <string name="plugin_package_llama_description">Run compatible GGUF models locally.</string>
     <string name="plugin_package_ollama_description">Run compatible models locally.</string>
     <string name="plugin_package_local_model">Terminal command: %1$s. No model is downloaded during installation; models may need substantial storage and memory.</string>
-    <string name="plugin_cli_antigravity">Official Android/Termux build available. Not yet tested inside Klyro.</string>
-    <string name="plugin_cli_claude">See the supported systems and installation guide from Anthropic. Not yet tested inside Klyro.</string>
-    <string name="plugin_cli_opencode">Open-source coding agent. No verified Klyro installation yet.</string>
-    <string name="plugin_cli_ori">Official OpenRouter CLI for routing existing agents. No verified Klyro installation yet.</string>
+    <string name="plugin_cli_antigravity">Official Android/Termux build available. Not yet tested inside Kopa.</string>
+    <string name="plugin_cli_claude">See the supported systems and installation guide from Anthropic. Not yet tested inside Kopa.</string>
+    <string name="plugin_cli_opencode">Open-source coding agent. No verified Kopa installation yet.</string>
+    <string name="plugin_cli_ori">Official OpenRouter CLI for routing existing agents. No verified Kopa installation yet.</string>
     <string name="plugin_mcp_heading">MCP servers</string>
     <string name="plugin_mcp_figcraft_summary">Connect Codex to FigCraft. Setup guide only.</string>
-    <string name="plugin_mcp_figcraft_setup">On a supported computer, install FigCraft and make figcraft-cli available, then run this command where Codex runs. Kivii does not install or start this server on Android.</string>
+    <string name="plugin_mcp_figcraft_setup">On a supported computer, install FigCraft and make figcraft-cli available, then run this command where Codex runs. Kopa does not install or start this server on Android.</string>
     <string name="plugin_mcp_command_copied">Command copied.</string>
     <string name="plugin_mcp_command_copy_error">Could not copy the command.</string>
 </resources>

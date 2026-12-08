@@ -5,6 +5,6 @@
     <string name="prompt_suggestions_weekly">Review your saved suggestions. Clear them whenever you want.</string>
     <string name="prompt_suggestions_clear">Clear saved suggestions</string>
     <string name="prompt_suggestions_clear_title">Clear saved suggestions?</string>
-    <string name="prompt_suggestions_clear_help">Klyro will forget the commands learned for suggestions. Your normal Bash history stays unchanged.</string>
+    <string name="prompt_suggestions_clear_help">Kopa will forget the commands learned for suggestions. Your normal Bash history stays unchanged.</string>
     <string name="prompt_suggestions_clear_action">Clear</string>
 </resources>

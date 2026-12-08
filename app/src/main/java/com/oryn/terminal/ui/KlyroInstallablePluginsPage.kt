@@ -435,7 +435,7 @@ internal fun KlyroInstallablePluginsPage(
                 onValueChange = { query = it.take(64) },
                 modifier = Modifier.fillMaxWidth().testTag("plugin-catalog-search"),
                 enabled = !busy,
-                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                shape = KlyroUiMetrics.inputFieldShape,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = colors.foreground, unfocusedTextColor = colors.foreground,
                     focusedBorderColor = colors.accent, unfocusedBorderColor = colors.muted,

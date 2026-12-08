@@ -459,6 +459,7 @@ internal fun KlyroWorkspaceSheet(
                             Text(if (editing) "Rename workspace" else "New workspace",
                                 fontWeight = FontWeight.SemiBold, color = c.foreground)
                             OutlinedTextField(
+                                shape = KlyroUiMetrics.inputFieldShape,
                                 value = editorText,
                                 onValueChange = {
                                     editorText = KlyroWorkspaceCatalog.limitDraftName(it)

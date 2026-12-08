@@ -5,7 +5,7 @@ import static org.junit.Assert.*;
 
 public class KlyroWelcomeGuideTest {
     @Test public void guideIsKlyroSpecificAndAccurateAboutStorage() {
-        assertTrue(KlyroWelcomeGuide.MESSAGE.startsWith("Welcome to Klyro Shell!"));
+        assertTrue(KlyroWelcomeGuide.MESSAGE.startsWith("Welcome to Kopa!"));
         assertTrue(KlyroWelcomeGuide.MESSAGE.contains("pkg install"));
         assertTrue(KlyroWelcomeGuide.MESSAGE.contains("Settings > Files & storage"));
         assertTrue(KlyroWelcomeGuide.MESSAGE.contains("termux.dev/docs"));

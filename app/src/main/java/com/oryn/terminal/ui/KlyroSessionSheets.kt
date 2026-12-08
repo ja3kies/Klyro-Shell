@@ -194,6 +194,7 @@ internal fun KlyroRenameSessionDialog(
                     }
                 }
                 OutlinedTextField(
+                    shape = KlyroUiMetrics.inputFieldShape,
                     value = value,
                     onValueChange = {
                         val cleaned = com.oryn.terminal.workspace.KlyroWorkspaceCatalog

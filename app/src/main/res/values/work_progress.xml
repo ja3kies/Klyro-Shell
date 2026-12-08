@@ -6,7 +6,7 @@
     <string name="work_package_verify">Checking the installed version…</string>
     <string name="work_package_refresh">Fetching and checking repository indexes…</string>
     <string name="work_package_percent">%1$d%% of package download</string>
-    <string name="work_setup_prepare">Preparing Klyro’s private environment…</string>
+    <string name="work_setup_prepare">Preparing Kopa’s private environment…</string>
     <string name="work_setup_download">Downloading the private environment…</string>
     <string name="work_setup_extract">Extracting the environment files…</string>
     <string name="work_setup_links">Setting up the shell paths…</string>

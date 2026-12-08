@@ -337,6 +337,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
             OutlinedTextField(value = query, onValueChange = {
                 query = KlyroTextLimit.takeCodePoints(it, 128)
             }, modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
+                shape = KlyroUiMetrics.inputFieldShape,
                 label = { Text("Find a pack or command") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),

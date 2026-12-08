@@ -128,7 +128,7 @@ internal fun KlyroGradleCatalog(
             modifier = Modifier.fillMaxWidth().testTag("gradle-portal-query"),
             singleLine = true,
             label = { Text(stringResource(R.string.gradle_catalog_search)) },
-            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+            shape = KlyroUiMetrics.inputFieldShape,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { submit() }),
             colors = OutlinedTextFieldDefaults.colors(

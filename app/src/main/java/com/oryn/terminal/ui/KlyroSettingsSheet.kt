@@ -1168,7 +1168,7 @@ internal fun KlyroSettingsSheet(
                                 Column(
                                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
                                 ) {
-                                    Text("Klyro Shell", fontWeight = FontWeight.Bold,
+                                    Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold,
                                         color = colors.foreground)
                                     Text("Version $version · ARM64", color = colors.muted,
                                         style = MaterialTheme.typography.labelMedium)

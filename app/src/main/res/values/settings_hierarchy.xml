@@ -13,10 +13,10 @@
     <string name="settings_release_channel_heading">Release channel</string>
     <string name="settings_back_to_settings">Back to Settings</string>
     <string name="settings_back_to_diagnostics">Back to Diagnostics</string>
-    <string name="settings_privacy_storage">Kivii keeps its terminal files in Android’s private app storage by default. A file saved to shared storage or exported with Android’s picker lives outside that storage.</string>
+    <string name="settings_privacy_storage">Kopa keeps its terminal files in Android’s private app storage by default. A file saved to shared storage or exported with Android’s picker lives outside that storage.</string>
     <string name="settings_privacy_terminal">Terminal output can contain secrets. In the terminal, swipe the key bar left and use Select output to copy it. Local diagnostics do not include terminal transcripts.</string>
-    <string name="settings_privacy_network_heading">When Kivii uses the network</string>
-    <string name="settings_privacy_network">Kivii connects to its update host and to sources for the runtime and packages. Websites you open, commands you run and tools you install may contact their own services.</string>
+    <string name="settings_privacy_network_heading">When Kopa uses the network</string>
+    <string name="settings_privacy_network">Kopa connects to its update host and to sources for the runtime and packages. Websites you open, commands you run and tools you install may contact their own services.</string>
     <string name="settings_privacy_files">Manage file access</string>
     <string name="settings_privacy_files_summary">Review shared storage and folders selected in Android.</string>
     <string name="settings_privacy_reports">Review local diagnostics</string>

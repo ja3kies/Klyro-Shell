@@ -136,7 +136,7 @@ class InstallablePluginsUiTest {
         ui.onNodeWithText("AI CLI tools").assertIsDisplayed()
         catalog.performScrollToNode(hasText("Codex CLI"))
         ui.onNodeWithText("Codex CLI").performClick()
-        ui.onNodeWithText("Installs in Klyro’s private Termux environment.").assertIsDisplayed()
+        ui.onNodeWithText("Installs in Kopa’s private Termux environment.").assertIsDisplayed()
         ui.onNodeWithText("After installing, run codex in the terminal.", substring = true).assertIsDisplayed()
         ui.onNodeWithText("Close").performClick()
         catalog.performScrollToNode(hasText("AIChat"))
@@ -162,7 +162,7 @@ class InstallablePluginsUiTest {
         ui.onNodeWithTag(section).performClick()
         catalog.performScrollToNode(hasText("fzf", substring = false))
         ui.onNodeWithText("fzf", substring = false).performClick()
-        ui.onNodeWithText("Installs in Klyro’s private Termux environment.").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Installs in Kopa’s private Termux environment.").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Install", substring = false).assertDoesNotExist()
         ui.onNodeWithText("Close", substring = false).performClick()
         catalog.performScrollToNode(hasTestTag(section))
@@ -194,7 +194,7 @@ class InstallablePluginsUiTest {
             ui.onAllNodesWithText("Install", substring = false).fetchSemanticsNodes().isNotEmpty()
         }
         ui.onNodeWithText("Install", substring = false).assertIsEnabled()
-        ui.onNodeWithText("Installs in Klyro’s private Termux environment.").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Installs in Kopa’s private Termux environment.").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun figCraftMcpIsAnOfflineGuideNotAnInstalledPackage() {
@@ -219,7 +219,7 @@ class InstallablePluginsUiTest {
         catalog.performScrollToNode(hasText("MCP servers"))
         catalog.performScrollToNode(hasText("FigCraft MCP", substring = false))
         ui.onNodeWithText("FigCraft MCP", substring = false).performClick()
-        ui.onNodeWithText("Kivii does not install or start this server on Android.", substring = true)
+        ui.onNodeWithText("Kopa does not install or start this server on Android.", substring = true)
             .performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("codex mcp add figcraft -- figcraft-cli mcp").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Copy command").performScrollTo().assertIsEnabled().performClick()
@@ -249,7 +249,7 @@ class InstallablePluginsUiTest {
         ui.onNodeWithText("Official docs").assertIsDisplayed()
         ui.onNodeWithText("Install").assertDoesNotExist()
         ui.onNodeWithText("View AIChat").performClick()
-        ui.onNodeWithText("Installs in Klyro’s private Termux environment.").assertIsDisplayed()
+        ui.onNodeWithText("Installs in Kopa’s private Termux environment.").assertIsDisplayed()
     }
 
     @Test fun installedAndSearchFiltersKeepOnlyMatchingThemePreviews() = withFreshPacks { prefs ->

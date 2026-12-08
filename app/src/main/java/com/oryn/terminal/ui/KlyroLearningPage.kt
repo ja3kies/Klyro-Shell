@@ -263,6 +263,7 @@ private fun LearningLessonContent(
         }
     } else {
         OutlinedTextField(
+            shape = KlyroUiMetrics.inputFieldShape,
             value = answer, onValueChange = { answer = it.take(500); checked = null },
             modifier = Modifier.fillMaxWidth().testTag("learning-answer"), enabled = checked != true,
             singleLine = true, label = { Text(stringResource(R.string.learn_answer)) },

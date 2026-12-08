@@ -5,14 +5,14 @@
     <string name="gradle_catalog_submit">Search</string>
     <string name="gradle_catalog_clear">Clear search</string>
     <string name="gradle_catalog_search_hint">Search by name or plugin ID. Your query goes to the Gradle Plugin Portal when you submit it.</string>
-    <string name="gradle_catalog_curated">Klyro selection</string>
+    <string name="gradle_catalog_curated">Kopa selection</string>
     <string name="gradle_catalog_offline">Reviewed listings · available offline</string>
     <string name="gradle_catalog_results">Portal results</string>
     <string name="gradle_catalog_online">Gradle Plugin Portal · online</string>
     <string name="gradle_catalog_loading">Searching the plugin portal</string>
-    <string name="gradle_catalog_unavailable">The portal could not be read. You can still browse the Klyro selection below.</string>
+    <string name="gradle_catalog_unavailable">The portal could not be read. You can still browse the Kopa selection below.</string>
     <string name="gradle_catalog_empty">No plugins match this search.</string>
-    <string name="gradle_catalog_results_notice">Results from the portal are not necessarily reviewed by Klyro.</string>
+    <string name="gradle_catalog_results_notice">Results from the portal are not necessarily reviewed by Kopa.</string>
     <string name="gradle_catalog_retry">Retry search</string>
     <string name="gradle_catalog_open_portal">Open on the portal</string>
     <string name="gradle_catalog_link_failed">No app could open this link.</string>

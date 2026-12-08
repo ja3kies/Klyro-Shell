@@ -234,9 +234,11 @@ internal fun KlyroPinnedCommandBar(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(label, { label = KlyroTextLimit.takeCodePoints(it, 40); error = null },
+                        shape = KlyroUiMetrics.inputFieldShape,
                         modifier = Modifier.fillMaxWidth(), label = { Text("Short label") }, singleLine = true,
                         supportingText = { Text("${KlyroTextLimit.codePointCount(label)}/40") })
                     OutlinedTextField(command, { if (it.toByteArray(Charsets.UTF_8).size <= 8192) { command = it; error = null; inputRejected = false } else { inputRejected = true; error = "Command exceeds 8192 UTF-8 bytes." } },
+                        shape = KlyroUiMetrics.inputFieldShape,
                         modifier = Modifier.fillMaxWidth(), label = { Text("Shell command") },
                         isError = inputRejected, minLines = 2, maxLines = 5,
                         supportingText = { Text("${command.toByteArray(Charsets.UTF_8).size}/8192 bytes") })

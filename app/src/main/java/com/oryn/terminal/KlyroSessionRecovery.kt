@@ -3,7 +3,7 @@ package com.oryn.terminal
 /** A process death loses PTYs; a configuration change retains ViewModel sessions. */
 internal object KlyroSessionRecovery {
     const val PROCESS_DEATH_MESSAGE =
-        "Android restarted Klyro. Previous shell processes ended; open a new session. " +
+        "Android restarted Kopa. Previous shell processes ended; open a new session. " +
             "No command is replayed automatically. Retained terminal output and scrollback are not restored. Saved workspaces, favorites and files are unchanged."
 
     fun shouldNotify(previouslyHadSessions: Boolean, liveCount: Int): Boolean =
