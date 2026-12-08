@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="kopa_project_title">Sauvegardes de projets</string>
-    <string name="kopa_project_scope">Sauvegarde un dossier dans HOME/projects. Seuls les fichiers texte pris en charge sont inclus. Un fichier source peut contenir des secrets : vérifie la liste et le contenu avant d’enregistrer.</string>
+    <string name="kopa_project_title">Copies de fichiers source</string>
+    <string name="kopa_project_scope">Copie les fichiers texte compatibles d’un projet. Ce n’est pas une sauvegarde complète. Des fichiers nécessaires à la compilation peuvent manquer ; les sources peuvent contenir des secrets. Vérifie la liste et le contenu avant d’enregistrer.</string>
     <string name="kopa_project_choose">Choisir un projet</string>
     <string name="kopa_project_no_projects">Aucun dossier de projet dans HOME/projects.</string>
     <string name="kopa_project_refresh">Actualiser les projets</string>
-    <string name="kopa_project_preview_export">Vérifier la sauvegarde</string>
-    <string name="kopa_project_choose_archive">Choisir une sauvegarde de projet</string>
-    <string name="kopa_project_checking">En attente d’Android ou vérification de la sauvegarde…</string>
+    <string name="kopa_project_preview_export">Vérifier les fichiers à copier</string>
+    <string name="kopa_project_choose_archive">Ouvrir une archive de fichiers source</string>
+    <string name="kopa_project_checking">En attente d’Android ou vérification de l’archive…</string>
     <string name="kopa_project_manifest">%1$d fichier(s) · %2$s</string>
     <string name="kopa_project_skipped">%1$d fichier(s) ou dossier(s) exclu(s)</string>
-    <string name="kopa_project_local_note">Choisis Téléchargements dans le sélecteur Android pour garder la sauvegarde sur ton appareil. La sauvegarde n’est pas chiffrée.</string>
-    <string name="kopa_project_save_file">Enregistrer cette sauvegarde</string>
-    <string name="kopa_project_restore_note">Les fichiers vont dans un nouveau dossier de restauration privé. Ils ne remplacent aucun fichier existant et n’activent aucun espace de travail.</string>
+    <string name="kopa_project_local_note">L’archive peut exclure des fichiers nécessaires à la compilation et n’est pas chiffrée. Choisis Téléchargements dans le sélecteur Android pour la garder sur cet appareil.</string>
+    <string name="kopa_project_save_file">Enregistrer l’archive de sources</string>
+    <string name="kopa_project_restore_note">Les fichiers sont copiés dans un nouveau dossier privé, pas dans un espace de travail. Rien n’est écrasé. L’archive seule peut ne pas suffire pour compiler ton projet.</string>
     <string name="kopa_project_restore_name">Nom du nouveau dossier</string>
-    <string name="kopa_project_confirm_restore">Restaurer dans un nouveau dossier</string>
+    <string name="kopa_project_confirm_restore">Copier dans un nouveau dossier</string>
     <string name="kopa_project_name_exists">Un dossier de restauration porte déjà ce nom. Choisis un autre nom.</string>
-    <string name="kopa_project_saved">Sauvegarde du projet enregistrée.</string>
+    <string name="kopa_project_saved">Archive de sources enregistrée.</string>
     <string name="kopa_project_restored">Fichiers restaurés dans le dossier privé « %1$s ». Aucun espace de travail n’a changé.</string>
     <string name="kopa_project_more">Afficher 20 fichiers de plus</string>
-    <string name="kopa_project_failed">L’action a échoué. Vérifie le fichier, le projet ou l’espace disponible, puis réessaie.</string>
+    <string name="kopa_project_failed">La copie a échoué. Vérifie les fichiers ou l’espace disponible, puis réessaie.</string>
 </resources>

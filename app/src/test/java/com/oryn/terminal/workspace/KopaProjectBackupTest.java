@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -159,6 +160,61 @@ public final class KopaProjectBackupTest {
         assertThrows(IOException.class, () -> KopaProjectBackup.preview(stream(
                 fabricated(1, new String[]{"A.txt", "B.txt", "C.txt", "D.txt", "E.txt"},
                         new byte[][]{{},{},{},{},{}}, new Long[]{limit,limit,limit,limit,limit}))));
+    }
+
+    @Test public void androidGradleArchiveIsExplicitlyPartialAndNeverReplacesAProject() throws Exception {
+        Path home = create("home");
+        Path cache = create("cache");
+        Path restores = create("restores");
+        Path project = Files.createDirectories(home.resolve("projects/Demo"));
+        Files.write(project.resolve("settings.gradle.kts"), "include(\":app\")".getBytes(StandardCharsets.UTF_8));
+        Path java = Files.createDirectories(project.resolve("app/src/main/java/demo"));
+        byte[] source = "package demo; class App {}".getBytes(StandardCharsets.UTF_8);
+        Files.write(java.resolve("App.java"), source);
+        Path manifest = Files.write(project.resolve("app/src/main/AndroidManifest.xml"),
+                "<manifest />".getBytes(StandardCharsets.UTF_8));
+        Path wrapper = Files.createDirectories(project.resolve("gradle/wrapper"));
+        Files.write(wrapper.resolve("gradle-wrapper.properties"), "# checked-in config".getBytes(StandardCharsets.UTF_8));
+        Files.write(wrapper.resolve("gradle-wrapper.jar"), new byte[]{'P', 'K'});
+        Files.write(project.resolve("gradlew"), "#!/bin/sh".getBytes(StandardCharsets.UTF_8));
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        KopaProjectBackup.Preview outgoing = KopaProjectBackup.exportProject(home, "Demo", cache, output);
+        assertEquals(4, outgoing.skippedEntries);
+        KopaProjectBackup.Preview reviewed = KopaProjectBackup.preview(stream(output.toByteArray()));
+        assertEquals(outgoing.skippedEntries, reviewed.skippedEntries);
+        assertEquals(2, reviewed.files.size());
+        Path result = KopaProjectBackup.restore(stream(output.toByteArray()), reviewed, cache, restores, "Demo");
+        assertArrayEquals(source, Files.readAllBytes(result.resolve("app/src/main/java/demo/App.java")));
+        assertFalse(Files.exists(result.resolve("app/src/main/AndroidManifest.xml")));
+        assertFalse(Files.exists(result.resolve("gradlew")));
+        assertTrue(Files.exists(manifest));
+        assertTrue(children(cache).isEmpty());
+    }
+
+    @Test public void destinationWriteFailureDoesNotChangeTheSourceAndCleansStaging() throws Exception {
+        Path home = create("home");
+        Path cache = create("cache");
+        byte[] original = new byte[16384];
+        Arrays.fill(original, (byte) 'a');
+        Path dir = Files.createDirectories(home.resolve("projects/Demo"));
+        Path source = Files.write(dir.resolve("Main.kt"), original);
+        ByteArrayOutputStream partial = new ByteArrayOutputStream();
+        OutputStream failingDestination = new OutputStream() {
+            @Override public void write(int value) throws IOException {
+                if (partial.size() == 4096) throw new IOException("Destination full");
+                partial.write(value);
+            }
+        };
+        IOException failure = assertThrows(IOException.class,
+                () -> KopaProjectBackup.exportProject(home, "Demo", cache, failingDestination));
+        assertEquals("Destination full", failure.getMessage());
+        assertEquals(4096, partial.size());
+        try (InputStream truncated = stream(partial.toByteArray())) {
+            assertThrows(IOException.class, () -> KopaProjectBackup.preview(truncated));
+        }
+        assertArrayEquals(original, Files.readAllBytes(source));
+        assertTrue(children(cache).isEmpty());
     }
 
     private static byte[] file(String path, byte[] payload) throws Exception {
