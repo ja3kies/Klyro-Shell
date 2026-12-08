@@ -50,6 +50,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
+import com.oryn.terminal.core.KlyroHealthReport
 import com.oryn.terminal.updates.KlyroUpdateRepository
 import com.oryn.terminal.updates.UpdateChannel
 import com.oryn.terminal.updates.UpdateChannelPreferences
@@ -132,7 +133,8 @@ internal fun KlyroSettingsSheet(
     onExportFile: () -> Boolean,
     diagnosticReport: String,
     onRecheckEnvironment: () -> Unit,
-    verifyingRuntime: Boolean = false,
+    healthPhase: KlyroHealthReport.Phase = KlyroHealthReport.Phase.UNCHECKED,
+    lastEnvironmentCheck: KlyroHealthReport.Check? = null,
     onCopyDiagnostic: () -> Unit,
     onShareDiagnostic: () -> Unit,
     onDismiss: () -> Unit,
@@ -1058,6 +1060,7 @@ internal fun KlyroSettingsSheet(
                             R.drawable.hugeicons_upload_01) {
                             if (onExportFile()) onDismiss()
                         }
+                        LocalKopaMigration.current?.let { KopaMigrationSetting(it) }
                     }
                     "privacy" -> {
                         KlyroSectionHeading(stringResource(R.string.settings_local_data_heading))
@@ -1101,9 +1104,12 @@ internal fun KlyroSettingsSheet(
                     "diagnostics" -> {
                         var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
                         KlyroSectionHeading(stringResource(R.string.settings_environment_heading))
-                        KlyroEnvironmentVerdict(diagnosticReport, verifyingRuntime)
-                        KlyroSecondaryButton(onClick = onRecheckEnvironment, enabled = !verifyingRuntime) {
-                            Text("Recheck environment")
+                        KlyroEnvironmentVerdict(healthPhase, lastEnvironmentCheck)
+                        val canRecheck = healthPhase.canRecheck()
+                        KlyroSecondaryButton(onClick = onRecheckEnvironment, enabled = canRecheck,
+                            modifier = Modifier.testTag("diagnostics-recheck")) {
+                            Text(stringResource(if (healthPhase == KlyroHealthReport.Phase.CHECKING)
+                                R.string.health_checking else R.string.health_recheck))
                         }
                         KlyroSectionHeading(stringResource(R.string.settings_reports_heading))
                         SettingsRowLink("Freeze reports", "Inspect saved reports and stability checks",
@@ -1447,28 +1453,47 @@ private fun settingsSectionTitle(section: String, updateHistory: Boolean): Strin
 })
 
 @Composable
-private fun KlyroEnvironmentVerdict(report: String, verifying: Boolean) {
+private fun KlyroEnvironmentVerdict(
+    phase: KlyroHealthReport.Phase,
+    lastCheck: KlyroHealthReport.Check?
+) {
     val colors = LocalKlyroColors.current
-    val knownLines = remember(report) { report.lineSequence().take(12).toSet() }
-    val missing = "Private bootstrap: MISSING" in knownLines || "Private proot runtime: MISSING" in knownLines
-    val passed = !missing && "Bash verification in current app state: PASS" in knownLines
-    val warning = "Runtime warnings: PRESENT" in knownLines
-    val title = when {
-        verifying -> "Checking the environment…"
-        missing -> "Environment setup incomplete"
-        passed && warning -> "Ready with warnings"
-        passed -> "Environment ready"
-        else -> "Environment check not confirmed"
+    val title = when (phase) {
+        KlyroHealthReport.Phase.MISSING -> R.string.health_setup_missing
+        KlyroHealthReport.Phase.INSPECTION_FAILED -> R.string.health_inspection_failed
+        KlyroHealthReport.Phase.INSTALLING -> R.string.health_installing
+        KlyroHealthReport.Phase.CHECKING -> R.string.health_checking
+        KlyroHealthReport.Phase.UNCHECKED -> R.string.health_unchecked
+        KlyroHealthReport.Phase.PROBE_FAILED -> R.string.health_probe_failed
+        KlyroHealthReport.Phase.READY_WITH_WARNINGS -> R.string.health_warning
+        KlyroHealthReport.Phase.READY -> R.string.health_ready
+    }
+    val details = when (phase) {
+        KlyroHealthReport.Phase.MISSING -> R.string.health_setup_missing_help
+        KlyroHealthReport.Phase.INSPECTION_FAILED -> R.string.health_inspection_failed_help
+        KlyroHealthReport.Phase.INSTALLING -> R.string.health_installing_help
+        KlyroHealthReport.Phase.CHECKING -> R.string.health_checking_help
+        else -> R.string.health_scope
+    }
+    val locale = LocalConfiguration.current.locales[0]
+    val checkedAt = remember(lastCheck, locale) {
+        lastCheck?.let {
+            java.text.DateFormat.getDateTimeInstance(
+                java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, locale
+            ).format(java.util.Date(it.completedAtMillis))
+        }
     }
     Column(
         Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium,
-            color = if (!verifying && passed && !warning) colors.readyInk else colors.foreground)
-        Text(if (verifying) "The report refreshes when the check finishes."
-            else "Local snapshot. It does not check the network or running commands.",
-            style = MaterialTheme.typography.bodySmall, color = colors.muted)
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium,
+            color = if (phase == KlyroHealthReport.Phase.READY) colors.readyInk else colors.foreground)
+        Text(stringResource(details), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+        if (checkedAt != null) {
+            Text(stringResource(R.string.health_last_check, checkedAt),
+                style = MaterialTheme.typography.bodySmall, color = colors.muted)
+        }
     }
 }
 

@@ -19,7 +19,8 @@ class SettingsAnrContracts(unittest.TestCase):
             'val screenChrome =', 1)[0]
         self.assertIn('withContext(Dispatchers.IO)', area)
         self.assertIn('context.packageManager.getPackageInfo(', area)
-        self.assertIn('context.filesDir.usableSpace', area)
+        self.assertIn('android.os.StatFs(context.filesDir.absolutePath).availableBytes', area)
+        self.assertIn('LaunchedEffect(context, lastEnvironmentCheck?.completedAtMillis)', area)
         self.assertIn('val diagnosticReport = remember(', area)
         self.assertNotIn('val diagnosticReport = KlyroHealthReport.format(', MAIN)
 

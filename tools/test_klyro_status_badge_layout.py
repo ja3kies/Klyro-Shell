@@ -19,7 +19,7 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         self.assertIn('if (verifyingRuntime) "Checking…" else "Recheck"', action)
         self.assertIn('contentDescription = "Recheck environment"', action)
         self.assertIn('heightIn(min = 48.dp)', action)
-        self.assertIn('enabled = !verifyingRuntime && !installing', action)
+        self.assertIn('enabled = healthPhase.canRecheck()', action)
         shared = (Path(__file__).resolve().parents[1] /
             "app/src/main/java/com/oryn/terminal/ui/KlyroUiComponents.kt").read_text().split(
                 "internal fun KlyroSecondaryButton(", 1)[1]

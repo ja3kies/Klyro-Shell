@@ -89,6 +89,11 @@ public final class TerminalSessionManager {
 
     /** Runs Bash and verifies UID plus both Termux package-manager entry points. */
     public synchronized VerificationResult verifyBash() throws IOException {
+        return verifyBash(true);
+    }
+
+    /** Diagnostics bypasses user startup hooks; ordinary setup still checks login startup. */
+    public synchronized VerificationResult verifyBash(boolean useLoginProfile) throws IOException {
         if (!isRuntimeInstalled()) {
             throw new IOException("Klyro's private bootstrap and APK-native PRoot runtime are required.");
         }
@@ -107,8 +112,9 @@ public final class TerminalSessionManager {
         String nonce = freshVerificationMarker();
         try {
             pidFile = File.createTempFile("klyro-check-pid-", ".txt", paths.getTmp());
-            ProcessBuilder builder = new ProcessBuilder(
-                    buildVerificationLauncher(bootstrap.buildVerificationCommand(nonce), pidFile));
+            String[] command = bootstrap.buildVerificationCommand(nonce);
+            if (!useLoginProfile) command = withoutVerificationLoginProfile(command);
+            ProcessBuilder builder = new ProcessBuilder(buildVerificationLauncher(command, pidFile));
             builder.directory(paths.getRoot());
             builder.redirectOutput(stdoutFile);
             builder.redirectError(stderrFile);
@@ -154,6 +160,17 @@ public final class TerminalSessionManager {
                 android.util.Log.w("KlyroVerify", "Cannot clear stderr probe log");
             }
         }
+    }
+
+    static String[] withoutVerificationLoginProfile(String[] command) throws IOException {
+        int login = command.length - 3;
+        if (login < 1 || !"--login".equals(command[login]) || !"-c".equals(command[login + 1])) {
+            throw new IOException("Unexpected Bash verification command layout.");
+        }
+        ArrayList<String> localProbe = new ArrayList<>(Arrays.asList(command));
+        localProbe.set(login, "--noprofile");
+        localProbe.add(login + 1, "--norc");
+        return localProbe.toArray(new String[0]);
     }
 
     static String[] buildVerificationLauncher(String[] command, File pidFile) {
@@ -280,6 +297,19 @@ public final class TerminalSessionManager {
             }
         }
 
+        return startInteractive(name, client, command, "Bash");
+    }
+
+    public com.termux.terminal.TerminalSession startSsh(com.oryn.terminal.ssh.KopaSshProfile profile,
+            com.termux.terminal.TerminalSessionClient client) throws IOException {
+        if (profile == null || client == null) throw new IllegalArgumentException("Profile and client are required.");
+        if (!isRuntimeInstalled()) throw new IOException("The private runtime is not ready.");
+        return startInteractive(profile.name, client, bootstrap.buildSshCommand(profile), "SSH");
+    }
+
+    private com.termux.terminal.TerminalSession startInteractive(
+            String name, com.termux.terminal.TerminalSessionClient client, String[] command, String fallbackName
+    ) {
         // JNI calls execvp(cmd, argv): argv[0] must name the executable, not the first option.
         String[] args = buildTerminalArgv(command);
         Map<String, String> hostEnvironment = buildHostEnvironment(paths);
@@ -299,7 +329,7 @@ public final class TerminalSessionManager {
                         client
                 );
         String displayName = KlyroWorkspaceCatalog.cleanName(name);
-        session.mSessionName = displayName.isEmpty() ? "Bash" : displayName;
+        session.mSessionName = displayName.isEmpty() ? fallbackName : displayName;
         return session;
     }
 

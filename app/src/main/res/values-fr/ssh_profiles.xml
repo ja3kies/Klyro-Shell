@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ssh_profiles">Profils SSH</string>
+    <string name="ssh_new_profile">Nouveau profil SSH</string>
+    <string name="ssh_edit_profile">Modifier le profil SSH</string>
+    <string name="ssh_loading">Chargement des profils…</string>
+    <string name="ssh_read_failed">Impossible de lire les profils. Les données existantes sont intactes.</string>
+    <string name="ssh_destination">%1$s@%2$s · port %3$d</string>
+    <string name="ssh_selected_key">Clé : %1$s</string>
+    <string name="ssh_host_prompt">OpenSSH vérifiera l’hôte et vous demandera une confirmation dans le terminal si nécessaire.</string>
+    <string name="ssh_connect">Se connecter</string>
+    <string name="ssh_remove_profile">Supprimer le profil</string>
+    <string name="ssh_back">Retour</string>
+    <string name="ssh_empty">Aucun profil SSH enregistré.</string>
+    <string name="ssh_limit">Vous pouvez enregistrer jusqu’à %1$d profils.</string>
+    <string name="ssh_write_failed">Impossible d’enregistrer la modification. Réessayez.</string>
+    <string name="ssh_name">Nom du profil</string>
+    <string name="ssh_host">Nom d’hôte ou adresse IP</string>
+    <string name="ssh_user">Nom d’utilisateur</string>
+    <string name="ssh_port">Port</string>
+    <string name="ssh_key">Clé privée facultative</string>
+    <string name="ssh_no_key">Aucune clé sélectionnée</string>
+    <string name="ssh_key_help">Les clés protégées du dossier privé .ssh s’affichent ici. Une clé manquante ou non protégée ne sera pas utilisée.</string>
+    <string name="ssh_invalid_profile">Saisissez un nom, un hôte ou une IP, un identifiant valide et un port de 1 à 65535.</string>
+    <string name="ssh_save">Enregistrer le profil</string>
+    <string name="ssh_client_missing">OpenSSH n’est pas installé. Installez openssh depuis les paquets de Kopa.</string>
+    <string name="ssh_key_unavailable">La clé sélectionnée est absente ou non protégée. Vérifiez le fichier dans .ssh ou choisissez une autre clé.</string>
+    <string name="ssh_launch_failed">Impossible d’ouvrir un terminal SSH. Vérifiez que l’environnement privé est prêt.</string>
+</resources>
