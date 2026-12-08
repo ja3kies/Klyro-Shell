@@ -126,10 +126,10 @@ internal fun KlyroSettingsSheet(
     onResetFont: () -> Unit,
     onResetModifiers: () -> Unit,
     activeModifiers: Set<String>,
-    onSetupStorage: () -> Unit,
-    onImportStorageFolder: () -> Unit,
-    onImportFile: () -> Unit,
-    onExportFile: () -> Unit,
+    onSetupStorage: () -> Boolean,
+    onImportStorageFolder: () -> Boolean,
+    onImportFile: () -> Boolean,
+    onExportFile: () -> Boolean,
     diagnosticReport: String,
     onRecheckEnvironment: () -> Unit,
     verifyingRuntime: Boolean = false,
@@ -138,7 +138,7 @@ internal fun KlyroSettingsSheet(
     onDismiss: () -> Unit,
     fromHome: Boolean = false,
     initialUpdateHistory: Boolean = false,
-    onSetupSharedStorage: (() -> Unit)? = null
+    onSetupSharedStorage: (() -> Boolean)? = null
 ) {
     var section by rememberSaveable(initialSection) {
         mutableStateOf(initialSection.takeIf {
@@ -1009,7 +1009,7 @@ internal fun KlyroSettingsSheet(
                             Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
                                 verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
                                 KlyroFolderAccessSummary(authorizedFolderCount)
-                                val chooseFolder = { onDismiss(); onSetupStorage() }
+                                val chooseFolder: () -> Unit = { if (onSetupStorage()) onDismiss() }
                                 when {
                                     authorized || authorizedFolderCount == -2 -> KlyroSettingsControl("Allow access to another folder",
                                         icon = R.drawable.hugeicons_folder_01,
@@ -1032,8 +1032,7 @@ internal fun KlyroSettingsSheet(
                         if (onSetupSharedStorage != null) {
                             SettingsRowLink(stringResource(R.string.shared_storage_title),
                                 stringResource(R.string.shared_storage_summary), R.drawable.hugeicons_folder_01) {
-                                onDismiss()
-                                onSetupSharedStorage()
+                                if (onSetupSharedStorage()) onDismiss()
                             }
                         }
                         KlyroSectionHeading(stringResource(R.string.settings_transfers_heading))
@@ -1041,20 +1040,20 @@ internal fun KlyroSettingsSheet(
                             if (authorized) "Copy up to 30 files into ~/storage-imports."
                             else "Allow folder access first, then copy files into Klyro.",
                             R.drawable.hugeicons_folder_01) {
-                            onDismiss()
-                            onImportStorageFolder()
+                            // No grant (including one revoked in Android): reconnect before copying.
+                            val accepted = if (authorizedFolderCount == 0) onSetupStorage()
+                                else onImportStorageFolder()
+                            if (accepted) onDismiss()
                         }
                         SettingsRowLink(stringResource(R.string.klyro_import_label),
                             stringResource(R.string.klyro_import_description),
                             R.drawable.hugeicons_download_01) {
-                            onDismiss()
-                            onImportFile()
+                            if (onImportFile()) onDismiss()
                         }
                         SettingsRowLink("Export a private file",
                             "Choose a file in HOME and save it with Android's picker.",
                             R.drawable.hugeicons_upload_01) {
-                            onDismiss()
-                            onExportFile()
+                            if (onExportFile()) onDismiss()
                         }
                     }
                     "privacy" -> {
