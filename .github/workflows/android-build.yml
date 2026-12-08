@@ -873,10 +873,19 @@ jobs:
           mkdir -p "$out"
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroLearningUiTest,com.oryn.terminal.ui.HomeGreetingCompositionTest#ribbonGreetsOnceAndStaysStillWhenMotionIsOff,com.oryn.terminal.ui.HomeGreetingCompositionTest#tappingPortraitReplaysTheSmileWithoutDismissingTheVisibleBubble,com.oryn.terminal.ui.HomeGreetingCompositionTest#tappingPortraitRespectsReducedMotionAndNeverHidesAnError,com.oryn.terminal.ui.HomeGreetingCompositionTest#greetingKeepsTextVisibleForAndroidAccessibilityTimeout,com.oryn.terminal.ui.HomeGreetingCompositionTest#rapidTapsRunRightReturnFromLeftAndLeaveTheNextGreetingReady' \
+          # Android clipboard access requires a focused window. Give that test a fresh process
+          # on an interactive display instead of inheriting the prior activity's focus.
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell svc power stayon true
+          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroLearningUiTest#assistedParityLessonCanCopyTheCompleteLiteralPrompt' \
+            com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/clipboard.txt"
+          ! grep -q 'FAILURES!!!' "$out/clipboard.txt"
+          grep -Fq 'OK (1 test)' "$out/clipboard.txt"
+          adb shell am instrument -w -e class 'com.oryn.terminal.ui.KlyroLearningUiTest#homeLearnUsesItsOwnActionAlongsidePlugins,com.oryn.terminal.ui.KlyroLearningUiTest#harnessTrackCreditsItsSourceAndCompletesALessonLocally,com.oryn.terminal.ui.KlyroLearningUiTest#manualParityLessonDoesNotShowAnAiPromptAndRecordsOnlyManualProgress,com.oryn.terminal.ui.KlyroLearningUiTest#validatesAndResumesAnUnfinishedLessonWithoutRunningItsCommand,com.oryn.terminal.ui.HomeGreetingCompositionTest#ribbonGreetsOnceAndStaysStillWhenMotionIsOff,com.oryn.terminal.ui.HomeGreetingCompositionTest#tappingPortraitReplaysTheSmileWithoutDismissingTheVisibleBubble,com.oryn.terminal.ui.HomeGreetingCompositionTest#tappingPortraitRespectsReducedMotionAndNeverHidesAnError,com.oryn.terminal.ui.HomeGreetingCompositionTest#greetingKeepsTextVisibleForAndroidAccessibilityTimeout,com.oryn.terminal.ui.HomeGreetingCompositionTest#rapidTapsRunRightReturnFromLeftAndLeaveTheNextGreetingReady' \
             com.klyro.shell.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
           ! grep -q 'FAILURES!!!' "$out/instrumentation.txt"
-          grep -Fq 'OK (10 tests)' "$out/instrumentation.txt"
+          grep -Fq 'OK (9 tests)' "$out/instrumentation.txt"
           BASH
       - name: Run UI tests on Android 35
         uses: reactivecircus/android-emulator-runner@v2
