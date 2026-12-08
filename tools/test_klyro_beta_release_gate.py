@@ -24,7 +24,8 @@ class KlyroBetaReleaseGate(unittest.TestCase):
         release = self.matrix(CANONICAL)
         self.assertEqual(release, self.matrix(CANDIDATE))
         expected, selectors = release
-        self.assertEqual(expected, 47)
+        self.assertEqual(expected, 48)
+        self.assertEqual(release, self.matrix("experiment/kivii-modal-settings-20261208"))
         self.assertEqual(len(selectors), len(set(selectors)))
         for suffix in ("KlyroOpenTextUiTest", "KiviiReferencePickerUiTest",
                        "KlyroPromptPreferenceUiTest", "PromptEditorSessionsTransportTest"):

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_folder_copy_busy">A folder copy is already running.</string>
+    <string name="settings_folder_picker_unavailable">Android’s folder picker isn’t available on this device.</string>
+    <string name="settings_file_export_busy">A file export is already open.</string>
+    <string name="settings_file_import_busy">A file import is already in progress.</string>
+    <string name="settings_shared_storage_busy">A storage access request is already in progress.</string>
+</resources>

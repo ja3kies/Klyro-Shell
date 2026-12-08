@@ -418,18 +418,17 @@ internal fun KlyroDevToolsSection(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                KlyroModalPrimaryButton(onClick = {
                     val p = pending
                     pendingConfirmationId = null
                     pendingConfirmationArgument = null
                     dispatch(p.entry, p.argument)
                 },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) {
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text(if (pending.entry.execution == KlyroDevToolExecution.INSERT_ONLY && !pending.entry.stateChanging) "Insert" else "Run command")
                 }
             },
-            dismissButton = { TextButton(onClick = {
+            dismissButton = { KlyroModalQuietButton(onClick = {
                     pendingConfirmationId = null
                     pendingConfirmationArgument = null
                 },

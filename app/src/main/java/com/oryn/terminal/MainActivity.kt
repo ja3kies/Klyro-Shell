@@ -83,6 +83,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toArgb
 import com.oryn.terminal.ui.KlyroColors
 import com.oryn.terminal.ui.KlyroDialog
+import com.oryn.terminal.ui.KlyroModalPrimaryButton
+import com.oryn.terminal.ui.KlyroModalQuietButton
+import com.oryn.terminal.ui.KlyroModalDangerButton
 import com.oryn.terminal.ui.KlyroModalTheme
 import com.oryn.terminal.ui.KlyroSecondaryButton
 import com.oryn.terminal.ui.KlyroUiMetrics
@@ -194,7 +197,8 @@ class MainActivity : ComponentActivity() {
         }
         deferredStorageFolderPicker = false
         try {
-            if (pendingStorageRequestShared) showSharedStorageSetup = true else chooseStorageFolder()
+            if (pendingStorageRequestShared) showSharedStorageSetup = true
+            else if (!chooseStorageFolder()) completeStorageRequest("DENIED")
         } catch (_: Exception) {
             completeStorageRequest("DENIED")
             Toast.makeText(this, "Unable to open Android folder picker",
@@ -336,15 +340,16 @@ class MainActivity : ComponentActivity() {
 
     private var authorizedImportInProgress = false
 
-    private fun importFromAuthorizedFolder() {
-        if (authorizedImportInProgress) return
+    private fun importFromAuthorizedFolder(): Boolean {
+        if (authorizedImportInProgress) {
+            Toast.makeText(this, R.string.settings_folder_copy_busy, Toast.LENGTH_SHORT).show()
+            return false
+        }
         val preferences = getSharedPreferences("klyro_storage", MODE_PRIVATE)
         val folders = (preferences.getStringSet("tree_uris", emptySet()).orEmpty() +
             listOfNotNull(preferences.getString("tree_uri", null))).distinct()
         if (folders.isEmpty()) {
-            Toast.makeText(this, "Choose a storage folder first", Toast.LENGTH_LONG).show()
-            chooseStorageFolder()
-            return
+            return chooseStorageFolder()
         }
         authorizedImportInProgress = true
         lifecycleScope.launch {
@@ -432,17 +437,27 @@ class MainActivity : ComponentActivity() {
                 authorizedImportInProgress = false
             }
         }
+        return true
     }
 
-    private fun chooseStorageFolder() {
+    private fun chooseStorageFolder(): Boolean = try {
         storageFolderLauncher.launch(null)
+        true
+    } catch (_: android.content.ActivityNotFoundException) {
+        Toast.makeText(this, R.string.settings_folder_picker_unavailable, Toast.LENGTH_LONG).show()
+        false
+    } catch (_: SecurityException) {
+        Toast.makeText(this, R.string.settings_folder_picker_unavailable, Toast.LENGTH_LONG).show()
+        false
     }
 
+    private var fileImportPickerOpen = false
     private var fileImportInProgress = false
     private var fileImportError by mutableStateOf<String?>(null)
 
     private val importFileLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            fileImportPickerOpen = false
             if (uri == null) return@registerForActivityResult
             fileImportInProgress = true
             lifecycleScope.launch {
@@ -521,24 +536,38 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-    private fun chooseFileToExport() {
-        if (pendingExportPath != null) {
-            Toast.makeText(this, "Finish the current export first", Toast.LENGTH_SHORT).show()
-            return
+    private fun chooseFileToExport(): Boolean {
+        if (pendingExportPath != null || showExportPathDialog) {
+            Toast.makeText(this, R.string.settings_file_export_busy, Toast.LENGTH_SHORT).show()
+            return false
         }
         exportPathError = null
         showExportPathDialog = true
+        return true
     }
 
-    private fun chooseFileToImport() {
-        if (fileImportInProgress) return
-        fileImportError = null
-        try {
+    private fun chooseFileToImport(): Boolean {
+        if (fileImportInProgress || fileImportPickerOpen) {
+            Toast.makeText(this, R.string.settings_file_import_busy, Toast.LENGTH_SHORT).show()
+            return false
+        }
+        fileImportPickerOpen = true
+        return try {
             // The picker grants access to the chosen document only. No storage-wide permission.
             importFileLauncher.launch(arrayOf("*/*"))
+            fileImportError = null
+            true
         } catch (_: android.content.ActivityNotFoundException) {
-            fileImportError = getString(R.string.klyro_import_picker_unavailable)
+            unavailableImportPicker()
+        } catch (_: SecurityException) {
+            unavailableImportPicker()
         }
+    }
+
+    private fun unavailableImportPicker(): Boolean {
+        fileImportPickerOpen = false
+        Toast.makeText(this, R.string.klyro_import_picker_unavailable, Toast.LENGTH_LONG).show()
+        return false
     }
 
     private var installer: TermuxBootstrapInstaller? = null
@@ -561,6 +590,7 @@ class MainActivity : ComponentActivity() {
         showExportPathDialog = savedInstanceState?.getBoolean("klyro_export_dialog") ?: false
         exportPathError = savedInstanceState?.getString("klyro_export_error")
         pendingExportPath = savedInstanceState?.getString("klyro_pending_export_path")
+        fileImportPickerOpen = savedInstanceState?.getBoolean("klyro_import_picker_open") == true
         showTechnicalDetails = savedInstanceState?.getBoolean("klyro_show_technical_details") ?: false
         if (terminalState.hasLiveSessions()) KlyroSessionService.ensureRunning(this)
         // Navigation is Activity UI state, independent of live PTY ownership.
@@ -799,8 +829,14 @@ class MainActivity : ComponentActivity() {
                     onExportFile = ::chooseFileToExport,
                     onSetupStorage = ::chooseStorageFolder,
                     onSetupSharedStorage = {
-                        if (!sharedStorageRequestActive && !sharedStorageFinishing && pendingStorageRequestToken == null) {
+                        if (!showSharedStorageSetup && !sharedStorageRequestActive && !sharedStorageFinishing &&
+                            pendingStorageRequestToken == null
+                        ) {
                             showSharedStorageSetup = true
+                            true
+                        } else {
+                            Toast.makeText(this, R.string.settings_shared_storage_busy, Toast.LENGTH_SHORT).show()
+                            false
                         }
                     },
                     onImportStorageFolder = ::importFromAuthorizedFolder,
@@ -827,13 +863,13 @@ class MainActivity : ComponentActivity() {
                             title = { Text(stringResource(R.string.klyro_import_failure_title)) },
                             text = { Text(message) },
                             confirmButton = {
-                                TextButton(onClick = ::chooseFileToImport,
+                                KlyroModalPrimaryButton(onClick = { chooseFileToImport() },
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                                     Text(stringResource(R.string.klyro_import_retry))
                                 }
                             },
                             dismissButton = {
-                                TextButton(onClick = { fileImportError = null },
+                                KlyroModalQuietButton(onClick = { fileImportError = null },
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                                     Text(stringResource(android.R.string.cancel))
                                 }
@@ -851,14 +887,14 @@ class MainActivity : ComponentActivity() {
                                 R.string.shared_storage_explanation else R.string.shared_storage_unsupported)) },
                             confirmButton = {
                                 if (KlyroSharedStorage.supported()) {
-                                    TextButton(onClick = ::requestSharedStorageAccess,
+                                    KlyroModalPrimaryButton(onClick = ::requestSharedStorageAccess,
                                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                                         Text(stringResource(R.string.shared_storage_approve))
                                     }
                                 }
                             },
                             dismissButton = {
-                                TextButton(onClick = ::cancelSharedStorageSetup,
+                                KlyroModalQuietButton(onClick = ::cancelSharedStorageSetup,
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                                     Text(stringResource(android.R.string.cancel))
                                 }
@@ -898,7 +934,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             },
                             confirmButton = {
-                                TextButton(onClick = {
+                                KlyroModalPrimaryButton(onClick = {
                                     try {
                                         val home = OrynPaths(filesDir, File(applicationInfo.nativeLibraryDir)).home
                                         val source = KlyroFileSafety.exportFile(home, exportRelativePath)
@@ -916,7 +952,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             dismissButton = {
-                                TextButton(onClick = {
+                                KlyroModalQuietButton(onClick = {
                                     showExportPathDialog = false
                                     exportPathError = null
                                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
@@ -1029,6 +1065,7 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean("klyro_export_dialog", showExportPathDialog)
         outState.putString("klyro_export_error", exportPathError)
         outState.putString("klyro_pending_export_path", pendingExportPath)
+        outState.putBoolean("klyro_import_picker_open", fileImportPickerOpen)
         outState.putBoolean("klyro_show_technical_details", showTechnicalDetails)
         super.onSaveInstanceState(outState)
     }
@@ -1485,11 +1522,11 @@ private fun OrynTerminalApp(
     onCloseTab: (Long) -> Unit,
     onNewTab: () -> Unit,
     onReturnHome: () -> Unit,
-    onImportFile: () -> Unit,
-    onExportFile: () -> Unit,
-    onSetupStorage: () -> Unit,
-    onSetupSharedStorage: () -> Unit,
-    onImportStorageFolder: () -> Unit,
+    onImportFile: () -> Boolean,
+    onExportFile: () -> Boolean,
+    onSetupStorage: () -> Boolean,
+    onSetupSharedStorage: () -> Boolean,
+    onImportStorageFolder: () -> Boolean,
     terminalTitle: String,
     sessionClient: OrynTerminalSessionClient?,
     viewClient: OrynTerminalViewClient?,
@@ -2165,18 +2202,17 @@ private fun OrynTerminalApp(
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    KlyroModalDangerButton(
                         enabled = !hasLiveSessions,
                         onClick = {
                             showRepairConfirmation = false
                             onRepair()
                         },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                        colors = ButtonDefaults.textButtonColors(contentColor = ui.danger)
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) { Text("Replace private bootstrap", fontWeight = FontWeight.SemiBold) }
                 },
                 dismissButton = {
-                    TextButton(
+                    KlyroModalQuietButton(
                         onClick = { showRepairConfirmation = false },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) { Text("Cancel") }

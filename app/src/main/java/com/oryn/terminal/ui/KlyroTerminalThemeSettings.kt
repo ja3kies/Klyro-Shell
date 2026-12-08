@@ -140,16 +140,16 @@ internal fun KlyroTerminalThemeSettings() {
                     }
                 },
                 dismissButton = {
-                    if (packs.themeHistory.isNotEmpty()) TextButton(
+                    if (packs.themeHistory.isNotEmpty()) KlyroModalPrimaryButton(
                         onClick = { save { it.restore(TerminalPackKind.THEME) } },
                         enabled = !saving,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) { Text(stringResource(R.string.terminal_theme_restore)) }
                 },
                 confirmButton = {
-                    TextButton(onClick = ::dismiss, enabled = !saving,
+                    KlyroModalQuietButton(onClick = ::dismiss, enabled = !saving,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text(stringResource(R.string.terminal_theme_close), color = colors.accent)
+                        Text(stringResource(R.string.terminal_theme_close))
                     }
                 }
             )

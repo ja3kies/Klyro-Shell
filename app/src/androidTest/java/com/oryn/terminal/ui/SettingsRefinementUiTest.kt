@@ -52,18 +52,49 @@ class SettingsRefinementUiTest {
         report: String = "Fixture report",
         onDismiss: () -> Unit = {},
         fromHome: Boolean = false,
-        onSharedStorage: (() -> Unit)? = null,
-        onChooseFolder: () -> Unit = {}
+        onSharedStorage: (() -> Boolean)? = null,
+        onChooseFolder: () -> Boolean = { true },
+        onImportFile: () -> Boolean = { true }
     ) {
         KlyroSettingsSheet(
             initialSection = initialSection, themeMode = themeMode, onThemeModeChange = onThemeModeChange,
             accentId = "cyan", onAccentIdChange = {}, fontSizeSp = fontSize,
             fontFamilyId = "system", onFontFamilyChange = {}, onFontChange = onFontChange,
             onResetFont = {}, onResetModifiers = {}, activeModifiers = emptySet(),
-            onSetupStorage = onChooseFolder, onSetupSharedStorage = onSharedStorage, onImportStorageFolder = {}, onImportFile = {}, onExportFile = {},
+            onSetupStorage = onChooseFolder, onSetupSharedStorage = onSharedStorage, onImportStorageFolder = { true }, onImportFile = onImportFile, onExportFile = { true },
             diagnosticReport = report, onRecheckEnvironment = {}, onCopyDiagnostic = {},
             onShareDiagnostic = {}, onDismiss = onDismiss, fromHome = fromHome
         )
+    }
+
+    @Test fun refusedStorageActionsKeepSettingsOpenAndAcceptedActionDismissesOnce() {
+        var imports = 0
+        var shared = 0
+        var closes = 0
+        val visible = mutableStateOf(true)
+        ui.setContent { MaterialTheme {
+            if (visible.value) Fixture(
+                "files",
+                onImportFile = { ++imports == 2 },
+                onSharedStorage = { shared++; false },
+                onDismiss = { closes++; visible.value = false }
+            )
+        } }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val direct = context.getString(com.oryn.terminal.R.string.shared_storage_title)
+        val file = context.getString(com.oryn.terminal.R.string.klyro_import_label)
+        ui.onNodeWithText(direct).performScrollTo().assertIsDisplayed().performClick()
+        ui.onNodeWithText(file).performScrollTo().assertIsDisplayed().performClick()
+        ui.runOnIdle {
+            assertEquals(1, shared)
+            assertEquals(1, imports)
+            assertEquals(0, closes)
+        }
+        ui.onNodeWithText(file).assertIsDisplayed().performClick()
+        ui.runOnIdle {
+            assertEquals(2, imports)
+            assertEquals(1, closes)
+        }
     }
 
     @Test fun largeTextThemeChoicesStackAndRemainClickable() {
@@ -95,7 +126,7 @@ class SettingsRefinementUiTest {
         var scoped = 0
         var direct = 0
         ui.setContent { MaterialTheme {
-            Fixture("files", onSharedStorage = { direct++ }, onChooseFolder = { scoped++ })
+            Fixture("files", onSharedStorage = { direct++; true }, onChooseFolder = { scoped++; true })
         } }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         if (android.os.Build.VERSION.SDK_INT >= 30) {

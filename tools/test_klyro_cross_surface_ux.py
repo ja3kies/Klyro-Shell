@@ -273,7 +273,9 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn("heading()", dialog)
         self.assertIn("enabled = !hasLiveSessions", repair)
         self.assertIn("/usr.previous", repair)
-        self.assertIn("ButtonDefaults.textButtonColors(contentColor = ui.danger)", repair)
+        self.assertIn("KlyroModalDangerButton(", repair)
+        danger = dialog.split("fun KlyroModalDangerButton(", 1)[1]
+        self.assertIn("containerColor = colors.dangerContainer, contentColor = colors.danger", danger)
         self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", repair)
 
 

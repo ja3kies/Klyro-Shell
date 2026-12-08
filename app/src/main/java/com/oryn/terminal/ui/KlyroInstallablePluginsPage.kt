@@ -722,9 +722,9 @@ internal fun KlyroInstallablePluginsPage(
             text = { KlyroWorkProgress(phase, fraction = work.percent?.let { it / 100f },
                 detail = work.percent?.let { stringResource(R.string.work_package_percent, it) }) },
             confirmButton = {
-                TextButton(onClick = { progressMinimized = true },
+                KlyroModalQuietButton(onClick = { progressMinimized = true },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                    Text(stringResource(R.string.work_package_minimize), color = colors.foreground)
+                    Text(stringResource(R.string.work_package_minimize))
                 }
             }
         )
@@ -770,12 +770,12 @@ internal fun KlyroInstallablePluginsPage(
                 }
             },
             dismissButton = {
-                TextButton(onClick = closeError, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                    Text(stringResource(R.string.terminal_theme_close), color = colors.foreground)
+                KlyroModalQuietButton(onClick = closeError, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    Text(stringResource(R.string.terminal_theme_close))
                 }
             },
             confirmButton = {
-                if (canRefresh) CatalogButton(stringResource(R.string.plugin_refresh_index)) {
+                if (canRefresh) ModalCatalogButton(stringResource(R.string.plugin_refresh_index)) {
                     perform(packageWrite = true, reopenAfterRefresh = retryEntry) {
                         runtime.refresh()
                         refreshNotice
@@ -804,17 +804,17 @@ internal fun KlyroInstallablePluginsPage(
                 if (reference.provider) {
                     KlyroExternalLink(stringResource(R.string.plugin_ai_documentation), onClick = openDocs)
                 } else {
-                    TextButton(onClick = close, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text(stringResource(R.string.terminal_theme_close), color = colors.foreground)
+                    KlyroModalQuietButton(onClick = close, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text(stringResource(R.string.terminal_theme_close))
                     }
                 }
             },
             confirmButton = {
-                if (reference.provider) CatalogButton(stringResource(R.string.plugin_ai_view_aichat)) {
+                if (reference.provider) ModalCatalogButton(stringResource(R.string.plugin_ai_view_aichat)) {
                     close()
                     showEntry(KlyroInstallableCatalog.aiCli.first { it.id == "aichat" }.copy(
                         description = context.getString(R.string.plugin_package_aichat_description)))
-                } else CatalogButton(stringResource(R.string.plugin_ai_documentation), onClick = openDocs)
+                } else ModalCatalogButton(stringResource(R.string.plugin_ai_documentation), onClick = openDocs)
             }
         )
     }
@@ -875,43 +875,48 @@ internal fun KlyroInstallablePluginsPage(
                             Text(if (active) "Applied to the terminal. Restore the previous selection at any time."
                                 else "Preview only. Installing does not change your terminal.", color = colors.muted)
                         }
-                        else -> Text("Built into Klyro. Uses session counts only; no shell, files, or network.", color = colors.muted)
+                        else -> {
+                            Text("Built into Klyro. Uses session counts only; no shell, files, or network.", color = colors.muted)
+                            if (entry.id == "workspace-report" && reportEnabled) {
+                                KlyroModalQuietButton(onClick = {
+                                    perform { runtime.setExtensionEnabled(false); "Workspace report disabled." }
+                                }) { Text("Disable report") }
+                            }
+                        }
                     }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selected = null },
+                KlyroModalQuietButton(onClick = { selected = null },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                    Text(stringResource(R.string.terminal_theme_close), color = colors.foreground)
+                    Text(stringResource(R.string.terminal_theme_close))
                 }
             },
             confirmButton = {
                 when {
-                    packageCanInstall && readyCandidate != null -> CatalogButton("Install") {
+                    packageCanInstall && readyCandidate != null -> ModalCatalogButton("Install") {
                         perform(packageWrite = true, installing = entry) { runtime.installPackage(readyCandidate) }
                     }
                     packKind == TerminalPackKind.THEME && entry.id !in packs.installed -> {
                         val installedNotice = stringResource(R.string.terminal_theme_install_notice, entry.name)
-                        CatalogButton(stringResource(R.string.terminal_theme_install)) {
+                        ModalCatalogButton(stringResource(R.string.terminal_theme_install)) {
                             perform { packPreferences.update { it.install(entry.id) }; installedNotice }
                         }
                     }
-                    active && packKind == TerminalPackKind.KEYS -> CatalogButton("Restore previous") {
+                    active && packKind == TerminalPackKind.KEYS -> ModalCatalogButton("Restore previous") {
                         perform { packPreferences.update { it.restore(packKind) }; "Previous terminal selection restored." }
                     }
-                    packKind == TerminalPackKind.KEYS && entry.id in packs.installed -> CatalogButton("Apply") {
+                    packKind == TerminalPackKind.KEYS && entry.id in packs.installed -> ModalCatalogButton("Apply") {
                         perform { packPreferences.update { it.apply(entry.id) }; "${entry.name} applied to the terminal." }
                     }
-                    packKind == TerminalPackKind.KEYS -> CatalogButton("Install") {
+                    packKind == TerminalPackKind.KEYS -> ModalCatalogButton("Install") {
                         perform { packPreferences.update { it.install(entry.id) }; "${entry.name} installed. Apply it when ready." }
                     }
-                    entry.id == "workspace-report" && reportEnabled -> {
-                        TextButton(onClick = { perform { runtime.setExtensionEnabled(false); "Workspace report disabled." } }) {
-                            Text("Disable", color = colors.foreground)
-                        }
-                        KlyroSecondaryButton(onClick = { selected = null; showReport = true }) { Text("Open report") }
+                    entry.id == "workspace-report" && reportEnabled -> ModalCatalogButton("Open report") {
+                        selected = null
+                        showReport = true
                     }
-                    entry.id == "workspace-report" -> CatalogButton("Enable") {
+                    entry.id == "workspace-report" -> ModalCatalogButton("Enable") {
                         perform { runtime.setExtensionEnabled(true); "Workspace report enabled." }
                     }
                     else -> Unit
@@ -934,7 +939,7 @@ internal fun KlyroInstallablePluginsPage(
                 Text("Finished sessions: ${report.finished}")
             }
         },
-        confirmButton = { TextButton(onClick = { showReport = false }) { Text("Done", color = colors.accent) } }
+        confirmButton = { KlyroModalQuietButton(onClick = { showReport = false }) { Text("Done") } }
     )
 }
 
@@ -1023,6 +1028,11 @@ private fun packagePhaseLabel(phase: PackagePhase) = stringResource(when (phase)
     PackagePhase.VERIFYING -> R.string.work_package_verify
     PackagePhase.REFRESHING -> R.string.work_package_refresh
 })
+
+@Composable
+private fun ModalCatalogButton(label: String, onClick: () -> Unit) {
+    KlyroModalPrimaryButton(onClick = onClick) { Text(label) }
+}
 
 @Composable
 private fun CatalogButton(

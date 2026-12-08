@@ -20,7 +20,10 @@ class ExtraProtectionWiring(unittest.TestCase):
     def test_batch_is_single_flight_and_bounds_all_provider_rows_and_bytes(self):
         block = MAIN.split("private fun importFromAuthorizedFolder()", 1)[1].split(
             "private fun chooseStorageFolder()", 1)[0]
-        self.assertIn("if (authorizedImportInProgress) return", block)
+        guard = block.split("if (authorizedImportInProgress) {", 1)[1].split("}", 1)[0]
+        self.assertIn("return false", guard)
+        self.assertIn("settings_folder_copy_busy", guard)
+        self.assertLess(block.index("if (authorizedImportInProgress)"), block.index("lifecycleScope.launch"))
         self.assertIn("finally {", block)
         self.assertIn("authorizedImportInProgress = false", block)
         self.assertIn("scanned < KlyroFileSafety.MAX_BATCH_ROWS", block)
