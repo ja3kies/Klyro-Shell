@@ -7,6 +7,7 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -31,7 +32,7 @@ public class WorkspaceLoginCommandTest {
 
         List<String> unavailableMagiskMount = new ArrayList<>();
         TermuxBootstrapInstaller.addRootSupportBinds(
-                unavailableMagiskMount, "/sbin", path -> !"/sbin".equals(path));
+                unavailableMagiskMount, "/sbin", path -> !" /sbin".trim().equals(path));
         assertEquals(Arrays.asList("-b", "/data"), unavailableMagiskMount);
     }
 
