@@ -813,7 +813,7 @@ jobs:
           fi
           if [[ "$full_beta" == true ]]; then
             classes="$classes,$ns.InstallablePluginsUiTest#settingsOnlyShowsInstalledThemesAndAnInformationalPluginsHint,$ns.SettingsRefinementUiTest#privacyExplainsSharedStorageAndOffersAWorkingFileSettingsRoute,$ns.KlyroStateMotionTest#holdingSwitchDoesNotResizeThumbWithReducedMotion,$ns.ModalLifecycleUiTest#nativeSheetDoesNotDrawAnOutlineAcrossItsContent,$ns.KlyroSavedAccentUiTest#editingFavoriteDoesNotApplyItUntilConfirmed,$ns.KlyroSavedAccentUiTest#reapplyingTheSameSavedColorKeepsRotationButAnotherColorTurnsItOff,$ns.KlyroSavedAccentUiTest#previousReleasePreferencesSurvivePaletteMigrationAndExplicitOffStaysOff,$ns.InstallablePluginsUiTest#figCraftMcpIsAnOfflineGuideNotAnInstalledPackage,$ns.InstallablePluginsUiTest#packageProgressCanBeMinimizedAndReopenedInTheCatalog,$ns.KopaMigrationIntegrationTest,$ns.KopaSshProfileSheetUiTest#savingAProfileNeverConnectsAndTheExplicitActionUsesTheSelectedHost,$ns.SettingsRefinementUiTest#diagnosticRecheckIsUnavailableUntilTheRuntimeCanBeProbedAndReportsCompletion"
-            expected=$((expected + 12))
+            expected=$((expected + 13))
           fi
           classes="$classes,$ns.SettingsRefinementUiTest#refusedStorageActionsKeepSettingsOpenAndAcceptedActionDismissesOnce"
           expected=$((expected + 1))

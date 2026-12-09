@@ -24,7 +24,7 @@ class KlyroBetaReleaseGate(unittest.TestCase):
         release = self.matrix(CANONICAL)
         self.assertEqual(release, self.matrix(CANDIDATE))
         expected, selectors = release
-        self.assertEqual(expected, 60)
+        self.assertEqual(expected, 61)
         self.assertEqual(release, self.matrix("experiment/kivii-modal-settings-20261208"))
         self.assertEqual(release, self.matrix("experiment/kivii-full-reference-audit-20261208"))
         self.assertEqual(release, self.matrix("experiment/kivii-sheet-outline-20261208"))
