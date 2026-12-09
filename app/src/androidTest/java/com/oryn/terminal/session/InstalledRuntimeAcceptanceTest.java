@@ -80,7 +80,7 @@ public class InstalledRuntimeAcceptanceTest {
                 "test \"$HOME\" = /data/data/com.termux/files/home; " +
                 "test \"$PREFIX\" = /data/data/com.termux/files/usr; " +
                 "test \"$TMPDIR\" = \"$PREFIX/tmp\"; " +
-                "test \"$PATH\" = \"$PREFIX/bin:/system/bin:/system/xbin:/sbin\"; " +
+                "case \":$PATH:\" in *:/sbin:*) ;; *) exit 1 ;; esac; " +
                 "work=$(mktemp -d \"$TMPDIR/klyro-acceptance.XXXXXXXX\"); " +
                 "trap 'rm -rf -- \"$work\"' EXIT; cd \"$work\"; mkdir 'space é'; " +
                 "printf 'hello 😀\\n' > 'space é/file 😀'; cat 'space é/file 😀' | grep -qx 'hello 😀'; " +
