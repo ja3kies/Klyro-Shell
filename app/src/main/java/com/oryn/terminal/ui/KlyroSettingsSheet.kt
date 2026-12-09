@@ -515,180 +515,24 @@ internal fun KlyroSettingsSheet(
                         var advancedAppearance by rememberSaveable { mutableStateOf(false) }
                         Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)) {
                             KlyroSectionHeading(stringResource(R.string.appearance_application_section))
-                            KlyroAppearanceGroup("App theme") {
-                                KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
-                                    listOf("system" to "System", "light" to "Light",
-                                        "dark" to "Dark").forEach { (mode, label) ->
-                                        KlyroThemePreviewCard(
-                                            mode = mode, label = label, active = themeMode == mode,
-                                            accentId = accentId,
-                                            modifier = Modifier.weight(1f),
-                                            onClick = { onThemeModeChange(mode) }
-                                        )
-                                    }
-                                }
-                                val selectedMonochrome = when (themeMode) {
-                                    "mono-contrast" -> "Contrast"
-                                    "mono-black" -> "OLED"
-                                    "mono-paper" -> "Paper"
-                                    else -> null
-                                }
-                                val monochromeRotation by animateFloatAsState(
-                                    if (showMonochromeThemes) 90f else 0f,
-                                    if (motionEnabled) tween(180) else androidx.compose.animation.core.snap(),
-                                    label = "monochrome-chevron"
-                                )
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .heightIn(min = KlyroUiMetrics.minTouch)
-                                        .clickable(
-                                            role = Role.Button,
-                                            onClickLabel = if (showMonochromeThemes)
-                                                "Hide monochrome themes" else "Show monochrome themes"
-                                        ) { showMonochromeThemes = !showMonochromeThemes }
-                                        .semantics {
-                                            contentDescription = "Monochrome themes"
-                                            stateDescription = (if (showMonochromeThemes) "Expanded" else "Collapsed") +
-                                                (selectedMonochrome?.let { ", $it selected" } ?: "")
-                                        },
-                                    color = colors.sheet,
-                                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(
-                                            horizontal = KlyroUiMetrics.spaceMd
-                                        ),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            selectedMonochrome?.let { "Monochrome · $it" }
-                                                ?: "Monochrome themes",
-                                            modifier = Modifier.weight(1f),
-                                            color = colors.foreground,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Icon(
-                                            painterResource(R.drawable.hugeicons_chevron_right),
-                                            contentDescription = null,
-                                            tint = colors.muted,
-                                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
-                                                .rotate(monochromeRotation)
-                                        )
-                                    }
-                                }
-                                if (showMonochromeThemes) {
-                                    KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
-                                        listOf("mono-contrast" to "Contrast", "mono-black" to "OLED",
-                                            "mono-paper" to "Paper").forEach { (mode, label) ->
-                                            KlyroThemePreviewCard(
-                                                mode = mode, label = label, active = themeMode == mode,
-                                                accentId = accentId,
-                                                modifier = Modifier.weight(1f),
-                                                onClick = { onThemeModeChange(mode) }
-                                            )
-                                        }
-                                    }
-                                }
-                                if (!themeMode.startsWith("mono-")) {
-                                    Column {
-                                        val accents = accentPalette.state.visible
-                                        val railState = rememberLazyListState()
-                                        val editPhase = rememberAccentEditPhase(
-                                            editingAccentPalette && editingAccentId == null && !showColorPicker
-                                        )
-                                        var previousSwatches by remember { mutableStateOf(accents.map { it.id }) }
-                                        val currentSwatches = accents.map { it.id }
-                                        LaunchedEffect(currentSwatches, showColorPicker) {
-                                            val newSlot = currentSwatches.indexOfFirst { it !in previousSwatches }
-                                            if (newSlot >= 0) railState.scrollToItem(newSlot)
-                                            previousSwatches = currentSwatches
-                                        }
-                                        Row(
-                                            Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(stringResource(R.string.appearance_accent_title),
-                                                modifier = Modifier.weight(1f),
-                                                color = colors.foreground, style = MaterialTheme.typography.labelLarge)
-                                            TextButton(
-                                                onClick = { editingAccentPalette = !editingAccentPalette },
-                                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                            ) {
-                                                Text(stringResource(if (editingAccentPalette) R.string.accent_done
-                                                    else R.string.accent_edit_palette))
-                                            }
-                                        }
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            LazyRow(
-                                                state = railState,
-                                                modifier = (if (editingAccentPalette) Modifier else Modifier.selectableGroup())
-                                                    .weight(1f).testTag("appearance-accent-rail"),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                itemsIndexed(accents, key = { _, swatch -> swatch.id }) { index, swatch ->
-                                                    val argb = AndroidColor.parseColor(swatch.hex)
-                                                    val custom = swatch.id.startsWith("custom:")
-                                                    val hexLabel = KlyroColorNames.hexLabel(argb)
-                                                    val accessible = when {
-                                                        editingAccentPalette -> stringResource(R.string.accent_edit_named, swatch.label)
-                                                        !custom -> stringResource(R.string.appearance_named_accent, swatch.label)
-                                                        swatch.label == hexLabel -> hexLabel
-                                                        else -> "${swatch.label}, $hexLabel"
-                                                    }
-                                                    KlyroAccentSwatch(
-                                                        accent = if (custom) androidx.compose.ui.graphics.lerp(
-                                                            colors.tile, Color(argb or (0xFF shl 24)), (argb ushr 24) / 255f
-                                                        ) else KlyroColors.create(true, swatch.id).accent,
-                                                        active = accentId == swatch.id,
-                                                        description = accessible,
-                                                        editing = editingAccentPalette,
-                                                        editPhase = editPhase,
-                                                        alternateEditPhase = index % 2 == 1,
-                                                        onClick = {
-                                                            if (editingAccentPalette) editingAccentId = swatch.id
-                                                            else selectManualAccent(swatch.id)
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                            IconButton(
-                                                onClick = { showColorPicker = true },
-                                                modifier = Modifier.size(KlyroUiMetrics.minTouch),
-                                                colors = IconButtonDefaults.iconButtonColors(
-                                                    contentColor = colors.foreground
-                                                )
-                                            ) {
-                                                Icon(
-                                                    painterResource(R.drawable.hugeicons_plus_sign),
-                                                    contentDescription = stringResource(R.string.appearance_custom_accent),
-                                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall).graphicsLayer {
-                                                        val tilt = accentEditTilt(editPhase?.value, accents.size % 2 == 1)
-                                                        rotationZ = tilt
-                                                        translationY = .8.dp.toPx() * (tilt / 4.5f)
-                                                    }
-                                                )
-                                            }
-                                        }
-                                        if (!editingAccentPalette) {
-                                            KlyroAccentRotationSetting(accentRotation)
-                                        }
-                                        if (editingAccentPalette) {
-                                            TextButton(
-                                                onClick = {
-                                                    updateAccentPalette(accentPalette.state.resetVisible(accentPalette.defaults))
-                                                    editingAccentPalette = false
-                                                    android.widget.Toast.makeText(
-                                                        context, R.string.accent_restore_completed,
-                                                        android.widget.Toast.LENGTH_SHORT
-                                                    ).show()
-                                                },
-                                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                            ) { Text(stringResource(R.string.accent_restore)) }
-                                        }
-                                    }
-                                }
-                            }
+                            KlyroAppearanceThemeSection(
+                                themeMode = themeMode,
+                                onThemeModeChange = onThemeModeChange,
+                                accentId = accentId,
+                                showMonochromeThemes = showMonochromeThemes,
+                                onShowMonochromeThemesChange = { showMonochromeThemes = it },
+                                motionEnabled = motionEnabled,
+                                accentPaletteState = accentPalette.state,
+                                accentDefaults = accentPalette.defaults,
+                                editingAccentPalette = editingAccentPalette,
+                                onEditingAccentPaletteChange = { editingAccentPalette = it },
+                                onEditingAccentIdChange = { editingAccentId = it },
+                                showColorPicker = showColorPicker,
+                                onShowColorPickerChange = { showColorPicker = it },
+                                onSelectManualAccent = ::selectManualAccent,
+                                onUpdateAccentPalette = { next, preferred -> updateAccentPalette(next, preferred) },
+                                rotationContent = { KlyroAccentRotationSetting(accentRotation) }
+                            )
                             if (!fromHome) {
                                 KlyroSectionHeading(stringResource(R.string.appearance_terminal_section))
                                 KlyroAppearanceGroup("Terminal text") {
