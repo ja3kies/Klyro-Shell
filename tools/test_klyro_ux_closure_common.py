@@ -25,7 +25,8 @@ class SharedUXClosure(unittest.TestCase):
  def test_privacy_permissions_error_is_actionable(self):
   self.assertIn('KlyroInlineNotice(',S)
   self.assertIn('stringResource(R.string.settings_privacy_android_unavailable)',S)
-  self.assertIn('onClick = { cannotOpenPermissions = false }',S)
+  self.assertIn('onDismissPermissionsNotice()',S)
+  self.assertIn('onDismissPermissionsNotice = { cannotOpenPermissions = false }',S)
  def test_home_avoids_nonessential_privacy_slogan(self):
   self.assertNotIn('Private shell · Local workspace · No cloud account required',M)
   self.assertNotIn('Your own space.',M)
