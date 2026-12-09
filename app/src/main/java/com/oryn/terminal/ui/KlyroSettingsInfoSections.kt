@@ -3,10 +3,8 @@ package com.oryn.terminal.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,15 +40,15 @@ internal fun KlyroDiagnosticsSettingsSection(
     onShareDiagnostic: () -> Unit,
     onOpenFreezeReports: () -> Unit
 ) {
-    val colors = LocalKlyroColors.current
-var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
-KlyroSectionHeading(stringResource(R.string.settings_environment_heading))
-KlyroEnvironmentVerdict(healthPhase, lastEnvironmentCheck)
-val canRecheck = healthPhase.canRecheck()
-KlyroSecondaryButton(onClick = onRecheckEnvironment, enabled = canRecheck,
-    modifier = Modifier.testTag("diagnostics-recheck")) {
-    Text(stringResource(if (healthPhase == KlyroHealthReport.Phase.CHECKING)
-        R.string.health_checking else R.string.health_recheck))
+        val colors = LocalKlyroColors.current
+    var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
+    KlyroSectionHeading(stringResource(R.string.settings_environment_heading))
+    KlyroEnvironmentVerdict(healthPhase, lastEnvironmentCheck)
+    val canRecheck = healthPhase.canRecheck()
+    KlyroSecondaryButton(onClick = onRecheckEnvironment, enabled = canRecheck,
+        modifier = Modifier.testTag("diagnostics-recheck")) {
+        Text(stringResource(if (healthPhase == KlyroHealthReport.Phase.CHECKING)
+            R.string.health_checking else R.string.health_recheck))
 }
 KlyroSectionHeading(stringResource(R.string.settings_reports_heading))
 SettingsRowLink("Freeze reports", "Inspect saved reports and stability checks",
@@ -113,28 +111,28 @@ internal fun KlyroAboutSettingsSection(
     onShowHugeiconsLicense: () -> Unit,
     onShowIllustrationLicense: () -> Unit
 ) {
-    val colors = LocalKlyroColors.current
-KlyroSectionHeading(stringResource(R.string.settings_build_heading))
-Surface(shape = RoundedCornerShape(KlyroUiMetrics.cardCorner), color = colors.tile) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
-    ) {
+        val colors = LocalKlyroColors.current
+    KlyroSectionHeading(stringResource(R.string.settings_build_heading))
+    Surface(shape = RoundedCornerShape(KlyroUiMetrics.cardCorner), color = colors.tile) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+            modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
         ) {
-            Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold,
-                color = colors.foreground)
-            Text("Version $version · ARM64", color = colors.muted,
-                style = MaterialTheme.typography.labelMedium)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+            ) {
+                Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold,
+                    color = colors.foreground)
+                Text("Version $version · ARM64", color = colors.muted,
+                    style = MaterialTheme.typography.labelMedium)
+            }
+            Text("Termux TerminalView / TerminalSession",
+                color = colors.foreground,
+                style = MaterialTheme.typography.bodyMedium)
+            Text("Private ARM64 Linux runtime · stored in the app sandbox",
+                color = colors.muted,
+                style = MaterialTheme.typography.bodySmall)
         }
-        Text("Termux TerminalView / TerminalSession",
-            color = colors.foreground,
-            style = MaterialTheme.typography.bodyMedium)
-        Text("Private ARM64 Linux runtime · stored in the app sandbox",
-            color = colors.muted,
-            style = MaterialTheme.typography.bodySmall)
-    }
 }
 KlyroSectionHeading(stringResource(R.string.settings_credits_heading))
 SettingsRowLink(
