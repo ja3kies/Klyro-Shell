@@ -45,6 +45,25 @@ if declare -F _klyro_prompt_load_snapshot >/dev/null; then
   _klyro_prompt_load_snapshot
   blehook PRECMD+=_klyro_prompt_load_snapshot
 fi
+# Termux's bionic C locale still behaves as UTF-8, so ble.sh marks C as broken
+# on every session even though Klyro pins en_US.UTF-8. Keep ble.sh's internal
+# fallback, but report only genuinely broken non-C locales. The upstream
+# Termux discussion is https://github.com/termux/termux-packages/discussions/23010.
+function ble/util/notify-broken-locale {
+  [[ $_ble_util_locale_triple != "$LC_ALL:$LC_CTYPE:$LANG" ]] &&
+    ble/util/.update-locale-cache
+  local broken=${_ble_util_locale_broken-}
+  [[ -z $broken ]] && return 0
+  local locale
+  local IFS=$_ble_term_FS
+  for locale in $broken; do
+    [[ -n $locale && $locale != C ]] || continue
+    ble/gdict#has _ble_util_locale_broken_notified "$locale" && continue
+    ble/gdict#set _ble_util_locale_broken_notified "$locale" 1
+    ble/util/print "ble.sh: The locale '$locale' (LC_CTYPE) seems broken. Please check that the locale exists in the system." >&2
+  done
+}
+
 bleopt complete_auto_complete=1
 bleopt complete_auto_delay=100
 ble-import -C '_klyro_prompt_bind_completion' core-complete
