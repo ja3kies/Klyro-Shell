@@ -1,7 +1,7 @@
 """Secondary Settings actions must use theme neutrals, not primary CTA accent."""
 import unittest
 from pathlib import Path
-from klyro_settings_test_sources import read_settings_sources
+from tools.klyro_settings_test_sources import read_settings_sources
 UI=Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal/ui"
 S=read_settings_sources(UI)
 class SecondarySettingsHierarchyTest(unittest.TestCase):
