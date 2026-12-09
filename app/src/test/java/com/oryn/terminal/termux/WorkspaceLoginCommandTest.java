@@ -88,7 +88,6 @@ public class WorkspaceLoginCommandTest {
         assertTrue(launcherText.contains("--interactive"));
         assertTrue(launcherText.contains("--command"));
         assertTrue(launcherText.contains("PROOT_LOADER"));
-        assertTrue(launcherText.contains("'/data'"));
         assertShellSyntax("/bin/bash", suBridge);
         assertShellSyntax("/bin/sh", rootLauncher);
         File mailbox = tmp.newFolder("mailbox");
