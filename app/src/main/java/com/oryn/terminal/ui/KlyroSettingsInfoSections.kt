@@ -40,7 +40,7 @@ internal fun KlyroDiagnosticsSettingsSection(
     onShareDiagnostic: () -> Unit,
     onOpenFreezeReports: () -> Unit
 ) {
-        val colors = LocalKlyroColors.current
+    val colors = LocalKlyroColors.current
     var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
     KlyroSectionHeading(stringResource(R.string.settings_environment_heading))
     KlyroEnvironmentVerdict(healthPhase, lastEnvironmentCheck)
