@@ -535,4 +535,12 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Recheck available version").assertDoesNotExist()
         ui.runOnIdle { assertEquals(1, calls) }
     }
+
+    @Test fun keyboardSettingsKeepModifierAndAdaptiveLayoutControls() {
+        ui.setContent { MaterialTheme { Fixture("keyboard") } }
+        ui.onNodeWithText("All modifiers released").assertIsDisplayed()
+        ui.onNodeWithText("Adaptive header").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Adaptive toolbar").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Session drawer").performScrollTo().assertIsDisplayed()
+    }
 }
