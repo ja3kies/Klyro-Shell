@@ -543,4 +543,13 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Adaptive toolbar").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Session drawer").performScrollTo().assertIsDisplayed()
     }
+
+    @Test fun aboutSectionKeepsBuildAndLicenseEntriesVisible() {
+        ui.setContent { MaterialTheme { Fixture("about") } }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        ui.onNodeWithText(context.getString(R.string.app_name)).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Termux TerminalView / TerminalSession").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("JetBrains Mono licence").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Hugeicons licence").performScrollTo().assertIsDisplayed()
+    }
 }
