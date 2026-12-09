@@ -80,13 +80,19 @@ public class InstalledRuntimeAcceptanceTest {
                 "test \"$HOME\" = /data/data/com.termux/files/home; " +
                 "test \"$PREFIX\" = /data/data/com.termux/files/usr; " +
                 "test \"$TMPDIR\" = \"$PREFIX/tmp\"; " +
-                "test \"$PATH\" = \"$PREFIX/bin:/system/bin:/system/xbin\"; " +
+                "test \"$PATH\" = \"$PREFIX/bin:/system/bin:/system/xbin:/sbin\"; " +
                 "work=$(mktemp -d \"$TMPDIR/klyro-acceptance.XXXXXXXX\"); " +
                 "trap 'rm -rf -- \"$work\"' EXIT; cd \"$work\"; mkdir 'space é'; " +
                 "printf 'hello 😀\\n' > 'space é/file 😀'; cat 'space é/file 😀' | grep -qx 'hello 😀'; " +
                 "read -r value < 'space é/file 😀'; test \"$value\" = 'hello 😀'; " +
                 "printf '#!%s/bin/bash\\nprintf executable' \"$PREFIX\" > script; chmod 700 script; " +
                 "test \"$(./script)\" = executable; apt --version >/dev/null; pkg list-installed >/dev/null");
+    }
+
+    @Test public void rootSuCanEscalateInsideInteractivePtyWhenMagiskAllowsIt() throws Exception {
+        assumeTrue("Requires explicit root acceptance opt-in on a dedicated rooted device",
+                "true".equals(InstrumentationRegistry.getArguments().getString("klyroRootAcceptance")));
+        runIsolated("test \"$(su -c 'id -u')\" = 0");
     }
 
     @Test public void projectShellStartsInItsFolderWithHomeUnchanged() throws Exception {

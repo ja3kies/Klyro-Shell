@@ -16,6 +16,17 @@ import static org.junit.Assert.*;
 public class WorkspaceLoginCommandTest {
     @Rule public final TemporaryFolder tmp = new TemporaryFolder();
 
+    @Test public void rootSupportBindsDataAndOnlyThePairedMagiskDirectories() {
+        List<String> args = new ArrayList<>();
+        TermuxBootstrapInstaller.addRootSupportBinds(args, path -> true);
+        assertEquals(Arrays.asList("-b", "/data", "-b", "/sbin", "-b", "/root"), args);
+
+        List<String> withoutRootDirectories = new ArrayList<>();
+        TermuxBootstrapInstaller.addRootSupportBinds(
+                withoutRootDirectories, path -> !"/sbin".equals(path));
+        assertEquals(Arrays.asList("-b", "/data"), withoutRootDirectories);
+    }
+
     @Test public void initialDirectoryIsOneArgAndTheLoginEnvironmentIsPreserved() throws Exception {
         OrynPaths paths = new OrynPaths(tmp.newFolder("files"));
         paths.prepareLayout();

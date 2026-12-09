@@ -390,7 +390,7 @@ public final class TermuxBootstrapInstaller {
         args.add(paths.getRoot().getAbsolutePath());
         addBind(args, "/dev");
         addBind(args, "/proc");
-        addBind(args, "/sys");
+        addRootSupportBinds(args, path -> new File(path).isDirectory());
         addBind(args, "/system");
         addBindIfPresent(args, "/apex");
         addBindIfPresent(args, "/vendor");
@@ -412,7 +412,7 @@ public final class TermuxBootstrapInstaller {
         args.add("-i");
         args.add("HOME=" + home);
         args.add("PREFIX=" + prefix);
-        args.add("PATH=" + prefix + "/bin:/system/bin:/system/xbin:" + home + "/bin:" + home + "/.local/bin");
+        args.add("PATH=" + prefix + "/bin:/system/bin:/system/xbin:/sbin:" + home + "/bin:" + home + "/.local/bin");
         args.add("TERM=xterm-256color");
         args.add("COLORTERM=truecolor");
         // Keep the configured signed HTTPS source instead of probing/randomizing upstream mirrors.
@@ -459,6 +459,15 @@ public final class TermuxBootstrapInstaller {
     private static void addBind(java.util.List<String> args, String hostPath) {
         args.add("-b");
         args.add(hostPath);
+    }
+
+    static void addRootSupportBinds(java.util.List<String> args,
+                                    java.util.function.Predicate<String> directoryExists) {
+        if (directoryExists.test("/data")) addBind(args, "/data");
+        if (directoryExists.test("/sbin") && directoryExists.test("/root")) {
+            addBind(args, "/sbin");
+            addBind(args, "/root");
+        }
     }
 
     private static void addBindIfPresent(java.util.List<String> args, String hostPath) {
