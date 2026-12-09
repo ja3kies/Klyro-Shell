@@ -557,7 +557,7 @@ public final class TermuxBootstrapInstaller {
         }
         String prootPrefix = shellJoin(rootCommand, bashIndex, workingDirectory);
         String bash = shellQuote(rootCommand[bashIndex]);
-        return """
+        return String.format(Locale.US, """
                 #!/system/bin/sh
                 # KLYRO_MANAGED_ROOT_BRIDGE_V1
                 set -eu
@@ -582,7 +582,7 @@ public final class TermuxBootstrapInstaller {
                   --command) exec %s %s --noprofile --norc -c "$command" ;;
                   *) printf '%%s\\n' 'Kopa: invalid root launcher mode.' >&2; exit 64 ;;
                 esac
-                """.formatted(
+                """,
                 shellQuote(paths.getHome().getAbsolutePath()),
                 shellQuote(paths.getTmp().getAbsolutePath()),
                 shellQuote(paths.getProotDependencyDir().getAbsolutePath() + File.pathSeparator
