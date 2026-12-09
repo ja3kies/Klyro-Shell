@@ -5,12 +5,13 @@ individual Pixel freeze or prove runtime freedom from deadlocks; capture an
 Android ANR thread dump for that.
 """
 from pathlib import Path
+from klyro_settings_test_sources import read_settings_sources
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT / "app/src/main/java/com/oryn/terminal/MainActivity.kt").read_text()
 PANE = (ROOT / "app/src/main/java/com/oryn/terminal/ui/TerminalPane.kt").read_text()
-SETTINGS = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroSettingsSheet.kt").read_text()
+SETTINGS = read_settings_sources(ROOT / "app/src/main/java/com/oryn/terminal/ui")
 
 
 class SettingsAnrContracts(unittest.TestCase):
