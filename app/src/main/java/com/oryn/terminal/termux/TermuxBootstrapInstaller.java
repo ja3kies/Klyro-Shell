@@ -615,7 +615,7 @@ public final class TermuxBootstrapInstaller {
                 fi
                 quote() {
                     printf "'"
-                    printf "%s" "$1" | sed "s/'/'\\\\''/g"
+                    printf "%s" "$1" | sed "s/'/'\\\\\\\\''/g"
                     printf "'"
                 }
                 unset LD_PRELOAD LD_LIBRARY_PATH
