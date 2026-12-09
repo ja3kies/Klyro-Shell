@@ -96,8 +96,6 @@ public class InstalledRuntimeAcceptanceTest {
         runIsolated("test \"$(su -c 'id -u')\" = 0; " +
                 "test \"$(su -c 'printf %s \"$PREFIX\"')\" = \"$PREFIX\"; " +
                 "test \"$(su -c 'test -t 0 && test -t 1 && id -u')\" = 0");
-                "test \\"$(su -c 'printf %s \\"$PREFIX\\"')\\" = \\"$PREFIX\\"; " +
-                "test \\"$(su -c 'test -t 0 && test -t 1 && id -u')\\" = 0");
     }
 
     @Test public void projectShellStartsInItsFolderWithHomeUnchanged() throws Exception {
