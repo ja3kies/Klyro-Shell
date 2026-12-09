@@ -1,10 +1,11 @@
 """Static accessibility contract for routes used by the Pixel 9 QA robot."""
 from pathlib import Path
+from klyro_settings_test_sources import read_settings_sources
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/terminal"
 DESTINATIONS = (ROOT / "ui/KlyroHomeDestinations.kt").read_text(encoding="utf-8")
-SETTINGS = (ROOT / "ui/KlyroSettingsSheet.kt").read_text(encoding="utf-8")
+SETTINGS = read_settings_sources(ROOT / "ui")
 
 class RobotAccessibleRoutesTests(unittest.TestCase):
     def test_home_route_text_and_button_semantics_remain_stable(self):
@@ -16,7 +17,7 @@ class RobotAccessibleRoutesTests(unittest.TestCase):
         self.assertIn('clickable(role = Role.Button, onClickLabel = onClickLabel', DESTINATIONS)
 
     def test_settings_section_tiles_merge_both_visible_labels(self):
-        function = SETTINGS.split("private fun SettingsRowLink(", 1)[1]
+        function = SETTINGS.split("internal fun SettingsRowLink(", 1)[1]
         fragment = function.split("private fun ", 1)[0]
         self.assertIn('label = title', fragment)
         self.assertIn('subtitle = subtitle', fragment)
