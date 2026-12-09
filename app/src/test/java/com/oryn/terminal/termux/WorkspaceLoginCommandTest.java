@@ -16,15 +16,19 @@ import static org.junit.Assert.*;
 public class WorkspaceLoginCommandTest {
     @Rule public final TemporaryFolder tmp = new TemporaryFolder();
 
-    @Test public void rootSupportBindsDataAndOnlyThePairedMagiskDirectories() {
+    @Test public void rootSupportBindsOnlyTheDetectedMagiskTmpfs() {
         List<String> args = new ArrayList<>();
-        TermuxBootstrapInstaller.addRootSupportBinds(args, path -> true);
-        assertEquals(Arrays.asList("-b", "/data", "-b", "/sbin", "-b", "/root"), args);
+        TermuxBootstrapInstaller.addRootSupportBinds(args, "/debug_ramdisk", path -> true);
+        assertEquals(Arrays.asList("-b", "/data", "-b", "/debug_ramdisk"), args);
 
-        List<String> withoutRootDirectories = new ArrayList<>();
+        List<String> withoutMagisk = new ArrayList<>();
+        TermuxBootstrapInstaller.addRootSupportBinds(withoutMagisk, null, path -> true);
+        assertEquals(Arrays.asList("-b", "/data"), withoutMagisk);
+
+        List<String> unavailableMagiskMount = new ArrayList<>();
         TermuxBootstrapInstaller.addRootSupportBinds(
-                withoutRootDirectories, path -> !"/sbin".equals(path));
-        assertEquals(Arrays.asList("-b", "/data"), withoutRootDirectories);
+                unavailableMagiskMount, "/sbin", path -> !"/sbin".equals(path));
+        assertEquals(Arrays.asList("-b", "/data"), unavailableMagiskMount);
     }
 
     @Test public void initialDirectoryIsOneArgAndTheLoginEnvironmentIsPreserved() throws Exception {
