@@ -1,5 +1,7 @@
 package com.oryn.terminal.session;
 
+import com.oryn.terminal.root.KlyroSuSupport;
+
 import android.content.Context;
 
 import com.oryn.terminal.core.OrynPaths;
@@ -244,9 +246,15 @@ public final class TerminalSessionManager {
         if (client == null) throw new IllegalArgumentException("TerminalSessionClient is required.");
         // Use the maintained Termux PTY + VT terminal engine, but only Oryn-owned paths.
         String[] command = bootstrap.buildLoginCommand();
+        // Optional MagiskSU shim. Discovery runs in this Android process, never inside PRoot.
+        // Without an explicitly granted Magisk request later, this only exposes a `su`
+        // command; it does not request root or alter normal Klyro sessions unless MagiskSU exists.
+        KlyroSuSupport.PreparedRoot rootSupport = KlyroSuSupport.prepareRoot(paths, command);
+        command = rootSupport.command;
         // JNI calls execvp(cmd, argv): argv[0] must name the executable, not the first option.
         String[] args = buildTerminalArgv(command);
-        Map<String, String> hostEnvironment = buildHostEnvironment(paths);
+        Map<String, String> hostEnvironment = new LinkedHashMap<>(buildHostEnvironment(paths));
+        hostEnvironment.putAll(rootSupport.environment);
         String[] environment = new String[hostEnvironment.size()];
         int index = 0;
         for (Map.Entry<String, String> entry : hostEnvironment.entrySet()) {
