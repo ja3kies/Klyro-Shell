@@ -533,7 +533,7 @@ public final class TermuxBootstrapInstaller {
                 + "\\[\\e[33m\\]\\w\\[\\e[0m\\] # '\n"
                 + "export EDITOR=nano\nexport PAGER=less\n");
         writeIfAbsent(new File(rootHome, ".profile"),
-                "[ -f \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\\n");
+                "[ -f \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\n");
 
         File runtimeDirectory = ensureManagedDirectory(paths.getFilesDir(), "klyro-runtime");
         File rootLauncher = new File(runtimeDirectory, "magisk-root-launcher.sh");
