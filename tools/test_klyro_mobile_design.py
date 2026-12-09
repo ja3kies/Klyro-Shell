@@ -20,9 +20,11 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertNotIn("KlyroExperimentalBento(", settings)
         self.assertNotIn("klyro_experimental_bento", gradle)
         self.assertFalse((UI / "KlyroExperimentalBento.kt").exists())
-        for section in ("appearance", "keyboard", "files", "privacy",
-                        "diagnostics", "about"):
-            self.assertIn('"' + section + '" -> {', settings)
+        self.assertIn('"appearance" -> {', settings)
+        for section in ("keyboard", "files", "privacy"):
+            self.assertIn('"' + section + '" -> Klyro' + section.title() + 'SettingsSection(', settings)
+        self.assertIn('"diagnostics" -> KlyroDiagnosticsSettingsSection(', settings)
+        self.assertIn('"about" -> KlyroAboutSettingsSection(', settings)
         self.assertNotIn("SettingsTile(", settings)
 
     def test_terminal_font_switcher_shows_one_live_specimen(self):
@@ -386,7 +388,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
                 self.assertTrue(all(p.get(ns + "pathData") for p in paths))
 
         settings = read_settings_sources(UI)
-        self.assertIn("private fun SettingsRowLink(", settings)
+        self.assertIn("internal fun SettingsRowLink(", settings)
         self.assertIn("icon: Int,", settings)
         self.assertIn("Icon(painterResource(icon)", src(UI / "KlyroUiComponents.kt"))
         for token in ('"⌨"', '"▣"', '"◇"', 'glyph = "↓"', 'glyph = "↑"'):
