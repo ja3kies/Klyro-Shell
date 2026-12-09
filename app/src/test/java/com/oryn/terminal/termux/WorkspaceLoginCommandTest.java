@@ -71,6 +71,10 @@ public class WorkspaceLoginCommandTest {
         assertEquals(OrynPaths.TERMUX_VIRTUAL_HOME, expected.get(directory));
         expected.set(directory, OrynPaths.TERMUX_VIRTUAL_HOME + "/" + workspace);
         assertEquals(expected, Arrays.asList(bootstrap.buildLoginCommand(workspace)));
+        String pathEnvironment = expected.stream().filter(value -> value.startsWith("PATH="))
+                .findFirst().orElse("");
+        assertTrue(pathEnvironment.startsWith("PATH=" + OrynPaths.TERMUX_VIRTUAL_PREFIX
+                + "/libexec/klyro-root/bin:" + OrynPaths.TERMUX_VIRTUAL_PREFIX + "/bin:"));
         for (int i = 0; i + 1 < expected.size(); i++) {
             if ("-b".equals(expected.get(i))) assertNotEquals("/data", expected.get(i + 1));
         }
