@@ -57,7 +57,7 @@ class ToolbeltStatePolishTest(unittest.TestCase):
         drawer = pane.split("val drawerButton:", 1)[1].split("Column(", 1)[0]
         self.assertIn("showSessionDrawer = true", drawer)
         self.assertIn("R.drawable.hugeicons_sidebar_left_01", drawer)
-        icon = (APP / "res/drawable/hugeicons_sidebar_left_01.xml").read_text()
+        icon = (APP.parents[2] / "res/drawable/hugeicons_sidebar_left_01.xml").read_text()
         self.assertIn("android:viewportWidth=\"24\"", icon)
         self.assertIn("android:strokeWidth=\"1.5\"", icon)
 
