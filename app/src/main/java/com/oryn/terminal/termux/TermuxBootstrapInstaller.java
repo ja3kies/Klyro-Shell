@@ -442,9 +442,9 @@ public final class TermuxBootstrapInstaller {
         args.add("PREFIX=" + prefix);
         String rootHelperBin = prefix + "/libexec/klyro-root/bin";
         // Kopa's su bridge must precede both Magisk's applet and Termux's no-root stub.
-        args.add("PATH=" + rootHelperBin + ":"
+        args.add("PATH=" + rootHelperBin + ":" + prefix + "/bin:"
                 + (magiskTmp == null ? "" : magiskTmp + ":")
-                + prefix + "/bin:/system/bin:/system/xbin:" + guestHome + "/bin:" + guestHome + "/.local/bin");
+                + "/system/bin:/system/xbin:" + guestHome + "/bin:" + guestHome + "/.local/bin");
         File rootLauncher = new File(paths.getFilesDir(), "klyro-runtime/magisk-root-launcher.sh");
         args.add("KLYRO_MAGISK_SU=" + (magiskTmp == null ? "" : magiskTmp + "/su"));
         args.add("KLYRO_ROOT_LAUNCHER=" + rootLauncher.getAbsolutePath());
