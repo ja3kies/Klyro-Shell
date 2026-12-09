@@ -1,8 +1,10 @@
 from pathlib import Path
 import unittest
+from tools.klyro_settings_test_sources import read_settings_sources
 
 APP = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/terminal"
 UI = APP / "ui"
+SETTINGS = read_settings_sources(UI)
 
 class ToolbeltStatePolishTest(unittest.TestCase):
     def test_find_and_select_are_labeled_and_available_only_for_output(self):
@@ -58,9 +60,10 @@ class ToolbeltStatePolishTest(unittest.TestCase):
         self.assertIn("collectIsPressedAsState", shared)
         for path in [APP / "MainActivity.kt", UI / "KlyroPinnedCommands.kt",
                      UI / "KlyroSettingsSheet.kt", UI / "KlyroPluginsPage.kt", UI / "KlyroUpdateCenter.kt"]:
-            source = path.read_text()
+            source = SETTINGS if path == UI / "KlyroSettingsSheet.kt" else path.read_text()
             self.assertIn("KlyroSecondaryButton(", source)
             self.assertNotIn("OutlinedButton(", source)
 
 if __name__ == "__main__":
     unittest.main()
+
