@@ -121,6 +121,7 @@ internal fun KlyroAppearanceThemeSection(
     accentPaletteState: KlyroAccentPalette,
     accentDefaults: List<KlyroAccentPalette.Swatch>,
     editingAccentPalette: Boolean,
+    editingAccentId: String?,
     onEditingAccentPaletteChange: (Boolean) -> Unit,
     onEditingAccentIdChange: (String?) -> Unit,
     showColorPicker: Boolean,
