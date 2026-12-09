@@ -32,7 +32,7 @@ public class WorkspaceLoginCommandTest {
 
         List<String> unavailableMagiskMount = new ArrayList<>();
         TermuxBootstrapInstaller.addRootSupportBinds(
-                unavailableMagiskMount, "/sbin", path -> !" /sbin".trim().equals(path));
+                unavailableMagiskMount, "/sbin", path -> !"/sbin".equals(path));
         assertEquals(Arrays.asList("-b", "/data"), unavailableMagiskMount);
     }
 
