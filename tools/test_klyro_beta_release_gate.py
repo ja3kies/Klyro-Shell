@@ -20,6 +20,14 @@ class KlyroBetaReleaseGate(unittest.TestCase):
         expected, selectors = output.splitlines()
         return int(expected), selectors.split(",")
 
+    def test_settings_real_input_preflight_runs_before_instrumentation(self):
+        section = WORKFLOW.split('cat > "$RUNNER_TEMP/run-settings-ui.sh"', 1)[1]
+        section = section.split("\n          BASH", 1)[0]
+        self.assertLess(section.index("prepare_android_input_emulator.sh"),
+                        section.index("adb shell am instrument"))
+        for output in ("failure-windows.txt", "failure-power.txt", "failure-display.png"):
+            self.assertIn(output, section)
+
     def test_canonical_and_validation_use_exact_same_complete_matrix(self):
         release = self.matrix(CANONICAL)
         self.assertEqual(release, self.matrix(CANDIDATE))
