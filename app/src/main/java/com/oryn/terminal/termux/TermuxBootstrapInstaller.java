@@ -528,10 +528,10 @@ public final class TermuxBootstrapInstaller {
         File rootHome = ensureManagedDirectory(paths.getHome(), ".suroot");
         ensureManagedDirectory(rootHome, ".tmp");
         writeIfAbsent(new File(rootHome, ".bashrc"),
-                "# Klyro root shell profile\\n"
-                + "export PS1='\\\\[\\\\e[31m\\\\]klyro root\\\\[\\\\e[0m\\\\] "
-                + "\\\\[\\\\e[33m\\\\]\\\\w\\\\[\\\\e[0m\\\\] # '\\n"
-                + "export EDITOR=nano\\nexport PAGER=less\\n");
+                "# Klyro root shell profile\n"
+                + "export PS1='\\[\\e[31m\\]klyro root\\[\\e[0m\\] "
+                + "\\[\\e[33m\\]\\w\\[\\e[0m\\] # '\n"
+                + "export EDITOR=nano\nexport PAGER=less\n");
         writeIfAbsent(new File(rootHome, ".profile"),
                 "[ -f \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\\n");
 
