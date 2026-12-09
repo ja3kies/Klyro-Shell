@@ -255,7 +255,7 @@ public final class TermuxBootstrapInstaller {
         String cwd = com.oryn.terminal.workspace.WorkspaceStartDirectory.resolve(
                 paths.getHome(), OrynPaths.TERMUX_VIRTUAL_HOME, workspaceName);
         File shared = sharedPrimary.get();
-        String magiskTmp = MagiskRuntimeLocator.findMagiskTmp();
+        String magiskTmp = resolveMagiskTmpForProot();
         try {
             prepareRootShellBridge(shared, magiskTmp);
         } catch (IOException bridgeUnavailable) {
@@ -384,7 +384,7 @@ public final class TermuxBootstrapInstaller {
 
     private String[] buildCommand(String verificationMarker, String workingDirectory, File shared) throws IOException {
         return buildCommand(verificationMarker, workingDirectory, shared,
-                MagiskRuntimeLocator.findMagiskTmp(), OrynPaths.TERMUX_VIRTUAL_HOME, false);
+                resolveMagiskTmpForProot(), OrynPaths.TERMUX_VIRTUAL_HOME, false);
     }
 
     private String[] buildCommand(String verificationMarker, String workingDirectory, File shared,
@@ -499,6 +499,19 @@ public final class TermuxBootstrapInstaller {
         // Bind only the verified Magisk tmpfs. Never assume /sbin or expose /root.
         if (magiskTmp != null && magiskTmp.startsWith("/")
                 && directoryExists.test(magiskTmp)) addBind(args, magiskTmp);
+    }
+
+    private String resolveMagiskTmpForProot() {
+        String magiskTmp = MagiskRuntimeLocator.findMagiskTmp();
+        if (magiskTmp == null) return null;
+        try {
+            paths.ensureDirectoryBindTarget(magiskTmp);
+            return magiskTmp;
+        } catch (IOException unsafeTarget) {
+            android.util.Log.w("KlyroRootBridge",
+                    "Magisk runtime path cannot be safely bound: " + unsafeTarget.getMessage());
+            return null;
+        }
     }
 
     private void prepareRootShellBridge(File shared, String magiskTmp) throws IOException {
