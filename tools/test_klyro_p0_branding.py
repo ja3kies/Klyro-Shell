@@ -1,6 +1,6 @@
 """Android launcher alias switching contracts for Klyro."""
 from pathlib import Path
-from klyro_settings_test_sources import read_settings_sources
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
