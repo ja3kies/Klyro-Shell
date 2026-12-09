@@ -14,7 +14,7 @@ G = (UI / 'KlyroLauncherIconGallery.kt').read_text()
 
 class SettingsRefinement(unittest.TestCase):
     def test_frequent_appearance_controls_precede_launcher_identity(self):
-        appearance = S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
+        appearance = (UI / "KlyroAppearanceThemeSection.kt").read_text() + S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
         self.assertLess(appearance.index('KlyroAppearanceGroup("App theme"'), appearance.index('KlyroAppearanceGroup("Terminal text"'))
         self.assertLess(appearance.index('KlyroAppearanceGroup("Terminal text"'),
                         appearance.index("R.string.launcher_icon_page"))
