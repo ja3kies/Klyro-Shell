@@ -59,7 +59,7 @@ internal object KlyroUpdateInstaller {
             PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
         val candidateInfo = context.packageManager.getPackageArchiveInfo(file.absolutePath, flags)
             ?: throw UpdateException("Downloaded file is not a valid Android package")
-        if (candidateInfo.packageName != KlyroUpdatePolicy.PACKAGE_NAME) {
+        if (candidateInfo.packageName != context.packageName) {
             throw UpdateException("Downloaded APK belongs to a different app")
         }
         val candidateCode = if (Build.VERSION.SDK_INT >= 28)

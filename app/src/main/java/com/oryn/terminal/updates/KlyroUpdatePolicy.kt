@@ -24,7 +24,6 @@ internal data class PreviewArtifact(
 )
 
 internal object KlyroUpdatePolicy {
-    const val PACKAGE_NAME = "com.klyro.shell"
     const val CONSOLIDATED_PREVIEW_BRANCH = "integration/senior-release-20261121"
     const val SIGNED_PREVIEW_ARTIFACT = "klyro-shell-debug"
     const val WORKFLOW_PATH = ".github/workflows/android-build.yml"

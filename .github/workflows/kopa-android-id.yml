@@ -1,0 +1,75 @@
+name: Kopa Android identity proof
+
+on:
+  push:
+    branches: ['experiment/kopa-android-id-20261209']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kopa-android-identity-proof
+  cancel-in-progress: true
+
+jobs:
+  coexistence:
+    name: Verify both Android identities coexist without sharing private data
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools emulator platforms;android-36 build-tools;36.0.0 ndk;27.0.12077973 cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.4.1"
+          cache-read-only: true
+      - name: Build two disposable emulator APKs and check their manifest and signer
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          python3 -m unittest discover -s tools -p test_in_app_updates_contract.py
+          sed -i 's/"arm64-v8a"/"x86_64"/' app/build.gradle.kts
+          sed -i "s/'arm64-v8a'/'x86_64'/" terminal-emulator/build.gradle
+          sed -i 's/APP_ABI := arm64-v8a/APP_ABI := x86_64/' terminal-emulator/src/main/jni/Application.mk
+          gradle :app:assembleDebug
+          source_apk=app/build/outputs/apk/debug/app-debug.apk
+          cp "$source_apk" "$RUNNER_TEMP/kopa-legacy.apk"
+          test "$(grep -Fc 'applicationId = "com.klyro.shell"' app/build.gradle.kts)" -eq 1
+          sed -i 's/applicationId = "com.klyro.shell"/applicationId = "com.kopa.shell"/' app/build.gradle.kts
+          gradle :app:assembleDebug :app:assembleDebugAndroidTest
+          cp "$source_apk" "$RUNNER_TEMP/kopa-candidate.apk"
+          sdk_tools="$ANDROID_HOME/build-tools/36.0.0"
+          for variant in legacy candidate; do
+            pkg=com.klyro.shell
+            if [[ "$variant" == candidate ]]; then pkg=com.kopa.shell; fi
+            apk="$RUNNER_TEMP/kopa-$variant.apk"
+            "$sdk_tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/$variant.badging"
+            grep -F "package: name='$pkg'" "$RUNNER_TEMP/$variant.badging"
+            "$sdk_tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/$variant.manifest"
+            grep -F "\"$pkg.updates\"" "$RUNNER_TEMP/$variant.manifest"
+            "$sdk_tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/$variant.signers"
+            grep -F 'certificate SHA-256 digest:' "$RUNNER_TEMP/$variant.signers" > "$RUNNER_TEMP/$variant.cert"
+          done
+          cmp "$RUNNER_TEMP/legacy.cert" "$RUNNER_TEMP/candidate.cert"
+      - name: Exercise install, sandbox isolation and metadata import on Android 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 360
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
+          script: bash tools/verify_kopa_android_id_emulator.sh

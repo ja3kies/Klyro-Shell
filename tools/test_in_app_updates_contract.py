@@ -15,6 +15,14 @@ MANIFEST = (ROOT / "app/src/main/AndroidManifest.xml").read_text()
 WORKFLOW = (ROOT / ".github/workflows/android-build.yml").read_text()
 
 
+class InstalledIdentityContract(unittest.TestCase):
+    def test_listing_archive_and_installer_compare_only_with_the_running_package(self):
+        marker = 'optString("packageName") != context.packageName'
+        self.assertIn("manifest." + marker, REPO)
+        self.assertIn("if (" + marker + ") return null", REPO)
+        self.assertIn("candidateInfo.packageName != context.packageName", INSTALLER)
+
+
 class InAppUpdateContractTest(unittest.TestCase):
     def test_settings_has_both_channels_and_saved_choice(self):
         self.assertIn('putString("channel", channel.storageValue)', PREFERENCES)
@@ -133,7 +141,7 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('digest.update(buffer, 0, count)', transfer)
 
     def test_installer_checks_package_version_and_same_signer(self):
-        self.assertIn('candidateInfo.packageName != KlyroUpdatePolicy.PACKAGE_NAME', INSTALLER)
+        self.assertIn('candidateInfo.packageName != context.packageName', INSTALLER)
         self.assertIn('candidateCode <= installedCode', INSTALLER)
         self.assertIn('candidateSigners.map', INSTALLER)
 

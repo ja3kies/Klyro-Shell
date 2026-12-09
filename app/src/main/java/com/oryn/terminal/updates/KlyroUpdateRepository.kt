@@ -330,7 +330,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
             source.delete()
             if (found != 1 || manifestFound != 1 || !apk.isFile || apk.length() == 0L) throw UpdateException("Signed APK or metadata was not found in preview archive")
             val manifest = JSONObject(manifestFile.readText())
-            if (manifest.optString("packageName") != KlyroUpdatePolicy.PACKAGE_NAME ||
+            if (manifest.optString("packageName") != context.packageName ||
                 manifest.optLong("versionCode") != candidate.version.code ||
                 manifest.optString("branch") != candidate.sourceBranch ||
                 KlyroUpdatePolicy.normalizeDigest(manifest.optString("apkSha256")) != sha256(apk)) {
@@ -348,7 +348,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
         channel: UpdateChannel, notes: String, downloadUrl: String,
         digest: String?, archive: Boolean, size: Long
     ): KlyroUpdateCandidate? {
-        if (optString("packageName") != KlyroUpdatePolicy.PACKAGE_NAME) return null
+        if (optString("packageName") != context.packageName) return null
         val code = optLong("versionCode", 0)
         val name = optString("versionName").take(80)
         val apkDigest = KlyroUpdatePolicy.normalizeDigest(optString("apkSha256"))
