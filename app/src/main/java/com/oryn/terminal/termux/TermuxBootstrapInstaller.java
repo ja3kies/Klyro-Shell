@@ -617,6 +617,9 @@ public final class TermuxBootstrapInstaller {
                 cwd=${PWD:-$HOME}
                 cwd_q=$(quote "$cwd")
                 launcher_q=$(quote "$KLYRO_ROOT_LAUNCHER")
+                # Magisk's host-side shell must not inherit Termux's virtual guest PATH.
+                PATH=/system/bin:/system/xbin:/vendor/bin
+                export PATH
                 case "${1:-}" in
                     -c|--command)
                         shift
