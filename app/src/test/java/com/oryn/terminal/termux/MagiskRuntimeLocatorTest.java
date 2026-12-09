@@ -17,7 +17,6 @@ public class MagiskRuntimeLocatorTest {
         File debugRamdisk = new File(root, "debug_ramdisk");
         createMagiskRuntime(debugRamdisk);
         createMagiskRuntime(new File(root, "sbin"));
-        createMagiskRuntime(new File(new File(root, "dev"), "random-magisk-runtime"));
 
         assertEquals(debugRamdisk.getCanonicalPath(), MagiskRuntimeLocator.findMagiskTmp(root));
     }
@@ -30,20 +29,23 @@ public class MagiskRuntimeLocatorTest {
         assertEquals(sbin.getCanonicalPath(), MagiskRuntimeLocator.findMagiskTmp(root));
     }
 
-    @Test public void discoversDynamicallyNamedRuntimeUnderDev() throws Exception {
+    @Test public void resolvesSystemSuAliasToItsMagiskRuntime() throws Exception {
         File root = tmp.newFolder("filesystem");
-        File runtime = new File(new File(root, "dev"), "magisk-tmp-7f31");
+        File runtime = new File(root, "debug_ramdisk");
         createMagiskRuntime(runtime);
+        File systemBin = new File(root, "system/bin");
+        Files.createDirectories(systemBin.toPath());
+        Files.createSymbolicLink(new File(systemBin, "su").toPath(),
+                new File(runtime, "su").toPath());
 
         assertEquals(runtime.getCanonicalPath(), MagiskRuntimeLocator.findMagiskTmp(root));
     }
 
-    @Test public void ignoresUnrelatedDevDirectories() throws Exception {
+    @Test public void ignoresUnrelatedSystemSuExecutable() throws Exception {
         File root = tmp.newFolder("filesystem");
-        File unrelated = new File(new File(root, "dev"), "block");
-        Files.createDirectories(unrelated.toPath());
-        marker(new File(unrelated, "magisk"), true);
-        marker(new File(unrelated, "su"), true);
+        File systemBin = new File(root, "system/bin");
+        Files.createDirectories(systemBin.toPath());
+        marker(new File(systemBin, "su"), true);
 
         assertNull(MagiskRuntimeLocator.findMagiskTmp(root));
     }
