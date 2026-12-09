@@ -667,7 +667,13 @@ public final class TermuxBootstrapInstaller {
             if (!current.normalize().startsWith(base) || Files.isSymbolicLink(current)) {
                 throw new IOException("Refusing a linked or escaping Kopa root bridge directory.");
             }
-            if (Files.notExists(current, LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(current);
+            if (Files.notExists(current, LinkOption.NOFOLLOW_LINKS)) {
+                try {
+                    Files.createDirectory(current);
+                } catch (java.nio.file.FileAlreadyExistsException createdByOtherSession) {
+                    // Another terminal session created the same managed directory.
+                }
+            }
             if (!Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS)) {
                 throw new IOException("Kopa root bridge path is not a directory: " + current);
             }
