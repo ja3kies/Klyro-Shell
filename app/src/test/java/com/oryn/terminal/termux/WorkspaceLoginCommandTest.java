@@ -56,6 +56,20 @@ public class WorkspaceLoginCommandTest {
         assertEquals(OrynPaths.TERMUX_VIRTUAL_HOME, expected.get(directory));
         expected.set(directory, OrynPaths.TERMUX_VIRTUAL_HOME + "/" + workspace);
         assertEquals(expected, Arrays.asList(bootstrap.buildLoginCommand(workspace)));
+        for (int i = 0; i + 1 < expected.size(); i++) {
+            if ("-b".equals(expected.get(i))) assertNotEquals("/data", expected.get(i + 1));
+        }
+        File suBridge = new File(paths.getPrefix(), "libexec/klyro-root/bin/su");
+        File rootLauncher = new File(paths.getFilesDir(), "klyro-runtime/magisk-root-launcher.sh");
+        assertTrue("Kopa su wrapper should be generated for interactive sessions", suBridge.canExecute());
+        assertTrue("Root PRoot launcher should be generated", rootLauncher.canExecute());
+        String wrapperText = new String(Files.readAllBytes(suBridge.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        String launcherText = new String(Files.readAllBytes(rootLauncher.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(wrapperText.contains("KLYRO_MAGISK_SU"));
+        assertTrue(wrapperText.contains("su -c COMMAND"));
+        assertTrue(launcherText.contains("--interactive"));
+        assertTrue(launcherText.contains("--command"));
+        assertTrue(launcherText.contains("PROOT_LOADER"));
         File mailbox = tmp.newFolder("mailbox");
         List<String> editor = new ArrayList<>(Arrays.asList(
                 bootstrap.buildSuggestionLoginCommand(bootstrap.buildLoginCommand(workspace), mailbox)));
