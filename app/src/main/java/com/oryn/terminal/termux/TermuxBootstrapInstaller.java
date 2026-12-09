@@ -391,7 +391,8 @@ public final class TermuxBootstrapInstaller {
         addBind(args, "/dev");
         addBind(args, "/proc");
         addBind(args, "/sys");
-        addRootSupportBinds(args, path -> new File(path).isDirectory());
+        String magiskTmp = MagiskRuntimeLocator.findMagiskTmp();
+        addRootSupportBinds(args, magiskTmp, path -> new File(path).isDirectory());
         addBind(args, "/system");
         addBindIfPresent(args, "/apex");
         addBindIfPresent(args, "/vendor");
@@ -413,7 +414,10 @@ public final class TermuxBootstrapInstaller {
         args.add("-i");
         args.add("HOME=" + home);
         args.add("PREFIX=" + prefix);
-        args.add("PATH=" + prefix + "/bin:/system/bin:/system/xbin:/sbin:" + home + "/bin:" + home + "/.local/bin");
+        // Magisk's applets live in its runtime tmpfs, not at a stable /sbin path.
+        // Put the detected directory before Termux's no-root `su` stub.
+        args.add("PATH=" + (magiskTmp == null ? "" : magiskTmp + ":")
+                + prefix + "/bin:/system/bin:/system/xbin:" + home + "/bin:" + home + "/.local/bin");
         args.add("TERM=xterm-256color");
         args.add("COLORTERM=truecolor");
         // Keep the configured signed HTTPS source instead of probing/randomizing upstream mirrors.
@@ -462,13 +466,13 @@ public final class TermuxBootstrapInstaller {
         args.add(hostPath);
     }
 
-    static void addRootSupportBinds(java.util.List<String> args,
+    static void addRootSupportBinds(java.util.List<String> args, String magiskTmp,
                                     java.util.function.Predicate<String> directoryExists) {
+        // /data is required for root commands to reach Android's real data filesystem.
         if (directoryExists.test("/data")) addBind(args, "/data");
-        if (directoryExists.test("/sbin") && directoryExists.test("/root")) {
-            addBind(args, "/sbin");
-            addBind(args, "/root");
-        }
+        // Bind only the verified Magisk tmpfs. Never assume /sbin or expose /root.
+        if (magiskTmp != null && magiskTmp.startsWith("/")
+                && directoryExists.test(magiskTmp)) addBind(args, magiskTmp);
     }
 
     private static void addBindIfPresent(java.util.List<String> args, String hostPath) {
