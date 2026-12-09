@@ -65,7 +65,7 @@ class LauncherAliasHardening(unittest.TestCase):
         gallery = (UI / "KlyroLauncherIconGallery.kt").read_text()
         self.assertIn("val size = 68.dp", gallery)
         self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", gallery)
-        about = self.settings.split('"about" -> {', 1)[1]
+        about = self.settings.split('internal fun KlyroAboutSettingsSection(', 1)[1]
         self.assertNotIn('contentDescription = "Klyro Shell logo"', about)
         self.assertNotIn("ic_klyro_brand_a", about)
 
