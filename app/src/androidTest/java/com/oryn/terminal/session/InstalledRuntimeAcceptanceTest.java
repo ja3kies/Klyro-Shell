@@ -93,7 +93,9 @@ public class InstalledRuntimeAcceptanceTest {
         assumeTrue("Requires explicit runtime and root acceptance opt-in on a dedicated rooted device",
                 "true".equals(InstrumentationRegistry.getArguments().getString("klyroRuntimeAcceptance"))
                 && "true".equals(InstrumentationRegistry.getArguments().getString("klyroRootAcceptance")));
-        runIsolated("test \"$(su -c 'id -u')\" = 0");
+        runIsolated("test \\"$(su -c 'id -u')\\" = 0; " +
+                "test \\"$(su -c 'printf %s \\"$PREFIX\\"')\\" = \\"$PREFIX\\"; " +
+                "test \\"$(su -c 'test -t 0 && test -t 1 && id -u')\\" = 0");
     }
 
     @Test public void projectShellStartsInItsFolderWithHomeUnchanged() throws Exception {
