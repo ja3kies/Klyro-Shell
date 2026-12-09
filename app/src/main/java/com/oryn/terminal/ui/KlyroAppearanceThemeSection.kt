@@ -129,6 +129,7 @@ internal fun KlyroAppearanceThemeSection(
     onUpdateAccentPalette: (KlyroAccentPalette, String) -> Unit,
     rotationContent: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
     val colors = LocalKlyroColors.current
     val appearanceInlineWidth = 240.dp
     KlyroAppearanceGroup("App theme") {
@@ -293,7 +294,7 @@ internal fun KlyroAppearanceThemeSection(
                                             TextButton(
                                                 onClick = {
                                                     onUpdateAccentPalette(accentPaletteState.resetVisible(accentDefaults), accentId)
-                                                    editingAccentPalette = false
+                                                    onEditingAccentPaletteChange(false)
                                                     android.widget.Toast.makeText(
                                                         context, R.string.accent_restore_completed,
                                                         android.widget.Toast.LENGTH_SHORT
