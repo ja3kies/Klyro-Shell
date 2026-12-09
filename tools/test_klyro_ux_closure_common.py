@@ -1,6 +1,6 @@
 """Shared UX contracts: accessible controls, recoverable errors and consistent Settings back."""
 from pathlib import Path
-from klyro_settings_test_sources import read_settings_sources
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 ROOT=Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal"
 C=(ROOT/"ui/KlyroUiComponents.kt").read_text()
