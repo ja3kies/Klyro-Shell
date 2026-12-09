@@ -525,6 +525,7 @@ internal fun KlyroSettingsSheet(
                                 accentPaletteState = accentPalette.state,
                                 accentDefaults = accentPalette.defaults,
                                 editingAccentPalette = editingAccentPalette,
+                                editingAccentId = editingAccentId,
                                 onEditingAccentPaletteChange = { editingAccentPalette = it },
                                 onEditingAccentIdChange = { editingAccentId = it },
                                 showColorPicker = showColorPicker,
