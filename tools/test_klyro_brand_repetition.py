@@ -1,11 +1,12 @@
 """Brand imagery is reserved for welcome identity and explicit icon selection."""
 from pathlib import Path
+from klyro_settings_test_sources import read_settings_sources
 import unittest
 
 SRC = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/terminal"
 HOME = (SRC / "MainActivity.kt").read_text(encoding="utf-8")
 PANE = (SRC / "ui/TerminalPane.kt").read_text(encoding="utf-8")
-SETTINGS = (SRC / "ui/KlyroSettingsSheet.kt").read_text(encoding="utf-8")
+SETTINGS = read_settings_sources(SRC / "ui")
 
 class BrandRepetitionContract(unittest.TestCase):
     def test_home_keeps_brand_and_terminal_chrome_does_not_repeat_it(self):
