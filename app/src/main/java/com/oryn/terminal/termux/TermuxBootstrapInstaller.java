@@ -256,7 +256,12 @@ public final class TermuxBootstrapInstaller {
                 paths.getHome(), OrynPaths.TERMUX_VIRTUAL_HOME, workspaceName);
         File shared = sharedPrimary.get();
         String magiskTmp = MagiskRuntimeLocator.findMagiskTmp();
-        prepareRootShellBridge(shared, magiskTmp);
+        try {
+            prepareRootShellBridge(shared, magiskTmp);
+        } catch (IOException bridgeUnavailable) {
+            // Root support is optional; a bridge conflict must never prevent an ordinary shell from starting.
+            android.util.Log.w("KlyroRootBridge", "Root bridge unavailable: " + bridgeUnavailable.getMessage());
+        }
         return buildCommand(null, cwd, shared, magiskTmp, OrynPaths.TERMUX_VIRTUAL_HOME, false);
     }
 
