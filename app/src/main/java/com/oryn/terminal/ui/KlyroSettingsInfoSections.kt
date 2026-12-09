@@ -41,64 +41,64 @@ internal fun KlyroDiagnosticsSettingsSection(
     onOpenFreezeReports: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
-        var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
-        KlyroSectionHeading(stringResource(R.string.settings_environment_heading))
-        KlyroEnvironmentVerdict(healthPhase, lastEnvironmentCheck)
-        val canRecheck = healthPhase.canRecheck()
-        KlyroSecondaryButton(onClick = onRecheckEnvironment, enabled = canRecheck,
-            modifier = Modifier.testTag("diagnostics-recheck")) {
-            Text(stringResource(if (healthPhase == KlyroHealthReport.Phase.CHECKING)
-                R.string.health_checking else R.string.health_recheck))
+    var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
+    KlyroSectionHeading(stringResource(R.string.settings_environment_heading))
+    KlyroEnvironmentVerdict(healthPhase, lastEnvironmentCheck)
+    val canRecheck = healthPhase.canRecheck()
+    KlyroSecondaryButton(onClick = onRecheckEnvironment, enabled = canRecheck,
+    modifier = Modifier.testTag("diagnostics-recheck")) {
+        Text(stringResource(if (healthPhase == KlyroHealthReport.Phase.CHECKING)
+        R.string.health_checking else R.string.health_recheck))
     }
     KlyroSectionHeading(stringResource(R.string.settings_reports_heading))
     SettingsRowLink("Freeze reports", "Inspect saved reports and stability checks",
-        R.drawable.hugeicons_pulse_rectangle_01) { onOpenFreezeReports() }
+    R.drawable.hugeicons_pulse_rectangle_01) { onOpenFreezeReports() }
     Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceSm)) {
             KlyroSettingsControl(
-                "Diagnostic report",
-                summary = "Environment details, copy and share",
-                icon = R.drawable.hugeicons_clipboard_list,
-                expanded = showDiagnosticReport
+            "Diagnostic report",
+            summary = "Environment details, copy and share",
+            icon = R.drawable.hugeicons_clipboard_list,
+            expanded = showDiagnosticReport
             ) { showDiagnosticReport = !showDiagnosticReport }
             if (showDiagnosticReport) {
                 Column(Modifier.fillMaxWidth().heightIn(max = 260.dp)
-                    .verticalScroll(rememberScrollState())) {
+                .verticalScroll(rememberScrollState())) {
                     Text(
-                        diagnosticReport,
-                        modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                        color = colors.foreground,
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodySmall
+                    diagnosticReport,
+                    modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+                    color = colors.foreground,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall
                     )
                 }
                 KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
                     KlyroSecondaryButton(
-                        onClick = onCopyDiagnostic,
-                        modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                        accentAction = false
+                    onClick = onCopyDiagnostic,
+                    modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
+                    accentAction = false
                     ) {
                         Icon(painterResource(R.drawable.hugeicons_clipboard_list),
-                            contentDescription = null,
-                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                        contentDescription = null,
+                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                         Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
                         Text("Copy")
                     }
                     KlyroSecondaryButton(
-                        onClick = onShareDiagnostic,
-                        modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                        accentAction = false
+                    onClick = onShareDiagnostic,
+                    modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
+                    accentAction = false
                     ) {
                         Icon(painterResource(R.drawable.hugeicons_upload_01),
-                            contentDescription = null,
-                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                        contentDescription = null,
+                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                         Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
                         Text("Share")
                     }
                 }
                 Text("Review before sharing. Raw errors and terminal transcripts are excluded.",
-                    color = colors.muted, style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(KlyroUiMetrics.spaceSm))
+                color = colors.muted, style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(KlyroUiMetrics.spaceSm))
             }
         }
     }
@@ -112,45 +112,45 @@ internal fun KlyroAboutSettingsSection(
     onShowIllustrationLicense: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
-        KlyroSectionHeading(stringResource(R.string.settings_build_heading))
-        Surface(shape = RoundedCornerShape(KlyroUiMetrics.cardCorner), color = colors.tile) {
+    KlyroSectionHeading(stringResource(R.string.settings_build_heading))
+    Surface(shape = RoundedCornerShape(KlyroUiMetrics.cardCorner), color = colors.tile) {
+        Column(
+        modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
+            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
-                ) {
-                    Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold,
-                        color = colors.foreground)
-                    Text("Version $version · ARM64", color = colors.muted,
-                        style = MaterialTheme.typography.labelMedium)
-                }
-                Text("Termux TerminalView / TerminalSession",
-                    color = colors.foreground,
-                    style = MaterialTheme.typography.bodyMedium)
-                Text("Private ARM64 Linux runtime · stored in the app sandbox",
-                    color = colors.muted,
-                    style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold,
+                color = colors.foreground)
+                Text("Version $version · ARM64", color = colors.muted,
+                style = MaterialTheme.typography.labelMedium)
             }
+            Text("Termux TerminalView / TerminalSession",
+            color = colors.foreground,
+            style = MaterialTheme.typography.bodyMedium)
+            Text("Private ARM64 Linux runtime · stored in the app sandbox",
+            color = colors.muted,
+            style = MaterialTheme.typography.bodySmall)
+        }
     }
     KlyroSectionHeading(stringResource(R.string.settings_credits_heading))
     SettingsRowLink(
-        "JetBrains Mono licence",
-        "SIL Open Font License 1.1 · included in this APK",
-        R.drawable.hugeicons_information_square
+    "JetBrains Mono licence",
+    "SIL Open Font License 1.1 · included in this APK",
+    R.drawable.hugeicons_information_square
     ) { onShowFontLicense(false) }
     SettingsRowLink(
-        "Source Code Pro licence",
-        "SIL Open Font License 1.1 · Adobe",
-        R.drawable.hugeicons_information_square
+    "Source Code Pro licence",
+    "SIL Open Font License 1.1 · Adobe",
+    R.drawable.hugeicons_information_square
     ) { onShowFontLicense(true) }
     SettingsRowLink(
-        "Hugeicons licence", "MIT · vector icon set",
-        R.drawable.hugeicons_information_square
+    "Hugeicons licence", "MIT · vector icon set",
+    R.drawable.hugeicons_information_square
     ) { onShowHugeiconsLicense() }
     SettingsRowLink(
-        "Home illustration credits", "Uiverse · MIT",
-        R.drawable.hugeicons_information_square
+    "Home illustration credits", "Uiverse · MIT",
+    R.drawable.hugeicons_information_square
     ) { onShowIllustrationLicense() }
 }
