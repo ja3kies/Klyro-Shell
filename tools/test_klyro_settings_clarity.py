@@ -1,6 +1,6 @@
 """Keep obvious Settings improvements without changing the existing routes."""
 from pathlib import Path
-from klyro_settings_test_sources import read_settings_sources
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 
 UI = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/terminal/ui"
