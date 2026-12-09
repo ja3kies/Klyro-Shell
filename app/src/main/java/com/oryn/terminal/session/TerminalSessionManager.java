@@ -3,6 +3,7 @@ package com.oryn.terminal.session;
 import android.content.Context;
 
 import com.oryn.terminal.core.OrynPaths;
+import com.oryn.terminal.root.KlyroSuSupport;
 import com.oryn.terminal.commands.PromptEditorSessions;
 import com.oryn.terminal.core.KlyroDiagnostics;
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog;
@@ -310,9 +311,19 @@ public final class TerminalSessionManager {
     private com.termux.terminal.TerminalSession startInteractive(
             String name, com.termux.terminal.TerminalSessionClient client, String[] command, String fallbackName
     ) {
+        // Optional MagiskSU for ordinary Klyro Bash only; SSH and other launchers are unchanged.
+        KlyroSuSupport.PreparedRoot rootSupport;
+        if ("Bash".equals(fallbackName)) {
+            // Android-native discovery; no root request. Without MagiskSU original argv/env are returned.
+            rootSupport = KlyroSuSupport.prepareRoot(paths, command);
+        } else {
+            rootSupport = KlyroSuSupport.PreparedRoot.unavailable(command, "Root shim not applicable.");
+        }
+        command = rootSupport.command;
         // JNI calls execvp(cmd, argv): argv[0] must name the executable, not the first option.
         String[] args = buildTerminalArgv(command);
-        Map<String, String> hostEnvironment = buildHostEnvironment(paths);
+        Map<String, String> hostEnvironment = new LinkedHashMap<>(buildHostEnvironment(paths));
+        hostEnvironment.putAll(rootSupport.environment);
         String[] environment = new String[hostEnvironment.size()];
         int index = 0;
         for (Map.Entry<String, String> entry : hostEnvironment.entrySet()) {
