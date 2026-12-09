@@ -604,7 +604,7 @@ public final class TermuxBootstrapInstaller {
                     esac
                 fi
                 if [[ -z "${KLYRO_MAGISK_SU:-}" || ! -x "$KLYRO_MAGISK_SU"
-                        || -z "${KLYRO_ROOT_LAUNCHER:-}" || ! -f "$KLYRO_ROOT_LAUNCHER" ]]; then
+                        || -z "${KLYRO_ROOT_LAUNCHER:-}" ]]; then
                     echo "Kopa: MagiskSU is not available to this app. Check Magisk installation and app authorization." >&2
                     exit 127
                 fi
