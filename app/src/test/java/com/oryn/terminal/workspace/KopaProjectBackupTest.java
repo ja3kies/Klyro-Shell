@@ -162,7 +162,7 @@ public final class KopaProjectBackupTest {
                         new byte[][]{{},{},{},{},{}}, new Long[]{limit,limit,limit,limit,limit}))));
     }
 
-    @Test public void androidGradleArchiveIsExplicitlyPartialAndNeverReplacesAProject() throws Exception {
+    @Test public void androidSourcesRoundTripButAreNotACompleteWrapperBackup() throws Exception {
         Path home = create("home");
         Path cache = create("cache");
         Path restores = create("restores");
@@ -173,7 +173,13 @@ public final class KopaProjectBackupTest {
         Files.write(java.resolve("App.java"), source);
         Path manifest = Files.write(project.resolve("app/src/main/AndroidManifest.xml"),
                 "<manifest />".getBytes(StandardCharsets.UTF_8));
+        Path res = Files.createDirectories(project.resolve("app/src/main/res/values-b+fr+CA"));
+        byte[] strings = "<resources><string name=\"app_name\">Démo</string></resources>".getBytes(StandardCharsets.UTF_8);
+        Files.write(res.resolve("strings.xml"), strings);
         Path wrapper = Files.createDirectories(project.resolve("gradle/wrapper"));
+        byte[] catalog = "[versions]\nkotlin = \"2.1.0\"".getBytes(StandardCharsets.UTF_8);
+        Files.write(wrapper.getParent().resolve("libs.versions.toml"), catalog);
+        Files.write(project.resolve("private.xml"), strings);
         Files.write(wrapper.resolve("gradle-wrapper.properties"), "# checked-in config".getBytes(StandardCharsets.UTF_8));
         Files.write(wrapper.resolve("gradle-wrapper.jar"), new byte[]{'P', 'K'});
         Files.write(project.resolve("gradlew"), "#!/bin/sh".getBytes(StandardCharsets.UTF_8));
@@ -183,13 +189,30 @@ public final class KopaProjectBackupTest {
         assertEquals(4, outgoing.skippedEntries);
         KopaProjectBackup.Preview reviewed = KopaProjectBackup.preview(stream(output.toByteArray()));
         assertEquals(outgoing.skippedEntries, reviewed.skippedEntries);
-        assertEquals(2, reviewed.files.size());
+        assertEquals(5, reviewed.files.size());
         Path result = KopaProjectBackup.restore(stream(output.toByteArray()), reviewed, cache, restores, "Demo");
         assertArrayEquals(source, Files.readAllBytes(result.resolve("app/src/main/java/demo/App.java")));
-        assertFalse(Files.exists(result.resolve("app/src/main/AndroidManifest.xml")));
+        assertArrayEquals(Files.readAllBytes(manifest), Files.readAllBytes(result.resolve("app/src/main/AndroidManifest.xml")));
+        assertArrayEquals(strings, Files.readAllBytes(result.resolve("app/src/main/res/values-b+fr+CA/strings.xml")));
+        assertArrayEquals(catalog, Files.readAllBytes(result.resolve("gradle/libs.versions.toml")));
+        assertFalse(Files.exists(result.resolve("gradle/wrapper/gradle-wrapper.jar")));
+        assertFalse(Files.exists(result.resolve("gradle/wrapper/gradle-wrapper.properties")));
+        assertFalse(Files.exists(result.resolve("private.xml")));
         assertFalse(Files.exists(result.resolve("gradlew")));
         assertTrue(Files.exists(manifest));
         assertTrue(children(cache).isEmpty());
+    }
+
+    @Test public void newPathsRequireV2AndV1RemainsReadable() throws Exception {
+        byte[] content = {'x'};
+        String path = "app/src/main/AndroidManifest.xml";
+        assertThrows(IOException.class, () -> KopaProjectBackup.preview(stream(file(path, content))));
+        byte[] v2 = fabricated(2, new String[]{path}, new byte[][]{content}, new Long[]{1L});
+        assertEquals(path, KopaProjectBackup.preview(stream(v2)).files.get(0).path);
+        byte[] old = file("README.md", content);
+        assertEquals("README.md", KopaProjectBackup.preview(stream(old)).files.get(0).path);
+        byte[] unknown = fabricated(3, new String[]{"README.md"}, new byte[][]{content}, new Long[]{1L});
+        assertThrows(IOException.class, () -> KopaProjectBackup.preview(stream(unknown)));
     }
 
     @Test public void destinationWriteFailureDoesNotChangeTheSourceAndCleansStaging() throws Exception {

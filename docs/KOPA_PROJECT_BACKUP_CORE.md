@@ -3,7 +3,7 @@
 Ce lot ne change aucun écran, identifiant, package, ni protocole d’App Updates.
 Il complète, sans le remplacer, le format séparé de transfert des métadonnées.
 
-## Périmètre v1
+## Formats v1 et v2
 
 Une sauvegarde contient un sous-arbre **expressément choisi** sous
 `HOME/projects/`, et seulement les fichiers réguliers en UTF-8 dont le type
@@ -11,6 +11,14 @@ figure dans une liste positive (code source et documentation texte). Les
 dossiers vides, fichiers cachés, liens, clés usuelles, répertoires de build,
 archives et configurations brutes, binaires et données de la session sont hors
 périmètre. Rien n'est exécuté ou restauré avec les permissions d'origine.
+
+La v2 conserve en plus les `AndroidManifest.xml` des ensembles de sources,
+les ressources Android XML et `gradle/libs.versions.toml`. Ces fichiers restent
+des octets UTF-8 : aucun parseur XML ni Gradle n'est lancé à l'import. Un export
+sans ces entrées reste en v1 ; les nouveaux lecteurs acceptent les deux versions.
+La v2 ne contient ni wrapper ou scripts exécutables, ni fichiers d'identifiants,
+ni médias binaires. Une archive peut être importable sans être compilable :
+contrôler l'aperçu et les entrées écartées avant de changer d'identifiant.
 
 Aucun filtre ne peut certifier l’absence de secrets dans un fichier de code ou un
 README. L’intégrateur doit afficher cette limite avant l’export, laisser

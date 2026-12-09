@@ -168,6 +168,10 @@ jobs:
           python3 -m unittest discover -s tools -p "test_*.py"
           gradle :app:testDebugUnitTest :terminal-emulator:testDebugUnitTest
 
+      - name: Compile a trusted Android project after archive restore
+        if: github.ref_name == 'experiment/kopa-android-project-transfer-20261209'
+        run: bash tools/verify_kopa_android_project_restore.sh "$GITHUB_WORKSPACE"
+
       - name: Upload behavioral test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -623,6 +627,7 @@ jobs:
       github.ref_name != 'verification/kivii-settings-evidence-2271' &&
       github.ref_name != 'experiment/kivii-figcraft-mcp-20261208' &&
       github.ref_name != 'experiment/kopa-essential-workflows-20261208' &&
+      github.ref_name != 'experiment/kopa-android-project-transfer-20261209' &&
       github.ref_name != 'experiment/kivii-picker-compact-20261208' &&
       github.ref_name != 'experiment/kivii-050-beta-20261207' &&
       github.ref_name != 'experiment/kivii-prompt-cumulative-20261207' &&
@@ -734,7 +739,7 @@ jobs:
 
   settings-experiment-ui:
     name: Exercise settings actions on Android
-    if: github.ref_name == 'experiment/kivii-modal-settings-20261208' || github.ref_name == 'experiment/kivii-full-reference-audit-20261208' || github.ref_name == 'experiment/kivii-sheet-outline-20261208' || github.ref_name == 'experiment/kivii-appearance-followup-20261208' || github.ref_name == 'experiment/kivii-figcraft-mcp-20261208' || github.ref_name == 'experiment/kopa-essential-workflows-20261208' || github.ref_name == 'experiment/settings-live-actions-20261208' || github.ref_name == 'experiment/kivii-modal-hierarchy-20261208' || github.ref_name == 'experiment/kivii-picker-compact-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
+    if: github.ref_name == 'experiment/kopa-android-project-transfer-20261209' || github.ref_name == 'experiment/kivii-modal-settings-20261208' || github.ref_name == 'experiment/kivii-full-reference-audit-20261208' || github.ref_name == 'experiment/kivii-sheet-outline-20261208' || github.ref_name == 'experiment/kivii-appearance-followup-20261208' || github.ref_name == 'experiment/kivii-figcraft-mcp-20261208' || github.ref_name == 'experiment/kopa-essential-workflows-20261208' || github.ref_name == 'experiment/settings-live-actions-20261208' || github.ref_name == 'experiment/kivii-modal-hierarchy-20261208' || github.ref_name == 'experiment/kivii-picker-compact-20261208' || github.ref_name == 'experiment/kivii-050-beta-20261207' || github.ref_name == 'experiment/kivii-saved-color-grid-20261207' || github.ref_name == 'experiment/kivii-reference-picker-20261207' || github.ref_name == 'experiment/kivii-cumulative-validation-20261207' || github.ref_name == 'experiment/cli-workbench-20261207' || github.ref_name == 'experiment/action-hierarchy-20261207' || github.ref_name == 'experiment/compose-accessibility-20261206' || github.ref_name == 'experiment/settings-action-hierarchy-20261205' || github.ref_name == 'experiment/cumulative-preview-20261205' || github.ref_name == 'experiment/workspace-storage-20261206' || github.ref_name == 'integration/senior-release-20261121' || github.ref_name == 'experiment/stable-readiness-20261205' || github.ref_name == 'experiment/shared-storage-20261205'
     needs: debug-apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -776,7 +781,7 @@ jobs:
           classes="$ns.KlyroLauncherIconUiTest,$ns.KlyroAccentRotationUiTest,$ns.TerminalFrameMotifUiTest,$ns.FreezeReportsUiTest,$ns.SettingsRefinementUiTest#labelledBackReturnsToRootAndCloseDismissesExactlyOnce,$ns.SettingsRefinementUiTest#folderLoadingFailureEmptyAndConnectedAreDistinct,$ns.SettingsRefinementUiTest#diagnosticsLeadsWithReadinessAndDoesNotHideReportActionsPermanently,$ns.SettingsRefinementUiTest#updateCheckHasNoDuplicateActionOnceItIsRunning,$ns.SettingsRefinementUiTest#captureDiagnosticActionHierarchy,$ns.SettingsRefinementUiTest#scopedAndDirectStorageActionsStaySeparate,$ns.SettingsRefinementUiTest#launcherIconGalleryHasItsOwnPageAndBackReturnsToAppearance,$ns.SettingsRefinementUiTest#ribbonGalleryWinkOccursOnlyOnceAndRespectsReducedMotion,$ns.SettingsRefinementUiTest#launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess,$ns.KlyroSavedAccentUiTest#editingSwatchOffersOnlyHiddenColorsAndReplacesThatExactSlot,$ns.KlyroUpdateExperienceUiTest#failedUpdateCheckOffersOneRetryAndKeepsTheRecoveryStateAccessible,$ns.KlyroAccentSwatchUiTest#allFiveGlyphsMoveInEditModeWithoutMovingTheirTargets,$ns.SettingsRefinementUiTest#longSettingsPageExpandsAndCollapsesInPlace,$ns.InstallablePluginsUiTest#clearFiltersRecoversInstalledThemesWithoutLeavingInstalled,$ns.InstallablePluginsUiTest#failedPackageReadCanBeRetriedLocallyWithoutOfferingIndexRefresh,$ns.ModalLifecycleUiTest#clearingRecentInsertionsDoesNotDismissOrErasePins,$ns.ModalLifecycleUiTest#appearanceSwipeRemovesWindowAndUnderlyingTapExecutes"
           expected=23
           full_beta=false
-          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-050-beta-20261207" || "$GITHUB_REF_NAME" == "integration/senior-release-20261121" || "$GITHUB_REF_NAME" == "experiment/kivii-modal-settings-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-full-reference-audit-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-sheet-outline-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-appearance-followup-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-figcraft-mcp-20261208" || "$GITHUB_REF_NAME" == "experiment/kopa-essential-workflows-20261208" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "experiment/kivii-050-beta-20261207" || "$GITHUB_REF_NAME" == "integration/senior-release-20261121" || "$GITHUB_REF_NAME" == "experiment/kivii-modal-settings-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-full-reference-audit-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-sheet-outline-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-appearance-followup-20261208" || "$GITHUB_REF_NAME" == "experiment/kivii-figcraft-mcp-20261208" || "$GITHUB_REF_NAME" == "experiment/kopa-essential-workflows-20261208" || "$GITHUB_REF_NAME" == "experiment/kopa-android-project-transfer-20261209" ]]; then
             full_beta=true
           fi
           if [[ "$GITHUB_REF_NAME" == "experiment/compose-accessibility-20261206" ||

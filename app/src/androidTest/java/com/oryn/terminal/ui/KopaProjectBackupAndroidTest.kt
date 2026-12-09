@@ -42,12 +42,17 @@ class KopaProjectBackupAndroidTest {
             }
             val project = Files.createDirectories(home.resolve("projects/Demo"))
             Files.write(project.resolve("README.md"), "# Test".toByteArray())
+            val manifest = Files.createDirectories(project.resolve("app/src/main")).resolve("AndroidManifest.xml")
+            val contents = "<manifest />"
+            Files.write(manifest, contents.toByteArray())
             val archive = ByteArrayOutputStream()
             KopaProjectBackup.exportProject(home, "Demo", cache, archive)
             val bytes = archive.toByteArray()
             val reviewed = KopaProjectBackup.preview(ByteArrayInputStream(bytes))
             val restored = KopaProjectBackup.restore(ByteArrayInputStream(bytes), reviewed, cache, restores, "Demo")
             assertEquals("# Test", Files.readAllBytes(restored.resolve("README.md")).decodeToString())
+            assertEquals(contents, Files.readAllBytes(restored.resolve("app/src/main/AndroidManifest.xml")).decodeToString())
+            assertEquals(listOf("README.md", "app/src/main/AndroidManifest.xml"), reviewed.files.map { it.path })
         } finally {
             root.toFile().deleteRecursively()
         }

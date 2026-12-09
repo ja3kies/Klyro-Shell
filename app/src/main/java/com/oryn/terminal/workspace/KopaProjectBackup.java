@@ -39,12 +39,13 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Local portable project data, not a HOME backup. Version 1 has a bounded manifest and
+ * Local portable project data, not a HOME backup. Both supported versions have a bounded manifest and
  * uncompressed content. No archive member can encode a symlink, permission, or executable bit.
  */
 public final class KopaProjectBackup {
     private static final String MAGIC = "KOPA-PROJECT";
-    private static final int VERSION = 1;
+    private static final int TEXT_VERSION = 1;
+    private static final int ANDROID_SOURCE_VERSION = 2;
     private static final int MAX_FILES = 500;
     private static final int MAX_ROWS = 2_000;
     private static final int MAX_DEPTH = 12;
@@ -79,7 +80,10 @@ public final class KopaProjectBackup {
         public final long bytes;
         public final int skippedEntries;
 
-        private Preview(String project, List<Entry> files, long bytes, int skippedEntries) {
+        private final int version;
+
+        private Preview(int version, String project, List<Entry> files, long bytes, int skippedEntries) {
+            this.version = version;
             this.suggestedProjectName = project;
             this.files = Collections.unmodifiableList(new ArrayList<>(files));
             this.bytes = bytes;
@@ -87,7 +91,7 @@ public final class KopaProjectBackup {
         }
 
         private boolean sameManifest(Preview other) {
-            if (!suggestedProjectName.equals(other.suggestedProjectName) || bytes != other.bytes ||
+            if (version != other.version || !suggestedProjectName.equals(other.suggestedProjectName) || bytes != other.bytes ||
                     skippedEntries != other.skippedEntries || files.size() != other.files.size()) return false;
             for (int i = 0; i < files.size(); i++) {
                 Entry left = files.get(i);
@@ -118,7 +122,9 @@ public final class KopaProjectBackup {
             }
             if (state.files.isEmpty()) throw invalid("No eligible project files were found");
             state.files.sort(Comparator.comparing(entry -> entry.path));
-            Preview preview = new Preview(parts[parts.length - 1], state.files, state.total, state.skipped);
+            int version = state.files.stream().anyMatch(entry -> androidBuildSource(entry.path))
+                    ? ANDROID_SOURCE_VERSION : TEXT_VERSION;
+            Preview preview = new Preview(version, parts[parts.length - 1], state.files, state.total, state.skipped);
             DataOutputStream archive = new DataOutputStream(output);
             writeManifest(archive, preview);
             for (Entry entry : preview.files) {
@@ -231,7 +237,7 @@ public final class KopaProjectBackup {
                 try (SecureDirectoryStream<Path> nested = directory.newDirectoryStream(name, LinkOption.NOFOLLOW_LINKS)) {
                     collect(nested, relative + "/", depth + 1, state);
                 }
-            } else if (attributes.isRegularFile() && allowedFile(relative)) {
+            } else if (attributes.isRegularFile() && allowedFile(relative, ANDROID_SOURCE_VERSION)) {
                 if (state.files.size() >= MAX_FILES || attributes.size() > MAX_FILE_BYTES ||
                         state.total + attributes.size() > MAX_TOTAL_BYTES) {
                     throw invalid("Project exceeds the backup quota");
@@ -257,7 +263,7 @@ public final class KopaProjectBackup {
 
     private static void writeManifest(DataOutputStream out, Preview preview) throws IOException {
         out.writeUTF(MAGIC);
-        out.writeInt(VERSION);
+        out.writeInt(preview.version);
         out.writeUTF(preview.suggestedProjectName);
         out.writeInt(preview.skippedEntries);
         out.writeInt(preview.files.size());
@@ -269,7 +275,9 @@ public final class KopaProjectBackup {
     }
 
     private static Preview readManifest(DataInputStream in) throws IOException {
-        if (!MAGIC.equals(in.readUTF()) || in.readInt() != VERSION) throw invalid("Unsupported project backup");
+        if (!MAGIC.equals(in.readUTF())) throw invalid("Unsupported project backup");
+        int version = in.readInt();
+        if (version != TEXT_VERSION && version != ANDROID_SOURCE_VERSION) throw invalid("Unsupported project backup");
         String project = in.readUTF();
         pathParts(project);
         if (project.indexOf('/') >= 0 || sensitive(project)) throw invalid("Invalid project name");
@@ -283,7 +291,7 @@ public final class KopaProjectBackup {
             interrupted();
             String path = in.readUTF();
             pathParts(path);
-            if (!allowedFile(path)) throw invalid("Backup contains an ineligible path");
+            if (!allowedFile(path, version)) throw invalid("Backup contains an ineligible path");
             paths.add(path);
             long length = in.readLong();
             if (length < 0 || length > MAX_FILE_BYTES || total + length > MAX_TOTAL_BYTES) throw invalid("Backup exceeds quota");
@@ -292,7 +300,7 @@ public final class KopaProjectBackup {
             total += length;
             entries.add(new Entry(path, length, digest));
         }
-        return new Preview(project, entries, total, skipped);
+        return new Preview(version, project, entries, total, skipped);
     }
 
     private static void readPayload(DataInputStream source, Preview preview, Path staging) throws IOException {
@@ -403,12 +411,27 @@ public final class KopaProjectBackup {
                 name.startsWith("id_rsa") || name.startsWith("id_ed25519") || name.contains("private_key");
     }
 
-    private static boolean allowedFile(String path) {
+    private static boolean allowedFile(String path, int version) {
         String[] parts = path.split("/");
         for (String part : parts) if (sensitive(part)) return false;
         String leaf = parts[parts.length - 1];
         int dot = leaf.lastIndexOf('.');
-        return dot >= 0 && ALLOWED_EXTENSIONS.contains(leaf.substring(dot + 1).toLowerCase(Locale.ROOT));
+        return (dot >= 0 && ALLOWED_EXTENSIONS.contains(leaf.substring(dot + 1).toLowerCase(Locale.ROOT))) ||
+                (version == ANDROID_SOURCE_VERSION && androidBuildSource(path));
+    }
+
+    /** Closed allowlist of Android build inputs. XML is carried as inert UTF-8 bytes, not parsed. */
+    private static boolean androidBuildSource(String path) {
+        if (path.equals("gradle/libs.versions.toml")) return true;
+        String[] parts = path.split("/");
+        for (int i = 0; i + 2 < parts.length; i++) {
+            if (!parts[i].equals("src")) continue;
+            if (i + 2 == parts.length - 1 && parts[i + 2].equals("AndroidManifest.xml")) return true;
+            if (i + 4 == parts.length - 1 && parts[i + 2].equals("res") &&
+                    parts[i + 3].matches("[a-z][A-Za-z0-9+_-]*") &&
+                    parts[i + 4].matches("[a-z][a-z0-9_]*\\.xml")) return true;
+        }
+        return false;
     }
 
     private static Path trustedDirectory(Path path) throws IOException {
