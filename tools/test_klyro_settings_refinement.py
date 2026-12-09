@@ -49,6 +49,17 @@ class SettingsRefinement(unittest.TestCase):
                       "permissions", "environment", "reports", "build", "credits"):
             self.assertIn(f"KlyroSectionHeading(stringResource(R.string.settings_{label}_heading)", S)
 
+
+    def test_extracted_theme_section_receives_state_through_explicit_callbacks(self):
+        component = (UI / "KlyroAppearanceThemeSection.kt").read_text()
+        parent = (UI / "KlyroSettingsSheet.kt").read_text()
+        self.assertIn("onShowMonochromeThemesChange(!showMonochromeThemes)", component)
+        self.assertIn("onEditingAccentPaletteChange(!editingAccentPalette)", component)
+        self.assertIn("onShowColorPickerChange(true)", component)
+        self.assertIn("KlyroAppearanceThemeSection(", parent)
+        self.assertIn("onShowColorPickerChange = { showColorPicker = it }", parent)
+        self.assertIn("rotationContent = { KlyroAccentRotationSetting(accentRotation) }", parent)
+
     def test_updates_uses_labelled_channels_without_a_redundant_subheading(self):
         updates = (UI / "KlyroUpdateCenter.kt").read_text()
         self.assertIn("R.string.updates_channel_a11y", updates)
