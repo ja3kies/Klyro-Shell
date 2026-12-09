@@ -14,13 +14,13 @@ G = (UI / 'KlyroLauncherIconGallery.kt').read_text()
 
 class SettingsRefinement(unittest.TestCase):
     def test_frequent_appearance_controls_precede_launcher_identity(self):
-        appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
+        appearance = S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
         self.assertLess(appearance.index('KlyroAppearanceGroup("App theme"'), appearance.index('KlyroAppearanceGroup("Terminal text"'))
         self.assertLess(appearance.index('KlyroAppearanceGroup("Terminal text"'),
                         appearance.index("R.string.launcher_icon_page"))
 
     def test_appearance_hierarchy_exposes_common_controls_and_folds_advanced(self):
-        appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
+        appearance = S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
         self.assertIn("rememberSaveable { mutableStateOf(false) }", appearance)
         self.assertLess(appearance.index("appearance_application_section"), appearance.index("appearance_terminal_section"))
         self.assertLess(appearance.index("KlyroTerminalThemeSettings()"), appearance.index("if (advancedAppearance)"))
@@ -31,7 +31,7 @@ class SettingsRefinement(unittest.TestCase):
         self.assertNotIn("neutralAppearance()", S)
 
     def test_home_and_terminal_show_relevant_appearance_controls(self):
-        appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
+        appearance = S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
         self.assertIn('if (!fromHome) {', appearance)
         self.assertIn('KlyroSectionHeading(stringResource(R.string.appearance_home_section))', appearance)
         self.assertIn('R.string.home_mascot', appearance)
@@ -68,7 +68,7 @@ class SettingsRefinement(unittest.TestCase):
         self.assertNotIn('maxLines = 1', P)
 
     def test_accent_presets_are_exposed_as_one_radio_group(self):
-        appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
+        appearance = S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
         swatches = appearance.split('itemsIndexed(accents, key = { _, swatch -> swatch.id }) { index, swatch ->', 1)
         self.assertEqual(len(swatches), 2)
         self.assertIn('Modifier.selectableGroup()', swatches[0][-600:])
@@ -80,14 +80,14 @@ class SettingsRefinement(unittest.TestCase):
         self.assertIn('if (!editing) selected = active', swatch_component)
 
     def test_font_size_is_rounded_and_slider_remains_accessible(self):
-        appearance = S.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
+        appearance = S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
         self.assertIn('KlyroTerminalFonts.normalizeSize(fontSizeSp)', appearance)
         self.assertIn('valueLabel = fontSizeLabel', appearance)
         self.assertIn('contentDescription = "Terminal font size"', appearance)
         self.assertNotIn('val fontPresets', appearance)
 
     def test_settings_category_destination_keeps_title_and_context_in_button_semantics(self):
-        row = S.split('private fun SettingsRowLink', 1)[1].split('private fun SettingsListDivider', 1)[0]
+        row = S.split('internal fun SettingsRowLink', 1)[1].split('internal fun SettingsListDivider', 1)[0]
         self.assertIn('label = title', row)
         self.assertIn('subtitle = subtitle', row)
         self.assertIn('KlyroActionRow(', row)
@@ -110,7 +110,7 @@ class SettingsRefinement(unittest.TestCase):
         self.assertIn('Text("Retry folder check")', S)
 
     def test_diagnostics_title_precedes_report_navigation(self):
-        diagnostics = S.split('"diagnostics" -> {', 1)[1].split('"about" -> {', 1)[0]
+        diagnostics = (UI / 'KlyroSettingsInfoSections.kt').read_text()
         header = S.split('.verticalScroll(scroll)', 1)[0]
         self.assertIn('KlyroSheetTitle(settingsSectionTitle(section, showingUpdateHistory)', header)
         self.assertIn('"diagnostics" -> R.string.settings_route_diagnostics', S)
