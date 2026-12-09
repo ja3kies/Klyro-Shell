@@ -1,9 +1,10 @@
 """Shared UX contracts: accessible controls, recoverable errors and consistent Settings back."""
 from pathlib import Path
+from klyro_settings_test_sources import read_settings_sources
 import unittest
 ROOT=Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal"
 C=(ROOT/"ui/KlyroUiComponents.kt").read_text()
-S=(ROOT/"ui/KlyroSettingsSheet.kt").read_text()
+S=read_settings_sources(ROOT/"ui")
 M=(ROOT/"MainActivity.kt").read_text()
 class SharedUXClosure(unittest.TestCase):
  def test_large_text_sheet_title_does_not_force_single_line(self):
