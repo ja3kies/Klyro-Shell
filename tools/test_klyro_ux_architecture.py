@@ -1,3 +1,4 @@
+from klyro_settings_test_sources import read_settings_sources
 """Static guardrails for Klyro action ownership and visual consistency.
 
 These checks supplement, not replace, device interaction testing.
@@ -17,8 +18,8 @@ def read(path):
 class KlyroUxArchitectureTest(unittest.TestCase):
     def test_single_diagnostics_destination(self):
         pane = read(UI / "TerminalPane.kt")
-        settings = read(UI / "KlyroSettingsSheet.kt")
-        self.assertIn('"diagnostics" -> {', settings)
+        settings = read_settings_sources(UI)
+        self.assertIn('"diagnostics" -> KlyroDiagnosticsSettingsSection(', settings)
         self.assertNotIn('showDiagnosticsSheet', pane)
         self.assertNotIn('KlyroDiagnosticsSheet(', pane)
         self.assertFalse((UI / "KlyroDiagnosticsSheet.kt").exists())
@@ -37,7 +38,7 @@ class KlyroUxArchitectureTest(unittest.TestCase):
         self.assertIn('termux-setup-storage', catalog)
 
     def test_contextual_terminal_actions_are_not_duplicated_in_settings(self):
-        settings = read(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         self.assertNotIn('"sessions" -> {', settings)
         self.assertNotIn('Select terminal output', settings)
         self.assertIn('SettingsRowLink(', settings)
