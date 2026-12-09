@@ -125,7 +125,13 @@ public final class OrynPaths {
             if (Files.isSymbolicLink(current)) {
                 throw new IOException("Refusing a symbolic-link directory bind target: " + virtualPath);
             }
-            if (Files.notExists(current, LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(current);
+            if (Files.notExists(current, LinkOption.NOFOLLOW_LINKS)) {
+                try {
+                    Files.createDirectory(current);
+                } catch (java.nio.file.FileAlreadyExistsException createdByOtherSession) {
+                    // Another terminal session created the same safe target.
+                }
+            }
             if (!Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS)) {
                 throw new IOException("Directory bind target is not a directory: " + virtualPath);
             }
