@@ -40,6 +40,17 @@ public class MagiskRootLocatorTest {
         assertFalse(roots.isEmpty());
     }
 
+    @Test public void scansEveryDynamicDevChildForSuWithoutRequiringMagiskName() {
+        FakeFs fs = new FakeFs();
+        fs.directories.add("/dev");
+        fs.directories.add("/dev/random-tmpfs");
+        fs.directories.add("/dev/other");
+        fs.children = new String[] { "random-tmpfs", "other", "null" };
+        fs.executable.add("/dev/random-tmpfs/su");
+        assertEquals("/dev/random-tmpfs/su", MagiskRootLocator.findSu(fs,
+                MagiskRootLocator.scanDevDirectories(fs, "/dev"), null));
+    }
+
     @Test public void scansDotMagiskAndNestedDynamicRootsButNotSbinAssumptions() {
         FakeFs fs = new FakeFs();
         fs.directories.add("/dev");

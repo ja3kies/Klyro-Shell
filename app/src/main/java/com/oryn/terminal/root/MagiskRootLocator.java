@@ -69,6 +69,7 @@ public final class MagiskRootLocator {
         if (discoveredTmp != null) roots.add(discoveredTmp);
         if (cleanAbsolutePath(envMagiskTmp) != null) roots.add(cleanAbsolutePath(envMagiskTmp));
         roots.addAll(devRoots);
+        roots.addAll(scanDevDirectories(files, "/dev"));
         roots.addAll(java.util.Arrays.asList(KNOWN_ROOTS));
         // Magisk's own `magisk --path` result wins, but never requires /sbin or /debug_ramdisk.
 
@@ -120,6 +121,25 @@ public final class MagiskRootLocator {
             if (files.isExecutable(clean)) return clean;
         }
         return null;
+    }
+
+    /** Check every dynamic /dev child, not only directories whose name mentions Magisk. */
+    public static List<String> scanDevDirectories(FileSystem files, String devDirectory) {
+        if (files == null) return Collections.emptyList();
+        String root = cleanAbsolutePath(devDirectory);
+        if (root == null || !files.isDirectory(root)) return Collections.emptyList();
+        String[] names;
+        try { names = files.list(root); } catch (RuntimeException error) { return Collections.emptyList(); }
+        if (names == null) return Collections.emptyList();
+        List<String> output = new ArrayList<>();
+        output.add(root);
+        for (String name : names) {
+            if (name == null || name.isEmpty() || name.equals(".") || name.equals("..")) continue;
+            if (name.indexOf('/') >= 0 || name.indexOf('\0') >= 0) continue;
+            String child = join(root, name);
+            if (files.isDirectory(child)) output.add(child);
+        }
+        return output;
     }
 
     public static List<String> scanDevForMagisk(FileSystem files, String devDirectory) {
