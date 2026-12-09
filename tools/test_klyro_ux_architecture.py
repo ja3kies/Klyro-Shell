@@ -1,4 +1,4 @@
-from klyro_settings_test_sources import read_settings_sources
+from tools.klyro_settings_test_sources import read_settings_sources
 """Static guardrails for Klyro action ownership and visual consistency.
 
 These checks supplement, not replace, device interaction testing.
