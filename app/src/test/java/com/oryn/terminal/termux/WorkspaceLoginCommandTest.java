@@ -25,6 +25,10 @@ public class WorkspaceLoginCommandTest {
         TermuxBootstrapInstaller.addRootSupportBinds(withoutMagisk, null, path -> true);
         assertEquals(Arrays.asList("-b", "/data"), withoutMagisk);
 
+        List<String> normalSession = new ArrayList<>();
+        TermuxBootstrapInstaller.addMagiskRuntimeBind(normalSession, "/debug_ramdisk", path -> true);
+        assertEquals(Arrays.asList("-b", "/debug_ramdisk"), normalSession);
+
         List<String> unavailableMagiskMount = new ArrayList<>();
         TermuxBootstrapInstaller.addRootSupportBinds(
                 unavailableMagiskMount, "/sbin", path -> !"/sbin".equals(path));
