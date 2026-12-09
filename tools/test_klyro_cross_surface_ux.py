@@ -1,6 +1,6 @@
 """Cross-surface adversarial UX checks. Not a substitute for physical device QA."""
 from pathlib import Path
-from klyro_settings_test_sources import read_settings_sources
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 import xml.etree.ElementTree as ET
 
