@@ -1,6 +1,6 @@
 """Static accessibility contract for routes used by the Pixel 9 QA robot."""
 from pathlib import Path
-from klyro_settings_test_sources import read_settings_sources
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/terminal"
