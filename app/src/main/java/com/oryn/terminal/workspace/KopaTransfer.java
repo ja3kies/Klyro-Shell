@@ -17,7 +17,11 @@ import java.util.Set;
 
 /** Versioned, allowlisted portable data. Neither app IDs nor Android settings files are portable. */
 public final class KopaTransfer {
-    private static final String HEADER = "KOPA-PREFERENCES\t1\n";
+    private static final String V1 = "KOPA-PREFERENCES\t1\n";
+    private static final String V2 = "KOPA-PREFERENCES\t2\n";
+    private static final java.util.regex.Pattern ARGB = java.util.regex.Pattern.compile("#[0-9A-F]{8}");
+    private static final int MAX_FAVORITES = 32;
+    private static final List<String> CADENCES = Arrays.asList("OFF", "HOURLY", "THREE_DAYS", "REOPEN");
     private static final int MAX_BYTES = 8192;
     private static final List<String> THEMES = Arrays.asList(
             "system", "light", "dark", "mono-contrast", "mono-black", "mono-paper");
@@ -25,12 +29,40 @@ public final class KopaTransfer {
             "lime", "cyan", "coral", "orchid", "wine", "citron", "berry");
     private KopaTransfer() {}
 
+    public static final class Favorite {
+        public final String hex;
+        public final String label;
+        public final boolean automatic;
+
+        public Favorite(String hex, String label, boolean automatic) {
+            if (hex == null || !ARGB.matcher(hex).matches() || label == null ||
+                    (!automatic && label.isEmpty()) ||
+                    !label.equals(label.trim()) || label.codePointCount(0, label.length()) > 22 ||
+                    label.codePoints().anyMatch(c -> c == '|' || Character.isISOControl(c) ||
+                            Character.getType(c) == Character.SURROGATE ||
+                            Character.getType(c) == Character.LINE_SEPARATOR ||
+                            Character.getType(c) == Character.PARAGRAPH_SEPARATOR)) {
+                throw new IllegalArgumentException("Invalid portable saved color");
+            }
+            this.hex = hex;
+            this.label = label;
+            this.automatic = automatic;
+        }
+    }
+
     public static final class Snapshot {
         public final List<String> workspaceNames;
         public final String theme;
         public final String accent;
+        public final List<Favorite> favorites;
+        public final String cadence;
 
         public Snapshot(List<String> workspaceNames, String theme, String accent) {
+            this(workspaceNames, theme, accent, Collections.emptyList(), null);
+        }
+
+        public Snapshot(List<String> workspaceNames, String theme, String accent,
+                        List<Favorite> favorites, String cadence) {
             if (workspaceNames.size() >= KlyroWorkspaceCatalog.MAX_PROJECTS ||
                     !THEMES.contains(theme) || !(ACCENTS.contains(accent) || accent.matches("custom:#[0-9A-F]{8}"))) {
                 throw new IllegalArgumentException("Invalid migration preferences");
@@ -45,6 +77,17 @@ public final class KopaTransfer {
             this.workspaceNames = Collections.unmodifiableList(new ArrayList<>(workspaceNames));
             this.theme = theme;
             this.accent = accent;
+            if (favorites.size() > MAX_FAVORITES || (cadence != null && !CADENCES.contains(cadence))) {
+                throw new IllegalArgumentException("Invalid portable color preferences");
+            }
+            Set<String> colors = new HashSet<>();
+            for (Favorite favorite : favorites) {
+                if (favorite == null || !colors.add(favorite.hex)) {
+                    throw new IllegalArgumentException("Repeated portable saved color");
+                }
+            }
+            this.favorites = Collections.unmodifiableList(new ArrayList<>(favorites));
+            this.cadence = cadence;
         }
     }
 
@@ -60,12 +103,20 @@ public final class KopaTransfer {
     }
 
     public static byte[] encode(Snapshot snapshot) {
-        StringBuilder text = new StringBuilder(HEADER)
+        boolean appearance = snapshot.cadence != null || !snapshot.favorites.isEmpty();
+        StringBuilder text = new StringBuilder(appearance ? V2 : V1)
                 .append("theme\t").append(snapshot.theme).append('\n')
                 .append("accent\t").append(snapshot.accent).append('\n');
+        if (appearance) {
+            text.append("rotation\t").append(snapshot.cadence == null ? "-" : snapshot.cadence).append('\n');
+        }
         for (String name : snapshot.workspaceNames) {
-            text.append("workspace\t").append(Base64.getUrlEncoder().withoutPadding()
-                    .encodeToString(name.getBytes(StandardCharsets.UTF_8))).append('\n');
+            text.append("workspace\t").append(portableText(name)).append('\n');
+        }
+        for (Favorite favorite : snapshot.favorites) {
+            text.append("favorite\t").append(favorite.hex).append('\t')
+                    .append(favorite.automatic ? "auto" : "named").append('\t')
+                    .append(portableText(favorite.label)).append('\n');
         }
         return text.toString().getBytes(StandardCharsets.UTF_8);
     }
@@ -80,28 +131,53 @@ public final class KopaTransfer {
             bytes.write(buffer, 0, read);
         }
         String text = utf8(bytes.toByteArray());
-        if (!text.startsWith(HEADER) || !text.endsWith("\n")) throw new IOException("Unsupported migration file");
-        String[] lines = text.substring(HEADER.length()).split("\n", -1);
-        if (lines.length < 3 || lines.length > KlyroWorkspaceCatalog.MAX_PROJECTS + 2 ||
-                !lines[0].startsWith("theme\t") || !lines[1].startsWith("accent\t")) {
+        boolean v2 = text.startsWith(V2);
+        String header = v2 ? V2 : V1;
+        if (!text.startsWith(header) || !text.endsWith("\n")) throw new IOException("Unsupported migration file");
+        String[] lines = text.substring(header.length()).split("\n", -1);
+        int start = v2 ? 3 : 2;
+        if (lines.length < start + 1 || lines.length > KlyroWorkspaceCatalog.MAX_PROJECTS + start +
+                (v2 ? MAX_FAVORITES : 0) || !lines[0].startsWith("theme\t") ||
+                !lines[1].startsWith("accent\t") || (v2 && !lines[2].startsWith("rotation\t"))) {
             throw new IOException("Invalid migration file");
         }
+        String cadence = v2 ? lines[2].substring(9) : null;
+        if ("-".equals(cadence)) cadence = null;
         List<String> names = new ArrayList<>();
+        List<Favorite> colors = new ArrayList<>();
         try {
-            for (int i = 2; i < lines.length - 1; i++) {
-                if (!lines[i].startsWith("workspace\t")) throw new IOException("Unexpected migration field");
-                String encoded = lines[i].substring("workspace\t".length());
-                byte[] raw = Base64.getUrlDecoder().decode(encoded);
-                if (raw.length > 128 ||
-                        !Base64.getUrlEncoder().withoutPadding().encodeToString(raw).equals(encoded)) {
-                    throw new IOException("Invalid migration workspace");
-                }
-                names.add(utf8(raw));
+            for (int i = start; i < lines.length - 1; i++) {
+                String line = lines[i];
+                if (line.startsWith("workspace\t") && colors.isEmpty()) {
+                    names.add(readPortableText(line.substring(10), 128));
+                } else if (v2 && line.startsWith("favorite\t")) {
+                    String[] fields = line.split("\t", -1);
+                    if (fields.length != 4 || !(fields[2].equals("auto") || fields[2].equals("named"))) {
+                        throw new IOException("Invalid saved color");
+                    }
+                    colors.add(new Favorite(fields[1], readPortableText(fields[3], 88), fields[2].equals("auto")));
+                } else throw new IOException("Unexpected migration field");
             }
-            return new Snapshot(names, lines[0].substring(6), lines[1].substring(7));
+            Snapshot snapshot = new Snapshot(names, lines[0].substring(6), lines[1].substring(7), colors, cadence);
+            if (v2 && !text.equals(new String(encode(snapshot), StandardCharsets.UTF_8))) {
+                throw new IOException("Noncanonical migration file");
+            }
+            return snapshot;
         } catch (IllegalArgumentException ex) {
             throw new IOException("Invalid migration file", ex);
         }
+    }
+
+    private static String portableText(String value) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String readPortableText(String encoded, int limit) throws IOException {
+        byte[] raw = Base64.getUrlDecoder().decode(encoded);
+        if (raw.length > limit || !Base64.getUrlEncoder().withoutPadding().encodeToString(raw).equals(encoded)) {
+            throw new IOException("Invalid portable text");
+        }
+        return utf8(raw);
     }
 
     private static String utf8(byte[] bytes) throws IOException {

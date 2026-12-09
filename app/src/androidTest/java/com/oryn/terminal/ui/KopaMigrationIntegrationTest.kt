@@ -66,18 +66,77 @@ class KopaMigrationIntegrationTest {
             }
 
             val access = KopaMigrationAccess(store, flakyPrefs)
-            val snapshot = KopaTransfer.Snapshot(listOf("LOCAL", "Démo"), "light", "cyan")
+            val local = "#804488CC|v2:label|Local"
+            assertTrue(prefs.edit().putString("custom_favorites", local).commit())
+            val snapshot = KopaTransfer.Snapshot(listOf("LOCAL", "Démo"), "light", "cyan",
+                listOf(KopaTransfer.Favorite("#FF0007FF", "Blue", false)), "REOPEN")
             assertEquals(KopaMigrationAccess.Result(1, 0, true), access.apply(snapshot))
             assertEquals("dark", prefs.getString("theme_mode", null))
             assertTrue(!prefs.contains("accent_id"))
+            assertTrue(!prefs.contains("accent_rotation_mode"))
+            assertEquals(local, prefs.getString("custom_favorites", null))
             assertEquals(listOf("General", "Local", "Démo"), store.entries.map { it.name })
             assertEquals(before, store.activeId)
 
-            assertEquals(KopaMigrationAccess.Result(0, 1, false), access.apply(snapshot))
+            assertEquals(KopaMigrationAccess.Result(0, 3, false), access.apply(snapshot))
             assertEquals("cyan", prefs.getString("accent_id", null))
             assertEquals("dark", prefs.getString("theme_mode", null))
             assertEquals(listOf("General", "Local", "Démo"), store.entries.map { it.name })
             assertEquals(before, store.activeId)
+        } finally {
+            context.deleteSharedPreferences(workspaceFile)
+            context.deleteSharedPreferences(appearanceFile)
+        }
+    }
+
+    @Test fun v2AddsMissingColorsWithoutOverwritingLocalLabelsOrExplicitOff() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val workspaceFile = "kopa_test_" + UUID.randomUUID()
+        val appearanceFile = workspaceFile + "_appearance"
+        try {
+            val store = KlyroWorkspaceStore(context.getSharedPreferences(workspaceFile, Context.MODE_PRIVATE))
+            val prefs = context.getSharedPreferences(appearanceFile, Context.MODE_PRIVATE)
+            assertTrue(prefs.edit()
+                .putString("custom_favorites", "#804488CC|v2:label|Local")
+                .putString("accent_rotation_mode", "OFF")
+                .putString("accent_id", "coral")
+                .commit())
+            val colors = listOf(KopaTransfer.Favorite("#804488CC", "Incoming", false),
+                KopaTransfer.Favorite("#FF0007FF", "", true))
+            val incoming = KopaTransfer.Snapshot(emptyList(), "dark", "cyan", colors, "HOURLY")
+            val access = KopaMigrationAccess(store, prefs)
+            assertEquals(KopaMigrationAccess.Result(0, 2, false), access.apply(incoming))
+            assertEquals("OFF", prefs.getString("accent_rotation_mode", null))
+            assertEquals("coral", prefs.getString("accent_id", null))
+            val exported = access.export()
+            assertEquals(listOf("#804488CC", "#FF0007FF"), exported.favorites.map { it.hex })
+            assertEquals("Local", exported.favorites[0].label)
+            assertTrue(exported.favorites[1].automatic)
+            assertEquals("OFF", exported.cadence)
+            assertEquals(KopaMigrationAccess.Result(0, 0, false), access.apply(incoming))
+        } finally {
+            context.deleteSharedPreferences(workspaceFile)
+            context.deleteSharedPreferences(appearanceFile)
+        }
+    }
+
+    @Test fun rotationNeedsTwoColorsAndDoesNotCarryAClockOrHistory() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val workspaceFile = "kopa_test_" + UUID.randomUUID()
+        val appearanceFile = workspaceFile + "_appearance"
+        try {
+            val store = KlyroWorkspaceStore(context.getSharedPreferences(workspaceFile, Context.MODE_PRIVATE))
+            val prefs = context.getSharedPreferences(appearanceFile, Context.MODE_PRIVATE)
+            val access = KopaMigrationAccess(store, prefs)
+            val first = KopaTransfer.Favorite("#FF0007FF", "Blue", false)
+            val second = KopaTransfer.Favorite("#FFFF0000", "Red", false)
+            val oneColor = KopaTransfer.Snapshot(emptyList(), "dark", "cyan", listOf(first), "HOURLY")
+            assertEquals(KopaMigrationAccess.Result(0, 3, false), access.apply(oneColor))
+            assertTrue(!prefs.contains("accent_rotation_mode"))
+            val twoColors = KopaTransfer.Snapshot(emptyList(), "dark", "cyan", listOf(first, second), "HOURLY")
+            assertEquals(KopaMigrationAccess.Result(0, 2, false), access.apply(twoColors))
+            assertEquals("HOURLY", prefs.getString("accent_rotation_mode", null))
+            assertTrue(!prefs.contains("accent_rotation_next") && !prefs.contains("accent_rotation_remaining"))
         } finally {
             context.deleteSharedPreferences(workspaceFile)
             context.deleteSharedPreferences(appearanceFile)

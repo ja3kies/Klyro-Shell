@@ -20,12 +20,14 @@ installée.
    séparément les transferts de fichiers autorisés ; recréer les autorisations
    Android de dossiers nécessaires.
 
-## Contrat v1
+## Contrats v1 et v2
 
 Seuls les noms des espaces (hors Général), le thème et l’accent transitent.
 L’import ajoute les noms inédits dans la limite de la capacité ; il conserve les
 identifiants, les noms et l’espace actif déjà présents. Le thème et l’accent
 sont ajoutés uniquement si la préférence n’existe pas côté destination.
+En v2, les couleurs enregistrées manquantes sont ajoutées sans éviction, en conservant la valeur ARGB et le libellé. Une cadence n’est écrite que si la destination n’a aucun état de rotation et qu’il existe au moins deux couleurs après l’import (sauf pour Désactivée). Un OFF explicite est conservé. Aucune échéance, file de rotation ou utilisation récente ne transite. Les exports sans ces informations restent lisibles en v1.
+
 Le format ne transporte pas de préférences brutes, de répertoire privé, de
 fichier projet, d’historique, de commande, de clé/token, de shell ou binaire,
 d’état PTY ni d’autorisation SAF. Un nom `projects/…` reste seulement un nom :

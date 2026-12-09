@@ -66,6 +66,7 @@ internal object KlyroAccentRotationController : DefaultLifecycleObserver {
     private var preferences: KlyroAccentRotationPreferences? = null
     private var removeListener: (() -> Unit)? = null
     private var timer: Job? = null
+    private var preferenceRefresh: Job? = null
     private var foreground = false
 
     fun start(context: Context) {
@@ -73,7 +74,15 @@ internal object KlyroAccentRotationController : DefaultLifecycleObserver {
         val store = KlyroAccentRotationPreferences(context.applicationContext)
         preferences = store
         // Holding the cleanup closure keeps the listener referenced for the process lifetime.
-        removeListener = store.observe { if (foreground) refresh(false) }
+        removeListener = store.observe {
+            // Run after a complete preference edit (including a possible rollback), not
+            // inside a synchronous SharedPreferences listener callback.
+            if (foreground && preferenceRefresh?.isActive != true) {
+                preferenceRefresh = scope.launch(Dispatchers.Main) {
+                    if (foreground) refresh(false)
+                }
+            }
+        }
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
     }
 
@@ -84,6 +93,8 @@ internal object KlyroAccentRotationController : DefaultLifecycleObserver {
 
     override fun onStop(owner: LifecycleOwner) {
         foreground = false
+        preferenceRefresh?.cancel()
+        preferenceRefresh = null
         timer?.cancel()
         timer = null
     }

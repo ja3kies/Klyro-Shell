@@ -13,4 +13,10 @@
     <string name="kopa_transfer_applied">Import complete: %1$d workspace(s), %2$d appearance setting(s) added.</string>
     <string name="kopa_transfer_partial">Added %1$d workspace(s), but appearance settings could not be saved.</string>
     <string name="kopa_transfer_failed">The transfer could not be completed. Check the file or storage access, then try again.</string>
+    <string name="kopa_transfer_saved_colors">Saved colors: %1$d</string>
+    <string name="kopa_transfer_rotation">Accent rotation: %1$s</string>
+    <string name="kopa_transfer_rotation_off">Off</string>
+    <string name="kopa_transfer_rotation_hourly">Hourly</string>
+    <string name="kopa_transfer_rotation_days">Every three days</string>
+    <string name="kopa_transfer_rotation_reopen">On reopening</string>
 </resources>

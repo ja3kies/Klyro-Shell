@@ -77,4 +77,36 @@ public final class KopaTransferTest {
                     () -> read((valid + "workspace\t" + encoded + "\n").getBytes(StandardCharsets.UTF_8)));
         }
     }
+
+    @Test public void v2RoundTripsArgbLabelsAndCadenceWithoutChangingV1() throws Exception {
+        KopaTransfer.Snapshot v2 = new KopaTransfer.Snapshot(Arrays.asList("Projets"), "dark", "cyan",
+                Arrays.asList(new KopaTransfer.Favorite("#804488CC", "Mon bleu 🧪", false),
+                        new KopaTransfer.Favorite("#AA445566", "", true)), "THREE_DAYS");
+        byte[] bytes = KopaTransfer.encode(v2);
+        KopaTransfer.Snapshot restored = read(bytes);
+        assertEquals("THREE_DAYS", restored.cadence);
+        assertEquals("#804488CC", restored.favorites.get(0).hex);
+        assertEquals("Mon bleu 🧪", restored.favorites.get(0).label);
+        assertFalse(restored.favorites.get(0).automatic);
+        assertTrue(restored.favorites.get(1).automatic);
+        assertArrayEquals(bytes, KopaTransfer.encode(restored));
+        assertNull(read(KopaTransfer.encode(file("Other"))).cadence);
+        assertTrue(read(KopaTransfer.encode(file("Other"))).favorites.isEmpty());
+    }
+
+    @Test public void colorRecordsAreCanonicalBoundedAndNotArbitraryPrefs() throws Exception {
+        byte[] bytes = KopaTransfer.encode(new KopaTransfer.Snapshot(Arrays.asList("X"), "dark", "cyan",
+                Arrays.asList(new KopaTransfer.Favorite("#FF0007FF", "Blue", false)), "OFF"));
+        String valid = new String(bytes, StandardCharsets.UTF_8);
+        for (String invalid : Arrays.asList(valid.replace("rotation\tOFF", "rotation\tEveryDay"),
+                valid.replace("#FF0007FF", "#ff0007ff"), valid + "favorite\t#FF0007FF\tauto\t\n",
+                valid.replace("\tnamed\tQmx1ZQ", "\tnamed\tQmx1ZQ=="),
+                valid + "accent_rotation_next\t123456\n",
+                valid.replace("PREFERENCES\t2", "PREFERENCES\t1"))) {
+            assertThrows(IOException.class, () -> read(invalid.getBytes(StandardCharsets.UTF_8)));
+        }
+        assertThrows(IllegalArgumentException.class, () -> new KopaTransfer.Favorite("#FF0007FF", "bad|name", false));
+        assertThrows(IllegalArgumentException.class,
+                () -> new KopaTransfer.Favorite("#FF0007FF", "x".repeat(23), true));
+    }
 }

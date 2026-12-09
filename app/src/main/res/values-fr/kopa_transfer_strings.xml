@@ -13,4 +13,10 @@
     <string name="kopa_transfer_applied">Import terminé : %1$d espace(s), %2$d réglage(s) d’apparence ajouté(s).</string>
     <string name="kopa_transfer_partial">%1$d espace(s) ajouté(s), mais les réglages d’apparence n’ont pas pu être enregistrés.</string>
     <string name="kopa_transfer_failed">Le transfert a échoué. Vérifie le fichier ou l’accès au stockage, puis réessaie.</string>
+    <string name="kopa_transfer_saved_colors">Couleurs enregistrées : %1$d</string>
+    <string name="kopa_transfer_rotation">Rotation des accents : %1$s</string>
+    <string name="kopa_transfer_rotation_off">Désactivée</string>
+    <string name="kopa_transfer_rotation_hourly">Toutes les heures</string>
+    <string name="kopa_transfer_rotation_days">Tous les trois jours</string>
+    <string name="kopa_transfer_rotation_reopen">À la réouverture</string>
 </resources>

@@ -35,37 +35,71 @@ import kotlinx.coroutines.withContext
 internal class KopaMigrationAccess(val workspaces: KlyroWorkspaceStore, val theme: SharedPreferences) {
     fun export(): KopaTransfer.Snapshot {
         check(!workspaces.readFailed)
+        val savedColors = KlyroFavoriteColors.decode(theme.getString(FAVORITES, null)).map { favorite ->
+            KopaTransfer.Favorite(favorite.hex, if (favorite.automatic)
+                favorite.legacyApproximationLabel.orEmpty() else favorite.label, favorite.automatic)
+        }
+        val cadence = theme.getString(ROTATION, null)
+            ?.let { raw -> AccentRotationCadence.entries.firstOrNull { it.name == raw }?.name }
         return KopaTransfer.Snapshot(
             workspaces.entries.filter { it.id != KlyroWorkspaceCatalog.GENERAL }.map { it.name },
             KlyroColors.normalizedThemeMode(theme.getString("theme_mode", null)),
-            KlyroColors.normalizedAccent(theme.getString("accent_id", null))
+            KlyroColors.normalizedAccent(theme.getString("accent_id", null)),
+            savedColors,
+            cadence
         )
     }
 
     /** Existing settings win. A separate commit failure is reported rather than hiding partial success. */
     fun apply(snapshot: KopaTransfer.Snapshot): Result? {
         val added = workspaces.importMissing(snapshot) ?: return null
-        val newlySet = mutableListOf<String>()
+        val beforeWrite = mutableMapOf<String, String?>()
         val saved = try {
             val edit = theme.edit()
-            if (!theme.contains("theme_mode")) {
-                edit.putString("theme_mode", snapshot.theme)
-                newlySet += "theme_mode"
+            fun stage(key: String, value: String) {
+                beforeWrite[key] = theme.getString(key, null)
+                edit.putString(key, value)
             }
-            if (!theme.contains("accent_id")) {
-                edit.putString("accent_id", snapshot.accent)
-                newlySet += "accent_id"
+            if (!theme.contains("theme_mode")) stage("theme_mode", snapshot.theme)
+            if (!theme.contains("accent_id")) stage("accent_id", snapshot.accent)
+            if (snapshot.favorites.isNotEmpty() || snapshot.cadence != null) {
+                val existing = KlyroFavoriteColors.decode(theme.getString(FAVORITES, null))
+                val known = existing.mapTo(mutableSetOf()) { it.hex }
+                val merged = existing + snapshot.favorites.asSequence()
+                    .filter { known.add(it.hex) }
+                    .take(KlyroFavoriteColors.MAX_FAVORITES - existing.size)
+                    .map { favorite ->
+                        if (!favorite.automatic) KlyroFavoriteColors.Favorite(favorite.hex, favorite.label)
+                        else KlyroFavoriteColors.automatic(favorite.hex).copy(
+                            legacyApproximationLabel = favorite.label.takeIf { it.isNotBlank() }
+                        )
+                    }.toList()
+                if (merged != existing) stage(FAVORITES, KlyroFavoriteColors.encode(merged))
+                snapshot.cadence?.let { mode ->
+                    if (!theme.contains(ROTATION) && !theme.contains("accent_rotation_next") &&
+                        !theme.contains("accent_rotation_remaining") &&
+                        (mode == AccentRotationCadence.OFF.name || merged.size >= 2)) {
+                        stage(ROTATION, mode)
+                    }
+                }
             }
-            newlySet.isEmpty() || edit.commit()
+            beforeWrite.isEmpty() || edit.commit()
         } catch (_: Exception) { false }
         if (!saved) runCatching {
             // SharedPreferences can update memory before reporting a disk error.
-            // Roll back only entries which were absent when this import began.
+            // Restore only the keys this transfer attempted to write.
             val undo = theme.edit()
-            newlySet.forEach { undo.remove(it) }
+            beforeWrite.forEach { (key, old) ->
+                if (old == null) undo.remove(key) else undo.putString(key, old)
+            }
             undo.commit()
         }
-        return Result(added, if (saved) newlySet.size else 0, !saved)
+        return Result(added, if (saved) beforeWrite.size else 0, !saved)
+    }
+
+    private companion object {
+        const val FAVORITES = "custom_favorites"
+        const val ROTATION = "accent_rotation_mode"
     }
 
     data class Result(val workspacesAdded: Int, val settingsAdded: Int, val settingsFailed: Boolean)
@@ -162,6 +196,20 @@ internal fun KopaMigrationSetting(access: KopaMigrationAccess) {
                     KlyroColors.selectedOption(snapshot.accent)?.label
                         ?: snapshot.accent.removePrefix("custom:")), color = colors.foreground,
                     style = MaterialTheme.typography.bodySmall)
+                if (snapshot.favorites.isNotEmpty()) {
+                    Text(stringResource(R.string.kopa_transfer_saved_colors, snapshot.favorites.size),
+                        color = colors.foreground, style = MaterialTheme.typography.bodySmall)
+                }
+                snapshot.cadence?.let { mode ->
+                    val label = when (AccentRotationCadence.fromStorage(mode)) {
+                        AccentRotationCadence.OFF -> R.string.kopa_transfer_rotation_off
+                        AccentRotationCadence.HOURLY -> R.string.kopa_transfer_rotation_hourly
+                        AccentRotationCadence.THREE_DAYS -> R.string.kopa_transfer_rotation_days
+                        AccentRotationCadence.REOPEN -> R.string.kopa_transfer_rotation_reopen
+                    }
+                    Text(stringResource(R.string.kopa_transfer_rotation, stringResource(label)),
+                        color = colors.foreground, style = MaterialTheme.typography.bodySmall)
+                }
                 Text(stringResource(R.string.kopa_transfer_preserve), color = colors.muted,
                     style = MaterialTheme.typography.bodySmall)
                 KlyroPrimaryButton(onClick = {
