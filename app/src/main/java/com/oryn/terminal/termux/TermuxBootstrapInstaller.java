@@ -255,6 +255,15 @@ public final class TermuxBootstrapInstaller {
         String cwd = com.oryn.terminal.workspace.WorkspaceStartDirectory.resolve(
                 paths.getHome(), OrynPaths.TERMUX_VIRTUAL_HOME, workspaceName);
         File shared = sharedPrimary.get();
+        if (shared != null) {
+            try {
+                // Refresh newly added standard links for existing installs after storage permission was granted.
+                KlyroSharedStorage.createHomeLinks(paths.getHome());
+            } catch (IOException storageLinkFailure) {
+                android.util.Log.w("KlyroStorage", "Could not refresh shared-storage links: "
+                        + storageLinkFailure.getMessage());
+            }
+        }
         String magiskTmp = resolveMagiskTmpForProot();
         try {
             prepareRootShellBridge(shared, magiskTmp);
