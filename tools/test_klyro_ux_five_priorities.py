@@ -1,5 +1,6 @@
 """Adversarial source contracts; runtime interactions still need Android acceptance."""
 from pathlib import Path
+from klyro_settings_test_sources import read_settings_sources
 import unittest
 
 UI = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/terminal/ui"
@@ -12,7 +13,7 @@ class UXFivePriorities(unittest.TestCase):
         cls.sessions = (UI / "KlyroSessionSheets.kt").read_text()
         cls.palette = (UI / "KlyroCommandPalette.kt").read_text()
         cls.workspaces = (UI / "KlyroWorkspaceSheet.kt").read_text()
-        cls.settings = (UI / "KlyroSettingsSheet.kt").read_text()
+        cls.settings = read_settings_sources(UI)
         cls.plugins = (UI / "KlyroPluginsPage.kt").read_text()
         cls.terminal = (UI / "TerminalPane.kt").read_text()
 
