@@ -20,7 +20,7 @@ class SettingsRefinement(unittest.TestCase):
                         appearance.index("R.string.launcher_icon_page"))
 
     def test_appearance_hierarchy_exposes_common_controls_and_folds_advanced(self):
-        appearance = S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
+        appearance = (UI / "KlyroAppearanceThemeSection.kt").read_text() + S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
         self.assertIn("rememberSaveable { mutableStateOf(false) }", appearance)
         self.assertLess(appearance.index("appearance_application_section"), appearance.index("appearance_terminal_section"))
         self.assertLess(appearance.index("KlyroTerminalThemeSettings()"), appearance.index("if (advancedAppearance)"))
@@ -31,7 +31,7 @@ class SettingsRefinement(unittest.TestCase):
         self.assertNotIn("neutralAppearance()", S)
 
     def test_home_and_terminal_show_relevant_appearance_controls(self):
-        appearance = S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
+        appearance = (UI / "KlyroAppearanceThemeSection.kt").read_text() + S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
         self.assertIn('if (!fromHome) {', appearance)
         self.assertIn('KlyroSectionHeading(stringResource(R.string.appearance_home_section))', appearance)
         self.assertIn('R.string.home_mascot', appearance)
@@ -68,7 +68,7 @@ class SettingsRefinement(unittest.TestCase):
         self.assertNotIn('maxLines = 1', P)
 
     def test_accent_presets_are_exposed_as_one_radio_group(self):
-        appearance = S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
+        appearance = (UI / "KlyroAppearanceThemeSection.kt").read_text() + S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
         swatches = appearance.split('itemsIndexed(accents, key = { _, swatch -> swatch.id }) { index, swatch ->', 1)
         self.assertEqual(len(swatches), 2)
         self.assertIn('Modifier.selectableGroup()', swatches[0][-600:])
@@ -80,7 +80,7 @@ class SettingsRefinement(unittest.TestCase):
         self.assertIn('if (!editing) selected = active', swatch_component)
 
     def test_font_size_is_rounded_and_slider_remains_accessible(self):
-        appearance = S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
+        appearance = (UI / "KlyroAppearanceThemeSection.kt").read_text() + S.split('"appearance" -> {', 1)[1].split('"launcher-icons" -> {', 1)[0]
         self.assertIn('KlyroTerminalFonts.normalizeSize(fontSizeSp)', appearance)
         self.assertIn('valueLabel = fontSizeLabel', appearance)
         self.assertIn('contentDescription = "Terminal font size"', appearance)
