@@ -52,6 +52,15 @@ class ToolbeltStatePolishTest(unittest.TestCase):
         self.assertIn("Modifier.size(20.dp)", morph)
         self.assertNotIn("scaleY", morph)
 
+    def test_session_drawer_uses_hugeicons_sidebar_toggle(self):
+        pane = (UI / "TerminalPane.kt").read_text()
+        drawer = pane.split("val drawerButton:", 1)[1].split("Column(", 1)[0]
+        self.assertIn("showSessionDrawer = true", drawer)
+        self.assertIn("R.drawable.hugeicons_sidebar_left_01", drawer)
+        icon = (APP / "res/drawable/hugeicons_sidebar_left_01.xml").read_text()
+        self.assertIn("android:viewportWidth=\"24\"", icon)
+        self.assertIn("android:strokeWidth=\"1.5\"", icon)
+
     def test_secondary_actions_share_tonal_button_not_gray_outline(self):
         shared = (UI / "KlyroUiComponents.kt").read_text().split("internal fun KlyroSecondaryButton(", 1)[1]
         self.assertIn("FilledTonalButton(", shared)
