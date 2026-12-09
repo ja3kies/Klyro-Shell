@@ -608,10 +608,18 @@ public final class TermuxBootstrapInstaller {
                         *) echo "Kopa: supported forms are 'su' and 'su -c COMMAND'." >&2; exit 2 ;;
                     esac
                 fi
-                if [[ -z "${KLYRO_MAGISK_SU:-}" || ! -x "$KLYRO_MAGISK_SU"
-                        || -z "${KLYRO_ROOT_LAUNCHER:-}" ]]; then
-                    echo "Kopa: MagiskSU is not available to this app. Check Magisk installation and app authorization." >&2
+                if [[ -z "${KLYRO_MAGISK_SU:-}" ]]; then
+                    echo "Kopa: Magisk runtime was not found. Kopa searched /debug_ramdisk, /sbin and Magisk's dynamic /dev runtime locations." >&2
+                    echo "Kopa: Root cannot start until the Magisk runtime is visible to the Android app process." >&2
                     exit 127
+                fi
+                if [[ ! -x "$KLYRO_MAGISK_SU" ]]; then
+                    echo "Kopa: Magisk runtime was found, but its su applet is not executable at: $KLYRO_MAGISK_SU" >&2
+                    exit 126
+                fi
+                if [[ -z "${KLYRO_ROOT_LAUNCHER:-}" || ! -x "$KLYRO_ROOT_LAUNCHER" ]]; then
+                    echo "Kopa: The managed root launcher is missing or not executable. Reopen the terminal session to regenerate it." >&2
+                    exit 126
                 fi
                 quote() {
                     printf "'"
