@@ -35,6 +35,21 @@ public class WorkspaceLoginCommandTest {
         assertEquals(Arrays.asList("-b", "/data"), unavailableMagiskMount);
     }
 
+    @Test public void magiskTmpfsBindTargetIsCreatedWithoutFollowingBootstrapLinks() throws Exception {
+        OrynPaths paths = new OrynPaths(tmp.newFolder("bind-target-files"));
+        paths.prepareLayout();
+        paths.ensureDirectoryBindTarget("/debug_ramdisk");
+        File modernTarget = new File(paths.getRoot(), "debug_ramdisk");
+        assertTrue(modernTarget.isDirectory());
+        assertFalse(Files.isSymbolicLink(modernTarget.toPath()));
+
+        File usrBin = new File(paths.getPrefix(), "bin");
+        Files.createDirectories(usrBin.toPath());
+        Files.createSymbolicLink(new File(paths.getRoot(), "sbin").toPath(),
+                java.nio.file.Paths.get("data/data/com.termux/files/usr/bin"));
+        assertThrows(java.io.IOException.class, () -> paths.ensureDirectoryBindTarget("/sbin"));
+    }
+
     @Test public void initialDirectoryIsOneArgAndTheLoginEnvironmentIsPreserved() throws Exception {
         OrynPaths paths = new OrynPaths(tmp.newFolder("files"));
         paths.prepareLayout();
