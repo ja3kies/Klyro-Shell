@@ -2,7 +2,7 @@ name: Android build
 
 on:
   push:
-    branches: ['**', '!experiment/kopa-android-id-20261209']
+    branches: ['**']
     tags: ['v*']
     paths-ignore:
       # The fast robot-quality-gate workflow validates these changes
@@ -48,6 +48,7 @@ permissions:
 
 jobs:
   fast-gate:
+    if: github.ref_name != 'experiment/kopa-android-id-20261209'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
