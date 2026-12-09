@@ -82,6 +82,9 @@ public class WorkspaceLoginCommandTest {
         String launcherText = new String(Files.readAllBytes(rootLauncher.toPath()), java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(wrapperText.contains("KLYRO_MAGISK_SU"));
         assertTrue(wrapperText.contains("su -c COMMAND"));
+        String rootProfile = new String(Files.readAllBytes(
+                new File(paths.getHome(), ".suroot/.bashrc").toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue("Root shell prompt must be visually distinct", rootProfile.contains("klyro root"));
         assertTrue(launcherText.contains("--interactive"));
         assertTrue(launcherText.contains("--command"));
         assertTrue(launcherText.contains("PROOT_LOADER"));
