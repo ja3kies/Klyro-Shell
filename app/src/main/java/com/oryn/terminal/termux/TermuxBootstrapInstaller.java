@@ -448,6 +448,7 @@ public final class TermuxBootstrapInstaller {
         File rootLauncher = new File(paths.getFilesDir(), "klyro-runtime/magisk-root-launcher.sh");
         args.add("KLYRO_MAGISK_SU=" + (magiskTmp == null ? "" : magiskTmp + "/su"));
         args.add("KLYRO_ROOT_LAUNCHER=" + rootLauncher.getAbsolutePath());
+        if (rootMode) args.add("KLYRO_ROOT=1");
         args.add("TERM=xterm-256color");
         args.add("COLORTERM=truecolor");
         // Keep the configured signed HTTPS source instead of probing/randomizing upstream mirrors.
@@ -526,7 +527,11 @@ public final class TermuxBootstrapInstaller {
     private void prepareRootShellBridge(File shared, String magiskTmp) throws IOException {
         File rootHome = ensureManagedDirectory(paths.getHome(), ".suroot");
         ensureManagedDirectory(rootHome, ".tmp");
-        writeKlyroBashProfile(new File(rootHome, ".bashrc"));
+        writeIfAbsent(new File(rootHome, ".bashrc"),
+                "# Klyro root shell profile\\n"
+                + "export PS1='\\\\[\\\\e[31m\\\\]klyro root\\\\[\\\\e[0m\\\\] "
+                + "\\\\[\\\\e[33m\\\\]\\\\w\\\\[\\\\e[0m\\\\] # '\\n"
+                + "export EDITOR=nano\\nexport PAGER=less\\n");
         writeIfAbsent(new File(rootHome, ".profile"),
                 "[ -f \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\\n");
 
