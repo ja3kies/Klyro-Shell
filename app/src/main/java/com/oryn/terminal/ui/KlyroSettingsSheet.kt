@@ -84,6 +84,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -191,6 +193,8 @@ internal fun KlyroSettingsSheet(
     val updatePreferences = remember(context) { UpdateChannelPreferences(context) }
     var previewOptedIn by remember(updatePreferences) { mutableStateOf(updatePreferences.previewOptedIn) }
     var updateChannel by remember(updatePreferences) { mutableStateOf(updatePreferences.channel) }
+    var automaticChecks by remember { mutableStateOf(updatePreferences.automaticChecks) }
+    var automaticDownload by remember { mutableStateOf(updatePreferences.automaticDownload) }
     var updateRevision by remember { mutableStateOf(0) }
     var updateCheckJob by remember { mutableStateOf<Job?>(null) }
     var updateChecking by remember { mutableStateOf(false) }
@@ -397,8 +401,14 @@ internal fun KlyroSettingsSheet(
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SETTINGS,
             listOf("home", "appearance", "keyboard", "files", "privacy", "diagnostics", "freeze", "about", "updates", "launcher-icons").indexOf(section).toLong())
     }
-    LaunchedEffect(section, updateRevision) {
-        if (section == "updates") checkForUpdates()
+    LaunchedEffect(section, updateRevision, automaticChecks) {
+        if (section == "updates" && automaticChecks) {
+            checkForUpdates()
+            while (isActive) {
+                delay(com.oryn.terminal.updates.KlyroUpdatePolicy.AUTOMATIC_CHECK_INTERVAL_MILLIS)
+                checkForUpdates()
+            }
+        }
     }
 
     KlyroModalTheme(colors) {
@@ -1241,6 +1251,16 @@ internal fun KlyroSettingsSheet(
                                     previewOptedIn = enabled
                                     changeUpdateChannel(updatePreferences.channel)
                                 }
+                            },
+                            automaticChecks = automaticChecks,
+                            automaticDownload = automaticDownload,
+                            onAutomaticChecks = { enabled ->
+                                automaticChecks = enabled
+                                updatePreferences.setAutomaticChecks(enabled)
+                            },
+                            onAutomaticDownload = { enabled ->
+                                automaticDownload = enabled
+                                updatePreferences.setAutomaticDownload(enabled)
                             },
                             onChannel = { channel ->
                                 if (updateChannel != channel && !isUpdateBusy() &&

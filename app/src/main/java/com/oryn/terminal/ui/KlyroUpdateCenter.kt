@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.oryn.terminal.BuildConfig
 import com.oryn.terminal.R
 import com.oryn.terminal.rememberHomeMotionEnabled
+import com.oryn.terminal.updates.KlyroUpdateAutomationPolicy
 import com.oryn.terminal.updates.KlyroUpdatePolicy
 import com.oryn.terminal.updates.UpdateChannel
 import com.oryn.terminal.updates.UpdateLookup
@@ -76,7 +77,11 @@ internal fun KlyroUpdateCenter(
     previewOptedIn: Boolean = false,
     previewPreferenceEnabled: Boolean = true,
     onPreviewOptIn: (Boolean) -> Unit = {},
-    awaitingInstaller: Boolean = false
+    awaitingInstaller: Boolean = false,
+    automaticChecks: Boolean = true,
+    automaticDownload: Boolean = false,
+    onAutomaticChecks: (Boolean) -> Unit = {},
+    onAutomaticDownload: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val colors = LocalKlyroColors.current
@@ -91,6 +96,26 @@ internal fun KlyroUpdateCenter(
     fun openRelease(url: String) {
         linkError = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.isFailure
     }
+    LaunchedEffect(
+        candidate, automaticDownload, downloaded, checking, downloading, verifying, installing,
+        awaitingInstaller, stale, effectiveChannel, previewOptedIn
+    ) {
+        val shouldDownload = KlyroUpdateAutomationPolicy.shouldDownload(
+            automaticDownload = automaticDownload,
+            candidatePresent = candidate != null,
+            candidateChannelPermitted = candidate?.channel != UpdateChannel.PREVIEW || previewOptedIn,
+            candidateComplete = candidate?.partialCheck != true,
+            alreadyDownloaded = downloaded,
+            checking = checking,
+            downloading = downloading,
+            verifying = verifying,
+            installing = installing,
+            awaitingInstallerReturn = awaitingInstaller,
+            stale = stale
+        ) && candidate?.channel == effectiveChannel
+        if (shouldDownload) onAction()
+    }
+
     val paneContent: @Composable (Boolean) -> Unit = { history ->
         Column(Modifier.fillMaxWidth().testTag(if (history) "klyro-update-history" else "klyro-update-overview"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -99,6 +124,20 @@ internal fun KlyroUpdateCenter(
                     historyLoading, historyFailed, onRetryHistory, ::openRelease, previewOptedIn)
             } else {
                 KlyroPreviewOptInSwitch(previewOptedIn, previewPreferenceEnabled, onPreviewOptIn)
+                KlyroAnimatedSwitchRow(
+                    title = "Check automatically",
+                    subtitle = "Check when App Updates opens and periodically while it is open.",
+                    checked = automaticChecks,
+                    motionEnabled = motion,
+                    onCheckedChange = onAutomaticChecks
+                )
+                KlyroAnimatedSwitchRow(
+                    title = "Download automatically",
+                    subtitle = "Download and verify updates; installation still requires confirmation.",
+                    checked = automaticDownload,
+                    motionEnabled = motion,
+                    onCheckedChange = onAutomaticDownload
+                )
                 if (previewOptedIn) {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = channelLabel }) {
                         UpdateChannel.entries.forEachIndexed { index, item ->

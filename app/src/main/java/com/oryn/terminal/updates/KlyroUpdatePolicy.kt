@@ -30,6 +30,7 @@ internal object KlyroUpdatePolicy {
     const val WORKFLOW_PATH = ".github/workflows/android-build.yml"
     const val MAX_APK_BYTES = 250L * 1024L * 1024L
     const val MAX_PREVIEW_ZIP_BYTES = 300L * 1024L * 1024L
+    const val AUTOMATIC_CHECK_INTERVAL_MILLIS = 6 * 60 * 60 * 1000L
 
     fun branchOrMain(raw: String?): String {
         val branch = raw?.trim().orEmpty()

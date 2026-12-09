@@ -11,8 +11,18 @@ internal class UpdateChannelPreferences(context: Context) {
 
     val previewOptedIn: Boolean get() = store.getBoolean("preview_opt_in", false)
     val channel: UpdateChannel get() = selectedUpdateChannel(previewOptedIn, store.getString("channel", null))
+    val automaticChecks: Boolean get() = store.getBoolean("automatic_checks", true)
+    val automaticDownload: Boolean get() = store.getBoolean("automatic_download", false)
 
     fun permits(channel: UpdateChannel): Boolean = channel == UpdateChannel.STABLE || previewOptedIn
+
+    fun setAutomaticChecks(enabled: Boolean) {
+        store.edit().putBoolean("automatic_checks", enabled).apply()
+    }
+
+    fun setAutomaticDownload(enabled: Boolean) {
+        store.edit().putBoolean("automatic_download", enabled).apply()
+    }
 
     fun setPreviewOptIn(enabled: Boolean) {
         val selected = if (enabled) UpdateChannel.PREVIEW else UpdateChannel.STABLE

@@ -23,8 +23,9 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('UpdateChannel.entries.forEachIndexed', CENTER)
 
     def test_settings_checks_on_entry_and_has_manual_recheck(self):
-        self.assertIn('LaunchedEffect(section, updateRevision)', SETTINGS)
-        self.assertIn('if (section == "updates") checkForUpdates()', SETTINGS)
+        self.assertIn('LaunchedEffect(section, updateRevision, automaticChecks)', SETTINGS)
+        self.assertIn('if (section == "updates" && automaticChecks)', SETTINGS.replace('\n', ' '))
+        self.assertIn('checkForUpdates()', SETTINGS)
         self.assertIn('onClick = onRefresh', CENTER)
 
     def test_stable_source_selects_latest_release_and_named_apk(self):
