@@ -118,8 +118,6 @@ internal fun KlyroAppearanceThemeSection(
     showMonochromeThemes: Boolean,
     onShowMonochromeThemesChange: (Boolean) -> Unit,
     motionEnabled: Boolean,
-    colors: KlyroColors,
-    appearanceInlineWidth: Dp,
     accentPaletteState: KlyroAccentPalette,
     accentDefaults: List<KlyroAccentPalette.Swatch>,
     editingAccentPalette: Boolean,
@@ -131,6 +129,8 @@ internal fun KlyroAppearanceThemeSection(
     onUpdateAccentPalette: (KlyroAccentPalette, String) -> Unit,
     rotationContent: @Composable () -> Unit
 ) {
+    val colors = LocalKlyroColors.current
+    val appearanceInlineWidth = 240.dp
     KlyroAppearanceGroup("App theme") {
                                 KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
                                     listOf("system" to "System", "light" to "Light",
@@ -161,7 +161,7 @@ internal fun KlyroAppearanceThemeSection(
                                             role = Role.Button,
                                             onClickLabel = if (showMonochromeThemes)
                                                 "Hide monochrome themes" else "Show monochrome themes"
-                                        ) { showMonochromeThemes = !showMonochromeThemes }
+                                        ) { onShowMonochromeThemesChange(!showMonochromeThemes) }
                                         .semantics {
                                             contentDescription = "Monochrome themes"
                                             stateDescription = (if (showMonochromeThemes) "Expanded" else "Collapsed") +
@@ -228,7 +228,7 @@ internal fun KlyroAppearanceThemeSection(
                                                 modifier = Modifier.weight(1f),
                                                 color = colors.foreground, style = MaterialTheme.typography.labelLarge)
                                             TextButton(
-                                                onClick = { editingAccentPalette = !editingAccentPalette },
+                                                onClick = { onEditingAccentPaletteChange(!editingAccentPalette) },
                                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                                             ) {
                                                 Text(stringResource(if (editingAccentPalette) R.string.accent_done
@@ -262,14 +262,14 @@ internal fun KlyroAppearanceThemeSection(
                                                         editPhase = editPhase,
                                                         alternateEditPhase = index % 2 == 1,
                                                         onClick = {
-                                                            if (editingAccentPalette) editingAccentId = swatch.id
+                                                            if (editingAccentPalette) onEditingAccentIdChange(swatch.id)
                                                             else onSelectManualAccent(swatch.id)
                                                         }
                                                     )
                                                 }
                                             }
                                             IconButton(
-                                                onClick = { showColorPicker = true },
+                                                onClick = { onShowColorPickerChange(true) },
                                                 modifier = Modifier.size(KlyroUiMetrics.minTouch),
                                                 colors = IconButtonDefaults.iconButtonColors(
                                                     contentColor = colors.foreground
@@ -292,7 +292,7 @@ internal fun KlyroAppearanceThemeSection(
                                         if (editingAccentPalette) {
                                             TextButton(
                                                 onClick = {
-                                                    onUpdateAccentPalette(accentPaletteState.resetVisible(accentDefaults))
+                                                    onUpdateAccentPalette(accentPaletteState.resetVisible(accentDefaults), accentId)
                                                     editingAccentPalette = false
                                                     android.widget.Toast.makeText(
                                                         context, R.string.accent_restore_completed,
