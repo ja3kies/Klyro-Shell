@@ -1,11 +1,12 @@
 """Settings are accessible from Home before Bash startup and share one diagnostic source."""
 from pathlib import Path
+from klyro_settings_test_sources import read_settings_sources
 import unittest
 ROOT=Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal"
 M=(ROOT/"MainActivity.kt").read_text()
 P=(ROOT/"ui/TerminalPane.kt").read_text()
 D=(ROOT/"ui/KlyroHomeDestinations.kt").read_text()
-S=(ROOT/"ui/KlyroSettingsSheet.kt").read_text()
+S=read_settings_sources(ROOT/"ui")
 class HomeSettingsUX(unittest.TestCase):
  def test_home_has_settings_without_creating_pty(self):
   self.assertIn('"Open Kopa settings"',D)
