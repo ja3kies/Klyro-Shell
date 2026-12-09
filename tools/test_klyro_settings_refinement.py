@@ -1,11 +1,12 @@
 """Settings layout/state contracts; real rendering still requires Android QA."""
 from pathlib import Path
+from klyro_settings_test_sources import read_settings_sources
 import unittest
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / 'app/src/main/java/com/oryn/terminal/ui'
-S = (UI / 'KlyroSettingsSheet.kt').read_text()
+S = read_settings_sources(UI)
 P = (UI / 'KlyroThemePreviewCard.kt').read_text()
 B = (UI / 'KlyroBrandChoice.kt').read_text()
 G = (UI / 'KlyroLauncherIconGallery.kt').read_text()
