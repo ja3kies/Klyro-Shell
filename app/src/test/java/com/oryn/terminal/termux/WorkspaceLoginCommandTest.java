@@ -85,6 +85,9 @@ public class WorkspaceLoginCommandTest {
         assertTrue(launcherText.contains("--interactive"));
         assertTrue(launcherText.contains("--command"));
         assertTrue(launcherText.contains("PROOT_LOADER"));
+        assertTrue(launcherText.contains("'/data'"));
+        assertShellSyntax("/bin/bash", suBridge);
+        assertShellSyntax("/bin/sh", rootLauncher);
         File mailbox = tmp.newFolder("mailbox");
         List<String> editor = new ArrayList<>(Arrays.asList(
                 bootstrap.buildSuggestionLoginCommand(bootstrap.buildLoginCommand(workspace), mailbox)));
@@ -100,6 +103,14 @@ public class WorkspaceLoginCommandTest {
                 + "/tmp/klyro-prompt-mailbox!", editor.remove(binding));
         assertEquals(expected, editor);
         assertFalse(Arrays.stream(bootstrap.buildVerificationCommand("VERIFY")).anyMatch(it -> it.startsWith("PROMPT_COMMAND=")));
+    }
+
+    private static void assertShellSyntax(String shell, File script) throws Exception {
+        Process process = new ProcessBuilder(shell, "-n", script.getAbsolutePath())
+                .redirectErrorStream(true).start();
+        byte[] output = process.getInputStream().readAllBytes();
+        int exitCode = process.waitFor();
+        assertEquals(new String(output, java.nio.charset.StandardCharsets.UTF_8), 0, exitCode);
     }
 
     private static void marker(File file, boolean executable) throws Exception {
