@@ -28,7 +28,7 @@ class RobotAccessibleRoutesTests(unittest.TestCase):
         anchor = 'contentDescription = stringResource(R.string.appearance_custom_accent)'
         self.assertIn(anchor, SETTINGS)
         scope = SETTINGS.split(anchor, 1)[0].rsplit("IconButton(", 1)[1]
-        self.assertIn("showColorPicker = true", scope)
+        self.assertIn("onShowColorPickerChange(true)", scope)
         self.assertIn("Modifier.size(KlyroUiMetrics.minTouch)", scope)
         self.assertIn("R.drawable.hugeicons_plus_sign", scope)
 
