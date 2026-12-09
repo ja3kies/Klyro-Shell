@@ -529,6 +529,19 @@ public final class TermuxBootstrapInstaller {
                 #!/system/bin/sh
                 # KLYRO_MANAGED_ROOT_BRIDGE_V1
                 set -eu
+                export HOME=%s
+                export TMPDIR=%s
+                export LD_LIBRARY_PATH=%s
+                export PROOT_LOADER=%s
+                export PROOT_TMP_DIR=%s
+                export PATH='/system/bin:/system/xbin:/vendor/bin'
+                export ANDROID_ROOT=/system
+                export ANDROID_DATA=/data
+                export TERM=xterm-256color
+                export COLORTERM=truecolor
+                export LANG=en_US.UTF-8
+                export LC_ALL=en_US.UTF-8
+                unset LD_PRELOAD
                 mode="${1:-}"
                 cwd="${2:-%s}"
                 command="${3:-}"
@@ -537,7 +550,14 @@ public final class TermuxBootstrapInstaller {
                   --command) exec %s %s --noprofile --norc -c "$command" ;;
                   *) printf '%%s\\n' 'Kopa: invalid root launcher mode.' >&2; exit 64 ;;
                 esac
-                """.formatted(shellQuote(guestRootHome), prootPrefix, bash, prootPrefix, bash);
+                """.formatted(
+                shellQuote(paths.getHome().getAbsolutePath()),
+                shellQuote(paths.getTmp().getAbsolutePath()),
+                shellQuote(paths.getProotDependencyDir().getAbsolutePath() + File.pathSeparator
+                        + paths.getProotLibDir().getAbsolutePath()),
+                shellQuote(paths.getProotLoader().getAbsolutePath()),
+                shellQuote(paths.getTmp().getAbsolutePath()),
+                guestRootHome, prootPrefix, bash, prootPrefix, bash);
     }
 
     private static String buildSuWrapperScript() {
@@ -566,6 +586,7 @@ public final class TermuxBootstrapInstaller {
                     printf "%s" "$1" | sed "s/'/'\\\\''/g"
                     printf "'"
                 }
+                unset LD_PRELOAD LD_LIBRARY_PATH
                 cwd=${PWD:-$HOME}
                 cwd_q=$(quote "$cwd")
                 launcher_q=$(quote "$KLYRO_ROOT_LAUNCHER")
