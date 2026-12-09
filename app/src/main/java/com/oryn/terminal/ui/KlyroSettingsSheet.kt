@@ -242,6 +242,16 @@ internal fun KlyroSettingsSheet(
     val scope = rememberCoroutineScope()
     val colors = LocalKlyroColors.current
     val motionEnabled = rememberHomeMotionEnabled()
+    val diagnosticPreferences = remember(context) {
+        context.getSharedPreferences(
+            com.oryn.terminal.diagnostics.KlyroDiagnosticAutomationPolicy.PREFERENCES_FILE,
+            Context.MODE_PRIVATE
+        )
+    }
+    var automaticDiagnosticChecks by remember {
+        mutableStateOf(diagnosticPreferences.getBoolean(
+            com.oryn.terminal.diagnostics.KlyroDiagnosticAutomationPolicy.AUTOMATIC_CHECKS_KEY, true))
+    }
     val installerPermission = stringResource(R.string.updates_installer_permission)
     val installerHandoff = stringResource(R.string.updates_installer_handoff)
     val installerError = stringResource(R.string.updates_error_install)
@@ -397,6 +407,16 @@ internal fun KlyroSettingsSheet(
             }
         }
     }
+    LaunchedEffect(section, automaticDiagnosticChecks) {
+        if (section == "diagnostics" && automaticDiagnosticChecks) {
+            if (healthPhase.canRecheck()) onRecheckEnvironment()
+            while (isActive) {
+                delay(com.oryn.terminal.diagnostics.KlyroDiagnosticAutomationPolicy.CHECK_INTERVAL_MILLIS)
+                if (healthPhase.canRecheck()) onRecheckEnvironment()
+            }
+        }
+    }
+
     LaunchedEffect(section) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SETTINGS,
             listOf("home", "appearance", "keyboard", "files", "privacy", "diagnostics", "freeze", "about", "updates", "launcher-icons").indexOf(section).toLong())
@@ -1121,6 +1141,18 @@ internal fun KlyroSettingsSheet(
                             Text(stringResource(if (healthPhase == KlyroHealthReport.Phase.CHECKING)
                                 R.string.health_checking else R.string.health_recheck))
                         }
+                        KlyroAnimatedSwitchRow(
+                            title = "Automatic diagnostics",
+                            subtitle = "Recheck health when opened and every 15 minutes; sharing stays manual.",
+                            checked = automaticDiagnosticChecks,
+                            motionEnabled = motionEnabled,
+                            onCheckedChange = { enabled ->
+                                automaticDiagnosticChecks = enabled
+                                diagnosticPreferences.edit().putBoolean(
+                                    com.oryn.terminal.diagnostics.KlyroDiagnosticAutomationPolicy.AUTOMATIC_CHECKS_KEY,
+                                    enabled).apply()
+                            }
+                        )
                         KlyroSectionHeading(stringResource(R.string.settings_reports_heading))
                         SettingsRowLink("Freeze reports", "Inspect saved reports and stability checks",
                             R.drawable.hugeicons_pulse_rectangle_01) { section = "freeze" }
