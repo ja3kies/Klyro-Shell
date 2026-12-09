@@ -3,6 +3,7 @@ from pathlib import Path
 
 SETTINGS_FILES = (
     "KlyroSettingsSheet.kt",
+    "KlyroAppearanceThemeSection.kt",
     "KlyroSettingsComponents.kt",
     "KlyroSettingsSections.kt",
     "KlyroSettingsInfoSections.kt",
