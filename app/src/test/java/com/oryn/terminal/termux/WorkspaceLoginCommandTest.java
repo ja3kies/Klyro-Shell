@@ -64,8 +64,13 @@ public class WorkspaceLoginCommandTest {
 
         String workspace = "projects/My Project";
         Files.createDirectories(new File(paths.getHome(), workspace).toPath());
-        TermuxBootstrapInstaller bootstrap = new TermuxBootstrapInstaller(paths);
+        File sharedPrimary = tmp.newFolder("shared-primary");
+        TermuxBootstrapInstaller bootstrap = new TermuxBootstrapInstaller(paths, () -> sharedPrimary);
         List<String> expected = new ArrayList<>(Arrays.asList(bootstrap.buildLoginCommand()));
+        Path androidDownloads = paths.getHome().toPath().resolve("storage/android-downloads");
+        assertTrue("Existing shared-storage permission should refresh Android/Downloads",
+                Files.isSymbolicLink(androidDownloads));
+        assertEquals("/mnt/klyro-shared/Android/Downloads", Files.readSymbolicLink(androidDownloads).toString());
         int directory = expected.indexOf("-w") + 1;
         assertTrue(directory > 0);
         assertEquals(OrynPaths.TERMUX_VIRTUAL_HOME, expected.get(directory));
