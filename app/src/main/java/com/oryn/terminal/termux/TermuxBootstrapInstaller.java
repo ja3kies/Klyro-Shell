@@ -390,6 +390,7 @@ public final class TermuxBootstrapInstaller {
         args.add(paths.getRoot().getAbsolutePath());
         addBind(args, "/dev");
         addBind(args, "/proc");
+        addBind(args, "/sys");
         addRootSupportBinds(args, path -> new File(path).isDirectory());
         addBind(args, "/system");
         addBindIfPresent(args, "/apex");

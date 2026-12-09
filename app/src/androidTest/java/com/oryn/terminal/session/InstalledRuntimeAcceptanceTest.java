@@ -90,8 +90,9 @@ public class InstalledRuntimeAcceptanceTest {
     }
 
     @Test public void rootSuCanEscalateInsideInteractivePtyWhenMagiskAllowsIt() throws Exception {
-        assumeTrue("Requires explicit root acceptance opt-in on a dedicated rooted device",
-                "true".equals(InstrumentationRegistry.getArguments().getString("klyroRootAcceptance")));
+        assumeTrue("Requires explicit runtime and root acceptance opt-in on a dedicated rooted device",
+                "true".equals(InstrumentationRegistry.getArguments().getString("klyroRuntimeAcceptance"))
+                && "true".equals(InstrumentationRegistry.getArguments().getString("klyroRootAcceptance")));
         runIsolated("test \"$(su -c 'id -u')\" = 0");
     }
 
