@@ -1,5 +1,6 @@
 """Three static adversarial regression passes. Runtime CI and device QA are separate gates."""
 from pathlib import Path
+from klyro_settings_test_sources import read_settings_sources
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -64,7 +65,7 @@ class KlyroThreePassAdversarialAudit(unittest.TestCase):
         self.assertIn("ClipboardPastePolicy.requiresConfirmation(content)", terminal)
 
     def test_pass_three_compact_layout_and_launcher_consistency(self):
-        settings = READ(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         design = READ(UI / "KlyroDesign.kt")
         previews = READ(UI / "KlyroThemePreviewCard.kt")
         workspaces = READ(UI / "KlyroWorkspaceSheet.kt")
