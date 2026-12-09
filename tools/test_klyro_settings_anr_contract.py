@@ -68,7 +68,7 @@ class SettingsAnrContracts(unittest.TestCase):
         self.assertIn('LaunchedEffect(context, section, folderRevision)', prefix)
         self.assertIn('withContext(Dispatchers.IO)', prefix)
         self.assertIn('persistedUriPermissions.count {', prefix)
-        block = SETTINGS.split('"files" -> {', 1)[1].split('"privacy" -> {', 1)[0]
+        block = SETTINGS.split('internal fun KlyroFilesSettingsSection(', 1)[1].split('internal fun KlyroPrivacySettingsSection(', 1)[0]
         self.assertNotIn('persistedUriPermissions', block)
         self.assertIn('KlyroFolderAccessSummary(authorizedFolderCount)', block)
 
