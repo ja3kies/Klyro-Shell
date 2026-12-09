@@ -40,6 +40,7 @@ internal fun KlyroDiagnosticsSettingsSection(
     onShareDiagnostic: () -> Unit,
     onOpenFreezeReports: () -> Unit
 ) {
+    val colors = LocalKlyroColors.current
     var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
     KlyroSectionHeading(stringResource(R.string.settings_environment_heading))
     KlyroEnvironmentVerdict(healthPhase, lastEnvironmentCheck)
@@ -110,6 +111,7 @@ internal fun KlyroAboutSettingsSection(
     onShowHugeiconsLicense: () -> Unit,
     onShowIllustrationLicense: () -> Unit
 ) {
+    val colors = LocalKlyroColors.current
     KlyroSectionHeading(stringResource(R.string.settings_build_heading))
     Surface(shape = RoundedCornerShape(KlyroUiMetrics.cardCorner), color = colors.tile) {
         Column(
