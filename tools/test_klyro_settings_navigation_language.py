@@ -1,6 +1,6 @@
 """Navigation titles must match their destinations and use the user's locale."""
 from pathlib import Path
-from klyro_settings_test_sources import read_settings_sources
+from tools.klyro_settings_test_sources import read_settings_sources
 import re
 import unittest
 from xml.etree import ElementTree
