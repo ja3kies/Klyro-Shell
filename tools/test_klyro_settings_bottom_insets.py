@@ -32,7 +32,7 @@ class SettingsBottomInsets(unittest.TestCase):
                          "A caller border wraps the swipe offset and crosses the panel.")
 
     def test_bottom_action_has_minimum_touch_height(self):
-        section = SETTINGS.split('"diagnostics" -> {', 1)[1].split('"about" -> {', 1)[0]
+        section = SETTINGS.split('internal fun KlyroDiagnosticsSettingsSection(', 1)[1].split('internal fun KlyroAboutSettingsSection(', 1)[0]
         self.assertIn('onClick = onRecheckEnvironment', section)
         self.assertIn('.heightIn(min = KlyroUiMetrics.minTouch)', section)
 
