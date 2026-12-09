@@ -883,7 +883,7 @@ fun TerminalPane(
                     .clickable(role = Role.Button, onClickLabel = "Open session drawer") { showSessionDrawer = true }
                     .semantics { contentDescription = "Open session drawer" },
                 contentAlignment = Alignment.Center
-            ) { Icon(painterResource(R.drawable.hugeicons_terminal), null, modifier = Modifier.size(20.dp)) }
+            ) { Icon(painterResource(R.drawable.hugeicons_sidebar_left_01), null, modifier = Modifier.size(20.dp)) }
         }
     }
     Column(
