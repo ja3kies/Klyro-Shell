@@ -33,12 +33,8 @@ public final class MagiskRuntimeLocator {
             if (internal.isDirectory()
                     && magisk.isFile() && magisk.canExecute()
                     && su.exists() && su.canExecute()) {
-                try {
-                    // Preserve Magisk's canonical mount name; its applet resolves this exact path internally.
-                    return directory.getAbsolutePath();
-                } catch (java.io.IOException inaccessible) {
-                    // Try the next candidate rather than returning an ambiguous path.
-                }
+                // Preserve Magisk's mount name; its applet resolves this exact path internally.
+                return directory.getAbsolutePath();
             }
         }
         return null;
