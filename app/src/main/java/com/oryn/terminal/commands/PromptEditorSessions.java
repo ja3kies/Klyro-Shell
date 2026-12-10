@@ -183,11 +183,41 @@ public final class PromptEditorSessions {
                 cleanDirectory(staging);
             }
         }
+        // The pinned engine stays immutable, but refresh Klyro's small integration
+        // scripts so fixes reach installs created by an earlier app version.
+        refreshIntegrationAssets(context, root);
         Path tmp = prefix.resolve("tmp");
         if (!Files.isDirectory(tmp, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Unsafe prompt bind parent");
         Path bind = tmp.resolve("klyro-prompt-mailbox");
         if (!Files.exists(bind, LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(bind);
         if (!Files.isDirectory(bind, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Unsafe prompt bind target");
+    }
+
+    private static void refreshIntegrationAssets(Context context, Path root) throws IOException {
+        for (String asset : ASSETS) {
+            byte[] expected;
+            try (var input = context.getAssets().open("prompt-editor/" + asset);
+                 var output = new java.io.ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                for (int count; (count = input.read(buffer)) != -1;) output.write(buffer, 0, count);
+                expected = output.toByteArray();
+            }
+            Path target = root.resolve(asset);
+            if (Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)
+                    && java.util.Arrays.equals(Files.readAllBytes(target), expected)) continue;
+            Path staging = Files.createTempFile(root, ".klyro-asset-", ".tmp");
+            try {
+                Files.write(staging, expected);
+                try {
+                    Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.ATOMIC_MOVE);
+                } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                    Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(staging);
+            }
+        }
     }
 
     private static void cleanDirectory(Path path) throws IOException {

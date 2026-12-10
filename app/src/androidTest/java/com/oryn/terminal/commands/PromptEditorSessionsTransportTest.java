@@ -50,6 +50,37 @@ public class PromptEditorSessionsTransportTest {
         }
     }
 
+    @Test public void integrationScriptsRefreshWithoutReplacingThePinnedEngine() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Path prefix = Files.createTempDirectory(context.getCacheDir().toPath(), "prompt-prefix-");
+        Files.createDirectory(prefix.resolve("tmp"));
+        PromptEditorSessions.setEnabled(context, false);
+        PromptEditorSessions.clear(context);
+        try {
+            PromptEditorSessions.setEnabled(context, true);
+            try (var handle = PromptEditorSessions.openIfEnabled(context, prefix.toFile(), "fixture")) {
+                assertNotNull(handle);
+            }
+            Path root = prefix.resolve("libexec/klyro-prompt");
+            Path start = root.resolve("start.bash");
+            Path engine = root.resolve("engine/ble.sh");
+            byte[] engineBefore = Files.readAllBytes(engine);
+            Files.write(start, "# stale start.bash\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            try (var handle = PromptEditorSessions.openIfEnabled(context, prefix.toFile(), "fixture")) {
+                assertNotNull(handle);
+            }
+            byte[] expected;
+            try (var input = context.getAssets().open("prompt-editor/start.bash")) {
+                expected = input.readAllBytes();
+            }
+            assertArrayEquals(expected, Files.readAllBytes(start));
+            assertArrayEquals(engineBefore, Files.readAllBytes(engine));
+        } finally {
+            PromptEditorSessions.setEnabled(context, false);
+            PromptEditorSessions.clear(context);
+        }
+    }
+
     private static void write(Path dir, String epoch, String line) throws Exception {
         Path staging = Files.createTempFile(dir, ".event-", ".tmp");
         Files.write(staging, (epoch + "\n1\n" + line + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));

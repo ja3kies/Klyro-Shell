@@ -42,6 +42,7 @@ public class WorkspaceLoginCommandTest {
                 bootstrap.buildSuggestionLoginCommand(bootstrap.buildLoginCommand(workspace), mailbox)));
         String firstPrompt = editor.remove(editor.size() - 3);
         assertTrue(firstPrompt.startsWith("PROMPT_COMMAND=unset PROMPT_COMMAND;"));
+        assertTrue(firstPrompt.contains("export USER=${USER:-$(id -un)};"));
         assertTrue(firstPrompt.contains(OrynPaths.TERMUX_VIRTUAL_PREFIX + "/libexec/klyro-prompt/start.bash"));
         assertFalse(firstPrompt.contains(workspace));
         assertEquals("KLYRO_PROMPT_MAILBOX=" + OrynPaths.TERMUX_VIRTUAL_PREFIX + "/tmp/klyro-prompt-mailbox",

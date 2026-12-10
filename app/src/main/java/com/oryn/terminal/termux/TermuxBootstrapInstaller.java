@@ -301,6 +301,7 @@ public final class TermuxBootstrapInstaller {
         args.add(workingDirectory + 1, mailbox.getAbsolutePath() + ":" + guestMailbox + "!");
         args.add(args.size() - 2, "KLYRO_PROMPT_MAILBOX=" + guestMailbox);
         args.add(args.size() - 2, "PROMPT_COMMAND=unset PROMPT_COMMAND; "
+                + "export USER=${USER:-$(id -un)}; "
                 + "if [[ -r '" + root + "/start.bash' && ! -L '" + root + "/start.bash' ]]; "
                 + "then builtin source '" + root + "/start.bash'; fi");
         return args.toArray(new String[0]);
@@ -418,6 +419,7 @@ public final class TermuxBootstrapInstaller {
         // Keep the configured signed HTTPS source instead of probing/randomizing upstream mirrors.
         args.add("TERMUX_PKG_NO_MIRROR_SELECT=1");
         args.add("LANG=en_US.UTF-8");
+        args.add("LC_ALL=en_US.UTF-8");
         args.add("TMPDIR=" + prefix + "/tmp");
         args.add("LD_PRELOAD=" + prefix + "/lib/libtermux-exec.so");
         args.add(prefix + "/bin/bash");

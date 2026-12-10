@@ -272,7 +272,6 @@ fun TerminalPane(
     var selectedOutput by remember(session) { mutableStateOf<String?>(null) }
     var selectedOutputTruncated by remember(session) { mutableStateOf(false) }
     var selectedOutputPage by remember(session) { mutableStateOf(0) }
-    val transcriptExport = remember { KlyroTranscriptExportState() }
     val context = LocalContext.current
     LaunchedEffect(activeTabId) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.TERMINAL, activeTabId ?: 0)
@@ -611,13 +610,13 @@ fun TerminalPane(
         activeTabId, activeTerminalView, sessionSheetId, renameDialogId,
         showWorkspaceSheet, showCommandPalette, showToolsMenu,
         showTerminalSettings, showTranscriptSearch, showEndSessionConfirmation,
-        selectedOutput, pendingMultilinePaste, transcriptExport.active
+        selectedOutput, pendingMultilinePaste
     ) {
         if (sessionSheetId == null && renameDialogId == null &&
             !showWorkspaceSheet &&
             !showCommandPalette && !showToolsMenu && !showTerminalSettings &&
             !showTranscriptSearch && !showEndSessionConfirmation &&
-            selectedOutput == null && pendingMultilinePaste == null && !transcriptExport.active
+            selectedOutput == null && pendingMultilinePaste == null
         ) {
             activeTerminalView?.takeIf { it.isAttachedToWindow && it.getCurrentSession() === session && currentSessionId() == activeTabId }?.let { view ->
                 view.isFocusableInTouchMode = true
@@ -630,7 +629,7 @@ fun TerminalPane(
         enabled = !showEndSessionConfirmation && !showToolsMenu &&
             !showTerminalSettings && !showTranscriptSearch &&
             !showWorkspaceSheet && !showCommandPalette &&
-            pendingMultilinePaste == null && selectedOutput == null && !transcriptExport.active &&
+            pendingMultilinePaste == null && selectedOutput == null &&
             sessionSheetId == null && renameDialogId == null
     ) {
         onReturnHome()
@@ -732,32 +731,10 @@ fun TerminalPane(
                     showToolsMenu = false
                     visibleTerminalLinks = viewClient.visibleWebLinks(session)
                 }
-                if (!showReturnToLive) {
-                    KlyroMenuItem(stringResource(R.string.terminal_latest_output), R.drawable.hugeicons_arrow_down_02,
-                        enabled = session.emulator != null) {
-                        showToolsMenu = false
-                        if (!viewClient.jumpToLatestOutput(session)) {
-                            Toast.makeText(context, R.string.terminal_latest_unavailable, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-                KlyroMenuItem(stringResource(R.string.transcript_export_action), R.drawable.hugeicons_download_01,
-                    enabled = session.emulator != null && !transcriptExport.active) {
-                    showToolsMenu = false
-                    val snapshot = session.emulator?.screen
-                        ?.getTranscriptTail(KlyroTranscriptExportPolicy.MAX_UTF16_UNITS)
-                    if (!transcriptExport.offer(snapshot)) {
-                        Toast.makeText(context, R.string.transcript_export_empty, Toast.LENGTH_SHORT).show()
-                    }
-                }
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceXs, horizontal = KlyroUiMetrics.spaceLg),
                     color = ui.muted.copy(alpha = .24f)
                 )
-                KlyroMenuItem("Workspaces", R.drawable.hugeicons_grid2x2) {
-                    showToolsMenu = false
-                    showWorkspaceSheet = true
-                }
                 onOpenPlugins?.let { openPlugins ->
                     KlyroMenuItem(stringResource(R.string.plugin_catalog_title), R.drawable.hugeicons_puzzle) {
                         showToolsMenu = false
@@ -1426,7 +1403,6 @@ fun TerminalPane(
 
     }
 
-    KlyroTranscriptExportDialog(transcriptExport)
     visibleTerminalLinks?.let { links ->
         KlyroTerminalLinksDialog(links, onDismiss = { visibleTerminalLinks = null }) { url ->
             visibleTerminalLinks = null
@@ -1633,15 +1609,20 @@ fun TerminalPane(
             confirmButton = {
                 KlyroModalPrimaryButton(onClick = {
                     val requested = pendingMultilinePaste
-                    pendingMultilinePaste = null
                     val emulator = session.emulator
                     if (!session.isRunning() || emulator == null) {
-                        Toast.makeText(context, "Terminal unavailable; paste cancelled",
+                        // Keep the reviewed snapshot until explicitly cancelled.
+                        Toast.makeText(context, "Terminal unavailable; paste not sent; review retained",
                             Toast.LENGTH_SHORT).show()
-                    } else if (requested == null || !requested.sendIfCurrent(activeTabId, currentSessionId(), session.isRunning()) {
+                    } else if (requested == null) {
+                        // No snapshot exists; nothing was sent.
+                    } else if (requested.sendIfCurrent(activeTabId, currentSessionId(), session.isRunning()) {
                             emulator.pasteWithResult(it)
                         }) {
-                        Toast.makeText(context, "Paste not sent — session changed or input busy",
+                        pendingMultilinePaste = null
+                    } else {
+                        // Preserve immutable reviewed content; never retry or resend implicitly.
+                        Toast.makeText(context, "Paste not sent — session changed or input busy; review retained",
                             Toast.LENGTH_SHORT).show()
                     }
                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Paste all ${review.lineCount} lines") }
