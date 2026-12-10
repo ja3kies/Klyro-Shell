@@ -1609,15 +1609,20 @@ fun TerminalPane(
             confirmButton = {
                 KlyroModalPrimaryButton(onClick = {
                     val requested = pendingMultilinePaste
-                    pendingMultilinePaste = null
                     val emulator = session.emulator
                     if (!session.isRunning() || emulator == null) {
-                        Toast.makeText(context, "Terminal unavailable; paste cancelled",
+                        // Keep the reviewed snapshot until explicitly cancelled.
+                        Toast.makeText(context, "Terminal unavailable; paste not sent; review retained",
                             Toast.LENGTH_SHORT).show()
-                    } else if (requested == null || !requested.sendIfCurrent(activeTabId, currentSessionId(), session.isRunning()) {
+                    } else if (requested == null) {
+                        // No snapshot exists; nothing was sent.
+                    } else if (requested.sendIfCurrent(activeTabId, currentSessionId(), session.isRunning()) {
                             emulator.pasteWithResult(it)
                         }) {
-                        Toast.makeText(context, "Paste not sent — session changed or input busy",
+                        pendingMultilinePaste = null
+                    } else {
+                        // Preserve immutable reviewed content; never retry or resend implicitly.
+                        Toast.makeText(context, "Paste not sent — session changed or input busy; review retained",
                             Toast.LENGTH_SHORT).show()
                     }
                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Paste all ${review.lineCount} lines") }
