@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugin_cli_tools">Outils CLI</string>
+    <string name="plugin_cli_shelf_hint">Trouvez le bon outil pour votre tâche. Rien n’est installé sans votre accord.</string>
+    <string name="plugin_cli_navigate">Chercher et naviguer</string>
+    <string name="plugin_cli_read">Lire les fichiers et les données</string>
+    <string name="plugin_cli_git">Travailler avec Git</string>
+    <string name="plugin_cli_build">Construire et vérifier</string>
+    <string name="plugin_cli_system">Gérer le terminal et les fichiers</string>
+    <string name="plugin_cli_fzf">Chercher approximativement dans une liste de fichiers ou de lignes.</string>
+    <string name="plugin_cli_fd">Rechercher des fichiers par nom en respectant les exclusions Git.</string>
+    <string name="plugin_cli_zoxide">Retrouver les dossiers fréquents après une configuration facultative du shell.</string>
+    <string name="plugin_cli_eza">Lister les fichiers avec leur état Git en option.</string>
+    <string name="plugin_cli_bat">Lire du code avec coloration syntaxique et numéros de ligne.</string>
+    <string name="plugin_cli_glow">Lire la documentation Markdown dans le terminal.</string>
+    <string name="plugin_cli_hexyl">Examiner en hexadécimal les octets d’un fichier local.</string>
+    <string name="plugin_cli_yq">Interroger et transformer des données de configuration YAML.</string>
+    <string name="plugin_cli_miller">Filtrer, grouper et remodeler des tableaux CSV ou TSV.</string>
+    <string name="plugin_cli_sqlite">Ouvrir et interroger une base SQLite locale.</string>
+    <string name="plugin_cli_lazygit">Parcourir les branches, commits, changements indexés et diffs dans une interface Git au clavier.</string>
+    <string name="plugin_cli_git_delta">Lire les changements Git côte à côte avec coloration syntaxique.</string>
+    <string name="plugin_cli_difftastic">Comparer deux fichiers source selon leur structure syntaxique plutôt que ligne par ligne.</string>
+    <string name="plugin_cli_gh">Consulter les tickets et pull requests GitHub après connexion.</string>
+    <string name="plugin_cli_git_lfs">Suivre les gros fichiers binaires dans les projets Git compatibles LFS.</string>
+    <string name="plugin_cli_just">Retrouver et lancer une recette de projet après lecture du justfile.</string>
+    <string name="plugin_cli_shellcheck">Détecter les erreurs de scripts Shell sans les exécuter.</string>
+    <string name="plugin_cli_shfmt">Prévisualiser la mise en forme de scripts Shell.</string>
+    <string name="plugin_cli_hyperfine">Comparer les temps d’exécution des commandes que vous choisissez de mesurer.</string>
+    <string name="plugin_cli_tokei">Compter les lignes de code, de commentaires et les lignes vides par langage.</string>
+    <string name="plugin_cli_tmux">Diviser un terminal et détacher ses sessions tant que le runtime reste actif.</string>
+    <string name="plugin_cli_htop">Examiner les processus et l’utilisation des ressources visibles depuis Android.</string>
+    <string name="plugin_cli_dust">Repérer les dossiers qui occupent le plus de stockage.</string>
+    <string name="plugin_cli_rsync">Prévisualiser ou synchroniser les arborescences que vous choisissez.</string>
+    <string name="plugin_cli_zstd">Compresser ou décompresser des fichiers locaux avec Zstandard.</string>
+</resources>

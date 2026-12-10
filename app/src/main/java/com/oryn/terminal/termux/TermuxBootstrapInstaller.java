@@ -14,7 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.charset.CharacterCodingException;
 import java.nio.ByteBuffer;
@@ -30,6 +30,8 @@ import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -61,6 +63,7 @@ public final class TermuxBootstrapInstaller {
     private static final long EXTRACTION_DEADLINE_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(8);
 
     private final OrynPaths paths;
+    private final java.util.function.Supplier<File> sharedPrimary;
     // Process-wide guard survives Activity recreation and prevents two writers
     // replacing the same bootstrap staging directory concurrently.
     private static final AtomicBoolean installing = new AtomicBoolean(false);
@@ -80,8 +83,13 @@ public final class TermuxBootstrapInstaller {
     }
 
     public TermuxBootstrapInstaller(OrynPaths paths) {
-        if (paths == null) throw new IllegalArgumentException("OrynPaths is required");
+        this(paths, () -> null);
+    }
+
+    public TermuxBootstrapInstaller(OrynPaths paths, java.util.function.Supplier<File> sharedPrimary) {
+        if (paths == null || sharedPrimary == null) throw new IllegalArgumentException("Paths and storage policy required");
         this.paths = paths;
+        this.sharedPrimary = sharedPrimary;
     }
 
     public boolean isInstalled() {
@@ -93,6 +101,7 @@ public final class TermuxBootstrapInstaller {
         if (isInstalled()) {
             KlyroStorageCommandBridge.installHelper(paths.getPrefix());
             KlyroTermuxInfo.installHelper(paths.getPrefix());
+            KlyroChart.installHelper(paths.getPrefix());
             writeKlyroBashProfile(new File(paths.getHome(), ".bashrc"));
         }
     }
@@ -179,6 +188,7 @@ public final class TermuxBootstrapInstaller {
 
         KlyroStorageCommandBridge.installHelper(staging);
         KlyroTermuxInfo.installHelper(staging);
+        KlyroChart.installHelper(staging);
         writeIfAbsent(new File(staging, ".oryn-bootstrap-version"),
                 BOOTSTRAP_TAG + "\n");
 
@@ -238,7 +248,62 @@ public final class TermuxBootstrapInstaller {
      * paths are destinations inside Oryn's rootfs, not host filesystem paths.
      */
     public String[] buildLoginCommand() throws IOException {
-        return buildCommand(null);
+        return buildLoginCommand(null);
+    }
+
+    public String[] buildLoginCommand(String workspaceName) throws IOException {
+        String cwd = com.oryn.terminal.workspace.WorkspaceStartDirectory.resolve(
+                paths.getHome(), OrynPaths.TERMUX_VIRTUAL_HOME, workspaceName);
+        return buildCommand(null, cwd, sharedPrimary.get());
+    }
+
+    /** Starts the stock interactive client directly, without Bash or shared-storage binds. */
+    public String[] buildSshCommand(com.oryn.terminal.ssh.KopaSshProfile profile) throws IOException {
+        java.nio.file.Path ssh = paths.getPrefix().toPath().resolve("bin/ssh");
+        if (!Files.isRegularFile(ssh, java.nio.file.LinkOption.NOFOLLOW_LINKS) || !Files.isExecutable(ssh)) {
+            throw new SshLaunchUnavailable(SshLaunchUnavailable.Reason.CLIENT);
+        }
+        if (profile.keyName != null &&
+                !com.oryn.terminal.ssh.KopaSshProfile.isPrivateKey(paths.getHome().toPath(), profile.keyName)) {
+            throw new SshLaunchUnavailable(SshLaunchUnavailable.Reason.KEY);
+        }
+        java.util.List<String> login = java.util.Arrays.asList(
+                buildCommand(null, OrynPaths.TERMUX_VIRTUAL_HOME, null));
+        java.util.ArrayList<String> argv = new java.util.ArrayList<>(
+                login.subList(0, login.size() - 2)); // Replace private Bash and --login, not PRoot env.
+        argv.add(OrynPaths.TERMUX_VIRTUAL_PREFIX + "/bin/ssh");
+        java.util.Collections.addAll(argv, profile.arguments(OrynPaths.TERMUX_VIRTUAL_HOME));
+        return argv.toArray(new String[0]);
+    }
+
+    public static final class SshLaunchUnavailable extends IOException {
+        public enum Reason { CLIENT, KEY }
+        public final Reason reason;
+        public SshLaunchUnavailable(Reason reason) {
+            super("SSH launch unavailable");
+            this.reason = reason;
+        }
+    }
+
+    /** Adds the opted-in editor and its session-private mailbox to an ordinary login argv. */
+    public String[] buildSuggestionLoginCommand(String[] login, File mailbox) throws IOException {
+        final String prefix = OrynPaths.TERMUX_VIRTUAL_PREFIX;
+        final String root = prefix + "/libexec/klyro-prompt";
+        final String guestMailbox = prefix + "/tmp/klyro-prompt-mailbox";
+        if (!mailbox.isDirectory() || Files.isSymbolicLink(mailbox.toPath())
+                || mailbox.getAbsolutePath().contains(":")) throw new IOException("Unsafe prompt mailbox");
+        var args = new java.util.ArrayList<>(java.util.Arrays.asList(login));
+        int workingDirectory = args.indexOf("-w");
+        if (workingDirectory < 0 || !args.get(args.size() - 1).equals("--login")) {
+            throw new IOException("An interactive login argv is required");
+        }
+        args.add(workingDirectory, "-b");
+        args.add(workingDirectory + 1, mailbox.getAbsolutePath() + ":" + guestMailbox + "!");
+        args.add(args.size() - 2, "KLYRO_PROMPT_MAILBOX=" + guestMailbox);
+        args.add(args.size() - 2, "PROMPT_COMMAND=unset PROMPT_COMMAND; "
+                + "if [[ -r '" + root + "/start.bash' && ! -L '" + root + "/start.bash' ]]; "
+                + "then builtin source '" + root + "/start.bash'; fi");
+        return args.toArray(new String[0]);
     }
 
     /** Builds the same isolated login path with a one-shot marker for startup verification. */
@@ -246,10 +311,70 @@ public final class TermuxBootstrapInstaller {
         if (marker == null || !marker.matches("[A-Z0-9_]{1,64}")) {
             throw new IllegalArgumentException("A safe verification marker is required.");
         }
-        return buildCommand(marker);
+        return buildCommand(marker, OrynPaths.TERMUX_VIRTUAL_HOME, null);
     }
 
-    private String[] buildCommand(String verificationMarker) throws IOException {
+    /** Reuse the private Termux argv; never source the shell profile or evaluate catalog input. */
+    public String[] buildPackageCommand(
+            com.oryn.terminal.plugins.KlyroPackageIndexPolicy.Operation op, String value, String version
+    ) throws IOException {
+        java.util.List<String> login = java.util.Arrays.asList(buildCommand(null, OrynPaths.TERMUX_VIRTUAL_HOME, null));
+        java.util.ArrayList<String> command = new java.util.ArrayList<>(
+                login.subList(0, login.size() - 2)); // trailing Bash and --login
+        String bin = OrynPaths.TERMUX_VIRTUAL_PREFIX + "/bin/";
+        command.add("LC_ALL=C");
+        switch (op) {
+            case INSTALLED:
+                java.util.Collections.addAll(command, bin + "dpkg-query", "-W",
+                        "-f=${binary:Package}\\t${db:Status-Status}\\t${Version}\\n");
+                break;
+            case INDEXES:
+                java.util.Collections.addAll(command, bin + "apt-get", "indextargets", "--format",
+                        "$(TRUSTED)\t$(FILENAME)", "Created-By: Packages");
+                break;
+            case SEARCH:
+                String literal = com.oryn.terminal.plugins.KlyroPackageIndexPolicy.searchPattern(value);
+                if (literal == null) throw new IllegalArgumentException("Invalid package query.");
+                java.util.Collections.addAll(command, bin + "apt-cache", "search", "--names-only", "--", literal);
+                break;
+            case POLICY:
+            case MADISON:
+                java.util.Collections.addAll(command, bin + "apt-cache",
+                        op == com.oryn.terminal.plugins.KlyroPackageIndexPolicy.Operation.POLICY ? "policy" : "madison",
+                        "--", com.oryn.terminal.plugins.KlyroPackageIndexPolicy.packageId(value));
+                break;
+            case NPM_INSTALLED:
+                java.util.Collections.addAll(command, bin + "npm", "list", "--global", "--depth=0",
+                        "--json", "--offline", "--ignore-scripts", "--no-audit", "--no-fund",
+                        "--update-notifier=false", "--loglevel=silent");
+                break;
+            case PIP_INSTALLED:
+                java.util.Collections.addAll(command, "PYTHONSAFEPATH=1", bin + "python", "-m", "pip",
+                        "list", "--format=json", "--no-index", "--disable-pip-version-check");
+                break;
+            case REFRESH:
+                java.util.Collections.addAll(command, bin + "apt-get", "-o", "APT::Update::Error-Mode=any",
+                        "-o", "Acquire::AllowInsecureRepositories=false",
+                        "-o", "Acquire::AllowDowngradeToInsecureRepositories=false", "update");
+                break;
+            case INSTALL:
+            case UPGRADE:
+                java.util.Collections.addAll(command, "DEBIAN_FRONTEND=noninteractive", bin + "apt-get",
+                        "-o", "APT::Status-Fd=1", "--no-remove", "-o", "APT::Get::AllowUnauthenticated=false",
+                        "-o", "Acquire::AllowInsecureRepositories=false",
+                        "-o", "Acquire::AllowDowngradeToInsecureRepositories=false");
+                if (op == com.oryn.terminal.plugins.KlyroPackageIndexPolicy.Operation.UPGRADE) {
+                    if (value != null || version != null) throw new IllegalArgumentException("Unexpected upgrade argument.");
+                    command.addAll(com.oryn.terminal.plugins.KlyroPackageIndexPolicy.upgradeArguments());
+                } else {
+                    command.addAll(com.oryn.terminal.plugins.KlyroPackageIndexPolicy.installArguments(value, version));
+                }
+                break;
+        }
+        return command.toArray(new String[0]);
+    }
+
+    private String[] buildCommand(String verificationMarker, String workingDirectory, File shared) throws IOException {
         if (!isInstalled()) throw new IOException("Klyro bootstrap is not installed.");
         if (!paths.isProotInstalled()) {
             throw new IOException("Klyro's APK-native PRoot runtime is not installed yet.");
@@ -280,13 +405,14 @@ public final class TermuxBootstrapInstaller {
         args.add(paths.getPrefix().getAbsolutePath() + ":" + prefix);
         args.add("-b");
         args.add(paths.getHome().getAbsolutePath() + ":" + home);
+        KlyroSharedStorage.addInteractiveBind(args, shared);
         args.add("-w");
-        args.add(home);
+        args.add(workingDirectory);
         args.add("/usr/bin/env");
         args.add("-i");
         args.add("HOME=" + home);
         args.add("PREFIX=" + prefix);
-        args.add("PATH=" + prefix + "/bin:/system/bin:/system/xbin");
+        args.add("PATH=" + prefix + "/bin:/system/bin:/system/xbin:" + home + "/bin:" + home + "/.local/bin");
         args.add("TERM=xterm-256color");
         args.add("COLORTERM=truecolor");
         // Keep the configured signed HTTPS source instead of probing/randomizing upstream mirrors.
@@ -354,16 +480,35 @@ public final class TermuxBootstrapInstaller {
         }
     }
 
+    private static HttpURLConnection openBootstrapConnection(String url, long started) throws IOException {
+        URI address = BootstrapDownloadRoute.start(url);
+        for (int followed = 0; ; followed++) {
+            ensureWorkAllowed(started, DOWNLOAD_DEADLINE_NANOS);
+            HttpURLConnection connection = (HttpURLConnection) address.toURL().openConnection();
+            boolean returnConnection = false;
+            try {
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(45000);
+                connection.setUseCaches(false);
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("User-Agent", "KlyroShell/0.1");
+                int status = connection.getResponseCode();
+                if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308) {
+                    returnConnection = true;
+                    return connection;
+                }
+                address = BootstrapDownloadRoute.redirect(connection.getHeaderField("Location"), followed);
+            } finally {
+                if (!returnConnection) connection.disconnect();
+            }
+        }
+    }
+
     private void download(String url, File destination, Listener listener) throws IOException {
         final long started = System.nanoTime();
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(url).openConnection();
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(45000);
-            connection.setUseCaches(false);
-            connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("User-Agent", "KlyroShell/0.1");
+            connection = openBootstrapConnection(url, started);
             ensureWorkAllowed(started, DOWNLOAD_DEADLINE_NANOS);
             int status = connection.getResponseCode();
             if (status != HttpURLConnection.HTTP_OK) {
@@ -551,25 +696,20 @@ public final class TermuxBootstrapInstaller {
         }
     }
 
-    private static String diagnosticDetails(Exception error) {
-        java.io.StringWriter buffer = new java.io.StringWriter();
-        error.printStackTrace(new java.io.PrintWriter(buffer));
-        return buffer.toString();
-    }
-
-
-    /** Theme-aware ANSI prompt: never hardcode neon truecolor on a light canvas. */
+    /** ANSI 36 identifies Klyro; ANSI 33 tints the path without changing editable text. */
     private static final String THEMED_PROMPT =
+            "export PS1='\\[\\e[36m\\]klyro\\[\\e[0m\\] \\[\\e[33m\\]\\w\\[\\e[0m\\] $ '";
+    private static final String PREVIOUS_PROMPT =
             "export PS1='\\[\\e[36m\\]klyro\\[\\e[0m\\] \\w $ '";
+    private static final Pattern GENERATED_PROMPT_LINE = Pattern.compile(
+            "(?m)^(?:" + Pattern.quote(PREVIOUS_PROMPT) + "|"
+                    + Pattern.quote("export PS1='\\[\\e[38;2;0;240;255m\\]oryn\\[\\e[0m\\] \\w $ '")
+                    + "|" + Pattern.quote("export PS1='\\[\\e[38;2;0;240;255m\\]klyro\\[\\e[0m\\] \\w $ '") + ")$");
 
-    /** Replace only prompts generated by older Klyro/Oryn builds; leave custom PS1 intact. */
+    /** Replace only exact generated lines, not customized prompts or comments. */
     static String migrateGeneratedPrompt(String content) {
-        String legacyOryn =
-                "export PS1='\\[\\e[38;2;0;240;255m\\]oryn\\[\\e[0m\\] \\w $ '";
-        String legacyKlyro =
-                "export PS1='\\[\\e[38;2;0;240;255m\\]klyro\\[\\e[0m\\] \\w $ '";
-        return content.replace(legacyOryn, THEMED_PROMPT)
-                .replace(legacyKlyro, THEMED_PROMPT);
+        return GENERATED_PROMPT_LINE.matcher(content).replaceAll(
+                Matcher.quoteReplacement(THEMED_PROMPT));
     }
 
     private static String augmentKlyroProfile(String content) {

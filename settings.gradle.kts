@@ -25,4 +25,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Klyro"
-include(":app", ":terminal-emulator")
+include(":app", ":terminal-emulator", ":terminal-view")

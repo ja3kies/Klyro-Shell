@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picker_title">Accent personnalisé</string>
+    <string name="picker_plane">Saturation et luminosité</string>
+    <string name="picker_plane_state">Saturation %1$d%%, luminosité %2$d%%</string>
+    <string name="picker_more_saturation">Augmenter la saturation</string>
+    <string name="picker_less_saturation">Diminuer la saturation</string>
+    <string name="picker_more_brightness">Augmenter la luminosité</string>
+    <string name="picker_less_brightness">Diminuer la luminosité</string>
+    <string name="picker_hue">Teinte en degrés</string>
+    <string name="picker_opacity">Opacité</string>
+    <string name="picker_hex">Code hexadécimal</string>
+    <string name="picker_rgb">Valeur RVB</string>
+    <string name="picker_invalid_hex">Saisissez six caractères hexadécimaux (0–9, A–F).</string>
+    <string name="picker_invalid_rgb">Saisissez trois nombres de 0 à 255, séparés par des virgules.</string>
+    <string name="picker_last_colors">Couleurs enregistrées</string>
+    <string name="picker_sample">Prélever une couleur dans une image</string>
+    <string name="picker_sample_hint">Touchez la couleur à prélever.</string>
+    <string name="picker_sample_failed">Impossible d’ouvrir cette image.</string>
+    <string name="picker_apply">Appliquer</string>
+    <string name="picker_no_saved_colors">Aucune couleur enregistrée</string>
+    <string name="picker_archived_colors">Couleurs retirées de la palette</string>
+    <string name="appearance_home_illustration_heading">Illustration de l’accueil</string>
+    <string name="picker_library_back">Retour</string>
+    <string name="picker_library_save">Enregistrer la couleur</string>
+    <string name="picker_library_current_color">Couleur en cours</string>
+    <string name="picker_library_optional_name">Nom (facultatif)</string>
+    <string name="picker_library_invalid">Vérifiez la valeur de la couleur avant de l’enregistrer.</string>
+    <string name="picker_library_full">La bibliothèque est pleine. Supprimez une couleur pour faire de la place.</string>
+    <string name="picker_library_use_named">Utiliser %1$s</string>
+    <string name="picker_library_unavailable">Indisponible comme accent</string>
+    <string name="picker_library_active">Accent actuel</string>
+    <string name="picker_library_remove_named">Supprimer la couleur enregistrée %1$s</string>
+    <string name="picker_library_delete_title">Supprimer la couleur enregistrée ?</string>
+    <string name="picker_library_delete_body">Supprimer « %1$s » de vos couleurs enregistrées ?</string>
+    <string name="picker_library_name_count">%1$d / %2$d</string>
+</resources>

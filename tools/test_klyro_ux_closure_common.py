@@ -18,13 +18,13 @@ class SharedUXClosure(unittest.TestCase):
   self.assertIn('liveRegion = LiveRegionMode.Polite',C)
  def test_settings_back_and_close_have_distinct_purpose(self):
   self.assertIn('onClick = ::navigateBack',S)
-  self.assertIn('Text("Close")',S)
+  self.assertIn('Text(stringResource(R.string.settings_sheet_close))',S)
   self.assertIn('cannotOpenPermissions -> cannotOpenPermissions = false',S)
   self.assertIn('onDismissRequest = onDismiss, dismissEnabled = canDismissSheet',S)
  def test_privacy_permissions_error_is_actionable(self):
   self.assertIn('KlyroInlineNotice(',S)
-  self.assertIn('open App info from',S) if False else None
-  self.assertIn('Text("Dismiss")',S)
+  self.assertIn('stringResource(R.string.settings_privacy_android_unavailable)',S)
+  self.assertIn('onClick = { cannotOpenPermissions = false }',S)
  def test_home_avoids_nonessential_privacy_slogan(self):
   self.assertNotIn('Private shell · Local workspace · No cloud account required',M)
   self.assertNotIn('Your own space.',M)

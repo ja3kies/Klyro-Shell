@@ -9,25 +9,26 @@ UI = ROOT / "app/src/main/java/com/oryn/terminal/ui"
 class KlyroPairABTest(unittest.TestCase):
     def test_color_is_staged_until_apply(self):
         picker = (UI/"KlyroColorPickerDialog.kt").read_text()
-        self.assertIn("var pendingPreset by rememberSaveable(initialArgb)", picker)
-        self.assertIn("onValueChange = { alpha = it; pendingPreset = null }", picker)
-        self.assertIn("pendingPreset = preset.id", picker)
-        self.assertIn('onApply(pendingPreset ?: KlyroColors.customId(argb()))', picker)
-        self.assertIn('pendingPreset = null', picker)
+        self.assertIn("var alpha by rememberSaveable(initialArgb)", picker)
+        self.assertIn("onChange = { alpha = it }", picker)
+        self.assertNotIn("pendingPreset", picker)
+        self.assertIn('onApply(KlyroColors.customId(argb()))', picker)
+        self.assertIn('onUse(archived)', picker)
         self.assertNotIn('onApply(preset.id)', picker)
         # Preview was a duplicate of Edit; editing still stages until Apply.
-        self.assertIn('Text("Edit")', picker)
+        self.assertIn('stringResource(R.string.accent_edit_named, favorite.label)', picker)
         self.assertNotIn('Text("Preview")', picker)
         self.assertIn('keyboardType = KeyboardType.Ascii', picker)
-        self.assertIn('LocalConfiguration.current.screenHeightDp', picker)
+        self.assertIn('Modifier.weight(1f, fill = false)', picker)
         self.assertIn('Brush.horizontalGradient(', picker)
-        self.assertIn('if (!showAdvanced && pendingFavoriteDeletion == null)', picker)
-        self.assertIn('if (showAdvanced && pendingFavoriteDeletion == null)', picker)
+        self.assertIn('if (pendingFavoriteDeletion == null && editingFavorite == null', picker)
+        self.assertIn('!showFullReset && photo == null', picker)
+        self.assertIn('if (showAdvanced) PickerSavedColors(', picker)
 
     def test_modal_geometry_and_settings_density_are_shared(self):
         design = (UI/"KlyroDesign.kt").read_text()
         self.assertIn("object KlyroUiMetrics", design)
-        self.assertIn("val modalCorner = 28.dp", design)
+        self.assertIn("val modalCorner = 24.dp", design)
         self.assertIn("val cardCorner = 22.dp", design)
         for name in ("KlyroSettingsSheet.kt","KlyroSessionSheets.kt",
                      "KlyroColorPickerDialog.kt","TerminalPane.kt"):
@@ -48,10 +49,17 @@ class KlyroPairABTest(unittest.TestCase):
         self.assertIn('modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)',pane)
         self.assertNotIn('Text("Back to setup"',pane)
         self.assertIn('color = ui.warningContainer',pane)
-        self.assertIn('color = ui.dangerContainer',pane)
-        self.assertIn('Text("End session", color = ui.danger',pane)
+        self.assertIn('color = if (sessionFailureMessage != null) ui.dangerContainer else ui.tile',pane)
+        dialog=(UI/"KlyroCloseSessionDialog.kt").read_text()
+        self.assertIn('Text("Close session",',dialog)
+        self.assertIn('KlyroDestructiveConfirmation(onClick = onConfirm)', dialog)
+        destructive = (UI/"KlyroActionButtons.kt").read_text().split("fun KlyroDestructiveConfirmation(", 1)[1]
+        self.assertIn('KlyroModalDangerButton(', destructive)
+        destructive = (UI/"KlyroDialog.kt").read_text().split("fun KlyroModalDangerButton(", 1)[1]
+        self.assertIn('contentColor = colors.danger', destructive)
+        self.assertIn('containerColor = colors.dangerContainer', destructive)
         root=(ROOT/"app/src/main/java/com/oryn/terminal/MainActivity.kt").read_text()
-        self.assertIn("LinearProgressIndicator(",root)
+        self.assertIn("KlyroWorkProgress(stringResource(stage))", root)
         self.assertNotIn('val ui.accent = ui.accent',root)
         self.assertIn('BOOTSTRAP INSTALLED',
             (ROOT / 'app/src/main/java/com/oryn/terminal/KlyroRuntimeBadgePolicy.kt').read_text())

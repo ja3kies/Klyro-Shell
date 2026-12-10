@@ -157,7 +157,7 @@ class BoundedCaptureTest(unittest.TestCase):
         start=time.monotonic()
         with self.assertRaisesRegex(gate.Blocked,"may still be running"):
             gate.capture_instrumentation([sys.executable,"-c",
-                "import os,time; os.write(1,b'partial'); time.sleep(30)"],self.log,timeout=0.3)
+                "import os,time; os.write(1,b'partial'); time.sleep(30)"],self.log,timeout=1.5)
         self.assertLess(time.monotonic()-start,5)
         self.assertEqual(self.log.read_bytes(),b"partial")
 

@@ -20,7 +20,7 @@ import org.junit.Test
 class FinishedTerminalBackUiTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun backCanExplicitlyRemoveRetainedOutputWithoutSendingInput() {
+    @Test fun backReturnsHomeWithoutRemovingRetainedOutput() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val client = OrynTerminalSessionClient(context, null)
         val viewClient = OrynTerminalViewClient(context)
@@ -32,7 +32,7 @@ class FinishedTerminalBackUiTest {
         try {
             ui.setContent {
                 MaterialTheme {
-                    if (!visible.value) Text("Retained tab removed") else TerminalPane(
+                    if (!visible.value) Text("Home with retained session") else TerminalPane(
                         session=session, darkChrome=true, themeMode="dark", accentId="mint",
                         onAccentIdChange={}, onThemeModeChange={}, title="Finished",
                         tabs=listOf(7L to "Finished"), activeTabId=7L, outputRevision=0,
@@ -42,11 +42,11 @@ class FinishedTerminalBackUiTest {
                         tabsWithUnreadOutput=emptySet(), finishedTabIds=setOf(7L),
                         jobSessions=mapOf(7L to session), lastOutputElapsedMs=emptyMap(),
                         onSelectWorkspace={}, onCreateWorkspace={true}, onRenameWorkspace={_,_->true},
-                        onDeleteWorkspace={}, onAssignWorkspace={_,_->}, diagnosticReport="Fixture",
+                        onDeleteWorkspace={ true }, onAssignWorkspace={ _, _ -> false }, diagnosticReport="Fixture",
                         onRecheck={}, currentSessionId={7L}, onSelectTab={}, onRenameTab={_,_->},
-                        onCloseTab={id -> assertEquals(7L,id);removals++;visible.value=false},
-                        onNewTab={}, onReturnHome={}, onImportFile={}, onExportFile={},
-                        onSetupStorage={}, onImportStorageFolder={}, sessionClient=client,
+                        onCloseTab={id -> assertEquals(7L,id);removals++},
+                        onNewTab={}, onReturnHome={visible.value=false}, onImportFile={ true }, onExportFile={ true },
+                        onSetupStorage={ true }, onImportStorageFolder={ true }, sessionClient=client,
                         viewClient=viewClient, sessionFailureMessage=null,
                         nativePasteRequest=null, onNativePasteConsumed={}, onClose={})
                 }
@@ -61,13 +61,8 @@ class FinishedTerminalBackUiTest {
             }
             InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             ui.waitForIdle()
-            ui.onNodeWithText("This removes the retained output. Its process has already exited.").assertExists()
-            ui.onNodeWithText("Keep session").performClick()
+            ui.onNodeWithText("Home with retained session").assertExists()
             ui.runOnIdle { assertEquals(0,removals) }
-            InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            ui.waitForIdle();ui.onNodeWithText("End session").performClick()
-            ui.onNodeWithText("Retained tab removed").assertExists()
-            ui.runOnIdle { assertEquals(1,removals) }
         } finally { client.dispose() }
     }
 }

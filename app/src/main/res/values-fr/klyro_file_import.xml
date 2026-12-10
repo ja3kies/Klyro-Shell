@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="klyro_import_label">Importer un fichier</string>
+    <string name="klyro_import_description">Choisissez un document. Kopa lit uniquement le fichier sélectionné.</string>
+    <string name="klyro_import_success">Fichier importé : ~/imports/%1$s</string>
+    <string name="klyro_import_failure_title">Impossible d’importer le fichier</string>
+    <string name="klyro_import_retry">Choisir un fichier</string>
+    <string name="klyro_import_picker_unavailable">Le sélecteur de fichiers Android est indisponible.</string>
+    <string name="klyro_import_access_denied">Accès refusé. Sélectionnez à nouveau le fichier pour autoriser sa lecture.</string>
+    <string name="klyro_import_file_unavailable">Le document est indisponible. Sélectionnez-le à nouveau ou enregistrez d’abord une copie locale.</string>
+    <string name="klyro_import_too_large">Ce fichier dépasse la limite d’import de 32 Mio.</string>
+    <string name="klyro_import_no_space">Espace insuffisant pour copier le fichier. Libérez de la place, puis réessayez.</string>
+    <string name="klyro_import_transfer_failed">La copie n’a pas abouti. Vérifiez que le document s’ouvre dans Fichiers. S’il est en ligne, téléchargez une copie locale, puis réessayez.</string>
+</resources>

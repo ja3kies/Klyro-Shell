@@ -13,12 +13,14 @@ class KlyroSixUiUx(unittest.TestCase):
     def test_ui_workspaces_fixed_header_and_measured_scroll_body(self):
         area = W.split("KlyroSheet(onDismissRequest = onDismiss,", 1)[1].split("if (editorId != null)", 1)[0]
         self.assertIn('KlyroSheetTitle("Workspaces"', area)
-        self.assertIn('Text("New", color = tint)', area)
+        header = area.split("// Fixed heading/New action", 1)[0]
+        self.assertIn("KlyroSecondaryButton(", header)
+        self.assertIn('Text("New")', header)
         self.assertIn(".weight(1f, fill = false)", area)
         self.assertIn(".verticalScroll(workspaceScroll)", area)
         self.assertIn(".navigationBarsPadding()", area)
         self.assertIn(".imePadding()", area)
-        self.assertLess(area.index('Text("New", color = tint)'), area.index(".verticalScroll(workspaceScroll)"))
+        self.assertLess(area.index('Text("New")'), area.index(".verticalScroll(workspaceScroll)"))
         self.assertNotIn('rows = entries.size + projectTabs.size', W)
 
     def test_ui_palette_material_filter_chips_have_visible_and_semantic_states(self):
@@ -27,7 +29,7 @@ class KlyroSixUiUx(unittest.TestCase):
         self.assertIn("selected = pinnedOnly", P)
         self.assertIn("selected = availableOnly", P)
         self.assertIn("modifier = Modifier.weight(1f)", P)
-        self.assertIn("maxLines = 1, overflow = TextOverflow.Ellipsis", P)
+        self.assertNotIn("maxLines = 1, overflow = TextOverflow.Ellipsis", P)
         self.assertIn("pinnedOnly = !pinnedOnly", P)
         self.assertIn("availableOnly = !availableOnly", P)
 

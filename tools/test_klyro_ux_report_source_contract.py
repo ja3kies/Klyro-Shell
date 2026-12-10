@@ -34,7 +34,7 @@ class KotlinProvenanceContract(unittest.TestCase):
         self.assertEqual(entry["status"], "FOUND")
         components = report.related_code_for("Navigate: Plugins", ROOT)
         self.assertEqual([x["name"] for x in components],
-                         ["Impl: KlyroHomeNavigationTile"])
+                         ["Impl: KlyroHomeDestinations"])
         source = components[0]
         self.assertEqual(source["status"], "FOUND")
         tokens = report.style_tokens(source.get("code"))

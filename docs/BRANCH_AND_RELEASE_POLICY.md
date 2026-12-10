@@ -12,11 +12,11 @@ The evolving 0.4.x development branches cover the standalone private Bash/PRoot/
 
 ### Automatically version every CI-distributed APK
 
-- The reconciled P0 semantic baseline for this branch is `0.4.24-dev`, Android base `versionCode=31` (higher than the prior local 0.4.23-dev APK). Only change that baseline when the **scope** changes; do not auto-bump 0.5.0.
-- The existing `android-build.yml` workflow automatically builds each APK with `versionName=0.4.24-dev.<GITHUB_RUN_NUMBER>.<GITHUB_RUN_ATTEMPT>` and `versionCode=31 + 100 * GITHUB_RUN_NUMBER + GITHUB_RUN_ATTEMPT`. This applies to the debug, release and instrumented APK built in that run; the separately signed debug APK retains the same manifest.
+- The 0.4 maintenance baseline was `0.4.24-dev`. The current milestone is `0.5.0-beta.1`, for isolated workspace sessions, Android file opening, prompt suggestions and the cumulative interaction changes. Milestone labels change with **scope**, never with each build. The Android base stays `versionCode=31` to preserve the established update ordering.
+- The existing `android-build.yml` workflow automatically builds each APK with `versionName=0.5.0-beta.1+build.<GITHUB_RUN_NUMBER>.<GITHUB_RUN_ATTEMPT>` and `versionCode=31 + 100 * GITHUB_RUN_NUMBER + GITHUB_RUN_ATTEMPT`. This applies to the debug, release and instrumented APK built in that run; both signed variants retain those manifest values. Canonical Preview uses the signed non-debuggable release variant; the internal debug APK stays separate.
 - The CI rejects missing/invalid counters; supported `GITHUB_RUN_ATTEMPT` is 1..99, `GITHUB_RUN_NUMBER` is 1..20,000,000, keeping Android's code ceiling intact. Build verification compares the **packaged** debug APK metadata with the Gradle-calculated values.
 - The run counter is scoped to this single workflow, **not** other repositories or workflow names. Avoid renaming or duplicating the APK-producing workflow without migrating the counter. A rerun of an *older* workflow execution remains an older build relative to more recently triggered executions, even if it finishes later; this prevents old code from upgrading over newer builds.
-- Standalone local Gradle builds intentionally stay at reproducible `0.4.24-dev`, `versionCode=31`. **For installation/upgrades on Pixel, use the signed GitHub CI APK**, not the locally built debug APK, which can have a lower versionCode and a different signing key.
+- Standalone local Gradle builds intentionally stay at reproducible `0.5.0-beta.1`, `versionCode=31`. **For installation/upgrades on Pixel, use the signed GitHub CI APK**, not the locally built debug APK, which can have a lower versionCode and a different signing key.
 - A successful build does not prove an Android runtime/UI check. No version number or green CI automatically authorizes merging into `main`, tagging a release, or declaring the app production-ready.
 
 ## Protected reference
@@ -42,3 +42,11 @@ A cycle requires at least 25 distinct substantive implemented actions, not 25 as
 
 ## Existing work
 The prior `feat/p0-cycle1-25-actions-20261108` branch contains early P0 work. Its CI run 42507371954 passed at commit f9a0a949e57142988547b4aef5b0e550c127338a. This is **not** a completed 25-action cycle and is **not** evidence of Android-device validation.
+
+## Non-negotiable product contracts — user-approved 2026-12-03
+
+- **Workspace sheet:** every custom workspace exposes direct, accessible Edit and Delete actions. Editing uses the existing validated name editor; deletion requires explicit confirmation, protects General, reassigns sessions without deleting shell data or files, and reports persistence failure. Keep the existing session rename/close actions too. Do not remove, hide behind an overflow menu, or replace these features during a redesign without explicit user approval.
+- **Cumulative APK delivery:** the user-facing Preview must be built from the current cumulative integration branch after all accepted changes have been integrated. A specialist-branch APK, higher version number, or successful isolated CI is not evidence that all accepted changes are present. Before reporting delivery, verify the release manifest commit, branch and APK digest against the validated cumulative build, and check ancestry against the previously published cumulative commit. Do not overwrite the canonical channel with diverged or older work. Stable is the separately validated main channel; promote accepted changes explicitly rather than confusing branch previews with cumulative releases.
+- Treat the workspace actions and cumulative delivery rules as mandatory regression gates. Record missing or unverified changes as blockers, not as shipped features.
+
+- **Protected storage CLI contract:** `klyro-setup-storage` with no arguments, `--shared`, and the generated `termux-setup-storage` alias request explicit Android shared-storage permission; `--folder` alone opens the scoped folder picker. Never silently grant access, overwrite user storage links, or replace this default with SAF. On Android 11+ use the app-specific all-files access screen; new sessions expose `~/storage/downloads` only after a grant. Preserve this contract on upgrades of Klyro-owned helpers.

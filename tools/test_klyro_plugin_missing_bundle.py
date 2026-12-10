@@ -6,7 +6,7 @@ class MissingBundledPackRecovery(unittest.TestCase):
  def test_stale_bundle_provides_dismissible_fallback(self):
   block=S.split('pendingBundledId?.let { id ->',1)[1].split('pendingImport?.let { record ->',1)[0]
   self.assertIn('if (record != null)',block)
-  self.assertIn('} else {\n            AlertDialog(',block)
+  self.assertIn('} else {\n            KlyroDialog(',block)
   self.assertIn('title = { Text("Pack unavailable") }',block)
   self.assertIn('pendingBundledId = null; error = null',block)
   self.assertIn('manager.installBundled(id)',block)

@@ -75,6 +75,18 @@ public class KlyroCommandQuickAccessTest {
         assertEquals("pwd", catalog.get(0).command);
     }
 
+    @Test public void explicitQueryOutranksPinnedAndRecentWhileBlankQueryKeepsQuickAccessOrder() {
+        List<KlyroCommandCatalog.Entry> catalog = KlyroCommandCatalog.all();
+        List<KlyroCommandCatalog.Entry> ranked = KlyroCommandQuickAccess.rank(catalog,
+                Arrays.asList("pkg list-installed", "pwd"),
+                Arrays.asList("pkg update"), "pkg upgrade");
+        assertEquals("pkg upgrade", ranked.get(0).command);
+
+        ranked = KlyroCommandQuickAccess.rank(catalog,
+                Arrays.asList("pkg list-installed"), Arrays.asList("pkg update"), "   ");
+        assertEquals("pkg list-installed", ranked.get(0).command);
+    }
+
     @Test public void readyFilterDoesNotAdvertiseUnknownBinaries() {
         List<KlyroCommandCatalog.Entry> list = KlyroCommandQuickAccess.available(
                 KlyroCommandCatalog.all(), null);

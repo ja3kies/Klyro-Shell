@@ -25,10 +25,12 @@ internal data class PreviewArtifact(
 
 internal object KlyroUpdatePolicy {
     const val PACKAGE_NAME = "com.klyro.shell"
+    const val CONSOLIDATED_PREVIEW_BRANCH = "integration/senior-release-20261121"
     const val SIGNED_PREVIEW_ARTIFACT = "klyro-shell-debug"
     const val WORKFLOW_PATH = ".github/workflows/android-build.yml"
     const val MAX_APK_BYTES = 250L * 1024L * 1024L
     const val MAX_PREVIEW_ZIP_BYTES = 300L * 1024L * 1024L
+    const val AUTOMATIC_CHECK_INTERVAL_MILLIS = 6 * 60 * 60 * 1000L
 
     fun branchOrMain(raw: String?): String {
         val branch = raw?.trim().orEmpty()
@@ -39,8 +41,16 @@ internal object KlyroUpdatePolicy {
         } ?: "main"
     }
 
+    private val stableTag = Regex("v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)")
+
+    fun matchesStableTag(tag: String, version: String): Boolean =
+        stableTag.matches(tag) && tag == "v$version"
+
     fun isNewer(installed: KlyroVersion, candidate: KlyroVersion): Boolean =
         candidate.code > installed.code
+
+    fun operationsIdle(checking: Boolean, downloading: Boolean, installing: Boolean): Boolean =
+        !checking && !downloading && !installing
 
     fun isEligiblePreview(artifact: PreviewArtifact, branch: String): Boolean =
         artifact.name == SIGNED_PREVIEW_ARTIFACT && !artifact.expired &&

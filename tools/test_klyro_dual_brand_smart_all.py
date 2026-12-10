@@ -15,17 +15,51 @@ class DualBrandSmartAllTest(unittest.TestCase):
         aliases = {a.attrib[ANDROID + "name"]: a for a in app.findall("activity-alias")}
         self.assertEqual(aliases["com.oryn.terminal.LauncherB"].attrib[ANDROID + "enabled"], "true")
         self.assertEqual(aliases["com.oryn.terminal.LauncherA"].attrib[ANDROID + "enabled"], "false")
-        for name, icon in (("com.oryn.terminal.LauncherB", "b"), ("com.oryn.terminal.LauncherA", "a")):
+        self.assertEqual(aliases["com.oryn.terminal.LauncherRibbon"].attrib[ANDROID + "enabled"], "false")
+        for name, icon in (
+            ("com.oryn.terminal.LauncherB", "b"),
+            ("com.oryn.terminal.LauncherA", "a"),
+            ("com.oryn.terminal.LauncherRibbon", "ribbon"),
+        ):
+            mono_alias = aliases[name + "Mono"]
+            self.assertEqual(mono_alias.attrib[ANDROID + "enabled"], "false")
+            self.assertEqual(mono_alias.attrib[ANDROID + "targetActivity"], ".MainActivity")
+            self.assertEqual(mono_alias.attrib[ANDROID + "icon"], f"@mipmap/ic_launcher_brand_{icon}_mono")
+            self.assertEqual(mono_alias.attrib[ANDROID + "roundIcon"], mono_alias.attrib[ANDROID + "icon"])
             alias = aliases[name]
             self.assertEqual(alias.attrib[ANDROID + "targetActivity"], ".MainActivity")
             self.assertEqual(alias.attrib[ANDROID + "icon"], "@mipmap/ic_launcher_brand_" + icon)
             self.assertIsNotNone(alias.find("intent-filter"))
             root = ET.parse(RES / ("mipmap-anydpi-v26/ic_launcher_brand_" + icon + ".xml")).getroot()
             self.assertEqual(root.tag, "adaptive-icon")
-            self.assertEqual(root.find("foreground").attrib[ANDROID + "drawable"],
-                             "@drawable/ic_klyro_brand_" + icon)
-            self.assertEqual(ET.parse(RES / ("drawable/ic_klyro_brand_" + icon + ".xml")).getroot().tag,
-                             "vector")
+            layer = "ic_klyro_launcher_foreground" if icon == "b" else "ic_klyro_brand_" + icon
+            mono = {"b": "ic_klyro_mark_monochrome", "a": "ic_klyro_animal_monochrome",
+                    "ribbon": "ic_klyro_ribbon_monochrome"}[icon]
+            explicit = ET.parse(RES / f"mipmap-anydpi-v26/ic_launcher_brand_{icon}_mono.xml").getroot()
+            self.assertEqual(explicit.find("background").get(ANDROID + "drawable"),
+                             "@color/launcher_icon_mono_background")
+            for tag in ("foreground", "monochrome"):
+                self.assertEqual(explicit.find(tag).get(ANDROID + "drawable"), "@drawable/" + mono)
+            silhouette = ET.parse(RES / f"drawable/{mono}.xml").getroot()
+            self.assertEqual({p.get(ANDROID + "fillColor") for p in silhouette.iter("path")}, {"#FFFFFFFF"})
+            for tag, drawable in (("foreground", layer), ("monochrome", mono)):
+                self.assertEqual(root.find(tag).attrib[ANDROID + "drawable"], "@drawable/" + drawable)
+                self.assertEqual(ET.parse(RES / f"drawable/{drawable}.xml").getroot().tag,
+                                 "vector")
+
+    def test_ribbon_uses_default_background_and_keeps_prompt_in_themed_silhouette(self):
+        adaptive = ET.parse(RES / "mipmap-anydpi-v26/ic_launcher_brand_ribbon.xml").getroot()
+        self.assertEqual(adaptive.find("background").get(ANDROID + "drawable"),
+                         "@drawable/ic_klyro_launcher_background")
+        def paths(drawable):
+            return {p.get(ANDROID + "name"): p for p in
+                    ET.parse(RES / f"drawable/{drawable}.xml").getroot().findall("group/path")}
+        regular, mono = paths("ic_klyro_brand_ribbon"), paths("ic_klyro_ribbon_monochrome")
+        for fold in ("back_fold", "front_ribbon"):
+            self.assertEqual(regular[fold].get(ANDROID + "pathData"), mono[fold].get(ANDROID + "pathData"))
+        outline = " ".join(regular[name].get(ANDROID + "pathData") for name in ("terminal_fold", "terminal_prompt"))
+        self.assertEqual(mono["terminal_fold"].get(ANDROID + "pathData"), outline)
+        self.assertEqual(mono["terminal_fold"].get(ANDROID + "fillType"), "evenOdd")
 
     def test_brand_switch_is_persisted_only_on_success(self):
         source = (SRC / "ui/KlyroBrandChoice.kt").read_text()
@@ -33,18 +67,22 @@ class DualBrandSmartAllTest(unittest.TestCase):
         self.assertIn("PackageManager.DONT_KILL_APP", source)
         self.assertIn("if (!switched)", source)
         self.assertIn("fun selected(context: Context)", source)
-        self.assertIn("getComponentEnabledSetting(a)", source)
-        self.assertIn("getComponentEnabledSetting(b)", source)
+        self.assertIn("aliases.mapValues { (_, component) -> pm.getComponentEnabledSetting(component) }", source)
         self.assertIn("verifiedChoice(context) == choice", source)
 
-    def test_all_selects_transcript_or_pastes_and_paste_key_is_gone(self):
+    def test_selection_and_paste_have_dedicated_actions(self):
         source = (SRC / "ui/TerminalPane.kt").read_text()
         method = source.split("fun selectTerminalOutput(expectedSelection: Boolean)", 1)[1].split("// Fit seven", 1)[0]
         self.assertIn("selectedOutput = TerminalActionPolicy.selectionTail(output)", method)
         self.assertIn("pasteClipboard()", method)
         self.assertNotIn("No terminal output to select", method)
-        self.assertNotIn('TerminalExtraKey(\n                "PASTE"', source)
-        self.assertIn("active = selectedOutput != null", source)
+        paste = source.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        select = source.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
+        self.assertIn('TerminalExtraKey("PASTE"', paste)
+        self.assertIn("pasteClipboard()", paste)
+        self.assertIn('TerminalExtraKey("SELECT"', select)
+        self.assertIn("selectTerminalOutput(expectedSelection = true)", select)
+        self.assertNotIn("pasteClipboard()", select)
         self.assertIn("clipboardAvailable", source)
         self.assertIn("ShortcutState { ACTIVE, HOLD, INACTIVE, DEFAULT }", source)
 
@@ -60,9 +98,10 @@ class DualBrandSmartAllTest(unittest.TestCase):
     def test_settings_and_home_use_selected_mark(self):
         home = (SRC / "MainActivity.kt").read_text()
         settings = (SRC / "ui/KlyroSettingsSheet.kt").read_text()
-        for mark in ("ic_klyro_brand_a", "ic_klyro_brand_b"):
-            self.assertIn(mark, home)
-            self.assertIn(mark, settings)
+        gallery = (SRC / "ui/KlyroLauncherIconGallery.kt").read_text()
+        for mark in ("ic_klyro_brand_a", "ic_klyro_launcher_foreground", "ic_klyro_brand_ribbon"):
+            self.assertNotIn(mark, home)
+            self.assertIn(mark, gallery)
         self.assertIn("KlyroBrandChoice.select(context, choice)", settings)
 
 

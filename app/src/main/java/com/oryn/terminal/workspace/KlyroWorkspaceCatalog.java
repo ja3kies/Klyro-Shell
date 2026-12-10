@@ -22,6 +22,16 @@ public final class KlyroWorkspaceCatalog {
         public final String id;
         public final String name;
         public Entry(String id, String name) { this.id = id; this.name = name; }
+
+        /** Persist and edit the full path; present the last component as the label. */
+        public String getDisplayName() {
+            String path = getProjectPath();
+            return path == null ? name : path.substring(path.lastIndexOf('/') + 1);
+        }
+
+        public String getProjectPath() {
+            return name.startsWith("projects/") && !name.endsWith("/") ? name : null;
+        }
     }
 
     private final List<Entry> entries = new ArrayList<>();
@@ -41,6 +51,18 @@ public final class KlyroWorkspaceCatalog {
         if (id == null) return false;
         for (Entry entry : entries) if (entry.id.equals(id)) return true;
         return false;
+    }
+
+    /** Bound editable drafts without splitting a Unicode surrogate pair or trimming spaces. */
+    public static String limitDraftName(String value) {
+        if (value == null) return "";
+        int end = Math.min(value.length(), MAX_NAME_CHARS);
+        if (end < value.length() && end > 0 &&
+                Character.isHighSurrogate(value.charAt(end - 1)) &&
+                Character.isLowSurrogate(value.charAt(end))) {
+            end--;
+        }
+        return value.substring(0, end);
     }
 
     public static String cleanName(String value) {

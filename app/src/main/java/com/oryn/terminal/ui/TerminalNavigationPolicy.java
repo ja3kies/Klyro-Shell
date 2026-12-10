@@ -24,6 +24,12 @@ public final class TerminalNavigationPolicy {
         return csi('F', ctrl, alt, shift);
     }
 
+    /** Page keys use xterm's standard tilde sequences, including modifiers. */
+    public static String page(boolean down, boolean ctrl, boolean alt, boolean shift) {
+        int modifier = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0);
+        return "\u001B[" + (down ? "6" : "5") + (modifier == 1 ? "" : ";" + modifier) + "~";
+    }
+
     private static String csi(char key, boolean ctrl, boolean alt, boolean shift) {
         int modifier = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0);
         if (modifier == 1) return "\u001B[" + key;

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shared_storage_title">Shared storage for the terminal</string>
+    <string name="shared_storage_summary">Optional direct access, including Downloads</string>
+    <string name="shared_storage_scoped_hint">To import one file from Downloads, use the file picker. It does not need broad storage access.</string>
+    <string name="shared_storage_explanation">Allow Android shared storage access to use Downloads and other shared folders in new Kopa sessions. Commands and packages you run can read or change files there. This does not open other apps’ private data. You can revoke it in Android Settings.</string>
+    <string name="shared_storage_unsupported">This Android version uses scoped storage. Use the file picker to import or export files.</string>
+    <string name="shared_storage_approve">Continue to permission</string>
+    <string name="shared_storage_ready">Open a new Kopa session. Downloads is at ~/storage/downloads.</string>
+    <string name="shared_storage_links_kept">Existing links kept. In a new session, use /mnt/klyro-shared/Download.</string>
+    <string name="shared_storage_denied">Direct access unavailable. The file picker still works.</string>
+</resources>

@@ -1,0 +1,44 @@
+<resources>
+    <string name="plugin_failure_install">Installation impossible</string>
+    <string name="plugin_failure_refresh">Index des paquets non actualisé</string>
+    <string name="plugin_failure_check">Vérification du paquet impossible</string>
+    <string name="plugin_failure_storage">Espace insuffisant dans Kopa. Libère de la place avant de réessayer.</string>
+    <string name="plugin_failure_locked">Une autre opération APT ou pkg est en cours. Attends qu’elle se termine avant de réessayer.</string>
+    <string name="plugin_failure_interrupted">Une opération dpkg a été interrompue. Il faut réparer l’état des paquets avant de réessayer.</string>
+    <string name="plugin_failure_trust">APT n’a pas pu vérifier le paquet ou le dépôt. Kopa n’a pas contourné cette vérification.</string>
+    <string name="plugin_failure_index">L’index des paquets ne correspond plus au dépôt. Actualise l’index, puis rouvre la fiche du paquet.</string>
+    <string name="plugin_failure_network">APT n’a pas pu joindre le dépôt. Vérifie la connexion avant de réessayer.</string>
+    <string name="plugin_failure_dependencies">APT n’a pas pu résoudre les dépendances. Kopa n’a rien forcé.</string>
+    <string name="plugin_failure_configuration">Le gestionnaire n’a pas pu décompresser ou configurer un paquet. L’installation n’est pas confirmée.</string>
+    <string name="plugin_failure_timeout">L’opération a dépassé le délai. Vérifie si le paquet est installé avant de réessayer.</string>
+    <string name="plugin_failure_unknown">APT s’est arrêté sans cause reconnue. L’installation n’est pas confirmée.</string>
+    <string name="plugin_failure_exit">Code de sortie APT : %1$d</string>
+    <string name="plugin_package_verification">Version disponible</string>
+    <string name="plugin_package_private_scope">Installation dans l’environnement Termux privé de Kopa.</string>
+    <string name="plugin_package_jdk_headless">Pour Gradle et le terminal. Le module graphique X11 reste facultatif et séparé.</string>
+    <string name="plugin_refresh_index">Actualiser l’index</string>
+    <string name="plugin_index_refreshed">Index actualisé. Vérifie la version disponible avant d’installer.</string>
+    <string name="plugin_package_installed_title">Paquet installé</string>
+    <string name="plugin_package_installed_version">%1$s · Version %2$s</string>
+    <string name="plugin_package_command_launch">Lancer dans le terminal Kopa</string>
+    <string name="plugin_package_command_check">Vérifier dans le terminal Kopa</string>
+    <string name="plugin_package_command_help">Voir les options dans le terminal Kopa</string>
+    <string name="plugin_package_command_copy">Copier la commande</string>
+    <string name="plugin_package_command_copied">Commande copiée</string>
+    <string name="plugin_package_command_copy_error">Impossible de copier la commande.</string>
+    <string name="plugin_package_command_shell">Shell</string>
+    <string name="plugin_package_update_all">Tout mettre à jour</string>
+    <string name="plugin_package_update_scope">Met à jour les packages APT de Kopa sans en supprimer. Certaines versions peuvent être conservées.</string>
+    <string name="plugin_package_update_none">Aucun package modifié. APT a peut-être conservé certaines versions.</string>
+    <string name="plugin_failure_upgrade">Mise à jour des packages non confirmée</string>
+    <plurals name="plugin_package_updated_count">
+        <item quantity="one">%d package mis à jour.</item>
+        <item quantity="other">%d packages mis à jour.</item>
+    </plurals>
+    <string name="plugin_package_apt_installed">Packages APT</string>
+    <string name="plugin_package_npm_global">npm · Packages globaux</string>
+    <string name="plugin_package_pip_default">pip · Python par défaut</string>
+    <string name="plugin_package_companion_loading">Lecture de npm et pip…</string>
+    <string name="plugin_package_companion_unavailable">Impossible de lire cette liste.</string>
+    <string name="plugin_package_companion_empty">Aucun package installé.</string>
+</resources>

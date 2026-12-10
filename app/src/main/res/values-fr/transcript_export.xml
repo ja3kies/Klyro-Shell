@@ -1,0 +1,17 @@
+<resources>
+    <string name="transcript_export_action">Exporter la sortie du terminal…</string>
+    <string name="transcript_export_title">Exporter en texte</string>
+    <string name="transcript_export_review">Le fichier contient la sortie du terminal conservée et affichée ci-dessous. Vérifie qu’elle ne contient ni mot de passe, ni jeton, ni autre donnée privée.</string>
+    <string name="transcript_export_truncated">La sortie dépasse la limite d’export. Le fichier contient uniquement l’extrait récent présenté ici.</string>
+    <string name="transcript_export_page">%1$d / %2$d</string>
+    <string name="transcript_export_older">Ancien</string>
+    <string name="transcript_export_newer">Récent</string>
+    <string name="transcript_export_empty">Aucune sortie du terminal à exporter.</string>
+    <string name="transcript_export_choose">Choisir l’emplacement</string>
+    <string name="transcript_export_cancel">Annuler</string>
+    <string name="transcript_export_writing">Enregistrement du fichier texte…</string>
+    <string name="transcript_export_interrupted">Export interrompu. Aucune sortie du terminal n’a été écrite. Vérifie le contenu et réessaie.</string>
+    <string name="transcript_export_picker_failed">Impossible d’ouvrir le sélecteur de fichiers Android.</string>
+    <string name="transcript_export_saved">Sortie du terminal enregistrée en texte.</string>
+    <string name="transcript_export_failed">L’enregistrement a échoué. Le fichier sélectionné peut être incomplet.</string>
+</resources>

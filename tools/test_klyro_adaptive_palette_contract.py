@@ -42,7 +42,7 @@ class AdaptivePaletteContract(unittest.TestCase):
         picker = (ROOT / "ui/KlyroColorPickerDialog.kt").read_text(encoding="utf-8")
         self.assertIn("fun create(dark: Boolean, accentId: String?)", palette)
         self.assertIn("Brush.horizontalGradient", picker)
-        self.assertIn("Color.Red, Color.Yellow, Color.Green", picker)
+        self.assertIn("HSVToColor(floatArrayOf((index * 6f + 17f) % 360f, 1f, 1f))", picker)
 
 if __name__ == "__main__":
     unittest.main()

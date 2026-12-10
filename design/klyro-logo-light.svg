@@ -1,27 +1,31 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108" aria-label="Klyro Shell brand mark">
-  <!-- Canonical editable master. Internal art bounds scale to ~48x53dp,
-       inside Android's centered 66dp adaptive safe area. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108" role="img" aria-label="Klyro · Neon Obsidian">
   <defs>
-    <linearGradient id="stem" gradientUnits="userSpaceOnUse" x1="29" y1="22" x2="46" y2="85"><stop offset="0" stop-color="#C7F16C"/><stop offset="1" stop-color="#8BB54A"/></linearGradient>
-    <linearGradient id="panel" gradientUnits="userSpaceOnUse" x1="49" y1="54" x2="84" y2="84"><stop offset="0" stop-color="#151721"/><stop offset="1" stop-color="#4D4261"/></linearGradient>
-    <linearGradient id="ribbon" gradientUnits="userSpaceOnUse" x1="24" y1="73" x2="84" y2="23"><stop offset="0" stop-color="#F4FFD4"/><stop offset="1" stop-color="#D3F772"/></linearGradient>
-    <linearGradient id="light" gradientUnits="userSpaceOnUse" x1="24" y1="69" x2="46" y2="42"><stop offset="0" stop-color="#FAFFE3"/><stop offset="1" stop-color="#CBEE71"/></linearGradient>
+    <linearGradient id="obsidian" gradientUnits="userSpaceOnUse" x1="19" y1="18" x2="91" y2="93">
+      <stop offset="0" stop-color="#252E3D"/>
+      <stop offset="0.42" stop-color="#101620"/>
+      <stop offset="1" stop-color="#070B0D"/>
+    </linearGradient>
+    <linearGradient id="rear-fold" gradientUnits="userSpaceOnUse" x1="34.89" y1="26.7" x2="45.81" y2="46.72">
+      <stop offset="0" stop-color="#B5BAFF"/>
+      <stop offset="0.54" stop-color="#7884FF"/>
+      <stop offset="1" stop-color="#3441C9"/>
+    </linearGradient>
+    <linearGradient id="lower-fold" gradientUnits="userSpaceOnUse" x1="58.55" y1="55.82" x2="77.66" y2="81.3">
+      <stop offset="0" stop-color="#5964E7"/>
+      <stop offset="0.49" stop-color="#5C69EB"/>
+      <stop offset="1" stop-color="#B0B6FF"/>
+    </linearGradient>
+    <linearGradient id="front-ribbon" gradientUnits="userSpaceOnUse" x1="30.34" y1="65.83" x2="77.66" y2="32.16">
+      <stop offset="0" stop-color="#5669E9"/>
+      <stop offset="0.32" stop-color="#C9CDFF"/>
+      <stop offset="0.62" stop-color="#8592FF"/>
+      <stop offset="1" stop-color="#0007FF"/>
+    </linearGradient>
   </defs>
-  <rect id="launcher-background" width="108" height="108" fill="#F8FAF2"/>
-  <g id="mark" transform="translate(54 54) scale(.80) translate(-54 -54)">
-    <g id="k-stem-layer"><path id="k-stem" fill="url(#stem)" d="M24,41 Q24,34 29,31 L43.5,22 Q46,20.5 46,24 L46,81.5 Q46,85.5 43,84 L29,76 Q24,73 24,67 Z"/></g>
-    <g id="terminal-layer">
-      <path id="terminal-panel" fill="url(#panel)" d="M49.8,62.8 Q50.3,56.7 54,53.7 L60.5,51.6 L79.1,62.3 Q84.5,65.6 84.5,70.4 L84.5,77.9 Q84.5,84.2 78,84.2 L49.8,84.2 Z"/>
-      <path id="terminal-glint" fill="none" stroke="#CDE96B" stroke-width="1.5" stroke-linecap="round" d="M54,52.3 L79,62"/>
-    </g>
-    <g id="k-ribbon-layer">
-      <path id="k-ribbon" fill="url(#ribbon)" d="M24,56 Q24,51.5 28.5,49 L80,22 Q84.5,19.5 84.5,24.5 L84.5,33 Q84.5,38 80,41 L47.5,63 Q46,64.5 46,68 L46,82 Q46,85 43.5,84 L29,76 Q24,73 24,67 Z"/>
-      <path id="k-highlight" fill="url(#light)" opacity=".36" d="M24,56 Q24,51.5 28.5,49 L46,40 L46,64 Q46,70 42,77 L29,76 Q24,73 24,67 Z"/>
-    </g>
-    <g id="terminal-prompt-layer">
-      <path id="prompt-chevron" fill="none" stroke="#F9F9F4" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" d="M56,64 L63.8,69.2 L56,74.5"/>
-      <path id="prompt-underscore" fill="none" stroke="#FAFAF6" stroke-width="3.4" stroke-linecap="round" d="M69,77.1 H76"/>
-    </g>
+  <rect width="108" height="108" fill="#F2F4EC"/>
+  <g id="mark">
+    <path id="rear-fold" fill="url(#rear-fold)" d="M29.43,49.91 V40.35 Q29.43,35.8,33.52,33.07 L43.99,26.24 Q48.54,23.24,48.54,28.52 V37.8 Z"/>
+    <path id="lower-fold" fill="url(#lower-fold)" d="M51.27,66.74 Q51.36,64.19,54.73,62.1 L63.92,56.09 L73.84,62.74 Q78.57,65.83,78.57,70.02 V74.02 Q78.57,79.48,74.29,81.3 Q71.29,82.57,67.38,80.03 L54.45,71.84 Q51.27,69.83,51.27,64.92 Z"/>
+    <path id="front-ribbon" fill="url(#front-ribbon)" d="M29.43,59.46 Q29.43,55.27,33.52,52.54 L70.11,28.52 Q74.47,25.7,77.11,29.25 Q78.57,31.16,78.57,33.98 V39.8 Q78.57,44.17,74.29,46.99 L51.63,61.83 Q47.63,64.47,47.63,68.74 V78.02 Q47.63,82.85,43.81,80.39 L33.8,74.02 Q29.43,71.2,29.43,65.92 Z"/>
   </g>
 </svg>

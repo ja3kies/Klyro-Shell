@@ -11,7 +11,7 @@ public final class KlyroTermuxInfo {
         return "#!/data/data/com.termux/files/usr/bin/bash\n"
             + "# KLYRO_INFO_BRIDGE_V1\n"
             + "if [ \"$#\" -ne 0 ]; then printf '%s\\n' 'Usage: termux-info'; exit 2; fi\n"
-            + "printf 'Klyro Shell - private Termux-compatible environment\\n'\n"
+            + "printf 'Kopa - private Termux-compatible environment\\n'\n"
             + "printf 'Bash: %s\\n' \"$BASH_VERSION\"\n"
             + "printf 'Architecture: %s\\n' \"$(uname -m 2>/dev/null || echo unknown)\"\n"
             + "printf 'Prefix: %s\\n' \"$PREFIX\"\n"

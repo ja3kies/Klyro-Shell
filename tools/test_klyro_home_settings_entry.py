@@ -4,14 +4,15 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal"
 M=(ROOT/"MainActivity.kt").read_text()
 P=(ROOT/"ui/TerminalPane.kt").read_text()
+D=(ROOT/"ui/KlyroHomeDestinations.kt").read_text()
 S=(ROOT/"ui/KlyroSettingsSheet.kt").read_text()
 class HomeSettingsUX(unittest.TestCase):
  def test_home_has_settings_without_creating_pty(self):
-  self.assertIn('onClickLabel = "Open Klyro settings"',M)
+  self.assertIn('"Open Kopa settings"',D)
   self.assertIn('showHomeSettings = true',M)
-  self.assertIn('if (showHomeSettings) {\n        KlyroSettingsSheet(',M)
+  self.assertRegex(M, r'if \(showHomeSettings\) \{\s*CompositionLocalProvider\(LocalHomePatternVisibility provides homePatternVisibility\) \{\s*KlyroSettingsSheet\(')
   self.assertIn('onDismiss = { showHomeSettings = false }',M)
-  settings=M.split('if (showHomeSettings) {',1)[1].split('if (showRepairConfirmation)',1)[0]
+  settings=M.split('CompositionLocalProvider(LocalHomePatternVisibility provides homePatternVisibility)',1)[1].split('if (showRepairConfirmation)',1)[0]
   self.assertNotIn('launchBash()',settings)
  def test_font_preferences_are_not_duplicated_in_app_state(self):
   self.assertIn('getSharedPreferences("klyro_terminal_preferences"',M)
@@ -26,11 +27,25 @@ class HomeSettingsUX(unittest.TestCase):
   self.assertIn('Klyro health snapshot',M)
   self.assertIn('Share Klyro report',M)
  def test_verification_button_reflects_running_check(self):
-  self.assertIn('verifyingRuntime = verifyingRuntime',M)
-  self.assertIn('verifyingRuntime = verifyingRuntime',P)
-  self.assertIn('enabled = !verifyingRuntime',S)
-  self.assertIn('Text(if (verifyingRuntime) "Checking environment…"',S)
+  self.assertIn('healthPhase = healthPhase',M)
+  self.assertIn('healthPhase = healthPhase',P)
+  self.assertIn('enabled = canRecheck',S)
+  self.assertIn('KlyroEnvironmentVerdict(healthPhase, lastEnvironmentCheck)',S)
+  self.assertIn('KlyroHealthReport.Phase.CHECKING -> R.string.health_checking',S)
+  self.assertIn('runningPtyCount = terminalState.liveSessionCount',M)
+  self.assertIn('onRecheck = ::requestEnvironmentRecheck',M)
+  self.assertIn('verifyRuntime(prepareProfile = false)',M)
+  self.assertIn('if (prepareProfile) TermuxBootstrapInstaller',M)
  def test_existing_terminal_modifier_release_preserved(self):
-  self.assertIn('onResetModifiers = {\n                controlActive = false',P)
-  self.assertIn('viewClient?.setFnDown(false)',M)
+  self.assertIn('onResetModifiers = viewClient::releaseModifiers',P)
+  self.assertIn('onResetModifiers = { viewClient?.releaseModifiers() }',M)
+  self.assertIn('val controlActive = viewClient.isControlDown()',P)
+
+ def test_native_input_releases_observable_modifiers(self):
+  bridge=(ROOT/'ui/OrynTerminalViewClient.java').read_text()
+  self.assertIn('SnapshotIntStateKt.mutableIntStateOf(0)',bridge)
+  self.assertIn('public boolean onCodePoint(int codePoint, boolean ctrlDown, TerminalSession session) {',bridge)
+  callback=bridge.split('public boolean onCodePoint(',1)[1].split('}',1)[0]
+  self.assertIn('releaseModifiers();',callback)
+  self.assertIn('return false;',callback)
 if __name__=="__main__":unittest.main()

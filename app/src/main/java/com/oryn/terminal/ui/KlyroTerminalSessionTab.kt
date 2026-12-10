@@ -5,13 +5,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -46,19 +54,27 @@ internal fun KlyroTerminalSessionTab(
     activityAnnouncement: String,
     showUnreadOutput: Boolean,
     modifier: Modifier = Modifier,
+    motionEnabled: Boolean = false,
+    rainlinePhase: State<Float>? = null,
     onSelect: () -> Unit,
     onManage: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
     val safeTitle = title.ifBlank { "Session" }
-    val contentInk = if (active) colors.onAccent else colors.foreground
+    val contentInk = colors.foreground
+    val pill = RoundedCornerShape(24.dp)
+    val showRainline = active || activityTag == "JOB" || activityTag == "DONE"
     val interactions = remember { MutableInteractionSource() }
     val focused = interactions.collectIsFocusedAsState()
+    val pressed by interactions.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (motionEnabled && pressed) .96f else 1f,
+        animationSpec = if (motionEnabled && !pressed) spring(dampingRatio = .85f, stiffness = 650f) else snap(),
+        label = "sessionTabPress")
     Box(
         modifier = modifier
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .widthIn(min = KlyroUiMetrics.minTouch)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(pill)
             .combinedClickable(
                 interactionSource = interactions,
                 indication = null,
@@ -70,7 +86,7 @@ internal fun KlyroTerminalSessionTab(
             .semantics {
                 role = Role.Tab
                 selected = active
-                contentDescription = "$safeTitle, project $workspaceName"
+                contentDescription = "$safeTitle, workspace $workspaceName"
                 stateDescription = buildString {
                     append(if (active) "Selected terminal" else "Open terminal")
                     append(", ")
@@ -87,15 +103,25 @@ internal fun KlyroTerminalSessionTab(
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            modifier = Modifier.height(36.dp).widthIn(max = 140.dp),
-            color = if (active) colors.accent else colors.key,
+            modifier = Modifier.heightIn(min = 40.dp).widthIn(min = 96.dp, max = 164.dp)
+                .graphicsLayer { scaleX = scale; scaleY = scale },
+            color = when {
+                pressed -> colors.key
+                active -> colors.accent.copy(alpha = .14f)
+                else -> colors.chrome
+            },
             contentColor = contentInk,
-            border = if (focused.value) BorderStroke(2.dp, colors.foreground) else null,
-            shape = RoundedCornerShape(19.dp)
+            border = when {
+                focused.value -> BorderStroke(2.dp, colors.foreground)
+                active -> BorderStroke(1.dp, colors.accent.copy(alpha = .46f))
+                else -> null
+            },
+            shape = pill
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = KlyroUiMetrics.spaceMd,
+                    vertical = KlyroUiMetrics.spaceSm),
+                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (showUnreadOutput && !active) {
@@ -104,32 +130,51 @@ internal fun KlyroTerminalSessionTab(
                     )
                 }
                 Text(
-                    safeTitle,
-                    fontSize = 12.sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    safeTitle, modifier = Modifier.weight(1f, fill = false),
+                    fontSize = 13.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                if (activityTag != null) {
-                    Box(
-                        modifier = Modifier.background(
-                            if (active) colors.onAccent.copy(alpha = 0.14f)
-                            else colors.accent.copy(alpha = 0.12f),
-                            RoundedCornerShape(6.dp)
-                        ).padding(horizontal = 5.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            activityTag,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (active) colors.onAccent else if (activityTag == "JOB")
-                                colors.readyInk else colors.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                if (showRainline) {
+                    KlyroRainlineActivity(activityTag, if (activityTag == "JOB") rainlinePhase else null)
                 }
             }
+        }
+    }
+}
+
+/** One draw-phase clock for all tabs. No frame work without a sampled foreground job. */
+@Composable
+internal fun rememberKlyroRainlinePhase(enabled: Boolean): State<Float>? {
+    if (!enabled) return null
+    val transition = rememberInfiniteTransition(label = "rainline")
+    return transition.animateFloat(0f, 1f,
+        infiniteRepeatable(tween(1180, easing = LinearEasing), RepeatMode.Restart),
+        label = "rainlinePhase")
+}
+
+@Composable
+private fun KlyroRainlineActivity(activityTag: String?, phase: State<Float>?) {
+    val colors = LocalKlyroColors.current
+    Canvas(Modifier.size(width = 23.dp, height = 16.dp)) {
+        val cycle = phase?.value
+        val ink = when (activityTag) {
+            "JOB" -> colors.accent
+            "OUT" -> colors.readyInk
+            else -> colors.muted
+        }
+        repeat(KlyroRainlineWave.barCount) { index ->
+            val length = when (activityTag) {
+                "JOB" -> if (cycle == null) KlyroRainlineWave.staticRunningHeight(index)
+                         else KlyroRainlineWave.runningHeight(cycle, index)
+                "OUT" -> if (index == 2) 6f else 3f
+                "DONE" -> 3f
+                else -> 2f
+            }.dp.toPx()
+            val x = size.width * (index + 1) / (KlyroRainlineWave.barCount + 1)
+            val center = size.height / 2f
+            drawLine(ink, Offset(x, center - length / 2f), Offset(x, center + length / 2f),
+                strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
         }
     }
 }

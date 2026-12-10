@@ -14,6 +14,10 @@ class SessionActivitySheet(unittest.TestCase):
   self.assertNotIn('session.write(',P)
  def test_existing_close_confirmation_preserved(self):
   self.assertIn('closeTargetId by rememberSaveable',P)
-  self.assertIn('This stops its Bash process and running child commands',P)
-  self.assertIn('Text("Keep session")',P)
+  self.assertIn('KlyroCloseSessionDialog(',P)
+  D=(Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal/ui/KlyroCloseSessionDialog.kt").read_text()
+  self.assertIn('Stops the shell and its running commands',D)
+  self.assertIn('Clears this session’s retained output',D)
+  self.assertIn('onClick = onConfirm',D)
+  self.assertIn('Text("Keep session")',D)
 if __name__=="__main__":unittest.main()

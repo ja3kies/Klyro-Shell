@@ -3,6 +3,8 @@ package com.oryn.terminal.session;
 import android.content.Context;
 
 import com.oryn.terminal.core.OrynPaths;
+import com.oryn.terminal.root.KlyroSuSupport;
+import com.oryn.terminal.commands.PromptEditorSessions;
 import com.oryn.terminal.core.KlyroDiagnostics;
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog;
 import com.oryn.terminal.termux.TermuxBootstrapInstaller;
@@ -57,16 +59,18 @@ public final class TerminalSessionManager {
         }
     }
 
+    private final Context app;
     private final OrynPaths paths;
     private final TermuxBootstrapInstaller bootstrap;
 
     public TerminalSessionManager(Context context) throws IOException {
-        Context app = context.getApplicationContext();
+        this.app = context.getApplicationContext();
         this.paths = new OrynPaths(
                 app.getFilesDir(),
                 new File(app.getApplicationInfo().nativeLibraryDir)
         );
-        this.bootstrap = new TermuxBootstrapInstaller(paths);
+        this.bootstrap = new TermuxBootstrapInstaller(paths,
+                () -> com.oryn.terminal.termux.KlyroSharedStorage.primaryIfGranted(app));
         this.paths.prepareLayout();
     }
 
@@ -86,6 +90,11 @@ public final class TerminalSessionManager {
 
     /** Runs Bash and verifies UID plus both Termux package-manager entry points. */
     public synchronized VerificationResult verifyBash() throws IOException {
+        return verifyBash(true);
+    }
+
+    /** Diagnostics bypasses user startup hooks; ordinary setup still checks login startup. */
+    public synchronized VerificationResult verifyBash(boolean useLoginProfile) throws IOException {
         if (!isRuntimeInstalled()) {
             throw new IOException("Klyro's private bootstrap and APK-native PRoot runtime are required.");
         }
@@ -104,8 +113,9 @@ public final class TerminalSessionManager {
         String nonce = freshVerificationMarker();
         try {
             pidFile = File.createTempFile("klyro-check-pid-", ".txt", paths.getTmp());
-            ProcessBuilder builder = new ProcessBuilder(
-                    buildVerificationLauncher(bootstrap.buildVerificationCommand(nonce), pidFile));
+            String[] command = bootstrap.buildVerificationCommand(nonce);
+            if (!useLoginProfile) command = withoutVerificationLoginProfile(command);
+            ProcessBuilder builder = new ProcessBuilder(buildVerificationLauncher(command, pidFile));
             builder.directory(paths.getRoot());
             builder.redirectOutput(stdoutFile);
             builder.redirectError(stderrFile);
@@ -151,6 +161,17 @@ public final class TerminalSessionManager {
                 android.util.Log.w("KlyroVerify", "Cannot clear stderr probe log");
             }
         }
+    }
+
+    static String[] withoutVerificationLoginProfile(String[] command) throws IOException {
+        int login = command.length - 3;
+        if (login < 1 || !"--login".equals(command[login]) || !"-c".equals(command[login + 1])) {
+            throw new IOException("Unexpected Bash verification command layout.");
+        }
+        ArrayList<String> localProbe = new ArrayList<>(Arrays.asList(command));
+        localProbe.set(login, "--noprofile");
+        localProbe.add(login + 1, "--norc");
+        return localProbe.toArray(new String[0]);
     }
 
     static String[] buildVerificationLauncher(String[] command, File pidFile) {
@@ -237,16 +258,72 @@ public final class TerminalSessionManager {
             String name,
             com.termux.terminal.TerminalSessionClient client
     ) throws IOException {
+        return startBash(name, client, null);
+    }
+
+    public com.termux.terminal.TerminalSession startBash(
+            String name, com.termux.terminal.TerminalSessionClient client, String workspaceName
+    ) throws IOException {
+        return startBash(name, client, workspaceName, null);
+    }
+
+    /** Only normal interactive tabs opt in; bootstrap and diagnostic commands never do. */
+    public com.termux.terminal.TerminalSession startBash(
+            String name, com.termux.terminal.TerminalSessionClient client,
+            String workspaceName, String suggestionWorkspace
+    ) throws IOException {
         if (!isRuntimeInstalled()) {
             throw new IOException("Klyro's private bootstrap and complete PRoot runtime are required.");
         }
 
         if (client == null) throw new IllegalArgumentException("TerminalSessionClient is required.");
         // Use the maintained Termux PTY + VT terminal engine, but only Oryn-owned paths.
-        String[] command = bootstrap.buildLoginCommand();
+        String[] command = bootstrap.buildLoginCommand(workspaceName);
+        if (suggestionWorkspace != null && client instanceof OrynTerminalSessionClient
+                && PromptEditorSessions.isEnabled(app)) {
+            PromptEditorSessions.Handle editor = null;
+            boolean retained = false;
+            try {
+                editor = PromptEditorSessions.openIfEnabled(app, paths.getPrefix(), suggestionWorkspace);
+                if (editor != null) {
+                    String[] optedIn = bootstrap.buildSuggestionLoginCommand(command, editor.directory());
+                    ((OrynTerminalSessionClient) client).ownPromptEditor(editor);
+                    retained = true;
+                    command = optedIn;
+                }
+            } catch (IOException unavailable) {
+                // Optional feature; keep the known-good ordinary Bash launch.
+            } finally {
+                if (editor != null && !retained) editor.close();
+            }
+        }
+
+        return startInteractive(name, client, command, "Bash");
+    }
+
+    public com.termux.terminal.TerminalSession startSsh(com.oryn.terminal.ssh.KopaSshProfile profile,
+            com.termux.terminal.TerminalSessionClient client) throws IOException {
+        if (profile == null || client == null) throw new IllegalArgumentException("Profile and client are required.");
+        if (!isRuntimeInstalled()) throw new IOException("The private runtime is not ready.");
+        return startInteractive(profile.name, client, bootstrap.buildSshCommand(profile), "SSH");
+    }
+
+    private com.termux.terminal.TerminalSession startInteractive(
+            String name, com.termux.terminal.TerminalSessionClient client, String[] command, String fallbackName
+    ) {
+        // Optional MagiskSU for ordinary Klyro Bash only; SSH and other launchers are unchanged.
+        KlyroSuSupport.PreparedRoot rootSupport;
+        if ("Bash".equals(fallbackName)) {
+            // Android-native discovery; no root request. Without MagiskSU original argv/env are returned.
+            rootSupport = KlyroSuSupport.prepareRoot(paths, command);
+        } else {
+            rootSupport = KlyroSuSupport.PreparedRoot.unavailable(command, "Root shim not applicable.");
+        }
+        command = rootSupport.command;
         // JNI calls execvp(cmd, argv): argv[0] must name the executable, not the first option.
         String[] args = buildTerminalArgv(command);
-        Map<String, String> hostEnvironment = buildHostEnvironment(paths);
+        Map<String, String> hostEnvironment = new LinkedHashMap<>(buildHostEnvironment(paths));
+        hostEnvironment.putAll(rootSupport.environment);
         String[] environment = new String[hostEnvironment.size()];
         int index = 0;
         for (Map.Entry<String, String> entry : hostEnvironment.entrySet()) {
@@ -259,11 +336,11 @@ public final class TerminalSessionManager {
                         paths.getRoot().getAbsolutePath(),
                         args,
                         environment,
-                        5000,
+                        com.termux.terminal.TerminalEmulator.KLYRO_TRANSCRIPT_ROWS,
                         client
                 );
         String displayName = KlyroWorkspaceCatalog.cleanName(name);
-        session.mSessionName = displayName.isEmpty() ? "Bash" : displayName;
+        session.mSessionName = displayName.isEmpty() ? fallbackName : displayName;
         return session;
     }
 
@@ -297,6 +374,17 @@ public final class TerminalSessionManager {
         environment.put("LANG", "en_US.UTF-8");
         environment.put("LC_ALL", "en_US.UTF-8");
         return Collections.unmodifiableMap(environment);
+    }
+
+    /** Builds a headless package-manager process for the catalog; never writes into a PTY. */
+    public ProcessBuilder newCatalogPackageProcess(
+            com.oryn.terminal.plugins.KlyroPackageIndexPolicy.Operation operation, String value, String version
+    ) throws IOException {
+        ProcessBuilder builder = new ProcessBuilder(bootstrap.buildPackageCommand(operation, value, version));
+        builder.directory(paths.getRoot());
+        builder.environment().clear();
+        builder.environment().putAll(buildHostEnvironment(paths));
+        return builder.redirectErrorStream(true);
     }
 
     public OrynPaths getPaths() {

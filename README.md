@@ -41,6 +41,11 @@ Klyro gets its own Android application identity, private storage, home directory
 
 The project is currently in its foundation phase. The interface and architecture are being built before the terminal runtime is considered production-ready.
 
+Kivii is local-first, not offline-only: the app connects for updates and package setup,
+and commands or tools you run can make their own network requests. Android controls
+optional shared-file access. See **Settings → Privacy** for the storage boundary and
+local diagnostics, and the [upstream notices](docs/UPSTREAM_NOTICES.md) for third-party code.
+
 ## ✦ At a glance
 
 | Design | Runtime | Isolation | Developer workflow |
@@ -214,3 +219,10 @@ The current engineering priority is correctness: a truly independent environment
   <strong>KLYRO SHELL</strong><br>
   <sub>Independent by design. Built for the command line.</sub>
 </p>
+
+### Live Compose editing with HotSwan
+
+Use Gradle 9.4.1 and JDK 17. Install Compose HotSwan 2.3.0 in Android Studio and set
+`klyroHotSwan=true` in your user Gradle properties. Sync, run the local debug
+app, select the device in the HotSwan window, then save a composable. Remove
+the property and rebuild to return to the ordinary debug app.

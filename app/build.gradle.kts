@@ -1,13 +1,17 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Preview APKs use the debug variant too. Instrument only opted-in local builds.
+if (providers.gradleProperty("klyroHotSwan").orNull == "true" && System.getenv("GITHUB_ACTIONS") != "true") {
+    apply(plugin = "com.github.skydoves.compose.hotswan.compiler")
 }
 
 // A semantic base changes only when the release scope changes. CI builds get
 // globally increasing numbers from this one workflow, including reruns.
 val baseKlyroVersionCode = 31
-val baseKlyroVersionName = "0.4.24-dev"
+val baseKlyroVersionName = "0.5.0-beta.1"
 val ciBuild = if (System.getenv("GITHUB_ACTIONS") == "true") {
     val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
         ?: error("GitHub build missing a numeric GITHUB_RUN_NUMBER")
@@ -23,9 +27,9 @@ val finalVersionCode = baseKlyroVersionCode +
     (ciBuild?.let { (run, attempt) -> run * 100 + attempt } ?: 0)
 val releaseVersionName = System.getenv("KLYRO_RELEASE_VERSION_NAME")?.takeIf { it.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")) }
 val finalVersionName = releaseVersionName ?: (baseKlyroVersionName +
-    (ciBuild?.let { (run, attempt) -> ".$run.$attempt" } ?: ""))
+    (ciBuild?.let { (run, attempt) -> "+build.$run.$attempt" } ?: ""))
 val updateBranch = (System.getenv("GITHUB_HEAD_REF")?.takeIf { it.isNotBlank() }
-    ?: System.getenv("GITHUB_REF_NAME")?.takeIf { it.isNotBlank() && !it.startsWith("v") }
+    ?: System.getenv("GITHUB_REF_NAME")?.takeIf { it.isNotBlank() && System.getenv("GITHUB_REF_TYPE") != "tag" }
     ?: "main").replace("\\", "").replace("\"", "")
 
 android {
@@ -44,12 +48,6 @@ android {
 
         ndk {
             abiFilters += setOf("arm64-v8a")
-        }
-
-        externalNativeBuild {
-            cmake {
-                cppFlags += "-std=c++17"
-            }
         }
     }
 
@@ -71,20 +69,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
     }
 
     packaging {
@@ -107,10 +95,11 @@ tasks.register("printKlyroVersion") {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
+    val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4-accessibility")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
@@ -121,16 +110,14 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-process:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
-    implementation("com.termux.termux-app:terminal-view:0.118.0") {
-        // JitPack publishes this transitive artifact under the repository group.
-        exclude(group = "com.termux.termux-app", module = "terminal-emulator")
-        exclude(group = "com.termux", module = "terminal-emulator")
-    }
+    implementation(project(":terminal-view"))
     implementation(project(":terminal-emulator"))
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
 }
 
 
@@ -141,5 +128,23 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
         showCauses = true
         showExceptions = true
         showStackTraces = true
+    }
+}
+
+// Resolve the release runtime graph, not the debug/Android-test configurations.
+tasks.register("writeReleaseDependencyInventory") {
+    val runtime = configurations.named("releaseRuntimeClasspath")
+    val output = layout.buildDirectory.file("reports/release-runtime-modules.tsv")
+    outputs.file(output)
+    outputs.upToDateWhen { false }
+    doLast {
+        val modules = runtime.get().incoming.resolutionResult.allComponents
+            .mapNotNull { it.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+            .map { "${it.group}\t${it.module}\t${it.version}" }.distinct().sorted()
+        require(modules.isNotEmpty()) { "Empty release runtime graph" }
+        output.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(modules.joinToString("\n", postfix = "\n"))
+        }
     }
 }

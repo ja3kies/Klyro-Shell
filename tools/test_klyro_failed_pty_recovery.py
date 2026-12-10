@@ -17,8 +17,8 @@ class FailedPtyRecoveryContracts(unittest.TestCase):
     def test_failure_retains_scrollback_and_code_without_closing_tab(self):
         self.assertIn("val exitStatus: Int? = null", MODEL)
         action = MODEL.split("private fun finishTab(", 1)[1].split("// Legacy", 1)[0]
-        self.assertIn("if (exitStatus == 0)", action)
-        self.assertIn("closeTab(id)", action)
+        self.assertNotIn("closeTab(id)", action)
+        self.assertIn("entry.exitStatus != null", action)
         self.assertIn("entry.copy(exitStatus = exitStatus)", action)
         self.assertIn("Bash exited unexpectedly (code $exitStatus)", MODEL)
         self.assertIn("pendingNativePaste", action)
@@ -46,22 +46,24 @@ class FailedPtyRecoveryContracts(unittest.TestCase):
         self.assertIn("KlyroSessionRuntime.sessions.runningPtyCount()", SERVICE)
         self.assertNotIn("sessions.count { it.session.isRunning() }", SERVICE)
 
-    def test_finished_tab_hardware_back_allows_explicit_close(self):
+    def test_finished_tab_allows_explicit_close(self):
         block = UI.split("if (showEndSessionConfirmation) {", 1)[1].split("internal enum class ShortcutState", 1)[0]
-        self.assertIn('Text("Close finished tab",', block)
+        self.assertIn("KlyroCloseSessionDialog(", block)
         self.assertIn('Text("Close tab",', UI)
         self.assertIn("onCloseTab", block)
         self.assertNotIn("session.isRunning()) {\n                            expected?.let(onCloseTab)", block)
 
     def test_failed_tab_visible_read_only_and_copyable(self):
         self.assertIn("val canSendKeys = session.isRunning() && session.emulator != null", UI)
-        self.assertIn("enabled = TerminalActionPolicy.canUseSmartKey(canSelect, canSendKeys)", UI)
+        self.assertIn("enabled = canSelect", UI)
         self.assertIn("sessionFailureMessage", UI)
         self.assertIn("Paste not sent", UI)
 
-    def test_successfully_completed_tabs_still_auto_close(self):
+    def test_successfully_completed_tabs_preserve_output(self):
         block = MODEL.split("private fun finishTab(", 1)[1].split("// Legacy", 1)[0]
-        self.assertRegex(block, r"if \(exitStatus == 0\)\s*\{\s*closeTab\(id\)")
+        self.assertNotIn("closeTab(id)", block)
+        self.assertIn("if (exitStatus == 0) null else exitMessage(exitStatus)", block)
+        self.assertIn("entry.copy(exitStatus = exitStatus)", block)
 
 if __name__ == "__main__":
     unittest.main()

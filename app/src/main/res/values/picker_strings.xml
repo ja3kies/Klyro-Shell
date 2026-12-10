@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picker_title">Custom accent</string>
+    <string name="picker_plane">Saturation and brightness</string>
+    <string name="picker_plane_state">Saturation %1$d%%, brightness %2$d%%</string>
+    <string name="picker_more_saturation">Increase saturation</string>
+    <string name="picker_less_saturation">Decrease saturation</string>
+    <string name="picker_more_brightness">Increase brightness</string>
+    <string name="picker_less_brightness">Decrease brightness</string>
+    <string name="picker_hue">Hue in degrees</string>
+    <string name="picker_opacity">Opacity</string>
+    <string name="picker_hex">Hex color value</string>
+    <string name="picker_rgb">RGB color value</string>
+    <string name="picker_invalid_hex">Enter six hexadecimal digits (0–9, A–F).</string>
+    <string name="picker_invalid_rgb">Enter three numbers from 0 to 255, separated by commas.</string>
+    <string name="picker_last_colors">Saved colors</string>
+    <string name="picker_sample">Sample a color from an image</string>
+    <string name="picker_sample_hint">Tap the color you want to use.</string>
+    <string name="picker_sample_failed">This image couldn’t be opened.</string>
+    <string name="picker_apply">Apply</string>
+    <string name="picker_no_saved_colors">No saved colors yet</string>
+    <string name="picker_archived_colors">Colors removed from the palette</string>
+    <string name="appearance_home_illustration_heading">Home illustration</string>
+    <string name="picker_library_back">Back</string>
+    <string name="picker_library_save">Save current color</string>
+    <string name="picker_library_current_color">Current draft</string>
+    <string name="picker_library_optional_name">Name (optional)</string>
+    <string name="picker_library_invalid">Check the color value before saving.</string>
+    <string name="picker_library_full">The library is full. Remove one of your saved colors to make space.</string>
+    <string name="picker_library_use_named">Use %1$s</string>
+    <string name="picker_library_unavailable">Unavailable as an accent</string>
+    <string name="picker_library_active">Current accent</string>
+    <string name="picker_library_remove_named">Remove saved color %1$s</string>
+    <string name="picker_library_delete_title">Remove saved color?</string>
+    <string name="picker_library_delete_body">Remove “%1$s” from your saved colors?</string>
+    <string name="picker_library_name_count">%1$d / %2$d</string>
+</resources>

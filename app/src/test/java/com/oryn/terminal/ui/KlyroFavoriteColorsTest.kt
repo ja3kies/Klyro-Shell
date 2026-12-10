@@ -8,16 +8,17 @@ import org.junit.Test
 class KlyroFavoriteColorsTest {
     @Test fun favoritesRoundTripAndLimit() {
         var saved = emptyList<KlyroFavoriteColors.Favorite>()
-        repeat(9) { index ->
+        val capacity = KlyroFavoriteColors.MAX_FAVORITES
+        repeat(capacity + 3) { index ->
             saved = KlyroFavoriteColors.save(
                 saved, "#FF%06X".format(index), "Color $index"
             )
         }
-        assertEquals(6, saved.size)
+        assertEquals(capacity, saved.size)
         assertEquals(saved, KlyroFavoriteColors.decode(KlyroFavoriteColors.encode(saved)))
-        assertEquals("Color 5", saved.first().label)
-        assertFalse(KlyroFavoriteColors.canSaveWithoutEviction(saved, "#FF000008"))
-        assertTrue(KlyroFavoriteColors.canSaveWithoutEviction(saved, "#FF000005"))
+        assertEquals("Color ${capacity - 1}", saved.first().label)
+        assertFalse(KlyroFavoriteColors.canSaveWithoutEviction(saved, "#FF%06X".format(capacity)))
+        assertTrue(KlyroFavoriteColors.canSaveWithoutEviction(saved, "#FF%06X".format(capacity - 1)))
     }
 
     @Test fun duplicateHexUpdatesNameRatherThanAddingCopy() {
@@ -34,6 +35,16 @@ class KlyroFavoriteColorsTest {
         assertEquals("Custom", KlyroFavoriteColors.normalizeLabel("  "))
         assertEquals(null, KlyroFavoriteColors.normalizeHex("#123"))
         assertEquals("#FF00AABB", KlyroFavoriteColors.normalizeHex("#ff00aabb"))
+    }
+
+    @Test fun savedArgbRoundTripsIntoSelectableAccentWithoutLosingOpacity() {
+        val saved = KlyroFavoriteColors.decode("#804488CC|Ocean\n#FFBDCC64|Lime")
+        assertEquals("custom:#804488CC", KlyroFavoriteColors.selectableAccentId(saved[0]))
+        assertEquals("custom:#FFBDCC64", KlyroFavoriteColors.selectableAccentId(saved[1]))
+        assertEquals("custom:#804488CC",
+            KlyroColors.normalizedAccent(KlyroFavoriteColors.selectableAccentId(saved[0])))
+        assertEquals(null, KlyroFavoriteColors.selectableAccentId(
+            KlyroFavoriteColors.Favorite("#nonsense", "Bad")))
     }
 
     @Test fun labelLimitDoesNotSplitSupplementaryCharacters() {

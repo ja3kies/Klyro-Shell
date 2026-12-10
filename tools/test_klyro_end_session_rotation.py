@@ -7,12 +7,11 @@ class EndSessionRotationTest(unittest.TestCase):
   self.assertIn("var endSessionTargetId by rememberSaveable",S)
   self.assertIn("if (showEndSessionConfirmation)",S)
   self.assertIn("endSessionTargetId = activeTabId",S)
-  self.assertIn('onDismissRequest = { endSessionTargetId = null }',S)
+  self.assertIn('onDismiss = { endSessionTargetId = null }',S)
  def test_destruction_is_only_user_confirmed(self):
   dialog=S.split("if (showEndSessionConfirmation)",1)[1]
   self.assertIn("expected == currentSessionId()",dialog)
-  self.assertIn("tabs.any { it.first == expected }",dialog)
+  self.assertIn("scopedTabs.any { it.first == expected }",dialog)
   self.assertIn("onCloseTab(expected)",dialog)
-  self.assertIn("Close finished tab",dialog)
-  self.assertIn("Keep session",dialog)
+  self.assertIn("KlyroCloseSessionDialog(",dialog)
 if __name__=="__main__":unittest.main()

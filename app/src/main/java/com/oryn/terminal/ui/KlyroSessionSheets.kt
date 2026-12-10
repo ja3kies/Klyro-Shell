@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import com.oryn.terminal.R
@@ -24,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -59,7 +57,7 @@ internal fun KlyroSessionSheet(
     activityDetail: String? = null,
     onDismiss: () -> Unit,
     onRename: () -> Unit,
-    onChooseShell: () -> Unit,
+    onNewTerminal: () -> Unit,
     canCreateSession: Boolean = true,
     launchingBash: Boolean = false,
     onActivate: () -> Unit,
@@ -86,8 +84,7 @@ internal fun KlyroSessionSheet(
                 ) {
                     KlyroSheetTitle(sessionName.ifBlank { "Session" },
                         modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    KlyroModalQuietButton(onClick = onDismiss) {
                         Text("Done")
                     }
                 }
@@ -123,7 +120,7 @@ internal fun KlyroSessionSheet(
                     Column {
                         KlyroActionRow("Rename", R.drawable.hugeicons_pen_01, onRename)
                         KlyroActionRow("New terminal", R.drawable.hugeicons_plus_sign,
-                            onChooseShell,
+                            onNewTerminal,
                             trailing = true, enabled = canCreateSession,
                             subtitle = if (launchingBash) "Starting Bash…" else
                                 if (canCreateSession) null else "Maximum 8 sessions")
@@ -133,7 +130,7 @@ internal fun KlyroSessionSheet(
                 }
                 Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner)) {
                     Column {
-                        KlyroActionRow("Close terminal", R.drawable.hugeicons_cancel_circle,
+                        KlyroActionRow("Close session", R.drawable.hugeicons_cancel_circle,
                             onClick = { closeTargetId = sessionId }, destructive = true)
                     }
                 }
@@ -141,25 +138,14 @@ internal fun KlyroSessionSheet(
             }
         }
         if (confirmClose) {
-            AlertDialog(
-                onDismissRequest = { closeTargetId = null },
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
-                containerColor = colors.sheet,
-                title = { Text("Close ${sessionName.ifBlank { "session" }}?") },
-                text = {
-                    Text(if (sessionRunning)
-                        "This stops its Bash process and running child commands. Other sessions remain open."
-                        else "This removes the retained output. Its process has already exited. Other sessions remain open.")
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        val expected = closeTargetId
-                        closeTargetId = null
-                        TerminalActionPolicy.runIfCurrent(expected, sessionId, true, onCloseSession)
-                    }) { Text("Close session", color = colors.danger, fontWeight = FontWeight.SemiBold) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { closeTargetId = null }) { Text("Keep session") }
+            KlyroCloseSessionDialog(
+                sessionName = sessionName,
+                sessionRunning = sessionRunning,
+                onDismiss = { closeTargetId = null },
+                onConfirm = {
+                    val expected = closeTargetId
+                    closeTargetId = null
+                    TerminalActionPolicy.runIfCurrent(expected, sessionId, true, onCloseSession)
                 }
             )
         }
@@ -176,9 +162,10 @@ internal fun KlyroRenameSessionDialog(
     var value by rememberSaveable(name, stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(name, selection = TextRange(0, name.length)))
     }
-    val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val canSave = value.text.trim().isNotBlank() && value.text.trim() != name
+    val cleanedName = com.oryn.terminal.workspace.KlyroWorkspaceCatalog.cleanName(value.text.trim())
+    val canSave = cleanedName.isNotBlank() &&
+        cleanedName != com.oryn.terminal.workspace.KlyroWorkspaceCatalog.cleanName(name)
     fun saveRename() {
         if (!canSave) return
         keyboard?.hide()
@@ -186,19 +173,32 @@ internal fun KlyroRenameSessionDialog(
     }
     val colors = LocalKlyroColors.current
     KlyroModalTheme {
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = { if (value.text == name) onDismiss() },
             properties = androidx.compose.ui.window.DialogProperties(
                 dismissOnBackPress = value.text == name, dismissOnClickOutside = value.text == name),
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             containerColor = colors.sheet,
             title = { Text("Rename terminal", fontWeight = FontWeight.Bold) },
             text = {
+                // AlertDialog owns a separate Android window. Wait for the
+                // input node to be attached there before asking it for focus.
+                val requester = remember { FocusRequester() }
+                var fieldPlaced by remember { mutableStateOf(false) }
+                val dialogKeyboard = LocalSoftwareKeyboardController.current
+                LaunchedEffect(fieldPlaced) {
+                    if (fieldPlaced) {
+                        requester.requestFocus()
+                        dialogKeyboard?.show()
+                    }
+                }
                 OutlinedTextField(
+                    shape = KlyroUiMetrics.inputFieldShape,
                     value = value,
                     onValueChange = {
-                        val cleaned = it.text.replace("\n", "").replace("\r", "")
-                        if (cleaned.length <= 32) {
+                        val cleaned = com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+                            .cleanName(it.text.replace("\n", "").replace("\r", ""))
+                        if (cleaned.codePointCount(0, cleaned.length) <=
+                            com.oryn.terminal.workspace.KlyroWorkspaceCatalog.MAX_NAME_CHARS) {
                             value = it.copy(
                                 text = cleaned,
                                 selection = TextRange(
@@ -208,7 +208,8 @@ internal fun KlyroRenameSessionDialog(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().focusRequester(requester),
+                    modifier = Modifier.fillMaxWidth().focusRequester(requester)
+                        .onGloballyPositioned { if (it.isAttached) fieldPlaced = true },
                     isError = value.text.trim().isBlank() && value.text.isNotEmpty(),
                     supportingText = {
                         Text("Maximum 32 characters. Save or Cancel to close a changed name.")
@@ -220,85 +221,12 @@ internal fun KlyroRenameSessionDialog(
                 )
             },
             confirmButton = {
-                Button(
-                    enabled = canSave,
-                    onClick = { saveRename() },
-                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                ) { Text("Save") }
+                KlyroModalPrimaryButton(enabled = canSave, onClick = { saveRename() }) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { keyboard?.hide(); onDismiss() }) { Text("Cancel") }
+                KlyroModalQuietButton(onClick = { keyboard?.hide(); onDismiss() },
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
-    }
-    LaunchedEffect(requester) {
-        requester.requestFocus()
-        keyboard?.show()
-    }
-}
-
-/** Only Bash is offered until another shell is verified in the isolated runtime. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun KlyroChooseShellSheet(
-    onBack: () -> Unit,
-    onNewBash: () -> Unit,
-    canStartBash: Boolean = true,
-    launchingBash: Boolean = false
-) {
-    val colors = LocalKlyroColors.current
-    KlyroModalTheme {
-        KlyroSheet(onDismissRequest = onBack) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.sheetGutter)
-                    .padding(bottom = KlyroUiMetrics.spaceXl),
-                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.sectionGap)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                ) {
-                    TextButton(
-                        onClick = onBack,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                            .semantics { contentDescription = "Back to session" }
-                    ) {
-                        Icon(painterResource(R.drawable.hugeicons_arrow_left_01),
-                            contentDescription = null,
-                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                    }
-                    KlyroSheetTitle("Choose shell")
-                }
-                Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .heightIn(min = KlyroUiMetrics.minTouch)
-                            .clickable(enabled = canStartBash, role = Role.Button,
-                                onClickLabel = if (launchingBash) "Starting Bash…"
-                                    else if (canStartBash) "Start a Bash terminal"
-                                    else "Maximum 8 sessions reached", onClick = onNewBash)
-                            .semantics {
-                                role = Role.Button
-                                if (!canStartBash) stateDescription = "Unavailable"
-                            }
-                            .padding(KlyroUiMetrics.spaceLg),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
-                    ) {
-                        Icon(painterResource(R.drawable.hugeicons_terminal),
-                            contentDescription = null,
-                            tint = if (canStartBash) colors.accent else colors.muted,
-                            modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
-                        Column {
-                            Text("bash", fontWeight = FontWeight.SemiBold)
-                            Text(if (canStartBash) "/bin/bash" else if (launchingBash)
-                                "Starting Bash…" else "Maximum 8 sessions. Close a terminal first.",
-                                color = colors.muted,
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-        }
     }
 }

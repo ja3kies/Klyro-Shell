@@ -1,0 +1,10 @@
+<resources>
+    <string name="prompt_suggestions_label">Suggestions de commandes</string>
+    <string name="prompt_suggestions_help">Apprend des commandes que tu lances, uniquement sur cet appareil. Ouvre une nouvelle session Bash, puis appuie sur la flèche droite pour insérer une suggestion et sur Entrée pour lancer la commande.</string>
+    <string name="prompt_suggestions_error">Impossible de modifier les suggestions. Réessaie.</string>
+    <string name="prompt_suggestions_weekly">Tu peux effacer les suggestions enregistrées à tout moment.</string>
+    <string name="prompt_suggestions_clear">Effacer les suggestions enregistrées</string>
+    <string name="prompt_suggestions_clear_title">Effacer les suggestions enregistrées&#160;?</string>
+    <string name="prompt_suggestions_clear_help">Kopa oubliera les commandes apprises pour les suggestions. Ton historique Bash reste intact.</string>
+    <string name="prompt_suggestions_clear_action">Effacer</string>
+</resources>

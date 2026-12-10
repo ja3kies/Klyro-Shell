@@ -1,0 +1,28 @@
+<resources>
+    <string name="accent_edit_palette">Modifier la palette</string>
+    <string name="accent_edit">Modifier la couleur</string>
+    <string name="accent_edit_named">Modifier %1$s</string>
+    <string name="accent_color_name">Nom de la couleur</string>
+    <string name="accent_hex_help">6 chiffres conservent l’opacité ; 8 chiffres incluent l’alpha.</string>
+    <string name="accent_keep_one">Gardez une couleur dans la palette. Ajoutez-en une autre avant de retirer celle-ci.</string>
+    <string name="accent_restore">Rétablir la palette d’origine</string>
+    <string name="accent_restore_completed">Palette d’origine rétablie. Vos couleurs restent dans Custom.</string>
+    <string name="accent_full_reset">Tout réinitialiser</string>
+    <string name="accent_full_reset_request">Tout réinitialiser ?</string>
+    <string name="accent_full_reset_description">Vos couleurs sauvegardées seront supprimées et la palette d’accent d’origine sera rétablie.</string>
+    <string name="accent_remove">Supprimer</string>
+    <string name="accent_remove_title">Supprimer la couleur ?</string>
+    <string name="accent_remove_description">Supprimer « %1$s » ?</string>
+    <string name="accent_remove_palette_description">Retirer « %1$s » de la palette affichée ?</string>
+    <string name="accent_replace_with_saved">Remplacer par une couleur sauvegardée</string>
+    <string name="accent_replace_named">Remplacer par %1$s</string>
+    <string name="accent_save">Enregistrer</string>
+    <string name="accent_cancel">Annuler</string>
+    <string name="accent_done">Terminer</string>
+    <string name="accent_hidden_hint">Utiliser cette couleur la remet dans la palette d’accent.</string>
+    <string name="accent_duplicate_hex">Cette couleur existe déjà ou la bibliothèque est pleine.</string>
+    <string name="appearance_accent_title">Accent</string>
+    <string name="appearance_named_accent">Accent %1$s</string>
+    <string name="appearance_custom_accent">Choisir un accent personnalisé</string>
+    <string name="accent_library">Couleurs sauvegardées</string>
+</resources>
