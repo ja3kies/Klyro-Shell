@@ -7,9 +7,10 @@ Klyro exposes **no separate root toggle and never requests Magisk permission aut
 Discovery is performed by `MagiskRootLocator` in the **Android host process**, not inside PRoot:
 
 1. check `MAGISKTMP` and `magisk --path`, without `su`;
-2. scan readable `/dev` entries whose names identify Magisk, including dynamic tmpfs roots;
+2. scan every dynamic `/dev` child directory (including tmpfs roots regardless of name), so `su` is found in any MagiskSU tmpfs mount;
 3. check discovered roots for `su`, `su/bin/su`, `bin/su`, `.magisk/su`, and `.magisk/bin/su`;
 4. check legacy/runtime locations such as `/debug_ramdisk`, `/sbin`, `/su`, `/system/bin`, `/system/xbin`, `/system/sbin`, `/magisk`, and `/data/adb/magisk` **without requiring any of them**.
+5. a discovered dynamic root is usable only when a `su` executable is found in that root; legacy locations are optional rather than required.
 
 No root permission, secret, Android user data directory, or personal `$PREFIX/bin/su` is read or replaced. Klyro generated files are confined to its app-owned Klyro root:
 
