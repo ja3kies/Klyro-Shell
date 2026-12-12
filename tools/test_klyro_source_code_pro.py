@@ -1,5 +1,6 @@
 """Source Code Pro must participate in the real font selector and packaged asset gate."""
 from pathlib import Path
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -11,7 +12,7 @@ class SourceCodeProContract(unittest.TestCase):
         self.assertIn('Choice("source-code-pro", "Source Code Pro")', fonts)
         self.assertIn('"source-code-pro" -> "fonts/SourceCodePro-Regular.ttf"', fonts)
         self.assertIn("options.any { it.id == candidate }", fonts)
-        settings = (UI / "KlyroSettingsSheet.kt").read_text()
+        settings = read_settings_sources(UI)
         self.assertIn("KlyroTerminalFonts.options.forEach", settings)
         self.assertIn("onFontFamilyChange(option.id)", settings)
 
@@ -23,6 +24,6 @@ class SourceCodeProContract(unittest.TestCase):
                          "assets/fonts/SourceCodePro-Regular.ttf",
                          "assets/fonts/SourceCodePro-OFL.txt"):
             self.assertIn(expected, workflow)
-        settings = (UI / "KlyroSettingsSheet.kt").read_text()
+        settings = read_settings_sources(UI)
         self.assertIn('"Source Code Pro licence"', settings)
         self.assertIn('"fonts/SourceCodePro-OFL.txt"', settings)

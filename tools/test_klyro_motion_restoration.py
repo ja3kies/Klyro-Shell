@@ -1,5 +1,6 @@
 """Regression wiring for motion ported from PR #52; rendered behavior is tested on Android."""
 from pathlib import Path
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1] / "app/src/main/java/com/oryn/terminal"
@@ -44,7 +45,7 @@ class MotionRestorationTest(unittest.TestCase):
         self.assertIn("theme-preview-corner", preview)
         self.assertIn("selected = active", preview)
         self.assertIn("if (motion) tween(240) else snap()", preview)
-        settings = read("ui/KlyroSettingsSheet.kt")
+        settings = read_settings_sources(ROOT / "ui")
         self.assertIn("monochrome-chevron", settings)
         self.assertIn("selected = active", settings)
         self.assertIn("else androidx.compose.animation.core.snap()", settings)

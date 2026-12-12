@@ -1,5 +1,6 @@
 """Cross-surface adversarial UX checks. Not a substitute for physical device QA."""
 from pathlib import Path
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -110,7 +111,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn("TranscriptSearch.scanPage(", pane)
 
     def test_settings_are_compact_without_losing_scroll_escape(self):
-        settings = READ(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         design = READ(UI / "KlyroDesign.kt")
         spaces = READ(UI / "KlyroWorkspaceSheet.kt")
         self.assertIn("minOf(expandedMax * .78f, KlyroUiMetrics.sheetContentMax)", settings)
@@ -126,7 +127,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn("val minTouch = 48.dp", design)
 
     def test_keyboard_and_privacy_actions_are_meaningful(self):
-        settings = READ(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         terminal = READ(UI / "TerminalPane.kt")
         self.assertIn("activeModifiers: Set<String>", settings)
         self.assertIn("activeModifiers = buildSet", terminal)
@@ -139,7 +140,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn("if (cannotOpenPermissions)", settings)
 
     def test_theme_cards_are_distinct_and_six_modes_persist(self):
-        settings = READ(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         design = READ(UI / "KlyroDesign.kt")
         previews = READ(UI / "KlyroThemePreviewCard.kt")
         main = READ(APP / "MainActivity.kt")
@@ -172,7 +173,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn("KlyroHexInput.isComplete(hexInput)", picker)
 
     def test_diagnostics_privacy_and_about_show_truthful_actions(self):
-        settings = READ(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         pane = READ(UI / "TerminalPane.kt")
         self.assertIn("R.string.settings_privacy_terminal", settings)
         strings = READ(ROOT / "app/src/main/res/values/settings_hierarchy.xml")
@@ -263,7 +264,7 @@ class KlyroCrossSurfaceUxAudit(unittest.TestCase):
         self.assertIn("KlyroModalQuietButton(onClick = onDismiss)", picker)
 
     def test_generic_reset_actions_carry_context_for_screen_readers(self):
-        settings = READ(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         self.assertIn('contentDescription = "Reset font size"', settings)
         self.assertIn('contentDescription = "Reset home animation speed"', settings)
 

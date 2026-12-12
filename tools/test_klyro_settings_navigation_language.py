@@ -1,11 +1,12 @@
 """Navigation titles must match their destinations and use the user's locale."""
 from pathlib import Path
+from tools.klyro_settings_test_sources import read_settings_sources
 import re
 import unittest
 from xml.etree import ElementTree
 
 APP = Path(__file__).resolve().parents[1] / "app/src/main"
-SETTINGS = (APP / "java/com/oryn/terminal/ui/KlyroSettingsSheet.kt").read_text()
+SETTINGS = read_settings_sources(APP / "java/com/oryn/terminal/ui")
 
 
 class SettingsNavigationLanguage(unittest.TestCase):
