@@ -254,7 +254,24 @@ public final class TermuxBootstrapInstaller {
     public String[] buildLoginCommand(String workspaceName) throws IOException {
         String cwd = com.oryn.terminal.workspace.WorkspaceStartDirectory.resolve(
                 paths.getHome(), OrynPaths.TERMUX_VIRTUAL_HOME, workspaceName);
-        return buildCommand(null, cwd, sharedPrimary.get());
+        File shared = sharedPrimary.get();
+        if (shared != null) {
+            try {
+                // Refresh newly added standard links for existing installs after storage permission was granted.
+                KlyroSharedStorage.createHomeLinks(paths.getHome());
+            } catch (IOException storageLinkFailure) {
+                android.util.Log.w("KlyroStorage", "Could not refresh shared-storage links: "
+                        + storageLinkFailure.getMessage());
+            }
+        }
+        String magiskTmp = resolveMagiskTmpForProot();
+        try {
+            prepareRootShellBridge(shared, magiskTmp);
+        } catch (IOException bridgeUnavailable) {
+            // Root support is optional; a bridge conflict must never prevent an ordinary shell from starting.
+            android.util.Log.w("KlyroRootBridge", "Root bridge unavailable: " + bridgeUnavailable.getMessage());
+        }
+        return buildCommand(null, cwd, shared, magiskTmp, OrynPaths.TERMUX_VIRTUAL_HOME, false);
     }
 
     /** Starts the stock interactive client directly, without Bash or shared-storage binds. */
@@ -375,6 +392,12 @@ public final class TermuxBootstrapInstaller {
     }
 
     private String[] buildCommand(String verificationMarker, String workingDirectory, File shared) throws IOException {
+        return buildCommand(verificationMarker, workingDirectory, shared,
+                resolveMagiskTmpForProot(), OrynPaths.TERMUX_VIRTUAL_HOME, false);
+    }
+
+    private String[] buildCommand(String verificationMarker, String workingDirectory, File shared,
+                                  String magiskTmp, String guestHome, boolean rootMode) throws IOException {
         if (!isInstalled()) throw new IOException("Klyro bootstrap is not installed.");
         if (!paths.isProotInstalled()) {
             throw new IOException("Klyro's APK-native PRoot runtime is not installed yet.");
@@ -391,6 +414,11 @@ public final class TermuxBootstrapInstaller {
         addBind(args, "/dev");
         addBind(args, "/proc");
         addBind(args, "/sys");
+        if (rootMode) {
+            addRootSupportBinds(args, magiskTmp, path -> new File(path).isDirectory());
+        } else {
+            addMagiskRuntimeBind(args, magiskTmp, path -> new File(path).isDirectory());
+        }
         addBind(args, "/system");
         addBindIfPresent(args, "/apex");
         addBindIfPresent(args, "/vendor");
@@ -410,15 +438,23 @@ public final class TermuxBootstrapInstaller {
         args.add(workingDirectory);
         args.add("/usr/bin/env");
         args.add("-i");
-        args.add("HOME=" + home);
+        args.add("HOME=" + guestHome);
         args.add("PREFIX=" + prefix);
-        args.add("PATH=" + prefix + "/bin:/system/bin:/system/xbin:" + home + "/bin:" + home + "/.local/bin");
+        String rootHelperBin = prefix + "/libexec/klyro-root/bin";
+        // Kopa's su bridge must precede both Magisk's applet and Termux's no-root stub.
+        args.add("PATH=" + rootHelperBin + ":" + prefix + "/bin:"
+                + (magiskTmp == null ? "" : magiskTmp + ":")
+                + "/system/bin:/system/xbin:" + guestHome + "/bin:" + guestHome + "/.local/bin");
+        File rootLauncher = new File(paths.getFilesDir(), "klyro-runtime/magisk-root-launcher.sh");
+        args.add("KLYRO_MAGISK_SU=" + (magiskTmp == null ? "" : magiskTmp + "/su"));
+        args.add("KLYRO_ROOT_LAUNCHER=" + rootLauncher.getAbsolutePath());
+        if (rootMode) args.add("KLYRO_ROOT=1");
         args.add("TERM=xterm-256color");
         args.add("COLORTERM=truecolor");
         // Keep the configured signed HTTPS source instead of probing/randomizing upstream mirrors.
         args.add("TERMUX_PKG_NO_MIRROR_SELECT=1");
         args.add("LANG=en_US.UTF-8");
-        args.add("TMPDIR=" + prefix + "/tmp");
+        args.add("TMPDIR=" + (rootMode ? guestHome + "/.tmp" : prefix + "/tmp"));
         args.add("LD_PRELOAD=" + prefix + "/lib/libtermux-exec.so");
         args.add(prefix + "/bin/bash");
         args.add("--login");
@@ -459,6 +495,228 @@ public final class TermuxBootstrapInstaller {
     private static void addBind(java.util.List<String> args, String hostPath) {
         args.add("-b");
         args.add(hostPath);
+    }
+
+    static void addRootSupportBinds(java.util.List<String> args, String magiskTmp,
+                                    java.util.function.Predicate<String> directoryExists) {
+        // /data is exposed only to the explicitly authorized root PRoot session.
+        if (directoryExists.test("/data")) addBind(args, "/data");
+        addMagiskRuntimeBind(args, magiskTmp, directoryExists);
+    }
+
+    static void addMagiskRuntimeBind(java.util.List<String> args, String magiskTmp,
+                                     java.util.function.Predicate<String> directoryExists) {
+        // Bind only the verified Magisk tmpfs. Never assume /sbin or expose /root.
+        if (magiskTmp != null && magiskTmp.startsWith("/")
+                && directoryExists.test(magiskTmp)) addBind(args, magiskTmp);
+    }
+
+    private String resolveMagiskTmpForProot() {
+        String magiskTmp = MagiskRuntimeLocator.findMagiskTmp();
+        if (magiskTmp == null) return null;
+        try {
+            paths.ensureDirectoryBindTarget(magiskTmp);
+            return magiskTmp;
+        } catch (IOException unsafeTarget) {
+            android.util.Log.w("KlyroRootBridge",
+                    "Magisk runtime path cannot be safely bound: " + unsafeTarget.getMessage());
+            return null;
+        }
+    }
+
+    private void prepareRootShellBridge(File shared, String magiskTmp) throws IOException {
+        File rootHome = ensureManagedDirectory(paths.getHome(), ".suroot");
+        ensureManagedDirectory(rootHome, ".tmp");
+        writeIfAbsent(new File(rootHome, ".bashrc"),
+                "# Klyro root shell profile\n"
+                + "export PS1='\\[\\e[31m\\]klyro root\\[\\e[0m\\] "
+                + "\\[\\e[33m\\]\\w\\[\\e[0m\\] # '\n"
+                + "export EDITOR=nano\nexport PAGER=less\n");
+        writeIfAbsent(new File(rootHome, ".profile"),
+                "[ -f \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\n");
+
+        File runtimeDirectory = ensureManagedDirectory(paths.getFilesDir(), "klyro-runtime");
+        File rootLauncher = new File(runtimeDirectory, "magisk-root-launcher.sh");
+        String guestRootHome = OrynPaths.TERMUX_VIRTUAL_HOME + "/.suroot";
+        writeManagedScript(rootLauncher, buildRootLauncherScript(shared, magiskTmp, guestRootHome));
+
+        File helperDirectory = ensureManagedDirectory(
+                paths.getPrefix(), "libexec", "klyro-root", "bin");
+        writeManagedScript(new File(helperDirectory, "su"), buildSuWrapperScript());
+    }
+
+    private String buildRootLauncherScript(File shared, String magiskTmp, String guestRootHome)
+            throws IOException {
+        String sentinel = "__KLYRO_ROOT_WORKING_DIRECTORY__";
+        String[] rootCommand = buildCommand(null, sentinel, shared, magiskTmp, guestRootHome, true);
+        int workingDirectory = java.util.Arrays.asList(rootCommand).indexOf("-w") + 1;
+        int bashIndex = rootCommand.length - 2;
+        if (workingDirectory < 1 || bashIndex <= workingDirectory
+                || !rootCommand[bashIndex + 1].equals("--login")) {
+            throw new IOException("Unexpected root PRoot command layout.");
+        }
+        String prootPrefix = shellJoin(rootCommand, bashIndex, workingDirectory);
+        String bash = shellQuote(rootCommand[bashIndex]);
+        return String.format(Locale.US, """
+                #!/system/bin/sh
+                # KLYRO_MANAGED_ROOT_BRIDGE_V1
+                set -eu
+                export HOME=%s
+                export TMPDIR=%s
+                export LD_LIBRARY_PATH=%s
+                export PROOT_LOADER=%s
+                export PROOT_TMP_DIR=%s
+                export PATH='/system/bin:/system/xbin:/vendor/bin'
+                export ANDROID_ROOT=/system
+                export ANDROID_DATA=/data
+                export TERM=xterm-256color
+                export COLORTERM=truecolor
+                export LANG=en_US.UTF-8
+                export LC_ALL=en_US.UTF-8
+                unset LD_PRELOAD
+                mode="${1:-}"
+                cwd="${2:-%s}"
+                command="${3:-}"
+                case "$mode" in
+                  --interactive) exec %s %s --login ;;
+                  --command) exec %s %s --noprofile --norc -c "$command" ;;
+                  *) printf '%%s\\n' 'Kopa: invalid root launcher mode.' >&2; exit 64 ;;
+                esac
+                """,
+                shellQuote(paths.getHome().getAbsolutePath()),
+                shellQuote(paths.getTmp().getAbsolutePath()),
+                shellQuote(paths.getProotDependencyDir().getAbsolutePath() + File.pathSeparator
+                        + paths.getProotLibDir().getAbsolutePath()),
+                shellQuote(paths.getProotLoader().getAbsolutePath()),
+                shellQuote(paths.getTmp().getAbsolutePath()),
+                guestRootHome, prootPrefix, bash, prootPrefix, bash);
+    }
+
+    private static String buildSuWrapperScript() {
+        return """
+                #!/data/data/com.termux/files/usr/bin/bash
+                # KLYRO_MANAGED_ROOT_BRIDGE_V1
+                set -u
+                if [[ "$(id -u 2>/dev/null)" == "0" ]]; then
+                    case "${1:-}" in
+                        -c|--command)
+                            shift
+                            if [[ $# -ne 1 ]]; then echo "Usage: su [-c COMMAND]" >&2; exit 2; fi
+                            exec "$PREFIX/bin/bash" --noprofile --norc -c "$1"
+                            ;;
+                        ""|-|--login|-l) exec "$PREFIX/bin/bash" --login ;;
+                        *) echo "Kopa: supported forms are 'su' and 'su -c COMMAND'." >&2; exit 2 ;;
+                    esac
+                fi
+                if [[ -z "${KLYRO_MAGISK_SU:-}" ]]; then
+                    echo "Kopa: Magisk runtime was not found. Kopa searched /debug_ramdisk, /sbin and Magisk's dynamic /dev runtime locations." >&2
+                    echo "Kopa: Root cannot start until the Magisk runtime is visible to the Android app process." >&2
+                    exit 127
+                fi
+                if [[ ! -x "$KLYRO_MAGISK_SU" ]]; then
+                    echo "Kopa: Magisk runtime was found, but its su applet is not executable at: $KLYRO_MAGISK_SU" >&2
+                    exit 126
+                fi
+                if [[ -z "${KLYRO_ROOT_LAUNCHER:-}" || ! -x "$KLYRO_ROOT_LAUNCHER" ]]; then
+                    echo "Kopa: The managed root launcher is missing or not executable. Reopen the terminal session to regenerate it." >&2
+                    exit 126
+                fi
+                quote() {
+                    printf "'"
+                    printf "%s" "$1" | sed "s/'/'\\\\\\\\''/g"
+                    printf "'"
+                }
+                unset LD_PRELOAD LD_LIBRARY_PATH
+                cwd=${PWD:-$HOME}
+                cwd_q=$(quote "$cwd")
+                launcher_q=$(quote "$KLYRO_ROOT_LAUNCHER")
+                # Magisk's host-side shell must not inherit Termux's virtual guest PATH.
+                PATH=/system/bin:/system/xbin:/vendor/bin
+                export PATH
+                case "${1:-}" in
+                    -c|--command)
+                        shift
+                        if [[ $# -ne 1 ]]; then echo "Usage: su [-c COMMAND]" >&2; exit 2; fi
+                        command_q=$(quote "$1")
+                        exec "$KLYRO_MAGISK_SU" -i -c "exec /system/bin/sh $launcher_q --command $cwd_q $command_q"
+                        ;;
+                    ""|-|--login|-l)
+                        exec "$KLYRO_MAGISK_SU" -i -c "exec /system/bin/sh $launcher_q --interactive $cwd_q"
+                        ;;
+                    *)
+                        echo "Kopa: supported forms are 'su' and 'su -c COMMAND'." >&2
+                        exit 2
+                        ;;
+                esac
+                """;
+    }
+
+    private static String shellJoin(String[] args, int endExclusive, int workingDirectoryIndex) {
+        StringBuilder command = new StringBuilder();
+        for (int i = 0; i < endExclusive; i++) {
+            if (i > 0) command.append(' ');
+            command.append(i == workingDirectoryIndex ? "\"$cwd\"" : shellQuote(args[i]));
+        }
+        return command.toString();
+    }
+
+    private static String shellQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
+    }
+
+    private static File ensureManagedDirectory(File boundary, String... segments) throws IOException {
+        File canonicalBoundary = boundary.getCanonicalFile();
+        java.nio.file.Path base = canonicalBoundary.toPath();
+        java.nio.file.Path current = base;
+        for (String segment : segments) {
+            if (segment == null || segment.isEmpty() || segment.contains("/") || segment.equals(".")
+                    || segment.equals("..")) throw new IOException("Unsafe Kopa root bridge directory.");
+            current = current.resolve(segment);
+            if (!current.normalize().startsWith(base) || Files.isSymbolicLink(current)) {
+                throw new IOException("Refusing a linked or escaping Kopa root bridge directory.");
+            }
+            if (Files.notExists(current, LinkOption.NOFOLLOW_LINKS)) {
+                try {
+                    Files.createDirectory(current);
+                } catch (java.nio.file.FileAlreadyExistsException createdByOtherSession) {
+                    // Another terminal session created the same managed directory.
+                }
+            }
+            if (!Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Kopa root bridge path is not a directory: " + current);
+            }
+        }
+        return current.toFile();
+    }
+
+    private static void writeManagedScript(File file, String content) throws IOException {
+        Path target = file.toPath();
+        String marker = "# KLYRO_MANAGED_ROOT_BRIDGE_V1";
+        if (Files.isSymbolicLink(target)) throw new IOException("Refusing to replace a linked Kopa root bridge script.");
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+            if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)
+                    || !new String(Files.readAllBytes(target), StandardCharsets.UTF_8).contains(marker)) {
+                throw new IOException("Kopa root bridge path is occupied by a non-managed file: " + file.getName());
+            }
+        }
+        Path staging = Files.createTempFile(file.getParentFile().toPath(), ".klyro-root-bridge-", ".tmp");
+        try {
+            Files.write(staging, content.getBytes(StandardCharsets.UTF_8));
+            try {
+                Files.setPosixFilePermissions(staging, java.util.EnumSet.of(
+                        PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE,
+                        PosixFilePermission.OWNER_EXECUTE));
+            } catch (UnsupportedOperationException unsupported) {
+                staging.toFile().setExecutable(true, true);
+            }
+            try {
+                Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(staging);
+        }
     }
 
     private static void addBindIfPresent(java.util.List<String> args, String hostPath) {

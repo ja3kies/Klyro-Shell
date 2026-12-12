@@ -20,7 +20,8 @@ import java.util.List;
 public final class KlyroSharedStorage {
     private static final String VIRTUAL_PRIMARY = "/mnt/klyro-shared";
     private static final String[][] LINKS = {
-            {"shared", ""}, {"downloads", "Download"}, {"documents", "Documents"},
+            {"shared", ""}, {"downloads", "Download"},
+            {"android-downloads", "Android/Downloads"}, {"documents", "Documents"},
             {"dcim", "DCIM"}, {"pictures", "Pictures"}, {"music", "Music"}, {"movies", "Movies"}
     };
 
