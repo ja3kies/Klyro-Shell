@@ -1,6 +1,7 @@
 package com.oryn.terminal.ui
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -114,6 +115,7 @@ internal fun KlyroSettingsSheet(
     onImportStorageFolder: () -> Unit,
     onImportFile: () -> Unit,
     onExportFile: () -> Unit,
+    onMigrateFromTermux: () -> Unit = {},
     diagnosticReport: String,
     onRecheckEnvironment: () -> Unit,
     verifyingRuntime: Boolean = false,
@@ -831,6 +833,15 @@ internal fun KlyroSettingsSheet(
                             onDismiss()
                             onExportFile()
                         }
+                        KlyroSectionHeading("Migration")
+                        Text("Import a Termux backup into Klyro's private HOME. Klyro never writes into Termux.",
+                            style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        SettingsRowLink("Migrate from Termux",
+                            "Pick a Termux backup archive (.tar.gz / .zip). Files are copied into ~/ (existing files are kept).",
+                            R.drawable.hugeicons_download_01) {
+                            onDismiss()
+                            onMigrateFromTermux()
+                        }
                         Text("Android restricts the Download root. Use Import a file for downloads; SAF does not mount ~/storage/downloads.",
                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
                     }
@@ -838,6 +849,27 @@ internal fun KlyroSettingsSheet(
                         KlyroSectionHeading("Privacy")
                         Text("Terminal output may contain secrets. Swipe the key bar left and use Select output to copy it. Multiline pastes require confirmation; diagnostics exclude transcripts.",
                             style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
+                        val terminalPrefs = remember(context) {
+                            context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, Context.MODE_PRIVATE)
+                        }
+                        var secureScreen by remember {
+                            mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.SECURE_SCREEN, true))
+                        }
+                        KlyroAnimatedSwitchRow(
+                            "Block screenshots and Recents previews",
+                            "Terminal output may contain secrets; Android will hide this app in screenshots and Recents.",
+                            checked = secureScreen,
+                            motionEnabled = motionEnabled,
+                            onCheckedChange = { enabled ->
+                                secureScreen = enabled
+                                terminalPrefs.edit()
+                                    .putBoolean(KlyroTerminalUiPreferences.SECURE_SCREEN, enabled)
+                                    .commit()
+                                context.findActivity()?.let { activity ->
+                                    com.oryn.terminal.MainActivity.applySecureScreen(activity, enabled)
+                                }
+                            }
+                        )
                         Surface(color = colors.tile,
                             shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner)) {
                             Row(
@@ -952,7 +984,7 @@ internal fun KlyroSettingsSheet(
                                 Column(
                                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
                                 ) {
-                                    Text("Klyro Shell", fontWeight = FontWeight.Bold,
+                                    Text("Kopa", fontWeight = FontWeight.Bold,
                                         color = colors.foreground)
                                     Text("Version $version · ARM64", color = colors.muted,
                                         style = MaterialTheme.typography.labelMedium)
@@ -1187,3 +1219,16 @@ private fun klyroSegmentColors() = SegmentedButtonDefaults.colors(
     inactiveContentColor = LocalKlyroColors.current.muted,
     inactiveBorderColor = LocalKlyroColors.current.muted.copy(alpha = .35f)
 )
+
+/** Compose may wrap the Activity context; unwrap it for immediate window updates. */
+private fun Context.findActivity(): android.app.Activity? {
+    var current: Context = this
+    repeat(16) {
+        if (current is android.app.Activity) return current
+        val wrapped = current as? ContextWrapper ?: return null
+        val base = wrapped.baseContext
+        if (base === current) return null
+        current = base
+    }
+    return null
+}

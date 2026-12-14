@@ -9,7 +9,7 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/klyro_data_extraction_rules"
-        android:label="Klyro Shell"
+        android:label="Kopa"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
@@ -23,16 +23,17 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/klyro_update_file_paths" />
         </provider>
+        <!-- The launcher aliases below remain the public entry points; MainActivity itself is not exported. -->
         <activity
             android:name=".MainActivity"
-            android:exported="true"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize">
         </activity>
         <activity-alias
             android:name="com.oryn.terminal.LauncherB"
             android:enabled="true"
             android:exported="true"
-            android:label="Klyro Shell"
+            android:label="Kopa"
             android:icon="@mipmap/ic_launcher_brand_b"
             android:roundIcon="@mipmap/ic_launcher_brand_b"
             android:targetActivity=".MainActivity">
@@ -45,7 +46,7 @@
             android:name="com.oryn.terminal.LauncherA"
             android:enabled="false"
             android:exported="true"
-            android:label="Klyro Shell"
+            android:label="Kopa"
             android:icon="@mipmap/ic_launcher_brand_a"
             android:roundIcon="@mipmap/ic_launcher_brand_a"
             android:targetActivity=".MainActivity">

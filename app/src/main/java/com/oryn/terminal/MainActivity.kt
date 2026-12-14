@@ -1,5 +1,6 @@
 package com.oryn.terminal
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Bundle
@@ -7,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.provider.DocumentsContract
+import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import com.oryn.terminal.core.OrynPaths
 import java.io.File
@@ -91,6 +93,7 @@ import com.oryn.terminal.ui.KlyroModalTheme
 import com.oryn.terminal.ui.KlyroSecondaryButton
 import com.oryn.terminal.ui.KlyroUiMetrics
 import com.oryn.terminal.ui.KlyroSettingsSheet
+import com.oryn.terminal.ui.KlyroTerminalUiPreferences
 import com.oryn.terminal.ui.KlyroWorkspaceSheet
 import com.oryn.terminal.ui.KlyroTerminalFonts
 import com.oryn.terminal.ui.KlyroHomeRecentSessionCard
@@ -394,6 +397,56 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    private val migrateFromTermuxLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            lifecycleScope.launch {
+                Toast.makeText(this@MainActivity, "Migration started…", Toast.LENGTH_SHORT).show()
+                val result = withContext(Dispatchers.IO) {
+                    val transferContext = currentCoroutineContext()
+                    runCatching {
+                        val paths = OrynPaths(
+                            applicationContext.filesDir,
+                            File(applicationContext.applicationInfo.nativeLibraryDir)
+                        )
+                        paths.prepareLayout()
+                        var sourceName = "termux-backup.tar.gz"
+                        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                sourceName = cursor.getString(0) ?: sourceName
+                            }
+                        }
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            TermuxMigration.importArchive(input, sourceName, paths.home) {
+                                transferContext.ensureActive()
+                            }
+                        } ?: throw IOException("Cannot open selected archive")
+                    }
+                }
+                result.onSuccess { report ->
+                    val msg = "Migration complete: ${report.importedFiles} files, ${report.importedDirs} dirs" +
+                        (if (report.skipped > 0) ", ${report.skipped} skipped" else "") +
+                        "."
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    Toast.makeText(this@MainActivity, "Migration failed: " + KlyroDiagnostics.storageFailure(it), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+    private fun migrateFromTermux() {
+        migrateFromTermuxLauncher.launch(arrayOf(
+            "application/gzip",
+            "application/x-gzip",
+            "application/x-gtar",
+            "application/x-compressed-tar",
+            "application/x-tar",
+            "application/zip",
+            "application/octet-stream",
+            "*/*"
+        ))
+    }
+
     private val exportFileLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
             if (uri == null) {
@@ -438,11 +491,19 @@ class MainActivity : ComponentActivity() {
         importFileLauncher.launch(arrayOf("*/*"))
     }
 
+    /** Screenshots are blocked unless the user explicitly opts out. */
+    private fun applySecureScreenPreference() {
+        val secure = getSharedPreferences(KlyroTerminalUiPreferences.FILE, MODE_PRIVATE)
+            .getBoolean(KlyroTerminalUiPreferences.SECURE_SCREEN, true)
+        applySecureScreen(this, secure)
+    }
+
     private var installer: TermuxBootstrapInstaller? = null
     private var runtimeInstaller: ProotRuntimeInstaller? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applySecureScreenPreference()
         pendingStorageRequestToken =
             savedInstanceState?.getString("klyro_pending_storage_request")
         deferredStorageFolderPicker = savedInstanceState
@@ -762,7 +823,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         com.oryn.terminal.diagnostics.FreezeRecorder.transition(com.oryn.terminal.diagnostics.FreezeEvents.Code.RESUMED)
         super.onResume()
-        android.util.Log.i("KlyroLifecycle",
+        applySecureScreenPreference()
+        if (BuildConfig.DEBUG) android.util.Log.i("KlyroLifecycle",
             "RESUME liveSessions=" + terminalState.sessions.size)
         // PTYs keep reading in the foreground service while this Activity is
         // backgrounded. Refresh their latest emulator screen once, rather
@@ -777,7 +839,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.PAUSE_BEGIN)
-        android.util.Log.i("KlyroLifecycle",
+        if (BuildConfig.DEBUG) android.util.Log.i("KlyroLifecycle",
             "PAUSE liveSessions=" + terminalState.sessions.size)
         // Only pause UI callbacks; NEVER stop, close or signal a shell here.
         window.decorView.removeCallbacks(resumeFrame)
@@ -789,7 +851,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         com.oryn.terminal.diagnostics.FreezeRecorder.transition(com.oryn.terminal.diagnostics.FreezeEvents.Code.STOPPED)
-        android.util.Log.i("KlyroLifecycle",
+        if (BuildConfig.DEBUG) android.util.Log.i("KlyroLifecycle",
             "STOP liveSessions=" + terminalState.sessions.size)
         super.onStop()
     }
@@ -816,7 +878,7 @@ class MainActivity : ComponentActivity() {
         // Safety net for exceptional Activity teardown: no polling Runnable
         // from this Activity should retain a dead window or its callbacks.
         storageBridgeHandler.removeCallbacks(storageBridgePoller)
-        android.util.Log.i("KlyroLifecycle",
+        if (BuildConfig.DEBUG) android.util.Log.i("KlyroLifecycle",
             "DESTROY finishing=" + isFinishing +
                 " configChange=" + isChangingConfigurations +
                 " liveSessions=" + terminalState.sessions.size)
@@ -1189,6 +1251,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    companion object {
+        /** Single owner of screenshot privacy for onCreate, onResume and Settings. */
+        fun applySecureScreen(activity: Activity, secure: Boolean) {
+            val window = activity.window
+            if (secure) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            // Recents preview control is an Activity API added in Android 13.
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                activity.setRecentsScreenshotEnabled(!secure)
+            }
+        }
+    }
 }
 
 @Composable
@@ -1448,6 +1525,7 @@ private fun OrynTerminalApp(
                 onExportFile = onExportFile,
                 onSetupStorage = onSetupStorage,
                 onImportStorageFolder = onImportStorageFolder,
+                onMigrateFromTermux = ::migrateFromTermux,
                 sessionClient = sessionClient,
                 viewClient = viewClient,
                 sessionFailureMessage = sessionFailureMessage,
@@ -1873,6 +1951,7 @@ private fun OrynTerminalApp(
             onImportStorageFolder = onImportStorageFolder,
             onImportFile = onImportFile,
             onExportFile = onExportFile,
+            onMigrateFromTermux = ::migrateFromTermux,
             diagnosticReport = diagnosticReport,
             onRecheckEnvironment = onRecheck,
             verifyingRuntime = verifyingRuntime,
