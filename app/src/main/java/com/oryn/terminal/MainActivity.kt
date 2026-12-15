@@ -394,6 +394,56 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    private val migrateFromTermuxLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            lifecycleScope.launch {
+                Toast.makeText(this@MainActivity, "Migration started…", Toast.LENGTH_SHORT).show()
+                val result = withContext(Dispatchers.IO) {
+                    val transferContext = currentCoroutineContext()
+                    runCatching {
+                        val paths = OrynPaths(
+                            applicationContext.filesDir,
+                            File(applicationContext.applicationInfo.nativeLibraryDir)
+                        )
+                        paths.prepareLayout()
+                        var sourceName = "termux-backup.tar.gz"
+                        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                sourceName = cursor.getString(0) ?: sourceName
+                            }
+                        }
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            TermuxMigration.importArchive(input, sourceName, paths.home) {
+                                transferContext.ensureActive()
+                            }
+                        } ?: throw IOException("Cannot open selected archive")
+                    }
+                }
+                result.onSuccess { report ->
+                    val msg = "Migration complete: ${report.importedFiles} files, ${report.importedDirs} dirs" +
+                        (if (report.skipped > 0) ", ${report.skipped} skipped" else "") +
+                        "."
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    Toast.makeText(this@MainActivity, "Migration failed: " + KlyroDiagnostics.storageFailure(it), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+    private fun migrateFromTermux() {
+        migrateFromTermuxLauncher.launch(arrayOf(
+            "application/gzip",
+            "application/x-gzip",
+            "application/x-gtar",
+            "application/x-compressed-tar",
+            "application/x-tar",
+            "application/zip",
+            "application/octet-stream",
+            "*/*"
+        ))
+    }
+
     private val exportFileLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
             if (uri == null) {
@@ -658,6 +708,7 @@ class MainActivity : ComponentActivity() {
                     onExportFile = ::chooseFileToExport,
                     onSetupStorage = ::chooseStorageFolder,
                     onImportStorageFolder = ::importFromAuthorizedFolder,
+                    onMigrateFromTermux = ::migrateFromTermux,
                     terminalTitle = terminalState.terminalTitle,
                     sessionClient = terminalState.sessionClient,
                     viewClient = terminalState.viewClient,
@@ -1241,6 +1292,7 @@ private fun OrynTerminalApp(
     onExportFile: () -> Unit,
     onSetupStorage: () -> Unit,
     onImportStorageFolder: () -> Unit,
+    onMigrateFromTermux: () -> Unit,
     terminalTitle: String,
     sessionClient: OrynTerminalSessionClient?,
     viewClient: OrynTerminalViewClient?,
@@ -1448,6 +1500,7 @@ private fun OrynTerminalApp(
                 onExportFile = onExportFile,
                 onSetupStorage = onSetupStorage,
                 onImportStorageFolder = onImportStorageFolder,
+                onMigrateFromTermux = onMigrateFromTermux,
                 sessionClient = sessionClient,
                 viewClient = viewClient,
                 sessionFailureMessage = sessionFailureMessage,
@@ -1873,6 +1926,7 @@ private fun OrynTerminalApp(
             onImportStorageFolder = onImportStorageFolder,
             onImportFile = onImportFile,
             onExportFile = onExportFile,
+            onMigrateFromTermux = onMigrateFromTermux,
             diagnosticReport = diagnosticReport,
             onRecheckEnvironment = onRecheck,
             verifyingRuntime = verifyingRuntime,

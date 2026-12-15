@@ -114,6 +114,7 @@ internal fun KlyroSettingsSheet(
     onImportStorageFolder: () -> Unit,
     onImportFile: () -> Unit,
     onExportFile: () -> Unit,
+    onMigrateFromTermux: () -> Unit = {},
     diagnosticReport: String,
     onRecheckEnvironment: () -> Unit,
     verifyingRuntime: Boolean = false,
@@ -831,6 +832,15 @@ internal fun KlyroSettingsSheet(
                             onDismiss()
                             onExportFile()
                         }
+                        KlyroSectionHeading("Migration")
+                        Text("Import a Termux backup into Klyro's private HOME. Klyro never writes into Termux.",
+                            style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        SettingsRowLink("Migrate from Termux",
+                            "Pick a Termux backup archive (.tar.gz / .zip). Files are copied into ~/ (existing files are kept).",
+                            R.drawable.hugeicons_download_01) {
+                            onDismiss()
+                            onMigrateFromTermux()
+                        }
                         Text("Android restricts the Download root. Use Import a file for downloads; SAF does not mount ~/storage/downloads.",
                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
                     }
@@ -952,7 +962,7 @@ internal fun KlyroSettingsSheet(
                                 Column(
                                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
                                 ) {
-                                    Text("Klyro Shell", fontWeight = FontWeight.Bold,
+                                    Text("Kopa", fontWeight = FontWeight.Bold,
                                         color = colors.foreground)
                                     Text("Version $version · ARM64", color = colors.muted,
                                         style = MaterialTheme.typography.labelMedium)

@@ -199,7 +199,7 @@ public final class OrynTerminalSessionClient implements TerminalSessionClient {
                 ClipboardManager clipboard = (ClipboardManager)
                         context.getSystemService(Context.CLIPBOARD_SERVICE);
                 if (clipboard != null) {
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Klyro Shell", text));
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Kopa", text));
                 }
             } catch (SecurityException | IllegalStateException denied) {
                 Log.w("KlyroClipboard", "Clipboard write denied by Android");
