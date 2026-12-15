@@ -4,9 +4,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Base64
 import android.util.Log
+import android.widget.Toast
 import com.oryn.terminal.BuildConfig
 import com.oryn.terminal.core.OrynPaths
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,10 +42,13 @@ import kotlin.concurrent.thread
  */
 object KopaRootBridge {
 
-    enum class State { NO_SERVER, NO_PERMISSION, BINDING, READY }
+    enum class State { NO_SERVER, NO_PERMISSION, BINDING, READY, ERROR }
 
     private val _state = MutableStateFlow(State.NO_SERVER)
     val state: StateFlow<State> = _state
+
+    private val _permissionGranted = MutableStateFlow(false)
+    val permissionGranted: StateFlow<Boolean> = _permissionGranted
 
     private const val TAG = "KopaRootBridge"
     private const val REQUEST_CODE = 1
@@ -68,7 +74,9 @@ object KopaRootBridge {
             Log.i(TAG, "user service connected")
             runCatching { startSocketServer() }
                 .onFailure { Log.w(TAG, "socket server start failed.", it) }
+            val wasReady = _state.value == State.READY
             _state.value = State.READY
+            if (!wasReady) toast("Shizuku root ready — su works in terminal")
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -93,8 +101,14 @@ object KopaRootBridge {
         runCatching {
             Shizuku.addRequestPermissionResultListener { _, grantResult ->
                 Log.i(TAG, "permission result: $grantResult")
-                if (grantResult == PackageManager.PERMISSION_GRANTED) refresh()
-                else if (_state.value != State.READY) _state.value = State.NO_PERMISSION
+                if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                    _permissionGranted.value = true
+                    refresh()
+                } else {
+                    _permissionGranted.value = false
+                    if (_state.value != State.READY) _state.value = State.NO_PERMISSION
+                    toast("Shizuku permission denied")
+                }
             }
         }.onFailure { Log.w(TAG, "addRequestPermissionResultListener failed.", it) }
         refresh()
@@ -105,12 +119,14 @@ object KopaRootBridge {
         val ping = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
         Log.i(TAG, "refresh: ping=$ping state=${_state.value}")
         if (!ping) {
+            _permissionGranted.value = false
             if (service != null) teardown("binder gone")
             _state.value = State.NO_SERVER
             return
         }
         val granted = runCatching { Shizuku.checkSelfPermission() }
             .getOrDefault(PackageManager.PERMISSION_DENIED) == PackageManager.PERMISSION_GRANTED
+        _permissionGranted.value = granted
         if (!granted) {
             Log.i(TAG, "refresh: permission denied")
             if (service != null) teardown("permission revoked")
@@ -137,6 +153,13 @@ object KopaRootBridge {
         bind(context)
     }
 
+    private fun toast(message: String) {
+        val context = appContext ?: return
+        Handler(Looper.getMainLooper()).post {
+            runCatching { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+        }
+    }
+
     fun requestPermission() {
         runCatching { Shizuku.requestPermission(REQUEST_CODE) }
     }
@@ -154,7 +177,7 @@ object KopaRootBridge {
         runCatching { Shizuku.bindUserService(args, connection) }
             .onFailure {
                 Log.w(TAG, "Failed to bind Shizuku root service.", it)
-                _state.value = State.NO_PERMISSION
+                _state.value = State.ERROR
             }
     }
 

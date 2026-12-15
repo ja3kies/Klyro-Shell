@@ -30,6 +30,7 @@ import java.io.File
 internal fun MagiskRootStatusSetting() {
     val context = LocalContext.current
     val bridgeState by KopaRootBridge.state.collectAsState()
+    val shizukuGranted by KopaRootBridge.permissionGranted.collectAsState()
     var magiskStatus by remember { mutableStateOf("Checking Magisk…") }
     var magiskVisible by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<String?>(null) }
@@ -47,6 +48,7 @@ internal fun MagiskRootStatusSetting() {
     LaunchedEffect(Unit) {
         val computed = withContext(Dispatchers.IO) {
             val magiskTmp = runCatching { MagiskRuntimeLocator.findMagiskTmp() }.getOrNull()
+            val displayTmp = magiskTmp?.allowBreaksAtSeparators()
             val paths = runCatching {
                 OrynPaths(
                     context.filesDir,
@@ -65,9 +67,9 @@ internal fun MagiskRootStatusSetting() {
                             "Tap this row to allow Shizuku root access, then reopen a terminal. " +
                             "Or set Magisk Settings > Mount namespace mode = Global and reboot."
                     !bridgeReady ->
-                        "Magisk runtime detected at $magiskTmp. The su bridge files are generated when a terminal session starts."
+                        "Magisk runtime detected at $displayTmp. The su bridge files are generated when a terminal session starts."
                     else ->
-                        "Magisk runtime detected at $magiskTmp and the su bridge is installed."
+                        "Magisk runtime detected at $displayTmp and the su bridge is installed."
                 }
             )
         }
@@ -83,9 +85,26 @@ internal fun MagiskRootStatusSetting() {
     val status = when {
         magiskVisible -> magiskStatus
         bridgeState == KopaRootBridge.State.READY -> "Root via Shizuku ready — su works in terminal"
-        bridgeState == KopaRootBridge.State.BINDING -> "Connecting Shizuku root…"
+        bridgeState == KopaRootBridge.State.ERROR -> "Shizuku authorized — root service failed to start (tap)"
+        bridgeState == KopaRootBridge.State.BINDING ->
+            if (shizukuGranted) "Shizuku authorized — connecting root service…" else "Connecting Shizuku…"
         bridgeState == KopaRootBridge.State.NO_PERMISSION -> "Tap to allow Shizuku root access"
+        shizukuGranted -> "Shizuku authorized — tap for status"
         else -> "Not detected — start Shizuku for root access"
+    }
+
+    val stepNote = when {
+        magiskVisible -> null
+        bridgeState == KopaRootBridge.State.READY -> "Shizuku root service is connected."
+        shizukuGranted && bridgeState == KopaRootBridge.State.BINDING ->
+            "Shizuku is authorized; Kopa is connecting the root service. Keep this screen open a few seconds, then reopen a terminal."
+        shizukuGranted && bridgeState == KopaRootBridge.State.ERROR ->
+            "Shizuku is authorized, but the root service failed to start. Restart the Shizuku server from the Shizuku app, then reopen this screen."
+        shizukuGranted ->
+            "Shizuku is authorized, but the root service is not connected yet. Keep this screen open a few seconds."
+        bridgeState == KopaRootBridge.State.NO_SERVER ->
+            "Shizuku server is not running. Start it (root mode) from the Shizuku app."
+        else -> null
     }
 
     if (showInfo) {
@@ -94,7 +113,7 @@ internal fun MagiskRootStatusSetting() {
             title = { Text("Root shell (su)") },
             text = {
                 Text(
-                    (detail ?: "") +
+                    (detail ?: "") + (stepNote?.let { "\n\n" + it } ?: "") +
                         "\n\nIn a terminal:\n" +
                         "• su — interactive root shell\n" +
                         "• su -c 'command' — run one root command\n\n" +
@@ -113,11 +132,11 @@ internal fun MagiskRootStatusSetting() {
         status,
         R.drawable.hugeicons_terminal
     ) {
-        if (!magiskVisible && bridgeState == KopaRootBridge.State.NO_PERMISSION) {
-            KopaRootBridge.refresh()
-            if (KopaRootBridge.state.value == KopaRootBridge.State.NO_PERMISSION) {
-                KopaRootBridge.requestPermission()
-            }
+        KopaRootBridge.refresh()
+        if (!magiskVisible && !KopaRootBridge.permissionGranted.value &&
+            KopaRootBridge.state.value == KopaRootBridge.State.NO_PERMISSION
+        ) {
+            KopaRootBridge.requestPermission()
         } else {
             showInfo = true
         }

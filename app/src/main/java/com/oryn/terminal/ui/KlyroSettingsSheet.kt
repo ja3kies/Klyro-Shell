@@ -968,9 +968,13 @@ internal fun KlyroSettingsSheet(
                         val authorized = authorizedFolderCount > 0
                         KlyroSectionHeading("Storage")
                         val chooseFolder: () -> Unit = { if (onSetupStorage()) onDismiss() }
+                        val chooseStorage: () -> Unit = {
+                            val shared = onSetupSharedStorage
+                            if (shared != null && shared()) onDismiss() else chooseFolder()
+                        }
                         if (!authorized && authorizedFolderCount != -2) {
-                            KlyroPrimaryButton(onClick = chooseFolder, modifier = Modifier.fillMaxWidth()) {
-                                Text("Allow folder access")
+                            KlyroPrimaryButton(onClick = chooseStorage, modifier = Modifier.fillMaxWidth()) {
+                                Text("Allow storage access")
                             }
                         } else {
                             SettingsRowLink(
@@ -979,12 +983,6 @@ internal fun KlyroSettingsSheet(
                                 R.drawable.hugeicons_folder_01
                             ) {
                                 if (authorizedFolderCount == -2) folderRevision += 1 else chooseFolder()
-                            }
-                        }
-                        if (onSetupSharedStorage != null) {
-                            SettingsRowLink("Shared storage", "Manage ~/storage access.",
-                                R.drawable.hugeicons_folder_01) {
-                                if (onSetupSharedStorage()) onDismiss()
                             }
                         }
                         MagiskRootStatusSetting()
@@ -996,18 +994,8 @@ internal fun KlyroSettingsSheet(
                                 if (onImportStorageFolder()) onDismiss()
                             }
                         }
-                        SettingsRowLink("Import file", "Pick a file into ~/imports.",
-                            R.drawable.hugeicons_download_01) {
-                            if (onImportFile()) onDismiss()
-                        }
                         TermuxBackupImportSetting()
-                        SettingsRowLink("Export file", "Save a file from HOME.",
-                            R.drawable.hugeicons_upload_01) {
-                            if (onExportFile()) onDismiss()
-                        }
                         EraseLocalDataSetting()
-
-                        LocalKopaMigration.current?.let { KopaMigrationSetting(it) }
                     }
                     "freeze" -> FreezeReportsPane(onStabilityTestStarted = onDismiss, showHeading = false)
                     "diagnostics" -> {

@@ -244,6 +244,10 @@ internal fun KlyroSectionHeading(title: String, subtitle: String? = null) {
 }
 
 @Composable
+/** Display-only: offer line-break opportunities at path separators so a long
+ * token (path, identifier) wraps between segments instead of mid-word. */
+internal fun String.allowBreaksAtSeparators(): String = replace("/", "/\u200B")
+
 internal fun KlyroActionRow(
     label: String,
     icon: Int,
@@ -290,12 +294,12 @@ internal fun KlyroActionRow(
                 modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
         }
         Column(Modifier.weight(1f)) {
-            Text(label, color = if (!enabled) colors.muted else if (destructive)
+            Text(label.allowBreaksAtSeparators(), color = if (!enabled) colors.muted else if (destructive)
                 colors.danger else colors.foreground,
                 fontWeight = if (subtitle == null) FontWeight.Medium else FontWeight.SemiBold,
                 style = MaterialTheme.typography.bodyMedium)
             if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, color = colors.muted,
+                Text(subtitle.allowBreaksAtSeparators(), color = colors.muted,
                     style = MaterialTheme.typography.bodySmall)
             }
         }
