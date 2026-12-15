@@ -610,6 +610,54 @@ public final class TermuxBootstrapInstaller {
                         *) echo "Kopa: supported forms are 'su' and 'su -c COMMAND'." >&2; exit 2 ;;
                     esac
                 fi
+                KOPA_ROOT_PORT=""
+                KOPA_ROOT_TOKEN=""
+                if [[ -f "$HOME/.kopa-root-env" ]]; then
+                    while IFS='=' read -r _k _v; do
+                        case "$_k" in
+                            KOPA_ROOT_PORT) KOPA_ROOT_PORT="$_v" ;;
+                            KOPA_ROOT_TOKEN) KOPA_ROOT_TOKEN="$_v" ;;
+                        esac
+                    done < "$HOME/.kopa-root-env"
+                fi
+                if [[ "$KOPA_ROOT_PORT" =~ ^[0-9]+$ && "$KOPA_ROOT_TOKEN" =~ ^[0-9a-f]+$ ]]; then
+                    if (exec 3<>"/dev/tcp/127.0.0.1/$KOPA_ROOT_PORT") 2>/dev/null; then
+                        exec 3<>"/dev/tcp/127.0.0.1/$KOPA_ROOT_PORT"
+                        printf 'AUTH %s\\n' "$KOPA_ROOT_TOKEN" >&3
+                        if IFS= read -r _reply <&3 && [[ "$_reply" == "OK" ]]; then
+                            case "${1:-}" in
+                                -c|--command)
+                                    shift
+                                    if [[ $# -ne 1 ]]; then echo "Usage: su [-c COMMAND]" >&2; exit 2; fi
+                                    _b64=$(printf '%s' "$1" | base64 -w0 2>/dev/null)
+                                    if [[ -z "$_b64" ]]; then echo "Kopa: base64 unavailable for the Shizuku root bridge." >&2; exit 127; fi
+                                    printf 'EXEC\\nCMDB64 %s\\n' "$_b64" >&3
+                                    while IFS= read -r _h <&3; do
+                                        case "$_h" in
+                                            OUT\\ *|ERR\\ *) _n=${_h#* }; IFS= read -r -N "$_n" _chunk <&3 || true; if [[ "$_h" == ERR\\ * ]]; then printf '%s' "$_chunk" >&2; else printf '%s' "$_chunk"; fi ;;
+                                            EXIT\\ *) exit ${_h#EXIT } ;;
+                                        esac
+                                    done
+                                    exit 127
+                                    ;;
+                                ""|-|--login|-l)
+                                    printf 'SHELL\\n' >&3
+                                    ( while true; do IFS= read -r -N 1024 -t 0.2 _chunk; _st=$?; if [[ -n "$_chunk" ]]; then printf 'IN %s\\n' "${#_chunk}" >&3; printf '%s' "$_chunk" >&3; fi; _chunk=""; if [[ $_st -eq 1 ]]; then break; fi; done ) &
+                                    _inpid=$!
+                                    while IFS= read -r _h <&3; do
+                                        case "$_h" in
+                                            OUT\\ *|ERR\\ *) _n=${_h#* }; IFS= read -r -N "$_n" _chunk <&3 || true; printf '%s' "$_chunk" ;;
+                                            EXIT\\ *) kill $_inpid 2>/dev/null; exit ${_h#EXIT } ;;
+                                        esac
+                                    done
+                                    kill $_inpid 2>/dev/null
+                                    exit 127
+                                    ;;
+                                *) echo "Kopa: supported forms are 'su' and 'su -c COMMAND'." >&2; exit 2 ;;
+                            esac
+                        fi
+                    fi
+                fi
                 if [[ -z "${KLYRO_MAGISK_SU:-}" ]]; then
                     echo "Kopa: Magisk runtime was not found. Kopa searched /debug_ramdisk, /sbin and Magisk's dynamic /dev runtime locations." >&2
                     echo "Kopa: Root cannot start until the Magisk runtime is visible to the Android app process." >&2

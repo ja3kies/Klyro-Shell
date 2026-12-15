@@ -578,6 +578,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.oryn.terminal.ui.KlyroAccentRotationController.start(applicationContext)
+        com.oryn.terminal.root.KopaRootBridge.init(applicationContext)
         pendingStorageRequestToken =
             savedInstanceState?.getString("klyro_pending_storage_request")
         deferredStorageFolderPicker = savedInstanceState
