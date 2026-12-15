@@ -13,7 +13,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,9 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -48,8 +45,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import kotlin.math.cos
-import kotlin.math.sin
 
 @Composable
 internal fun TermuxBackupImportSetting() {
@@ -58,11 +53,15 @@ internal fun TermuxBackupImportSetting() {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var progressNote by remember { mutableStateOf("Preparing import…") }
+    var result by remember { mutableStateOf<TermuxMigration.Report?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         if (busy) return@rememberLauncherForActivityResult
         busy = true
+        error = null
+        result = null
         progressNote = "Reading archive…"
         scope.launch {
             try {
@@ -82,12 +81,13 @@ internal fun TermuxBackupImportSetting() {
                         }
                     } ?: throw IOException("Cannot open selected archive")
                 }
-                status = "Imported ${report.importedFiles} files, ${report.importedDirs} folders" +
-                    (if (report.skipped > 0) ", ${report.skipped} skipped" else "")
+                result = report
+                status = "Imported ${report.importedFiles} files, ${report.importedDirs} folders"
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                status = "Import failed: ${e.message ?: "unknown error"}"
+                error = e.message ?: "unknown error"
+                status = "Import failed"
             } finally {
                 busy = false
             }
@@ -99,6 +99,13 @@ internal fun TermuxBackupImportSetting() {
             title = "Importing Termux backup",
             message = progressNote
         )
+    }
+
+    result?.let { report ->
+        ImportResultDialog(report = report, onDismiss = { result = null })
+    }
+    error?.let { msg ->
+        ImportErrorDialog(message = msg, onDismiss = { error = null })
     }
 
     SettingsRowLink(
@@ -114,7 +121,7 @@ internal fun TermuxBackupImportSetting() {
                     "application/octet-stream", "*/*"
                 ))
             } catch (_: Exception) {
-                status = "Could not open file picker."
+                error = "Could not open file picker."
             }
         }
     }
@@ -138,11 +145,77 @@ private fun ImportLoadingDialog(title: String, message: String) {
             PixelLoadingAnimation(
                 accent = colors.accent,
                 track = colors.muted.copy(alpha = 0.25f),
-                modifier = Modifier.size(88.dp)
+                modifier = Modifier.size(96.dp)
             )
             Spacer(Modifier.height(KlyroUiMetrics.spaceXs))
             Text(title, style = MaterialTheme.typography.titleMedium, color = colors.foreground)
             Text(message, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+        }
+    }
+}
+
+@Composable
+private fun ImportResultDialog(report: TermuxMigration.Report, onDismiss: () -> Unit) {
+    val colors = LocalKlyroColors.current
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.sheet, RoundedCornerShape(KlyroUiMetrics.modalCorner))
+                .padding(KlyroUiMetrics.spaceXl),
+            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
+        ) {
+            Text("Import finished", style = MaterialTheme.typography.titleMedium, color = colors.foreground)
+            Text(
+                "${report.importedFiles} files and ${report.importedDirs} folders imported.",
+                style = MaterialTheme.typography.bodyMedium, color = colors.foreground
+            )
+            if (report.skipped > 0) {
+                Text(
+                    "${report.skipped} items were skipped.",
+                    style = MaterialTheme.typography.bodyMedium, color = colors.warningInk
+                )
+                Text(
+                    "Common reasons: the file already exists in Kopa (kept to avoid overwriting), the entry was a symlink/hardlink (skipped for safety), or the path was unsafe/unsupported.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.muted
+                )
+                Text(
+                    "What you can do: if you need to replace an existing file, remove it in Kopa first then import again. For symlinks, recreate them manually after import.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.muted
+                )
+            } else {
+                Text("No items were skipped.", style = MaterialTheme.typography.bodySmall, color = colors.muted)
+            }
+            if (report.warnings.isNotEmpty()) {
+                Text(report.warnings.joinToString("\n"), style = MaterialTheme.typography.bodySmall, color = colors.warningInk)
+            }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                Text("OK")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportErrorDialog(message: String, onDismiss: () -> Unit) {
+    val colors = LocalKlyroColors.current
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.sheet, RoundedCornerShape(KlyroUiMetrics.modalCorner))
+                .padding(KlyroUiMetrics.spaceXl),
+            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
+        ) {
+            Text("Import failed", style = MaterialTheme.typography.titleMedium, color = colors.danger)
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
+            Text(
+                "Check that the file is a valid Termux backup (.tar.gz/.tar/.zip) and that Kopa has enough storage space.",
+                style = MaterialTheme.typography.bodySmall, color = colors.muted
+            )
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                Text("OK")
+            }
         }
     }
 }
@@ -224,7 +297,7 @@ internal fun EraseLocalDataSetting() {
             title = { Text("Erase local data?") },
             text = { Text("This deletes files in Kopa’s home folder (imports, projects, configs). This cannot be undone.") },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     if (busy) return@TextButton
                     busy = true
                     scope.launch {
@@ -248,7 +321,7 @@ internal fun EraseLocalDataSetting() {
                 }) { Text(if (busy) "Erasing…" else "Erase") }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { if (!busy) confirm = false }) { Text("Cancel") }
+                TextButton(onClick = { if (!busy) confirm = false }) { Text("Cancel") }
             }
         )
     }

@@ -145,7 +145,7 @@ internal fun KlyroSettingsSheet(
     var section by rememberSaveable(initialSection) {
         mutableStateOf(initialSection.takeIf {
             it in setOf("home", "appearance", "keyboard", "files",
-                "privacy", "diagnostics", "freeze", "about", "updates", "launcher-icons")
+                "diagnostics", "freeze", "about", "updates", "launcher-icons")
         } ?: "home")
     }
     DisposableEffect(Unit) {
@@ -395,7 +395,7 @@ internal fun KlyroSettingsSheet(
     }
     LaunchedEffect(section) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SETTINGS,
-            listOf("home", "appearance", "keyboard", "files", "privacy", "diagnostics", "freeze", "about", "updates", "launcher-icons").indexOf(section).toLong())
+            listOf("home", "appearance", "keyboard", "files", "diagnostics", "freeze", "about", "updates", "launcher-icons").indexOf(section).toLong())
     }
     LaunchedEffect(section, updateRevision) {
         if (section == "updates") checkForUpdates()
@@ -495,8 +495,6 @@ internal fun KlyroSettingsSheet(
                             SettingsRowLink(settingsSectionTitle("keyboard", false), stringResource(R.string.settings_route_keyboard_summary), R.drawable.hugeicons_keyboard) { section = "keyboard" }
                             SettingsListDivider()
                             SettingsRowLink(settingsSectionTitle("files", false), stringResource(R.string.settings_route_files_summary), R.drawable.hugeicons_folder_01) { section = "files" }
-                            SettingsListDivider()
-                            SettingsRowLink(settingsSectionTitle("privacy", false), stringResource(R.string.settings_route_privacy_summary), R.drawable.hugeicons_shield_01) { section = "privacy" }
                         }
                         Column {
                             KlyroSectionHeading(stringResource(R.string.settings_support_group))
@@ -1407,7 +1405,6 @@ private fun settingsSectionTitle(section: String, updateHistory: Boolean): Strin
     "launcher-icons" -> R.string.launcher_icon_page
     "keyboard" -> R.string.settings_route_keyboard
     "files" -> R.string.settings_route_files
-    "privacy" -> R.string.settings_route_privacy
     "diagnostics" -> R.string.settings_route_diagnostics
     "freeze" -> R.string.settings_route_freeze
     "about" -> R.string.settings_route_about
