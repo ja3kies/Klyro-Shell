@@ -256,6 +256,6 @@ internal fun EraseLocalDataSetting() {
     SettingsRowLink(
         "Erase local data",
         status ?: "Delete files in Kopa home.",
-        R.drawable.hugeicons_alert_02
+        R.drawable.hugeicons_cancel_circle
     ) { if (!busy) confirm = true }
 }
