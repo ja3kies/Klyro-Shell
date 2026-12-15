@@ -248,21 +248,23 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Check and install Klyro updates").assertIsDisplayed()
     }
 
-    @Test fun foldedMonochromeChoicesKeepExistingThemesAndCurrentValue() {
+    @Test fun monochromeChoicesAreDirectAndOledSharesTheAppearanceModes() {
         val mode = mutableStateOf("light")
         ui.setContent {
             MaterialTheme {
                 Fixture("appearance", themeMode = mode.value, onThemeModeChange = { mode.value = it })
             }
         }
-        ui.onNodeWithTag("theme-preview-mono-black").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Monochrome themes").performScrollTo().performClick()
-        ui.onNodeWithTag("theme-preview-mono-black").performScrollTo().performClick()
+        // No expander: OLED and both monochrome styles are proposed directly.
+        ui.onNodeWithContentDescription("Monochrome themes").assertDoesNotExist()
+        ui.onNodeWithTag("theme-preview-mono-black").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("theme-preview-mono-contrast").assertIsDisplayed()
+        ui.onNodeWithTag("theme-preview-mono-paper").assertIsDisplayed()
+        ui.onNodeWithTag("theme-preview-mono-black").performClick()
         ui.onNodeWithTag("theme-preview-mono-black").assertIsSelected()
         ui.runOnIdle { assertEquals("mono-black", mode.value) }
-        ui.onNodeWithContentDescription("Monochrome themes").performScrollTo().performClick()
-        ui.onNodeWithTag("theme-preview-mono-black").assertDoesNotExist()
-        ui.onNodeWithText("Monochrome · OLED").assertIsDisplayed()
+        ui.onNodeWithTag("theme-preview-mono-paper").performScrollTo().performClick()
+        ui.runOnIdle { assertEquals("mono-paper", mode.value) }
         ui.onNodeWithContentDescription("Choose custom accent").assertDoesNotExist()
     }
 

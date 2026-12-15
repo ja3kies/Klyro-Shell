@@ -11,10 +11,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import com.oryn.terminal.rememberHomeMotionEnabled
@@ -165,7 +163,6 @@ internal fun KlyroSettingsSheet(
     var showHugeiconsLicense by rememberSaveable { mutableStateOf(false) }
     var showIllustrationLicense by rememberSaveable { mutableStateOf(false) }
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
-    var showMonochromeThemes by rememberSaveable { mutableStateOf(themeMode.startsWith("mono-")) }
     var cannotOpenPermissions by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val accentPalette = remember(context) { KlyroAccentPalettePreferences(context) }
@@ -514,9 +511,9 @@ internal fun KlyroSettingsSheet(
                         Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)) {
                             KlyroSectionHeading(stringResource(R.string.appearance_application_section))
                             KlyroAppearanceGroup("App theme") {
-                                KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
+                                KlyroSettingsChoiceGrid(columns = 4, minimumInlineWidth = appearanceInlineWidth) {
                                     listOf("system" to "System", "light" to "Light",
-                                        "dark" to "Dark").forEach { (mode, label) ->
+                                        "dark" to "Dark", "mono-black" to "OLED").forEach { (mode, label) ->
                                         KlyroThemePreviewCard(
                                             mode = mode, label = label, active = themeMode == mode,
                                             accentId = accentId,
@@ -525,66 +522,17 @@ internal fun KlyroSettingsSheet(
                                         )
                                     }
                                 }
-                                val selectedMonochrome = when (themeMode) {
-                                    "mono-contrast" -> "Contrast"
-                                    "mono-black" -> "OLED"
-                                    "mono-paper" -> "Paper"
-                                    else -> null
-                                }
-                                val monochromeRotation by animateFloatAsState(
-                                    if (showMonochromeThemes) 90f else 0f,
-                                    if (motionEnabled) tween(180) else androidx.compose.animation.core.snap(),
-                                    label = "monochrome-chevron"
-                                )
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .heightIn(min = KlyroUiMetrics.minTouch)
-                                        .clickable(
-                                            role = Role.Button,
-                                            onClickLabel = if (showMonochromeThemes)
-                                                "Hide monochrome themes" else "Show monochrome themes"
-                                        ) { showMonochromeThemes = !showMonochromeThemes }
-                                        .semantics {
-                                            contentDescription = "Monochrome themes"
-                                            stateDescription = (if (showMonochromeThemes) "Expanded" else "Collapsed") +
-                                                (selectedMonochrome?.let { ", $it selected" } ?: "")
-                                        },
-                                    color = colors.sheet,
-                                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(
-                                            horizontal = KlyroUiMetrics.spaceMd
-                                        ),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            selectedMonochrome?.let { "Monochrome · $it" }
-                                                ?: "Monochrome themes",
+                                Text("Monochrome", color = colors.muted,
+                                    style = MaterialTheme.typography.labelMedium)
+                                KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = appearanceInlineWidth) {
+                                    listOf("mono-contrast" to "Contrast",
+                                        "mono-paper" to "Paper").forEach { (mode, label) ->
+                                        KlyroThemePreviewCard(
+                                            mode = mode, label = label, active = themeMode == mode,
+                                            accentId = accentId,
                                             modifier = Modifier.weight(1f),
-                                            color = colors.foreground,
-                                            style = MaterialTheme.typography.bodyMedium
+                                            onClick = { onThemeModeChange(mode) }
                                         )
-                                        Icon(
-                                            painterResource(R.drawable.hugeicons_chevron_right),
-                                            contentDescription = null,
-                                            tint = colors.muted,
-                                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
-                                                .rotate(monochromeRotation)
-                                        )
-                                    }
-                                }
-                                if (showMonochromeThemes) {
-                                    KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
-                                        listOf("mono-contrast" to "Contrast", "mono-black" to "OLED",
-                                            "mono-paper" to "Paper").forEach { (mode, label) ->
-                                            KlyroThemePreviewCard(
-                                                mode = mode, label = label, active = themeMode == mode,
-                                                accentId = accentId,
-                                                modifier = Modifier.weight(1f),
-                                                onClick = { onThemeModeChange(mode) }
-                                            )
-                                        }
                                     }
                                 }
                                 if (!themeMode.startsWith("mono-")) {
