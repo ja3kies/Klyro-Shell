@@ -2014,6 +2014,7 @@ fun TerminalPane(
         }
         KlyroCommandPalette(
             installedPrefix = privatePrefix,
+            homeDir = privateHome,
             pluginCommands = activePluginCommands,
             pluginRegistryNotice = pluginRegistryNotice,
             pluginRegistryFailed = pluginRegistryFailed,
