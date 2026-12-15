@@ -51,8 +51,18 @@ android {
         }
     }
 
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("klyro-debug.keystore")
+            storePassword = "android"
+            keyAlias = "klyrodebug"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("debug")
             // Same information architecture and design system as release builds.
         }
         release {
