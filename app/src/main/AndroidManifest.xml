@@ -24,7 +24,7 @@
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"
             android:enableOnBackInvokedCallback="false"
-            android:exported="false"
+            android:exported="true"
             android:multiprocess="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
