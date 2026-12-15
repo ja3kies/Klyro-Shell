@@ -1477,7 +1477,7 @@ private fun KlyroEnvironmentVerdict(
 }
 
 @Composable
-private fun SettingsRowLink(title: String, subtitle: String, icon: Int, onClick: () -> Unit) {
+internal fun SettingsRowLink(title: String, subtitle: String, icon: Int, onClick: () -> Unit) {
     KlyroActionRow(label = title, subtitle = subtitle, icon = icon, onClick = onClick,
         trailing = true, iconWell = false)
 }

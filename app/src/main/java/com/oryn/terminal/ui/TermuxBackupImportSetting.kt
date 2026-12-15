@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.oryn.terminal.R
 import com.oryn.terminal.TermuxMigration
 import com.oryn.terminal.core.OrynPaths
 import kotlinx.coroutines.CancellationException
