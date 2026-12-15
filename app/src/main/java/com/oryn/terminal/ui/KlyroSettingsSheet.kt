@@ -1009,77 +1009,56 @@ internal fun KlyroSettingsSheet(
                     }
                     "files" -> {
                         val authorized = authorizedFolderCount > 0
-                        KlyroSectionHeading(stringResource(R.string.settings_access_heading))
-                        Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
-                            Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                                KlyroFolderAccessSummary(authorizedFolderCount)
-                                val chooseFolder: () -> Unit = { if (onSetupStorage()) onDismiss() }
-                                when {
-                                    authorized || authorizedFolderCount == -2 -> KlyroSettingsControl("Allow access to another folder",
-                                        icon = R.drawable.hugeicons_folder_01,
-                                        indicator = R.drawable.hugeicons_arrow_up_right_01,
-                                        onClick = chooseFolder)
-                                    else -> KlyroPrimaryButton(onClick = chooseFolder, modifier = Modifier.fillMaxWidth()) {
-                                        Text("Allow folder access")
-                                    }
-                                }
-                                if (authorizedFolderCount == -2) {
-                                    TextButton(onClick = { folderRevision += 1 },
-                                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                        Text("Retry folder check")
-                                    }
-                                }
+                        KlyroSectionHeading("Storage")
+                        val chooseFolder: () -> Unit = { if (onSetupStorage()) onDismiss() }
+                        if (!authorized && authorizedFolderCount != -2) {
+                            KlyroPrimaryButton(onClick = chooseFolder, modifier = Modifier.fillMaxWidth()) {
+                                Text("Allow folder access")
+                            }
+                        } else {
+                            SettingsRowLink(
+                                "Folder access",
+                                if (authorizedFolderCount > 0) "${authorizedFolderCount} folder(s) allowed" else "Could not check access. Tap to retry.",
+                                R.drawable.hugeicons_folder_01
+                            ) {
+                                if (authorizedFolderCount == -2) folderRevision += 1 else chooseFolder()
                             }
                         }
-                        Text(stringResource(R.string.shared_storage_scoped_hint),
-                            style = MaterialTheme.typography.bodySmall, color = colors.muted)
                         if (onSetupSharedStorage != null) {
-                            SettingsRowLink(stringResource(R.string.shared_storage_title),
-                                stringResource(R.string.shared_storage_summary), R.drawable.hugeicons_folder_01) {
+                            SettingsRowLink("Shared storage", "Manage ~/storage access.",
+                                R.drawable.hugeicons_folder_01) {
                                 if (onSetupSharedStorage()) onDismiss()
                             }
                         }
-                        KlyroSectionHeading(stringResource(R.string.settings_transfers_heading))
-                        // The access section owns connecting the first folder.
-                        // A failed check is not proof that existing access was revoked.
+
+                        KlyroSectionHeading("Import / export")
                         if (authorized || authorizedFolderCount == -2) {
-                            SettingsRowLink("Copy from allowed folders",
-                                "Copy up to 30 files into ~/storage-imports.",
+                            SettingsRowLink("Copy from folder", "Copy files into ~/storage-imports.",
                                 R.drawable.hugeicons_folder_01) {
                                 if (onImportStorageFolder()) onDismiss()
                             }
                         }
-                        SettingsRowLink(stringResource(R.string.klyro_import_label),
-                            stringResource(R.string.klyro_import_description),
+                        SettingsRowLink("Import file", "Pick a file into ~/imports.",
                             R.drawable.hugeicons_download_01) {
                             if (onImportFile()) onDismiss()
                         }
-                        SettingsRowLink("Export a private file",
-                            "Choose a file in HOME and save it with Android's picker.",
+                        TermuxBackupImportSetting()
+                        SettingsRowLink("Export file", "Save a file from HOME.",
                             R.drawable.hugeicons_upload_01) {
                             if (onExportFile()) onDismiss()
                         }
+
                         LocalKopaMigration.current?.let { KopaMigrationSetting(it) }
                     }
                     "privacy" -> {
-                        KlyroSectionHeading(stringResource(R.string.settings_local_data_heading))
-                        Text(stringResource(R.string.settings_privacy_storage),
-                            style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
-                        Text(stringResource(R.string.settings_privacy_terminal),
-                            style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                        KlyroSectionHeading(stringResource(R.string.settings_privacy_network_heading))
-                        Text(stringResource(R.string.settings_privacy_network),
-                            style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
-                        KlyroSectionHeading(stringResource(R.string.settings_permissions_heading))
-                        SettingsRowLink(stringResource(R.string.settings_privacy_files),
-                            stringResource(R.string.settings_privacy_files_summary),
+                        KlyroSectionHeading("Data & permissions")
+                        Text("Files stay in Kopa's private storage. Network is used only for features you trigger (packages/updates).",
+                            style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        SettingsRowLink("Files & storage", "Manage folder access and imports.",
                             R.drawable.hugeicons_folder_01) { section = "files" }
-                        SettingsRowLink(stringResource(R.string.settings_privacy_reports),
-                            stringResource(R.string.settings_privacy_reports_summary),
+                        SettingsRowLink("Diagnostics & reports", "Local reports you can copy/share.",
                             R.drawable.hugeicons_pulse_rectangle_01) { section = "diagnostics" }
-                        SettingsRowLink(stringResource(R.string.settings_privacy_android),
-                            stringResource(R.string.settings_privacy_android_summary),
+                        SettingsRowLink("Android permissions", "Open system app settings.",
                             R.drawable.hugeicons_settings_01) {
                             cannotOpenPermissions = !runCatching {
                                 context.startActivity(
