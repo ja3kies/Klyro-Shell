@@ -141,7 +141,7 @@ private fun ImportLoadingDialog(title: String, message: String) {
                 .background(colors.sheet, RoundedCornerShape(KlyroUiMetrics.modalCorner))
                 .padding(KlyroUiMetrics.spaceXl),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
+            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
         ) {
             PixelLoadingAnimation(
                 accent = colors.accent,
@@ -150,7 +150,12 @@ private fun ImportLoadingDialog(title: String, message: String) {
             )
             Spacer(Modifier.height(KlyroUiMetrics.spaceXs))
             Text(title, style = MaterialTheme.typography.titleMedium, color = colors.foreground)
-            Text(message, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
+            Text(
+                "Keep Kopa open. Large backups can take a few minutes.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted
+            )
         }
     }
 }
@@ -158,6 +163,7 @@ private fun ImportLoadingDialog(title: String, message: String) {
 @Composable
 private fun ImportResultDialog(report: TermuxMigration.Report, onDismiss: () -> Unit) {
     val colors = LocalKlyroColors.current
+    val hasSkipped = report.skipped > 0
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -166,33 +172,39 @@ private fun ImportResultDialog(report: TermuxMigration.Report, onDismiss: () -> 
                 .padding(KlyroUiMetrics.spaceXl),
             verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
         ) {
-            Text("Import finished", style = MaterialTheme.typography.titleMedium, color = colors.foreground)
             Text(
-                "${report.importedFiles} files and ${report.importedDirs} folders imported.",
-                style = MaterialTheme.typography.bodyMedium, color = colors.foreground
+                if (hasSkipped) "Import finished with skipped items" else "Import complete",
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.foreground
             )
-            if (report.skipped > 0) {
+            Text(
+                "${report.importedFiles} files and ${report.importedDirs} folders imported into Kopa home.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.foreground
+            )
+            if (hasSkipped) {
                 Text(
-                    "${report.skipped} items were skipped.",
-                    style = MaterialTheme.typography.bodyMedium, color = colors.warningInk
+                    "${report.skipped} items skipped",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.warningInk
                 )
                 Text(
-                    "Common reasons: the file already exists in Kopa (kept to avoid overwriting), the entry was a symlink/hardlink (skipped for safety), or the path was unsafe/unsupported.",
-                    style = MaterialTheme.typography.bodySmall, color = colors.muted
+                    "Why this can happen:\n• A file already exists in Kopa (kept to avoid overwriting).\n• The item is a symlink/hardlink (skipped for safety).\n• The path is unsafe or unsupported by the archive.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.muted
                 )
                 Text(
-                    "What you can do: if you need to replace an existing file, remove it in Kopa first then import again. For symlinks, recreate them manually after import.",
-                    style = MaterialTheme.typography.bodySmall, color = colors.muted
+                    "What to do:\n• To replace an existing file, delete it in Kopa, then import again.\n• Recreate needed symlinks manually after import.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.muted
                 )
             } else {
-                Text("No items were skipped.", style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                Text("Everything from the backup was imported.", style = MaterialTheme.typography.bodySmall, color = colors.muted)
             }
             if (report.warnings.isNotEmpty()) {
-                Text(report.warnings.joinToString("\n"), style = MaterialTheme.typography.bodySmall, color = colors.warningInk)
+                Text("Notes: " + report.warnings.joinToString(" "), style = MaterialTheme.typography.bodySmall, color = colors.warningInk)
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text("OK")
-            }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("OK") }
         }
     }
 }
@@ -208,15 +220,14 @@ private fun ImportErrorDialog(message: String, onDismiss: () -> Unit) {
                 .padding(KlyroUiMetrics.spaceXl),
             verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
         ) {
-            Text("Import failed", style = MaterialTheme.typography.titleMedium, color = colors.danger)
+            Text("Couldn't import backup", style = MaterialTheme.typography.titleMedium, color = colors.danger)
             Text(message, style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
             Text(
-                "Check that the file is a valid Termux backup (.tar.gz/.tar/.zip) and that Kopa has enough storage space.",
-                style = MaterialTheme.typography.bodySmall, color = colors.muted
+                "Check that the file is a valid Termux backup (.tar.gz/.tar/.zip) and that Kopa has enough free storage, then try again.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted
             )
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text("OK")
-            }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Close") }
         }
     }
 }
@@ -295,8 +306,8 @@ internal fun EraseLocalDataSetting() {
     if (confirm) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { if (!busy) confirm = false },
-            title = { Text("Erase local data?") },
-            text = { Text("This deletes files in Kopa’s home folder (imports, projects, configs). This cannot be undone.") },
+            title = { Text("Erase Kopa home data?") },
+            text = { Text("This permanently deletes files in Kopa’s home folder (imports, projects, scripts, configs). App settings are not removed. This can’t be undone.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (busy) return@TextButton
@@ -306,20 +317,18 @@ internal fun EraseLocalDataSetting() {
                             withContext(Dispatchers.IO) {
                                 val home = OrynPaths(context.filesDir, File(context.applicationInfo.nativeLibraryDir)).home
                                 if (home.exists()) {
-                                    home.listFiles()?.forEach { child ->
-                                        child.deleteRecursively()
-                                    }
+                                    home.listFiles()?.forEach { child -> child.deleteRecursively() }
                                 }
                             }
                             status = "Local data erased."
                         } catch (_: Exception) {
-                            status = "Could not erase some data."
+                            status = "Could not erase some data. Check available storage/permissions and try again."
                         } finally {
                             busy = false
                             confirm = false
                         }
                     }
-                }) { Text(if (busy) "Erasing…" else "Erase") }
+                }) { Text(if (busy) "Erasing…" else "Erase data") }
             },
             dismissButton = {
                 TextButton(onClick = { if (!busy) confirm = false }) { Text("Cancel") }
