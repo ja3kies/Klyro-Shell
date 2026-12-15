@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import com.oryn.terminal.R
@@ -24,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -86,8 +84,7 @@ internal fun KlyroSessionSheet(
                 ) {
                     KlyroSheetTitle(sessionName.ifBlank { "Session" },
                         modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    KlyroModalQuietButton(onClick = onDismiss) {
                         Text("Done")
                     }
                 }
@@ -165,7 +162,6 @@ internal fun KlyroRenameSessionDialog(
     var value by rememberSaveable(name, stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(name, selection = TextRange(0, name.length)))
     }
-    val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val cleanedName = com.oryn.terminal.workspace.KlyroWorkspaceCatalog.cleanName(value.text.trim())
     val canSave = cleanedName.isNotBlank() &&
@@ -177,15 +173,26 @@ internal fun KlyroRenameSessionDialog(
     }
     val colors = LocalKlyroColors.current
     KlyroModalTheme {
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = { if (value.text == name) onDismiss() },
             properties = androidx.compose.ui.window.DialogProperties(
                 dismissOnBackPress = value.text == name, dismissOnClickOutside = value.text == name),
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             containerColor = colors.sheet,
             title = { Text("Rename terminal", fontWeight = FontWeight.Bold) },
             text = {
+                // AlertDialog owns a separate Android window. Wait for the
+                // input node to be attached there before asking it for focus.
+                val requester = remember { FocusRequester() }
+                var fieldPlaced by remember { mutableStateOf(false) }
+                val dialogKeyboard = LocalSoftwareKeyboardController.current
+                LaunchedEffect(fieldPlaced) {
+                    if (fieldPlaced) {
+                        requester.requestFocus()
+                        dialogKeyboard?.show()
+                    }
+                }
                 OutlinedTextField(
+                    shape = KlyroUiMetrics.inputFieldShape,
                     value = value,
                     onValueChange = {
                         val cleaned = com.oryn.terminal.workspace.KlyroWorkspaceCatalog
@@ -201,7 +208,8 @@ internal fun KlyroRenameSessionDialog(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().focusRequester(requester),
+                    modifier = Modifier.fillMaxWidth().focusRequester(requester)
+                        .onGloballyPositioned { if (it.isAttached) fieldPlaced = true },
                     isError = value.text.trim().isBlank() && value.text.isNotEmpty(),
                     supportingText = {
                         Text("Maximum 32 characters. Save or Cancel to close a changed name.")
@@ -213,21 +221,12 @@ internal fun KlyroRenameSessionDialog(
                 )
             },
             confirmButton = {
-                Button(
-                    enabled = canSave,
-                    onClick = { saveRename() },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                ) { Text("Save") }
+                KlyroModalPrimaryButton(enabled = canSave, onClick = { saveRename() }) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { keyboard?.hide(); onDismiss() },
+                KlyroModalQuietButton(onClick = { keyboard?.hide(); onDismiss() },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
         )
-    }
-    LaunchedEffect(requester) {
-        requester.requestFocus()
-        keyboard?.show()
     }
 }

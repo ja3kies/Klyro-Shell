@@ -137,6 +137,8 @@ public final class TerminalEmulator {
     public static final int TERMINAL_TRANSCRIPT_ROWS_MIN = 100;
     public static final int TERMINAL_TRANSCRIPT_ROWS_MAX = 50000;
     public static final int DEFAULT_TERMINAL_TRANSCRIPT_ROWS = 2000;
+    /** Holds the 10,000-line stress run even when most lines use two physical rows. */
+    public static final int KLYRO_TRANSCRIPT_ROWS = 24000;
 
 
     /* The supported terminal cursor styles. */
@@ -327,6 +329,28 @@ public final class TerminalEmulator {
 
     public TerminalBuffer getScreen() {
         return mScreen;
+    }
+
+    /** Move the current shell line to the top without feeding input or resetting the parser. */
+    public void clearDisplayKeepingCursorLine() {
+        if (isAlternateBufferActive()) return;
+        int first = mCursorRow, last = mCursorRow;
+        while (first > 0 && mScreen.getLineWrap(first - 1)) first--;
+        while (last + 1 < mRows && mScreen.getLineWrap(last)) last++;
+        final int lines = last - first + 1;
+        if (first > 0) {
+            // Copy upward in order so overlapping source rows and their wrap flags survive.
+            for (int row = 0; row < lines; row++) {
+                final boolean wrapped = mScreen.getLineWrap(first + row);
+                mScreen.blockCopy(0, first + row, mColumns, 1, 0, row);
+                if (wrapped) mScreen.setLineWrap(row);
+                else mScreen.clearLineWrap(row);
+            }
+            // Keep the relative cursor position and pending autowrap for the next key.
+            mCursorRow -= first;
+        }
+        mScreen.blockSet(0, lines, mColumns, mRows - lines, ' ', TextStyle.NORMAL);
+        mScreen.clearTranscript();
     }
 
     public boolean isAlternateBufferActive() {

@@ -12,6 +12,16 @@ import static org.junit.Assert.*;
 public class VerificationLauncherTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 
+    @Test public void diagnosticsProbeDoesNotSourceStartupHooksAndLeavesSetupCommandUntouched()
+            throws IOException {
+        String[] loginProbe = new String[]{"isolator", "env", "-i", "bash", "--login", "-c", "probe"};
+        assertArrayEquals(new String[]{"isolator", "env", "-i", "bash", "--noprofile", "--norc", "-c", "probe"},
+                TerminalSessionManager.withoutVerificationLoginProfile(loginProbe));
+        assertEquals("--login", loginProbe[4]);
+        assertThrows(IOException.class, () -> TerminalSessionManager.withoutVerificationLoginProfile(
+                new String[]{"bash", "-c", "probe"}));
+    }
+
     @Test(timeout = 5000) public void wrapperPreservesThePidAcrossExecAndQuotesTheFilePath() throws Exception {
         File pid = new File(temporary.getRoot(), "pid é ' $(not-a-command).txt");
         String[] launcher = TerminalSessionManager.buildVerificationLauncher(

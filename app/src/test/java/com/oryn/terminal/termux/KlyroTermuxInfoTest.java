@@ -10,6 +10,7 @@ public class KlyroTermuxInfoTest {
     @Test public void helperOnlyReadsPrivateShellState() {
         String shell = KlyroTermuxInfo.helperScript();
         assertTrue(shell.contains("# KLYRO_INFO_BRIDGE_V1"));
+        assertTrue(shell.contains("Kopa - private Termux-compatible environment"));
         assertTrue(shell.contains("command -v pkg"));
         assertTrue(shell.contains("Settings > Files & storage"));
         assertFalse(shell.contains("sudo "));

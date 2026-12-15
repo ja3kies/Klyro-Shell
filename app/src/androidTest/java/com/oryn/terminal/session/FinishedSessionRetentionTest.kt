@@ -31,7 +31,8 @@ class FinishedSessionRetentionTest {
         }
     }
 
-    private fun attach(model: TerminalSessionViewModel): Pair<Long, TerminalSession> {
+    private fun attach(model: TerminalSessionViewModel, workspace: String = "general",
+                       foreground: Boolean = true): Pair<Long, TerminalSession> {
         val context = instrumentation.targetContext
         val id = model.reserveTabId()
         val client = OrynTerminalSessionClient(context, model.listenerFor(id))
@@ -43,8 +44,47 @@ class FinishedSessionRetentionTest {
         field.set(session, emulator)
         val marker = "retained-fixture-$id".toByteArray(Charsets.UTF_8)
         emulator.append(marker, marker.size)
-        model.attachSession(session, client, OrynTerminalViewClient(context), id)
+        model.attachSession(session, client, OrynTerminalViewClient(context), id, workspace, foreground)
         return id to session
+    }
+
+    @Test fun workspaceSwitchRemembersItsTabAndDoesNotInterruptOtherSessions() = withModel { model ->
+        val (a1, _) = attach(model, "a")
+        val (a2, second) = attach(model, "a")
+        model.focusWorkspace("b")
+        assertNull(model.activeTabId)
+        val (b, other) = attach(model, "b")
+        val (late, _) = attach(model, "a", foreground = false)
+        assertSame(other, model.activeSession)
+        model.focusWorkspace("a")
+        assertEquals(a2, model.activeTabId)
+        assertSame(second, model.activeSession)
+        model.closeTab(a2)
+        assertEquals(late, model.activeTabId)
+        model.closeTab(late)
+        assertEquals(a1, model.activeTabId)
+        model.closeTab(a1)
+        assertNull(model.activeTabId)
+        assertEquals(listOf(b), model.sessions.map { it.id })
+        model.focusWorkspace("b")
+        assertSame(other, model.activeSession)
+    }
+
+    @Test fun movedAndDeletedTabsStayReachableButDoNotLeakIntoTheWrongWorkspace() = withModel { model ->
+        val (a, moved) = attach(model, "a")
+        val (b, _) = attach(model, "b", foreground = false)
+        assertTrue(model.assignWorkspace(a, "b"))
+        model.focusWorkspace("a")
+        assertNull(model.activeTabId)
+        assertFalse(model.closeWorkspaceSessions("a", listOf(a)))
+        model.focusWorkspace("b")
+        assertTrue(model.sessions.any { it.id == b })
+        model.selectTab(a)
+        assertSame(moved, model.activeSession)
+        model.resetWorkspace("b")
+        model.focusWorkspace("general")
+        assertSame(moved, model.activeSession)
+        assertEquals(mapOf(a to "general", b to "general"), model.tabWorkspaceIds)
     }
 
     @Test fun unexpectedExitRetainsIdentityTranscriptAndExitCode() = withModel { model ->

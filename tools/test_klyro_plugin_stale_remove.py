@@ -7,7 +7,7 @@ class PluginStaleRemovalTest(unittest.TestCase):
   d=S.split("removeId?.let { id ->",1)[1]
   self.assertIn("Plugin unavailable",d)
   self.assertIn("enabled = item != null && !mutationBusy",d)
-  self.assertIn("if (item == null) return@TextButton",d)
+  self.assertIn("if (item == null) return@KlyroModalDangerButton",d)
   self.assertIn("This plugin is no longer installed",d)
   self.assertIn("onDismissRequest = {",d)
 if __name__=="__main__":unittest.main()

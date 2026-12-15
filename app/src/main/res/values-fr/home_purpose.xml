@@ -1,0 +1,24 @@
+<resources>
+    <string name="home_open_terminal">Ouvrir le terminal</string>
+    <string name="home_opening_terminal">Ouverture du terminal…</string>
+    <string name="home_resume_session">Reprendre la session</string>
+    <string name="home_view_saved_output">Voir la sortie conservée</string>
+    <string name="home_environment_ready">Environnement prêt</string>
+    <string name="home_setup_installing">Installation de l’environnement…</string>
+    <string name="home_setup_verifying">Vérification du terminal…</string>
+    <string name="home_setup_blocked">Fermer les sessions actives pour installer</string>
+    <string name="home_setup_recheck">Vérifier à nouveau</string>
+    <string name="home_setup_verify">Vérifier l’environnement</string>
+    <string name="home_setup_retry_proot">Réessayer l’installation de PRoot</string>
+    <string name="home_setup_install_proot">Installer PRoot</string>
+    <string name="home_setup_retry">Réessayer la configuration</string>
+    <string name="home_setup">Configurer le terminal</string>
+    <plurals name="home_workspace_open">
+        <item quantity="one">%d session ouverte</item>
+        <item quantity="other">%d sessions ouvertes</item>
+    </plurals>
+    <plurals name="home_workspace_retained">
+        <item quantity="one">%d sortie conservée</item>
+        <item quantity="other">%d sorties conservées</item>
+    </plurals>
+</resources>

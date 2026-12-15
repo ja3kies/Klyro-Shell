@@ -10,6 +10,9 @@ import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import com.oryn.terminal.workspace.KlyroWorkspaceCatalog
+import com.oryn.terminal.workspace.WorkspaceSessionBatch
+import com.oryn.terminal.workspace.WorkspaceSessionFocus
+import androidx.compose.runtime.snapshots.Snapshot
 import com.oryn.terminal.session.OrynTerminalSessionClient
 import com.oryn.terminal.ui.OrynTerminalViewClient
 import com.termux.terminal.TerminalSession
@@ -63,6 +66,7 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
     val sessions: List<ShellTab> get() = tabs.toList()
     /** Exited PTYs retain their output until the user closes the tab. */
     val finishedTabIds: Set<Long> get() = tabs.filter { it.exitStatus != null }.map { it.id }.toSet()
+    private val lastTabByWorkspace = mutableMapOf<String, Long>()
     private var nextId = 1L
     var activeTabId by mutableStateOf<Long?>(null)
         private set
@@ -84,15 +88,17 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
     val tabWorkspaceIds: Map<Long, String>
         get() = tabs.associate { it.id to it.workspaceId }
 
-    fun assignWorkspace(tabId: Long, workspaceId: String) {
-        com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.WORKSPACE, tabId)
+    fun assignWorkspace(tabId: Long, workspaceId: String): Boolean {
+        if (activeTabId != tabId) return false
         val index = tabs.indexOfFirst { it.id == tabId }
-        if (index >= 0 && workspaceId.isNotBlank() && tabs[index].workspaceId != workspaceId) {
-            tabs[index] = tabs[index].copy(workspaceId = workspaceId)
-        }
+        if (index < 0 || workspaceId.isBlank() || tabs[index].workspaceId == workspaceId) return false
+        tabs[index] = tabs[index].copy(workspaceId = workspaceId)
+        com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.WORKSPACE, tabId)
+        return true
     }
 
     fun resetWorkspace(workspaceId: String) {
+        lastTabByWorkspace.remove(workspaceId)
         tabs.indices.forEach { index ->
             if (tabs[index].workspaceId == workspaceId) {
                 tabs[index] = tabs[index].copy(workspaceId = KlyroWorkspaceCatalog.GENERAL)
@@ -176,7 +182,8 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         client: OrynTerminalSessionClient,
         terminalViewClient: OrynTerminalViewClient,
         tabId: Long = reserveTabId(),
-        workspaceId: String = KlyroWorkspaceCatalog.GENERAL
+        workspaceId: String = KlyroWorkspaceCatalog.GENERAL,
+        foreground: Boolean = true
     ) {
         require(tabs.none { it.id == tabId }) { "Duplicate terminal tab ID" }
         require(tabId > 0 && tabId < Long.MAX_VALUE) { "Terminal tab ID must be positive and reservable" }
@@ -184,14 +191,26 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         nextId = maxOf(nextId, tabId + 1)
         tabs.add(ShellTab(tabId, session, client, terminalViewClient,
             title = "Session $tabId", workspaceId = workspaceId.ifBlank { KlyroWorkspaceCatalog.GENERAL }))
-        selectTab(tabId)
-        sessionStatus = "Starting private Bash session…"
-        sessionFailureMessage = null
+        if (foreground) {
+            selectTab(tabId)
+            sessionStatus = "Starting private Bash session…"
+            sessionFailureMessage = null
+        }
         notifyRunningPtyInventoryChanged()
     }
 
+    fun focusWorkspace(workspaceId: String) {
+        val members = WorkspaceSessionFocus.visible(tabs.map { it.id }, tabWorkspaceIds, workspaceId)
+        val current = activeTabId?.takeIf { it in members }
+        changeSelection(WorkspaceSessionFocus.choose(members, current ?: lastTabByWorkspace[workspaceId]))
+    }
+
     fun selectTab(id: Long) {
-        if (activeTabId == id || tabs.none { it.id == id }) return
+        if (tabs.any { it.id == id }) changeSelection(id)
+    }
+
+    private fun changeSelection(id: Long?) {
+        if (activeTabId == id) return
         // Never confirm an old tab's multiline clipboard payload on a new tab.
         pendingNativePaste = null
         selected?.let {
@@ -200,7 +219,10 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         }
         activeTabId = id
         updateDiagnosticSession()
-        unreadActivity.remove(id)
+        if (id != null) {
+            selected?.let { lastTabByWorkspace[it.workspaceId] = id }
+            unreadActivity.remove(id)
+        }
         sessionFailureMessage = selected?.exitStatus?.takeIf { it != 0 }?.let(::exitMessage)
         sessionStatus = if (selected?.exitStatus != null) "Shell finished; output retained for inspection." else ""
     }
@@ -221,23 +243,50 @@ class TerminalSessionViewModel : ViewModel(), OrynTerminalSessionClient.Listener
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.SESSION, activeTabId ?: 0, tabs.size.toLong())
     }
 
-    fun closeTab(id: Long) {
-        val index = tabs.indexOfFirst { it.id == id }
-        if (index < 0) return
-        if (pendingNativePaste?.tabId == id) pendingNativePaste = null
-        val entry = tabs.removeAt(index)
-        unreadActivity.remove(id)
-        publishPendingOutput.remove(id)
-        outputRevisions.remove(id)
-        lastOutputElapsed.remove(id)
-        entry.client.dispose()
-        entry.viewClient.attachView(null)
-        entry.session.finishIfRunning()
-        if (activeTabId == id) {
+    fun reorderWorkspaceSessions(workspaceId: String, orderedIds: List<Long>): Boolean {
+        val order = WorkspaceSessionBatch.order(tabWorkspaceIds, workspaceId, orderedIds) ?: return false
+        val byId = tabs.associateBy { it.id }
+        // Keep the slots of other workspaces and avoid intermediate duplicate slots.
+        Snapshot.withMutableSnapshot {
+            order.forEachIndexed { index, id ->
+                if (tabs[index].id != id) tabs[index] = byId.getValue(id)
+            }
+        }
+        return true
+    }
+
+    fun closeWorkspaceSessions(workspaceId: String, ids: List<Long>): Boolean {
+        if (!WorkspaceSessionBatch.canClose(tabWorkspaceIds, workspaceId, ids)) return false
+        closeTabs(ids.toSet())
+        return true
+    }
+
+    fun closeTab(id: Long) = closeTabs(setOf(id))
+
+    private fun closeTabs(ids: Set<Long>) {
+        val closing = tabs.filter { it.id in ids }
+        if (closing.isEmpty()) return
+        val previousActive = activeTabId
+        val activeWorkspace = selected?.workspaceId
+        val scope = tabs.filter { it.workspaceId == activeWorkspace }.map { it.id }
+        val replacement = WorkspaceSessionBatch.replacement(scope, previousActive, ids)
+        lastTabByWorkspace.entries.removeAll { it.value in ids }
+        if (pendingNativePaste?.tabId?.let { it in ids } == true) pendingNativePaste = null
+        tabs.removeAll { it.id in ids }
+        for (entry in closing) {
+            unreadActivity.remove(entry.id)
+            publishPendingOutput.remove(entry.id)
+            outputRevisions.remove(entry.id)
+            lastOutputElapsed.remove(entry.id)
+            entry.client.dispose()
+            entry.viewClient.attachView(null)
+            entry.session.finishIfRunning()
+        }
+        if (previousActive != null && previousActive in ids) {
             activeTabId = null
             sessionFailureMessage = null
             sessionStatus = ""
-            tabs.getOrNull(index.coerceAtMost(tabs.lastIndex))?.let { selectTab(it.id) }
+            replacement?.let(::selectTab)
         }
         updateDiagnosticSession()
         notifyRunningPtyInventoryChanged()

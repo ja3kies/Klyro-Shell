@@ -22,7 +22,7 @@ class KlyroHomeActionPolicyTest {
         val hasLiveSessions = false
         assertEquals(KlyroHomeAction.RESUME_SESSION,
             KlyroHomeActionPolicy.decide(runtimeVerified = false, hasSessions = hasOpenSessions))
-        assertEquals("Install PRoot runtime", KlyroHomeSetupLabelPolicy.label(
+        assertEquals(KlyroHomeSetupLabel.INSTALL_PROOT, KlyroHomeSetupLabelPolicy.label(
             false, false, false, true, false, hasLiveSessions))
         org.junit.Assert.assertTrue(KlyroRuntimeRepairPolicy.canOffer(
             true, false, true, hasLiveSessions, false, false))

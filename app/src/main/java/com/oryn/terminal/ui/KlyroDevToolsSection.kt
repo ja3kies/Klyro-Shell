@@ -5,6 +5,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,8 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -80,8 +83,7 @@ private fun devToolIconRes(iconName: String): Int = when (iconName) {
 private data class PendingDevToolConfirmation(val entry: KlyroDevToolEntry, val argument: String?)
 
 /**
- * Developer Tools inside the existing palette. No nested LazyColumn; palette
- * owns scrolling. Unavailable commands never silently no-op; state-changing
+ * One shared lazy list for developer tools and optional palette results. Unavailable commands never silently no-op; state-changing
  * commands require explicit confirmation.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -107,7 +109,10 @@ internal fun KlyroDevToolsSection(
     availableOnly: Boolean = false,
     readFailed: Boolean = false,
     errorMessage: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    showDeveloperTools: Boolean = true,
+    prefix: LazyListScope.() -> Unit = {}
 ) {
     val colors = LocalKlyroColors.current
     val configuration = LocalConfiguration.current
@@ -153,6 +158,8 @@ internal fun KlyroDevToolsSection(
         val (favorites, rest) = available.partition { it.id in effectiveFavorites }
         favorites + rest
     }
+
+    var showManagement by rememberSaveable { mutableStateOf(false) }
 
     fun dispatch(entry: KlyroDevToolEntry, argument: String?) {
         val command = entry.buildCommand(argument)
@@ -209,7 +216,7 @@ internal fun KlyroDevToolsSection(
         executionFeedback = null
         if (entry.id !in availableIds) {
             onUnavailableFeedback(entry)
-            executionFeedback = "Unavailable: ${entry.label} is not verified in Klyro's private runtime. Nothing was queued."
+            executionFeedback = "Unavailable: ${entry.template.substringBefore(' ')} was not found in Klyro’s runtime. It may be a custom shell function or require a package. Importing a definition does not install a tool."
             return
         }
         if (entry.hasArgumentPicker) {
@@ -225,7 +232,12 @@ internal fun KlyroDevToolsSection(
         requestConfirmationOrDispatch(entry, null)
     }
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+    LazyColumn(state = listState, modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+        prefix()
+        if (showDeveloperTools) {
+        item(key = "devtools:header") {
+        Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
         Text("Developer Tools", color = colors.muted,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
@@ -241,7 +253,13 @@ internal fun KlyroDevToolsSection(
                 }
             }
         }
+        TextButton(onClick = { showManagement = !showManagement },
+            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+            Text(if (showManagement) "Hide import and export" else "Manage command definitions")
+        }
+        if (showManagement) {
         KlyroInlineNotice(
+            "Install your CLI in Klyro, or place its executable in ~/bin or ~/.local/bin. Reopen the palette to find it. " +
             "Klyro reads only its private runtime. Termux files are never scanned directly; " +
                 "export a manifest in Termux and import it explicitly."
         )
@@ -254,6 +272,8 @@ internal fun KlyroDevToolsSection(
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).weight(1f)) {
                 Icon(painterResource(R.drawable.hugeicons_upload_01), null, modifier = Modifier.size(18.dp)); Text("Export")
             }
+        }
+
         }
 
         if (categories.size > 1) {
@@ -271,7 +291,10 @@ internal fun KlyroDevToolsSection(
             }
         }
 
+        }
+        }
         if (filtered.isEmpty()) {
+            item(key = "devtools:empty") {
             if (readFailed) {
                 KlyroEmptyState(
                     title = "Developer tools unavailable",
@@ -289,8 +312,9 @@ internal fun KlyroDevToolsSection(
                     trailing = false
                 )
             }
+            }
         } else {
-            filtered.forEach { entry ->
+            items(filtered, key = { "devtools:entry:" + it.id }) { entry ->
                 val isAvailable = entry.id in availableIds
                 val isGlobalFavorite = entry.id in globalFavoriteIds || entry.id in favoriteIds
                 val isWorkspaceFavorite = workspaceId != null && entry.id in workspaceFavoriteIds
@@ -345,16 +369,15 @@ internal fun KlyroDevToolsSection(
                                     onToggleFavorite(entry.id, KlyroDevToolFavoriteScope.WORKSPACE)
                                 }
                         }
-                        if (!isAvailable) Text("Not installed in Klyro's private runtime. Install inside Klyro or import a compatible definition.",
-                            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        // Requirements are shown on demand, not repeated on every card.
                         if (needsArg) {
                             ArgumentPicker(entry, argumentInput, { argumentInput = KlyroTextLimit.takeCodePoints(it, KlyroDevToolsCatalog.MAX_ARGUMENT_LENGTH) })
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { selectedArgEntry = null; argumentInput = "" },
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
-                                Button(onClick = { confirmArgument(entry) }, enabled = canConfirmArgument(entry),
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).weight(1f),
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) {
+                                KlyroModalQuietButton(onClick = { selectedArgEntry = null; argumentInput = "" }) {
+                                    Text("Cancel")
+                                }
+                                KlyroPrimaryButton(onClick = { confirmArgument(entry) }, enabled = canConfirmArgument(entry),
+                                    modifier = Modifier.weight(1f)) {
                                     Text(if (entry.needsConfirmation) "Continue" else entry.execution.label)
                                 }
                             }
@@ -363,16 +386,21 @@ internal fun KlyroDevToolsSection(
                 }
             }
         }
-        executionFeedback?.let { KlyroInlineNotice(it, isError = it.startsWith("Error") || it.startsWith("Unavailable")) }
+        executionFeedback?.let { feedback ->
+            item(key = "devtools:feedback") {
+                KlyroInlineNotice(feedback, isError = feedback.startsWith("Error") || feedback.startsWith("Unavailable"))
+            }
+        }
+        }
     }
 
     pendingConfirmation?.let { pending ->
-        androidx.compose.material3.AlertDialog(
+        KlyroDialog(
             onDismissRequest = {
                 pendingConfirmationId = null
                 pendingConfirmationArgument = null
             },
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner), containerColor = colors.sheet,
+            containerColor = colors.sheet,
             title = { Text("Confirm ${pending.entry.label}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -388,18 +416,17 @@ internal fun KlyroDevToolsSection(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                KlyroModalPrimaryButton(onClick = {
                     val p = pending
                     pendingConfirmationId = null
                     pendingConfirmationArgument = null
                     dispatch(p.entry, p.argument)
                 },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)) {
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text(if (pending.entry.execution == KlyroDevToolExecution.INSERT_ONLY && !pending.entry.stateChanging) "Insert" else "Run command")
                 }
             },
-            dismissButton = { TextButton(onClick = {
+            dismissButton = { KlyroModalQuietButton(onClick = {
                     pendingConfirmationId = null
                     pendingConfirmationArgument = null
                 },
@@ -450,6 +477,6 @@ private fun ArgumentPicker(entry: KlyroDevToolEntry, value: String, onValueChang
             isError = entry.requiresArgument && value.isBlank(), singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 .testTag("devtool-argument-input"),
-            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner))
+            shape = KlyroUiMetrics.inputFieldShape)
     }
 }

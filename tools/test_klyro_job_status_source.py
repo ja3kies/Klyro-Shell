@@ -11,10 +11,10 @@ class JobActivitySource(unittest.TestCase):
   self.assertIn("queueOutputUpdate(tabId)", V)
   self.assertIn("outputUiHandler.postDelayed(task, 120L)", V)
   self.assertIn("val lastOutputElapsedMs: Map<Long, Long>",V)
-  self.assertIn("lastOutputElapsed.remove(id)",V)
+  self.assertIn("lastOutputElapsed.remove(entry.id)",V)
   self.assertIn("if (tabs.any { it.id == tabId })",V)
  def test_per_tab_session_reference_not_only_active_session(self):
   self.assertIn("terminalState.sessions.associate { it.id to it.session }",A)
-  self.assertIn("lastOutputElapsedMs = terminalState.lastOutputElapsedMs",A)
+  self.assertIn("lastOutputElapsedMs = { terminalState.lastOutputElapsedMs }",A)
   self.assertIn("jobSessions = jobSessions",A)
 if __name__=="__main__":unittest.main()

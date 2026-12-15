@@ -1,0 +1,7 @@
+<resources>
+    <string name="home_welcome">Bienvenue</string>
+    <string name="home_welcome_back">Contente de te retrouver !</string>
+    <string name="home_mascot">Mascotte de l’accueil</string>
+    <string name="home_mascot_description">Mascotte de Klyro</string>
+    <string name="home_mascot_say_hello">Afficher le salut</string>
+</resources>

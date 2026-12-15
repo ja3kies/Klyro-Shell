@@ -1,0 +1,9 @@
+<resources>
+    <string name="klyro_open_text_title">Open file</string>
+    <string name="klyro_open_text_read_only">Read only · Original unchanged</string>
+    <string name="klyro_open_text_close">Close</string>
+    <string name="klyro_open_text_unsupported">This file is not supported UTF-8 text.</string>
+    <string name="klyro_open_text_cannot_read">Couldn’t read this file. Select it again in your file manager.</string>
+    <string name="klyro_open_text_too_large">This file exceeds the 64 KiB text preview limit.</string>
+    <string name="klyro_open_text_empty">Empty file</string>
+</resources>

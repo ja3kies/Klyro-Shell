@@ -13,18 +13,18 @@ PANE = (ROOT / "TerminalPane.kt").read_text(encoding="utf-8")
 
 class ThreeMajorUiRegressions(unittest.TestCase):
     def test_settings_navigation_stays_outside_scrollable_body(self):
-        sheet = SETTINGS.split("KlyroSheet(onDismissRequest = onDismiss, dismissEnabled = canDismissSheet)", 1)[1]
+        sheet = SETTINGS.split("KlyroSheet(onDismissRequest = onDismiss, dismissEnabled = canDismissSheet,", 1)[1]
         header = sheet.split("when (section)", 1)[0]
         self.assertIn("onClick = ::navigateBack", header)
-        self.assertIn('Text("Close")', header)
+        self.assertIn('Text(stringResource(R.string.settings_sheet_close))', header)
         self.assertIn(".weight(1f, fill = false)", header)
-        self.assertIn(".verticalScroll(remember(section)", header)
-        self.assertLess(header.index('Text("Close")'), header.index(".verticalScroll(remember(section)"))
+        self.assertIn('.verticalScroll(scroll)', header)
+        self.assertLess(header.index('Text(stringResource(R.string.settings_sheet_close))'), header.index('.verticalScroll(scroll)'))
         self.assertIn(".navigationBarsPadding()", header)
         self.assertIn(".imePadding()", header)
 
     def test_launcher_change_is_async_and_disables_reentry(self):
-        appearance = SETTINGS.split('"appearance" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
+        appearance = SETTINGS.split('"launcher-icons" -> {', 1)[1].split('"keyboard" -> {', 1)[0]
         self.assertIn("enabled = !brandUpdating && !brandChecking", appearance)
         self.assertIn("brandUpdating = true", appearance)
         self.assertIn("brandUpdating = false", appearance)
@@ -35,7 +35,7 @@ class ThreeMajorUiRegressions(unittest.TestCase):
 
     def test_palette_search_has_ime_action_and_keyboard_safe_list(self):
         self.assertIn("FocusRequester()", PALETTE)
-        self.assertIn("LaunchedEffect(showingGuide)", PALETTE)
+        self.assertIn("LaunchedEffect(showingGuide, managingCommandPacks)", PALETTE)
         self.assertIn("focusRequester(searchFocus)", PALETTE)
         self.assertIn("ImeAction.Search", PALETTE)
         self.assertIn("keyboardActions = KeyboardActions(", PALETTE)
@@ -48,12 +48,14 @@ class ThreeMajorUiRegressions(unittest.TestCase):
         region = PANE.split('val tabStripScroll = rememberScrollState()', 1)[1].split(
             'if (sessionFailureMessage != null)', 1)[0]
         self.assertIn(".horizontalScroll(tabStripScroll)", region)
-        self.assertIn("tabs.forEach { (id, tabTitle) ->", region)
+        self.assertIn("overflowTabs.forEach { (id, tabTitle) ->", region)
         self.assertIn('onClick = onNewTab', region)
         self.assertIn("Modifier.weight(1f)", region)
-        self.assertLess(region.index('tabs.forEach { (id, tabTitle) ->'),
-                        region.index('onClick = onNewTab'))
-        self.assertIn('enabled = tabs.size < 8 && !launchingBash', region)
+        rail = region.split('.horizontalScroll(tabStripScroll)', 1)[1].split('if (compact) {', 1)[0]
+        self.assertNotIn('newSession()', rail)
+        self.assertIn('newSession()', region.split('if (compact) {', 1)[1])
+        self.assertIn('newSession()', region.split('// With more than two sessions', 1)[0])
+        self.assertIn('enabled = canStartSession', region)
         self.assertIn('contentDescription = if (launchingBash) "Starting Bash…"', region)
         self.assertIn('else if (tabs.size < 8) "New terminal"', region)
 

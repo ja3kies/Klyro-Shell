@@ -9,6 +9,16 @@ internal data class KlyroTerminalLayout(
 )
 
 internal object KlyroTerminalLayoutPolicy {
+    fun inlineSessionCount(
+        tabCount: Int, availableWidthDp: Float, fontScale: Float, layout: KlyroTerminalLayout
+    ): Int {
+        if (tabCount !in 1..2 || fontScale >= 1.3f || layout.compactHeader || layout.sessionDrawerEnabled) return 0
+        return when {
+            availableWidthDp >= 360f -> tabCount
+            else -> 0
+        }
+    }
+
     fun resolve(
         imeBottomPx: Int,
         maxHeightDp: Float,

@@ -1,0 +1,28 @@
+<resources>
+    <string name="accent_edit_palette">Edit palette</string>
+    <string name="accent_edit">Edit color</string>
+    <string name="accent_edit_named">Edit %1$s</string>
+    <string name="accent_color_name">Color name</string>
+    <string name="accent_hex_help">6 digits keep the opacity; 8 digits include alpha.</string>
+    <string name="accent_keep_one">Keep one color in this palette. Add another before removing this one.</string>
+    <string name="accent_restore">Restore default palette</string>
+    <string name="accent_restore_completed">Default palette restored. Your colors are still in Custom.</string>
+    <string name="accent_full_reset">Reset all colors</string>
+    <string name="accent_full_reset_request">Reset all colors?</string>
+    <string name="accent_full_reset_description">This deletes your saved colors and restores the default accent palette.</string>
+    <string name="accent_remove">Remove</string>
+    <string name="accent_remove_title">Remove color?</string>
+    <string name="accent_remove_description">Remove “%1$s”?</string>
+    <string name="accent_remove_palette_description">Remove “%1$s” from the displayed palette?</string>
+    <string name="accent_replace_with_saved">Replace with a saved color</string>
+    <string name="accent_replace_named">Replace this slot with %1$s</string>
+    <string name="accent_save">Save</string>
+    <string name="accent_cancel">Cancel</string>
+    <string name="accent_done">Done</string>
+    <string name="accent_hidden_hint">Use adds this color back to the accent palette.</string>
+    <string name="accent_duplicate_hex">This color already exists or the saved library is full.</string>
+    <string name="appearance_accent_title">Accent</string>
+    <string name="appearance_named_accent">%1$s accent</string>
+    <string name="appearance_custom_accent">Choose custom accent</string>
+    <string name="accent_library">Saved colors</string>
+</resources>

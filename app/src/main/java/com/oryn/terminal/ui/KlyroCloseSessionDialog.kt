@@ -1,10 +1,7 @@
 package com.oryn.terminal.ui
 
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -19,12 +16,11 @@ internal fun KlyroCloseSessionDialog(
 ) {
     val colors = LocalKlyroColors.current
     val consequence = if (sessionRunning)
-        "This stops its shell and any running child commands. Other sessions remain open."
-    else "The shell has already exited. Closing removes retained output. Other sessions remain open."
+        "Stops the shell and its running commands. Other sessions stay open."
+    else "Clears this session’s retained output. Other sessions stay open."
     KlyroModalTheme {
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = onDismiss,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             containerColor = colors.sheet,
             title = { Text("Close ${sessionName.ifBlank { "session" }}?") },
             text = {
@@ -34,13 +30,12 @@ internal fun KlyroCloseSessionDialog(
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = onConfirm,
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                ) { Text("Close session", color = colors.danger, fontWeight = FontWeight.SemiBold) }
+                KlyroDestructiveConfirmation(onClick = onConfirm) {
+                    Text("Close session", fontWeight = FontWeight.SemiBold)
+                }
             },
             dismissButton = {
-                TextButton(
+                KlyroModalQuietButton(
                     onClick = onDismiss,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                 ) { Text("Keep session") }

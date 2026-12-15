@@ -5,8 +5,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 function generateKlyroGif(){
 const W=160,H=100,F=12;
-const hex=['081F2A','0E303B','B7D6CF','407E87','00D8D9','BDCC64','1B4C57','14404B','0B3039','092832','113843','1F5660','09222D','3A6670','E2B66A','566F70','788E88','9DADA2','263E42','E1E6D9','C68759','00F0FF','071A22','183F48'];
-const C={sky:0,sky2:1,star:2,dim:3,accent:4,lime:5,back:6,mid:7,front:8,trees:9,lake:10,ripple:11,cab:12,roof:13,window:14,fur:15,fur2:16,furhi:17,shadow:18,cream:19,orange:20,eye:21,black:22,hills:23};
+const hex=['081F2A','0E303B','B7D6CF','407E87','00D8D9','8690FF','1B4C57','14404B','0B3039','092832','113843','1F5660','09222D','3A6670','E2B66A','566F70','788E88','9DADA2','263E42','E1E6D9','C68759','00F0FF','071A22','183F48'];
+const C={sky:0,sky2:1,star:2,dim:3,accent:4,brandBlue:5,back:6,mid:7,front:8,trees:9,lake:10,ripple:11,cab:12,roof:13,window:14,fur:15,fur2:16,furhi:17,shadow:18,cream:19,orange:20,eye:21,black:22,hills:23};
 function scene(frame){
 const b=new Uint8Array(W*H).fill(C.sky);
 function rect(c,x,y,w,h){x=Math.round(x);y=Math.round(y);w=Math.round(w);h=Math.round(h);for(let yy=Math.max(0,y);yy<Math.min(H,y+h);yy++)for(let xx=Math.max(0,x);xx<Math.min(W,x+w);xx++)b[yy*W+xx]=C[c];}
@@ -69,7 +69,7 @@ rect('cream',x+31,g-37+bob,4,3);
 // Subtle expression; the eye closes for two frames.
 if(frame!==5&&frame!==6) rect('eye',x+36,g-22+bob,2,2);
 else rect('shadow',x+35,g-21+bob,3,1);
-rect('lime',x+20,g-13,4,2);
+rect('brandBlue',x+20,g-13,4,2);
 rect('accent',x+23,g-11,4,2);
 
 return b;

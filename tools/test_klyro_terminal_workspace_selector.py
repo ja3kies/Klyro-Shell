@@ -13,6 +13,13 @@ class TerminalWorkspaceSelectorTest(unittest.TestCase):
         self.assertIn('.heightIn(min = KlyroUiMetrics.minTouch)', header)
         self.assertIn('.semantics(mergeDescendants = true)', header)
 
+    def test_workspace_leads_the_header_without_overlapping_more(self):
+        header = SOURCE.split('if (!compact) {', 1)[1].split('// The new-session action', 1)[0]
+        self.assertIn('Box(Modifier.weight(1f))', header)
+        self.assertNotIn('.align(Alignment.Center)', header)
+        self.assertNotIn('"TERMINAL"', header)
+        self.assertLess(header.index('onClickLabel = "Choose workspace"'), header.index('toolsMenu()'))
+
     def test_selector_opens_the_existing_workspace_sheet(self):
         header = SOURCE.split('if (!compact) {', 1)[1].split('// The new-session action', 1)[0]
         self.assertIn('contentDescription = "Workspace: $currentProject"', header)

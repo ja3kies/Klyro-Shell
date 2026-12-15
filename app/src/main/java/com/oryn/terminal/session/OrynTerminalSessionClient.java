@@ -124,9 +124,27 @@ public final class OrynTerminalSessionClient implements TerminalSessionClient {
         }, 32L);
     }
 
+    private final java.util.concurrent.atomic.AtomicReference<
+            com.oryn.terminal.commands.PromptEditorSessions.Handle> promptEditor =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    public void ownPromptEditor(com.oryn.terminal.commands.PromptEditorSessions.Handle handle) {
+        if (disposed.get() || !promptEditor.compareAndSet(null, handle)) {
+            handle.close();
+            throw new IllegalStateException("Prompt editor requires a new session");
+        }
+        if (disposed.get()) closePromptEditor();
+    }
+
+    private void closePromptEditor() {
+        var handle = promptEditor.getAndSet(null);
+        if (handle != null) handle.close();
+    }
+
     /** Drop stale UI work when the owning PTY tab is permanently closed. */
     public void dispose() {
         disposed.set(true);
+        closePromptEditor();
         titleUpdates.close();
         inputRejections.close();
         inputRejectedWhilePaused.set(false);
@@ -167,6 +185,7 @@ public final class OrynTerminalSessionClient implements TerminalSessionClient {
 
     @Override
     public void onSessionFinished(@NonNull com.termux.terminal.TerminalSession session) {
+        closePromptEditor();
         TerminalView view = terminalView;
         if (!disposed.get() && view != null) view.postInvalidate();
         if (listener != null) {

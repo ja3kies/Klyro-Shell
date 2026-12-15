@@ -83,6 +83,7 @@ public final class OrynPaths {
         mkdir(child(root, "product"));
         mkdir(child(root, "sdcard"));
         mkdir(child(root, "storage"));
+        mkdir(child(root, "mnt/klyro-shared"));
     }
 
     /**

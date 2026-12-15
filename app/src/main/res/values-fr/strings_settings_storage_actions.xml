@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_folder_copy_busy">Une copie de dossier est déjà en cours.</string>
+    <string name="settings_folder_picker_unavailable">Le sélecteur de dossiers Android n’est pas disponible sur cet appareil.</string>
+    <string name="settings_file_export_busy">Un export de fichier est déjà ouvert.</string>
+    <string name="settings_file_import_busy">Un import de fichier est déjà en cours.</string>
+    <string name="settings_shared_storage_busy">Une demande d’accès au stockage est déjà en cours.</string>
+</resources>

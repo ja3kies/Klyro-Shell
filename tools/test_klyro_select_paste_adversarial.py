@@ -19,10 +19,10 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
         self.assertIn("fun selectTerminalOutput(expectedSelection: Boolean)", self.pane)
         paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
         select = self.pane.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
-        self.assertIn("hugeicons_clipboard_paste", paste)
+        self.assertNotIn("glyph =", paste)
         self.assertIn("pasteClipboard()", paste)
         self.assertIn('TerminalExtraKey("SELECT"', select)
-        self.assertNotIn("glyph =", select)
+        self.assertIn("glyph = R.drawable.klyro_select_output", select)
         self.assertIn("selectTerminalOutput(expectedSelection = true)", select)
         self.assertNotIn("pasteClipboard()", select)
 
@@ -78,12 +78,19 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
         self.assertIn('as? ClipboardManager ?: error("Clipboard unavailable")', self.pane)
         self.assertIn("if (copied) closeSelection()", self.pane)
 
-    def test_copy_handles_reversed_selection(self):
-        self.assertIn("val left = minOf(start, end)", self.pane)
-        self.assertIn("val right = maxOf(start, end)", self.pane)
+    def test_copy_footer_is_one_whole_session_action(self):
+        dialog = self.pane.split('title = { Text("Select terminal output") }', 1)[1]
+        footer = dialog.split('confirmButton = {', 1)[1].split('dismissButton = {', 1)[0]
+        self.assertEqual(1, footer.count('KlyroModalPrimaryButton('))
+        self.assertIn('enabled = canCopySession', footer)
+        self.assertIn('copySession()', footer)
+        self.assertIn('TerminalActionPolicy.canCopySession(output, truncated)', self.pane)
+        self.assertIn('terminal_selection_session_too_large', dialog)
+        self.assertNotIn('outputSelectionView', self.pane)
 
-    def test_copy_feedback_explains_copy_all(self):
-        self.assertIn("All visible output copied", self.pane)
+    def test_native_selection_retains_the_platform_copy_action(self):
+        preview = (UI / "KlyroSelectionPreview.java").read_text()
+        self.assertIn("textView.setTextIsSelectable(true)", preview)
 
     def test_multiline_paste_still_requires_confirmation(self):
         self.assertIn("ClipboardPastePolicy.requiresConfirmation(content)", self.pane)
@@ -98,7 +105,7 @@ class SelectPasteAdversarialAudit(unittest.TestCase):
         paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
         self.assertNotIn("tone =", paste)
         self.assertNotIn("active =", paste)
-        self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, keyState)", self.pane)
+        self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, restingKeyState)", self.pane)
         self.assertNotIn("pasteTone", self.pane)
         self.assertNotIn("colors.warningContainer else colors.key", self.pane)
 

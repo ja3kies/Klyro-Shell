@@ -21,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +44,7 @@ internal fun KlyroSessionDrawer(
     unreadTabIds: Set<Long>,
     onSelectTab: (Long) -> Unit,
     onNewTerminal: () -> Unit,
+    canCreateSession: Boolean = true,
     onDismiss: () -> Unit
 ) {
     if (!open) return
@@ -68,15 +68,14 @@ internal fun KlyroSessionDrawer(
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     KlyroSheetTitle("Sessions", Modifier.weight(1f))
-                    TextButton(onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    KlyroModalQuietButton(onClick = onDismiss) {
                         Text("Close")
                     }
                 }
                 Text("Switch session", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 Surface(
                     modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-                        .clickable(role = Role.Button, onClickLabel = "New terminal", onClick = {
+                        .clickable(enabled = canCreateSession, role = Role.Button, onClickLabel = "New terminal", onClick = {
                             onNewTerminal()
                             onDismiss()
                         }),

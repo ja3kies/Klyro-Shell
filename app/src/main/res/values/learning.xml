@@ -1,0 +1,25 @@
+<resources>
+    <string name="learn_title">Learn</string>
+    <string name="learn_open">Open Kopa learning</string>
+    <string name="learn_back">Back</string>
+    <string name="learn_intro">Pick a track. The lessons and exercises work offline.</string>
+    <string name="learn_done_total">%1$d of %2$d lessons complete</string>
+    <string name="learn_part">%1$d of %2$d</string>
+    <string name="learn_example">Worked example</string>
+    <string name="learn_answer">Your answer</string>
+    <string name="learn_verify">Check answer</string>
+    <string name="learn_continue">Continue</string>
+    <string name="learn_retry">Not quite. Try again.</string>
+    <string name="learn_correct">Correct</string>
+    <string name="learn_finish">Finish lesson</string>
+    <string name="learn_completed">Completed</string>
+    <string name="learn_replay">Practise again</string>
+    <string name="learn_next">Next lesson</string>
+    <string name="learn_resume">Resume lesson</string>
+    <string name="learn_offline">Practice here never runs a terminal command or sends your answers online.</string>
+    <string name="learn_parity_prompt">Reusable audit prompt</string>
+    <string name="learn_parity_prompt_hint">Replace the bracketed fields before using it with your AI.</string>
+    <string name="learn_parity_prompt_copy">Copy prompt</string>
+    <string name="learn_parity_prompt_copied">Prompt copied</string>
+    <string name="learn_parity_prompt_copy_failed">Could not copy the prompt</string>
+</resources>

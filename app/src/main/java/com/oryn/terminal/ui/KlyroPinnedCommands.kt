@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -145,9 +146,11 @@ internal fun KlyroPinnedCommandBar(
                     Box(Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)) {
                         when {
                             command != null -> {
+                                val (menuFocus, restoreMenuFocus) = rememberKlyroMenuFocusReturn()
                                 Surface(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                                         .clip(RoundedCornerShape(KlyroUiMetrics.controlCorner))
+                                        .focusRequester(menuFocus)
                                         .combinedClickable(
                                             role = Role.Button, onClickLabel = if (canExecute) (if (command.runImmediately) "Review and run " else "Insert ") + command.label else "Options for " + command.label,
                                             onLongClickLabel = "Options for " + command.label,
@@ -158,7 +161,8 @@ internal fun KlyroPinnedCommandBar(
                                             },
                                             onLongClick = { menuId = command.id }
                                         ).semantics {
-                                            stateDescription = if (!canExecute) "Terminal unavailable; opens options"
+                                            stateDescription = if (menuId == command.id) "Options expanded"
+                                            else if (!canExecute) "Terminal unavailable; opens options"
                                             else (if (command.runImmediately) "Review before run" else "Insert only") +
                                                 (if (command.workspaceId == null) ", global" else ", workspace")
                                         }.testTag("pinned-command-" + command.id),
@@ -179,8 +183,11 @@ internal fun KlyroPinnedCommandBar(
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
-                                DropdownMenu(expanded = menuId == command.id, onDismissRequest = { menuId = null },
-                                    containerColor = colors.sheet) {
+                                KlyroAnchoredMenu(
+                                    title = "Options for " + command.label,
+                                    expanded = menuId == command.id,
+                                    onDismissRequest = { menuId = null; restoreMenuFocus() }
+                                ) {
                                     KlyroMenuItem("Edit", R.drawable.hugeicons_pen_01) { edit(command) }
                                     KlyroMenuItem("Delete", R.drawable.hugeicons_trash, destructive = true) {
                                         menuId = null; remove = command
@@ -222,15 +229,16 @@ internal fun KlyroPinnedCommandBar(
         var inputRejected by rememberSaveable(editing?.id) { mutableStateOf(false) }
         val dirty = label != editing?.label.orEmpty() || command != editing?.command.orEmpty() ||
             global != (editing != null && editing?.workspaceId == null) || runImmediately != (editing?.runImmediately ?: false)
-        AlertDialog(onDismissRequest = { if (!dirty) editorOpen = false }, containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        KlyroDialog(onDismissRequest = { if (!dirty) editorOpen = false }, containerColor = colors.sheet,
             title = { Text(if (editing == null) "Pin command" else "Edit command") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(label, { label = KlyroTextLimit.takeCodePoints(it, 40); error = null },
+                        shape = KlyroUiMetrics.inputFieldShape,
                         modifier = Modifier.fillMaxWidth(), label = { Text("Short label") }, singleLine = true,
                         supportingText = { Text("${KlyroTextLimit.codePointCount(label)}/40") })
                     OutlinedTextField(command, { if (it.toByteArray(Charsets.UTF_8).size <= 8192) { command = it; error = null; inputRejected = false } else { inputRejected = true; error = "Command exceeds 8192 UTF-8 bytes." } },
+                        shape = KlyroUiMetrics.inputFieldShape,
                         modifier = Modifier.fillMaxWidth(), label = { Text("Shell command") },
                         isError = inputRejected, minLines = 2, maxLines = 5,
                         supportingText = { Text("${command.toByteArray(Charsets.UTF_8).size}/8192 bytes") })
@@ -270,7 +278,7 @@ internal fun KlyroPinnedCommandBar(
                 }
             },
             confirmButton = {
-                Button(enabled = !inputRejected && KlyroPinnedCommandPolicy.valid(label, command) &&
+                KlyroModalPrimaryButton(enabled = !inputRejected && KlyroPinnedCommandPolicy.valid(label, command) &&
                     (!runImmediately || KlyroPinnedCommandPolicy.canRunImmediately(command)), onClick = {
                     val original = editing
                     val item = KlyroPinnedCommand(original?.id ?: UUID.randomUUID().toString(),
@@ -281,34 +289,35 @@ internal fun KlyroPinnedCommandBar(
                     else if (next == null) error = "Each workspace can show four commands, including global commands. Remove one or change its scope."
                     else error = "Saved commands changed. Review the current list and try again."
                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Save") }
-            }, dismissButton = { TextButton(onClick = { editorOpen = false },
+            }, dismissButton = { KlyroModalQuietButton(onClick = { editorOpen = false },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") } })
     }
     remove?.let { item ->
         var deleteFailed by remember(item.id) { mutableStateOf(false) }
-        AlertDialog(onDismissRequest = { remove = null }, containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
+        KlyroDialog(onDismissRequest = { remove = null }, containerColor = colors.sheet,
             title = { Text("Delete pinned command?") }, text = {
                 Column {
                     Text(item.label)
                     if (deleteFailed) KlyroInlineNotice("Delete did not save; the command is still here. Try again, or Cancel and check the command list.", isError = true)
                 }
             },
-            confirmButton = { TextButton(onClick = {
+            confirmButton = { KlyroModalDangerButton(onClick = {
                 if (item in store.commands && store.save(store.commands.filterNot { it.id == item.id })) remove = null
                 else deleteFailed = true
             }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                Text("Delete", color = colors.danger, fontWeight = FontWeight.SemiBold)
-            } }, dismissButton = { TextButton(onClick = { remove = null },
+                Text("Delete")
+            } }, dismissButton = { KlyroModalQuietButton(onClick = { remove = null },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") } })
     }
     if (reorder) {
         var reorderFailed by remember { mutableStateOf(false) }
-        AlertDialog(onDismissRequest = { reorder = false }, containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
-            title = { Text("Reorder commands") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+        KlyroSheet(onDismissRequest = { reorder = false }) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceMd),
+                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+            ) {
+                KlyroSheetTitle("Reorder commands")
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     if (reorderFailed) KlyroInlineNotice("Commands changed. Review their new order before trying again.", isError = true)
                     shown.forEachIndexed { index, item ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -324,14 +333,17 @@ internal fun KlyroPinnedCommandBar(
                         }
                     }
                 }
-            }, confirmButton = { TextButton(onClick = { reorder = false },
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Done") } })
+                KlyroModalQuietButton(
+                    onClick = { reorder = false },
+                    modifier = Modifier.align(Alignment.End)
+                ) { Text("Done") }
+            }
+        }
     }
     pendingRun?.let { command ->
-        AlertDialog(
+        KlyroDialog(
             onDismissRequest = { pendingRunId = null },
             containerColor = colors.sheet,
-            shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
             title = { Text("Run ${command.label}?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
@@ -356,7 +368,7 @@ internal fun KlyroPinnedCommandBar(
                 }
             },
             confirmButton = {
-                TextButton(
+                KlyroModalPrimaryButton(
                     enabled = canExecute,
                     onClick = {
                         if (canExecute && pendingRun.id == command.id) {
@@ -368,7 +380,7 @@ internal fun KlyroPinnedCommandBar(
                 ) { Text("Run command") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRunId = null },
+                KlyroModalQuietButton(onClick = { pendingRunId = null },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                     Text("Cancel")
                 }

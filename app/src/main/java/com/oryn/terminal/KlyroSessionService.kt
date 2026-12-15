@@ -81,7 +81,7 @@ class KlyroSessionService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(this, CHANNEL)
-            .setContentTitle("Klyro Shell")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText("$sessionCount active terminal session" +
                 if (sessionCount == 1) "" else "s")
             .setContentIntent(openApp)
@@ -131,7 +131,7 @@ class KlyroSessionService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             return NotificationCompat.Builder(context, CHANNEL)
-                .setContentTitle("Klyro Shell")
+                .setContentTitle(context.getString(R.string.app_name))
                 .setContentText("$sessionCount active terminal session" +
                     if (sessionCount == 1) "" else "s")
                 .setContentIntent(openApp)

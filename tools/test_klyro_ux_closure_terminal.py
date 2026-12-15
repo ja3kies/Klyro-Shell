@@ -7,7 +7,7 @@ D=(ROOT/"KlyroDesign.kt").read_text()
 class TerminalUXClosure(unittest.TestCase):
  def test_tab_strip_tracks_workspace_selection_without_tty_side_effects(self):
   self.assertIn('val tabStripScroll = rememberScrollState()',S)
-  self.assertIn('LaunchedEffect(activeTabId, tabs, compact)',S)
+  self.assertIn('LaunchedEffect(activeTabId, overflowTabs, compact)',S)
   self.assertIn('selectedTabRequester.bringIntoView()',S)
   self.assertIn('Modifier.bringIntoViewRequester(selectedTabRequester)',S)
   self.assertIn('.horizontalScroll(tabStripScroll)',S)

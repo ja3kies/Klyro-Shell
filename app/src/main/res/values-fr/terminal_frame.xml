@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_frame_current">Motif sous les touches : %1$s</string>
+    <string name="terminal_frame_solid">Aucun</string>
+    <string name="terminal_frame_circles">Cercles</string>
+    <string name="terminal_frame_snow">Neige</string>
+    <string name="terminal_frame_zigzags">Zigzags</string>
+    <string name="terminal_frame_maze">Labyrinthe</string>
+    <string name="terminal_frosted_dock">Barre en verre dépoli</string>
+    <string name="terminal_frosted_dock_description">Laisse voir le motif sous la barre de touches, adouci sur les appareils compatibles.</string>
+    <string name="terminal_frame_menu_title">Motif sous les touches</string>
+    <string name="klyro_menu_expanded">Ouvert</string>
+    <string name="klyro_menu_collapsed">Fermé</string>
+</resources>

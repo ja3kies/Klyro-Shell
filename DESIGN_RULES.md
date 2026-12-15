@@ -1,17 +1,20 @@
-# Klyro Shell — Android design contract
+# Kopa — Android design contract
 
-Version: 2026-11-07. This repository is in EXTEND mode: preserve the existing
-Klyro design system and adapt its patterns instead of introducing a second UI.
+Version: 2026-12-08. This repository is in EXTEND mode: preserve the existing
+Kopa design system and adapt its patterns instead of introducing a second UI.
 
 ## Identity and anchors
 
-- Brand anchor: Klyro Soft Mint / Dark private terminal. The active terminal is
-  the product, not a decorative preview.
+- Brand anchor: Kopa Electric Blue (#0007FF) / private Android terminal. The active terminal is
+  the product, not a decorative preview. Kivii remains the mascot; Kopa is
+  the app name. The Android package and legacy shell commands are stable.
 - Token ownership: ui/KlyroDesign.kt (KlyroColors and KlyroUiMetrics).
   Do not place literal color values inside new composables.
 - Type: Material 3 typographic hierarchy for chrome; terminal uses the existing
   JetBrains Mono / System Mono selection. Distinguish headline, group label,
-  control label and secondary information.
+  control label and secondary information. Prefer one screen title without a
+  redundant eyebrow or parent label. Use a labeled accessibility action for
+  Back and keep real section headings that help users scan the screen.
 - Icon family: all application-owned navigation and action icons must use
   reviewed MIT Hugeicons vectors (https://github.com/hugeicons/hugeicons).
   Vendor the original geometry as Android vectors, retain attribution and
@@ -19,7 +22,7 @@ Klyro design system and adapt its patterns instead of introducing a second UI.
   Brand marks, illustrations, platform-owned indicators, and literal terminal
   key labels are not functional icon-library assets. Animate the verified
   vector rather than replacing it with a custom glyph.
-- Accent: user-selected Lime/Cyan/Coral/Orchid/Custom. Accent highlights focus,
+- Accent: user-selected Electric blue/Cyan/Coral/Orchid/Custom. Accent highlights focus,
   selection and primary actions, not every background. Light and dark palettes
   must preserve contrast via KlyroColors.
 
@@ -37,6 +40,13 @@ Klyro design system and adapt its patterns instead of introducing a second UI.
   from persistent selection and unavailable actions remain visually muted.
 - Do not force large full-width CTAs for selection operations. Use semantic
   segmented controls, accent swatches, slider, list rows and contextual menus.
+- Boxed text fields use `KlyroUiMetrics.inputFieldShape`, based on the existing
+  14dp control radius. This includes searches, names, paths, command parameters
+  and form answers in screens and modals. The radius is independent of the sheet
+  or dialog. Preserve the field's label, focus, error and disabled state styling.
+- The compact HEX/RGB input inside the color picker's segmented controls keeps
+  its shared capsule treatment. The terminal viewport and line input remain
+  terminal-owned UI, not boxed form fields.
 - Dialogs are reserved for destructive confirmations, short rename inputs or
   explicit safety gates. Avoid an editor dialog layered on a bottom sheet.
 - Never render a fake terminal inside Settings; the real terminal is visible.

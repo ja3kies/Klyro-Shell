@@ -24,7 +24,7 @@ class KlyroPairQaTest(unittest.TestCase):
     def test_terminal_transient_ui_is_scoped_by_session(self):
         pane = (APP / "ui/TerminalPane.kt").read_text()
         for name in ("sessionSheetId", "renameDialogId",
-                     "pendingMultilinePaste", "outputSelectionView"):
+                     "pendingMultilinePaste", "selectedOutput", "selectedOutputPage"):
             self.assertIn(f"var {name} by remember(session)", pane)
         for name in ("showTranscriptSearch",
                      "transcriptQuery", "findMatchCase", "searchIndex"):
@@ -42,11 +42,14 @@ class KlyroPairQaTest(unittest.TestCase):
 
     def test_import_export_share_bounded_safe_rules(self):
         main = (APP / "MainActivity.kt").read_text()
-        self.assertGreaterEqual(main.count("KlyroFileSafety.verifyDestination("), 2)
-        self.assertGreaterEqual(main.count("KlyroFileSafety.copyLimited("), 3)
+        self.assertEqual(main.count("KlyroFileSafety.importFile("), 2)
+        self.assertIn("ActivityResultContracts.OpenDocument()", main)
+        self.assertIn("ActivityResultContracts.OpenDocumentTree()", main)
         self.assertIn("KlyroFileSafety.exportFile(", main)
         safety = (APP / "KlyroFileSafety.kt").read_text()
         self.assertIn("verifyExportSource(home, it)", safety)
+        self.assertIn("copyLimited(input, output, maxBytes, onWritten, checkCancelled)", safety)
+        self.assertIn("return commitImport(temporary, directory, name, checkCancelled)", safety)
         self.assertIn("MAX_COLLISIONS = 1000", safety)
         self.assertIn("Files.isSymbolicLink", safety)
 

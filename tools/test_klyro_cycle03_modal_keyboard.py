@@ -32,17 +32,18 @@ class CycleThreeUX(unittest.TestCase):
         self.assertIn("color = colors.sheet", self.pane)
         self.assertIn("contentColor = colors.foreground", self.pane)
 
-    def test_paste_icon_and_select_label_are_explicit(self):
-        self.assertIn('glyph = R.drawable.hugeicons_clipboard_paste', self.pane)
+    def test_paste_label_and_select_icon_are_explicit(self):
+        paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        self.assertNotIn("glyph =", paste)
         select = self.pane.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
         self.assertIn('TerminalExtraKey("SELECT"', select)
-        self.assertNotIn("glyph =", select)
+        self.assertIn("glyph = R.drawable.klyro_select_output", select)
 
     def test_action_colors_remain_neutral(self):
         paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
         self.assertNotIn("tone =", paste)
         self.assertNotIn("active =", paste)
-        self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, keyState)", self.pane)
+        self.assertIn("KlyroShortcutTonePolicy.resolve(colors, tone, restingKeyState)", self.pane)
         self.assertNotIn("pasteTone", self.pane)
 
     def test_distinct_action_behavior_is_preserved(self):
@@ -61,15 +62,16 @@ class CycleThreeUX(unittest.TestCase):
         self.assertIn('pendingBundledId = plugin.id', self.plugins)
         self.assertIn('Text("Add pack")', self.plugins)
 
-    def test_picker_hex_and_preview_touch_height(self):
-        self.assertIn("Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)", self.picker)
-        self.assertIn("Modifier.size(KlyroUiMetrics.minTouch)", self.picker)
+    def test_picker_input_and_pipette_have_full_touch_regions(self):
+        self.assertIn("decorationBox = { input ->", self.picker)
+        self.assertIn("Modifier.fillMaxWidth().heightIn(min = 40.dp)", self.picker)
+        self.assertIn("Modifier.size(48.dp).clip(CircleShape)", self.picker)
 
     def test_hex_invalid_state_has_live_feedback(self):
         self.assertIn("LiveRegionMode.Polite", self.picker)
 
     def test_favorite_name_limit_is_discoverable(self):
-        self.assertIn("KlyroCounts.remainingCharacters(", self.picker)
+        self.assertIn("R.string.picker_library_name_count", self.picker)
 
     def test_favorite_management_buttons_are_large(self):
         self.assertIn("modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)", self.picker)
@@ -87,33 +89,38 @@ class CycleThreeUX(unittest.TestCase):
 
     def test_appearance_sections_can_scroll(self):
         self.assertIn('.weight(1f, fill = false)', self.settings)
-        self.assertIn('.verticalScroll(remember(section) { ScrollState(0) })', self.settings)
+        self.assertIn('.verticalScroll(rememberScrollState())', self.settings)
 
     def test_appearance_font_reset_is_accessible(self):
         self.assertIn("onClick = onResetFont,", self.settings)
         self.assertIn("modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)", self.settings)
 
     def test_launcher_selected_state_has_visual_border(self):
-        launcher = self.settings.split('KlyroAppearanceGroup("Launcher icon")', 1)[1].split('"keyboard" ->', 1)[0]
-        self.assertIn("selected = brandReady && selectedBrand == choice", launcher)
-        self.assertIn("border = if (brandReady && selectedBrand == choice) BorderStroke(1.dp, colors.accent) else null", launcher)
+        launcher = (UI / "KlyroLauncherIconGallery.kt").read_text()
+        self.assertIn("val active = brandReady && selectedBrand == choice", launcher)
+        self.assertIn(".selectable(selected = active", launcher)
+        self.assertIn("KlyroUiMetrics.selectedBorder, colors.accent", launcher)
+        self.assertIn("R.drawable.hugeicons_tick_01", launcher)
 
-    def test_accent_selected_state_has_custom_glyph(self):
+    def test_accent_selected_state_has_2dp_border_without_glyph(self):
         self.assertIn("KlyroAccentSwatch(", self.settings)
         swatch = (UI / "KlyroAccentSwatch.kt").read_text()
-        self.assertIn("R.drawable.hugeicons_tick_01", swatch)
-        self.assertIn("tint = accentGlyphTint(accent)", swatch)
+        self.assertNotIn("hugeicons_tick_01", swatch)
+        self.assertNotIn("Icon(", swatch)
+        self.assertIn("val stroke = 2.dp.toPx() * p", swatch)
+        self.assertIn("style = Stroke(width = stroke)", swatch)
+        self.assertIn("val border = accentSelectionBorder(colors.dark)", swatch)
+        self.assertIn("val gap = 1.dp.toPx() * p", swatch)
         self.assertIn("accent-swatch-selection", swatch)
-        self.assertIn("alpha = selection", swatch)
         self.assertIn("rotationZ = 45f * (1f - selection)", swatch)
-        self.assertIn("size.minDimension * (.5f - .2f * p)", swatch)
+        self.assertIn("if (editing) .32f - .02f * p else .5f - .2f * p", swatch)
         self.assertIn("animationSpec = if (motion)", swatch)
         self.assertIn("selected = active", swatch)
         self.assertIn("Modifier.size(KlyroUiMetrics.minTouch)", swatch)
         self.assertTrue((UI.parents[4] / "res/drawable/hugeicons_tick_01.xml").is_file())
 
     def test_launcher_error_can_recover_on_verified_choice(self):
-        self.assertIn("KlyroBrandChoice.isVerifiedSelection(context, choice) ||", self.settings)
+        self.assertIn("val alreadySelected = KlyroBrandChoice.isVerifiedSelection(context, choice)", self.settings)
         self.assertIn("KlyroBrandChoice.select(context, choice)", self.settings)
         self.assertIn("brandSwitchError = !ok", self.settings)
 

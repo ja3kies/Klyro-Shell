@@ -1,0 +1,594 @@
+[
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeConvergenceTest#staleGenerationCannotBeCountedAsForegroundLatency"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeConvergenceTest#criticalRingIsAlsoBounded"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeConvergenceTest#actualFixedBashScenarioProduces1500Lines"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeConvergenceTest#lifecycleIsRetainedAcrossPtyFlood"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeConvergenceTest#interruptedPrivateTemporariesAreRecoveredWithoutDeletingReports"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeConvergenceTest#previewShowsRecoveryEvenAfterLargeStacks"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeConvergenceTest#lateWatchdogWakeDoesNotFakeTwoSeparatedStacks"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeEventsTest#snapshotWhileProducingStaysBounded"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeEventsTest#concurrentWorkerAndUiEventsDoNotLoseCounts"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeEventsTest#touchFloodCannotEvictModalLifetimeEvidence"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeEventsTest#snapshotsAreDetached"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeEventsTest#totalsSurviveRotationOfRing"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeEventsTest#idsAndMonotonicTimesRemainLong"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeEventsTest#kindsHaveIndependentCounters"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeEventsTest#lifecycleOrderSurvivesForegroundRoundTrip"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeEventsTest#ringRetainsLatest128Events"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezePreviewTest#previewDoesNotSplitSurrogate"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezePreviewTest#fullReportDoesNotEnterComposeState"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezePreviewTest#smallReportIsUnchanged"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#missingSystemTraceIsExplicit"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#truncationDoesNotBreakUtf8"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#exportContainsReportsOnly"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#systemTraceExcludesHeadersSecretsAndNativeArguments"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#symlinkReportsAreNotFollowed"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#overLimitBodyIsExplicitlyTruncated"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#stalledTraceStreamFailsWithoutSpin"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#deleteOnlyChosenReport"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#interruptedTemporaryWriteIsNotAnIncident"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#recoveryIsDurable"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#restartRetainsReport"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#secondSnapshotUpdatesSameIncident"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#traversalIsRejected"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#storageRotatesOldestFirst"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeReportStoreTest#malformedCommittedFileIsNotPresented"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeRuntimeAdversarialTest#oversizedCommittedReportIsNeverLoaded"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeRuntimeAdversarialTest#failedWriteDoesNotLeakPendingFiles"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeRuntimeAdversarialTest#traceReadFailureIsNotAValidEmptyTrace"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeRuntimeAdversarialTest#unterminatedSystemTraceReadIsBounded"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeRuntimeAdversarialTest#stalledExportCannotBlockNewFreezePersistence"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeRuntimeAdversarialTest#concurrentIncidentUpdatesRemainWhole"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeRuntimeAdversarialTest#failedAtomicCommitPreservesOtherReports"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#sixSecondBlockCapturedBeforeRecovery"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#multipleIncidentsRemainIndependent"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#stallAtTwoSeconds"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#pauseInvalidatesPendingPing"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#backgroundHasNoHeartbeat"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#noSnapshotFlood"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#noFreezeBeforeFiveSeconds"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#resumedMainCanEndStallViaPause"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#ackWithoutStallDoesNotCreateIncident"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#persistentBlockHasTwoSnapshots"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#stopDoesNotCountBackgroundTime"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#onlyOneOutstandingPing"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#recoveryDurationIsMonotonic"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#firstResumeGetsWarmup"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.diagnostics.FreezeWatchdogTest#staleGenerationCannotRecoverNewPing"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.ClipboardPastePolicyTest#acceptsBoundedTextAndConfirmsNewlines"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.ClipboardPastePolicyTest#keepsIndentationPasteAvailableAndConfirmsLineBreaks"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.ClipboardPastePolicyTest#rejectsUnicodeNoncharactersIncludingSupplementaryPlanes"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.ClipboardPastePolicyTest#enforcesUtf8PayloadBounds"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.ClipboardPastePolicyTest#preservesLegitimateUnicodeJoinersWithoutAllowingInvisibleAsciiEdits"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.ClipboardPastePolicyTest#rejectsMissingOversizedAndNulText"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.ClipboardPastePolicyTest#remoteClipboardWriteRequiresVisibleSessionAndSafeText"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalActionPolicyTest#selectionTailDoesNotSplitEmojiAtBoundary"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalActionPolicyTest#emptyOrPromptOnlyUsesPasteAction"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalActionPolicyTest#selectionTailIsBounded"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalActionPolicyTest#smartKeyDependsOnPtyNotStaleClipboardFlag"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalActionPolicyTest#selectionTailPreservesShortCopyableText"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalActionPolicyTest#pasteRemainsAccessibleAfterOutputExists"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalActionPolicyTest#outputOrTypedCommandsUsesSelectionAction"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalNavigationPolicyTest#modifiedNavigation"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalNavigationPolicyTest#longPressUsesReadlineOnMainShellWithoutModifiers"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalNavigationPolicyTest#unmodifiedNavigation"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalNavigationPolicyTest#rejectsInvalidArrow"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalNavigationPolicyTest#longPressPreservesActiveModifiers"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalNavigationPolicyTest#pageNavigationUsesStandardSequences"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalNavigationPolicyTest#longPressUsesHomeEndForFullScreenApps"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalPasteReviewTest#invalidPasteAndInvalidSessionCannotStartReview"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalPasteReviewTest#previewIsBoundedAndNeverSplitsEmojiPair"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalPasteReviewTest#sendsOnlyToOriginalVisibleAndActiveSession"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalPasteReviewTest#failedInputQueueIsNotReportedAsSent"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.ui.TerminalPasteReviewTest#countsCrLfAndLoneBreaksWithoutDoubleCounting"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.updates.UpdateCachePolicyTest#acceptsOnlyRegularApksDirectlyInsideAppUpdateCache"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.updates.UpdateCachePolicyTest#detectsCacheNameOccupiedByAFile"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.updates.UpdateCachePolicyTest#refusesSymbolicLinkFilesAndDirectories"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.updates.UpdateRoutePolicyTest#rejectsCredentialsPortsAndNonTlsRoutes"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.updates.UpdateRoutePolicyTest#restrictsApiAndAssetsToKlyro"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.updates.UpdateRoutePolicyTest#transferLimitCannotBeExpandedByPublicationMetadata"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.updates.UpdateRoutePolicyTest#redirectMustRemainOnAssetCdnAndCannotBeFollowedIndefinitely"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.workspace.KlyroWorkspaceCatalogTest#corruptUtf8AndInvalidUuidShapesCannotBecomeWorkspaces"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.workspace.KlyroWorkspaceCatalogTest#roundTripRetainsNamesAndActiveWorkspace"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.workspace.KlyroWorkspaceCatalogTest#enforcesProjectLimitAndNameLength"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.workspace.KlyroWorkspaceCatalogTest#generalIsAlwaysAvailable"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.workspace.KlyroWorkspaceCatalogTest#createSelectRenameAndRemove"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.workspace.KlyroWorkspaceCatalogTest#rejectsControlCharactersDuplicatesAndEmptyNames"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.workspace.KlyroWorkspaceCatalogTest#editableDraftNeverCutsEmojiAndKeepsWhitespace"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.workspace.KlyroWorkspaceCatalogTest#malformedUtf16NamesAreNotPersistedAsReplacementGlyphs"
+  },
+  {
+    "result": "PASS",
+    "id": "com.oryn.terminal.workspace.KlyroWorkspaceCatalogTest#corruptedRecordsDoNotCrashOrCreateGhostSessions"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.BracketedPasteTest#testPasteIsOneTransactionAndStripsTerminalEscapes"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.ByteQueueTest#closeWakesBlockedWriterAndDrainsFinalOutput"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.ByteQueueTest#availableTracksWrappingReadsAndClosedTail"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.ByteQueueTest#fullInputQueueRejectsWholePasteWithoutBlocking"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.ByteQueueTest#offerPreservesRingOrderAndRangeValidation"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OperatingSystemControlTest#testSettingDynamicColors"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OperatingSystemControlTest#testReportSpecialColors"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OperatingSystemControlTest#testResettingTerminalResetsColor"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OperatingSystemControlTest#testOrynBlocksOsc52ClipboardWrites"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OperatingSystemControlTest#testTitleStack"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OperatingSystemControlTest#testResetColor"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OperatingSystemControlTest#testSetColor"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OperatingSystemControlTest#testSetTitle"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OutputBoundsTest#combiningFloodCannotGrowACellWithoutBound"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OutputBoundsTest#saturatedHistorySelectionIsBoundedAndKeepsNewestOutput"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OutputBoundsTest#normalGraphemeAndFollowingColumnsSurviveTheBound"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OutputBoundsTest#smallTranscriptMatchesExistingExtraction"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.OutputBoundsTest#selectionBoundaryNeverSplitsUtf16Pair"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testPinnedInsertRejectsAlternateBufferAndBackpressure"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testPinnedInsertSupportsBracketedMultilineWithoutSubmit"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testNormalModeDoesNotAddTerminalControls"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testPinnedInsertNeverAppendsEnter"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testMultibyteInputIsOneExactTransaction"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testUnsafeEscapesRemainFiltered"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testRejectedPinnedCommandDoesNotSendEnter"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testPinnedMultilineCommandSubmitsInOneWrite"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testPinnedCommandSubmitsWithEnterInOneWrite"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testBracketEnvelopeIsOneAcceptedWrite"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testRejectedPasteDoesNotLeaveHalfEnvelope"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testCrLfNormalizationIsUnchanged"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testPinnedInsertRejectsUnbracketedLineBreaksAndTabs"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.PasteDeliveryTest#testPinnedCommandDoesNotSendToAlternateBuffer"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.QueueAdversarialTest#invalidRangeCannotModifyQueue"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.QueueAdversarialTest#ringWrapKeepsUnreadInputInOrder"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.QueueAdversarialTest#closeReleasesWaitingConsumer"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.QueueAdversarialTest#oversizedOfferRejectsWithoutPartialPrefix"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.QueueAdversarialTest#closeReleasesBlockedStdoutProducer"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.QueueAdversarialTest#fourMegabyteOutputIsLosslessUnderBackpressure"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.QueueAdversarialTest#closedQueueRejectsAllNewInputButDrainsFinalBytes"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.QueueAdversarialTest#concurrentOffersAreWholeTransactions"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.QueueAdversarialTest#rejectionDoesNotDestroyPendingInput"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.TerminalUnicodeTest#testTrueColorAndWideUnicodeAcrossSplitUtf8Reads"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.TerminalUpstreamParityTest#testTerminalCapabilityQueriesReturnCorrectPageKeys"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.TerminalUpstreamParityTest#testPageKeysTransmitModifiersAndPreservePlainKeys"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.TerminalUpstreamParityTest#testClearToRightEdgeDropsWrapButPartialAndNonBlankWritesDoNot"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.Utf8ScalarTest#testUnassignedAndNoncharactersRoundTrip"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.Utf8ScalarTest#testSurrogatesAndAboveMaximumBecomeReplacementThenResume"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.Utf8ScalarTest#testOverlongEscapeCannotIntroduceAnAnsiCommand"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.Utf8ScalarTest#testOverlongBoundaryEncodingsAreNeverInterpretedAsCharacters"
+  },
+  {
+    "result": "PASS",
+    "id": "com.termux.terminal.Utf8ScalarTest#testValidUtf8BoundaryValuesRoundTrip"
+  }
+]

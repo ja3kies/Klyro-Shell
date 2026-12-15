@@ -70,7 +70,7 @@ internal fun warmLionDotMask(size: Size, density: Float): Path = Path().apply {
  * perforation grid. The 10s hue cycle becomes a 10s luminance cycle so the
  * pattern never leaves the active theme, including monochrome.
  */
-internal fun DrawScope.drawHomeWarmLion(accent: Color, degrees: Float, dotMask: Path) {
+internal fun DrawScope.drawHomeWarmLion(accent: Color, degrees: Float, dotMask: Path, background: Color) {
     val unit = 1.dp.toPx()
     val fraction = degrees / 360f
     val intensity = (.72 + .25 * cos(fraction * 15.0 * 2.0 * PI)).toFloat()
@@ -102,6 +102,6 @@ internal fun DrawScope.drawHomeWarmLion(accent: Color, degrees: Float, dotMask: 
             }
         }
     }
-    drawPath(dotMask, Color(0xFF0A0A0A))
+    drawPath(dotMask, background)
     }
 }

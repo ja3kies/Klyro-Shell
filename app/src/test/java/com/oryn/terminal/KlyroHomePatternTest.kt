@@ -53,19 +53,20 @@ class KlyroHomePatternTest {
         val accents = listOf(Color(0xFFBDCC64), Color(0xFF00F0FF),
             Color(0xFFF57C41), Color(0xFFCA5DEC), Color.White)
         for (accent in accents) {
-            val start = homePatternTint(accent, 0f)
-            val middle = homePatternTint(accent, 180f)
-            val end = homePatternTint(accent, 360f)
-            assertEquals(accent.red * .84f, start.red, .005f)
-            assertEquals(accent.green * .84f, start.green, .005f)
-            assertEquals(accent.blue * .84f, start.blue, .005f)
-            assertEquals(start.red, end.red, .005f)
-            assertEquals(start.green, end.green, .005f)
-            assertEquals(start.blue, end.blue, .005f)
-            assertEquals(start.red * .5f, middle.red, .005f)
-            assertEquals(start.green * .5f, middle.green, .005f)
-            assertEquals(start.blue * .5f, middle.blue, .005f)
-            assertTrue(middle != start)
+            for (canvas in listOf(Color(0xFF101316), Color(0xFFF9FAF7))) {
+                val start = homePatternTint(accent, 0f, canvas)
+                val middle = homePatternTint(accent, 180f, canvas)
+                val end = homePatternTint(accent, 360f, canvas)
+                assertEquals(start, end)
+                assertTrue(start != middle)
+                assertEquals(1f, middle.alpha, .001f)
+                assertTrue(kotlin.math.abs(middle.red - canvas.red) <=
+                    kotlin.math.abs(start.red - canvas.red))
+                assertTrue(kotlin.math.abs(middle.green - canvas.green) <=
+                    kotlin.math.abs(start.green - canvas.green))
+                assertTrue(kotlin.math.abs(middle.blue - canvas.blue) <=
+                    kotlin.math.abs(start.blue - canvas.blue))
+            }
         }
         assertEquals(20_000, HOME_PATTERN_PERIOD_MS)
     }

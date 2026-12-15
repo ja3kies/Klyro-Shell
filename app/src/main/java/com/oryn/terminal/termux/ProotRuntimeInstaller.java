@@ -231,12 +231,6 @@ public final class ProotRuntimeInstaller {
         return value.toString();
     }
 
-    private static String diagnosticDetails(Exception error) {
-        java.io.StringWriter buffer = new java.io.StringWriter();
-        error.printStackTrace(new java.io.PrintWriter(buffer));
-        return buffer.toString();
-    }
-
     private static void progress(Listener listener, String stage, int percent) {
         if (listener != null) listener.onProgress(stage, Math.min(99, Math.max(0, percent)));
     }

@@ -7,6 +7,7 @@ REPO = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdateRepositor
 POLICY = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdatePolicy.kt").read_text()
 INSTALLER = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdateInstaller.kt").read_text()
 SETTINGS = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroSettingsSheet.kt").read_text()
+PREFERENCES = (ROOT / "app/src/main/java/com/oryn/terminal/updates/UpdateChannelPreferences.kt").read_text()
 CENTER = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroUpdateCenter.kt").read_text()
 NOTES = (ROOT / "tools/preview_release_notes.py").read_text()
 GRADLE = (ROOT / "app/build.gradle.kts").read_text()
@@ -16,23 +17,37 @@ WORKFLOW = (ROOT / ".github/workflows/android-build.yml").read_text()
 
 class InAppUpdateContractTest(unittest.TestCase):
     def test_settings_has_both_channels_and_saved_choice(self):
-        self.assertIn('putString("channel", channel.storageValue)', SETTINGS)
-        self.assertIn('getString("channel", "stable")', SETTINGS)
+        self.assertIn('putString("channel", channel.storageValue)', PREFERENCES)
+        self.assertIn('getBoolean("preview_opt_in", false)', PREFERENCES)
+        self.assertIn('if (previewOptedIn) UpdateChannel.fromStorage(storedChannel) else UpdateChannel.STABLE', PREFERENCES)
         self.assertIn('UpdateChannel.entries.forEachIndexed', CENTER)
 
     def test_settings_checks_on_entry_and_has_manual_recheck(self):
-        self.assertIn('LaunchedEffect(section, updateChannel)', SETTINGS)
+        self.assertIn('LaunchedEffect(section, updateRevision)', SETTINGS)
         self.assertIn('if (section == "updates") checkForUpdates()', SETTINGS)
         self.assertIn('onClick = onRefresh', CENTER)
 
     def test_stable_source_selects_latest_release_and_named_apk(self):
         self.assertIn('"$api/releases/latest"', REPO)
-        self.assertIn('"$api/releases/tags/stable-latest"', REPO)
-        self.assertIn('tag="stable-latest"', WORKFLOW)
-        self.assertIn("expectedPrerelease = true", REPO)
+        self.assertNotIn("stable-latest", REPO)
+        self.assertNotIn("stable-latest", WORKFLOW)
+        self.assertIn('matchesStableTag(release.optString("tag_name"), candidate.version.name)', REPO)
         self.assertIn("Executors.newFixedThreadPool(2)", REPO)
         self.assertIn('findByName("klyro-shell.apk")', REPO)
         self.assertIn('findByName("klyro-update.json")', REPO)
+
+    def test_stable_publication_requires_approved_current_main_revision(self):
+        stable = WORKFLOW.split("  publish-stable-release:", 1)[1].split("  publish-preview:", 1)[0]
+        self.assertIn("vars.KLYRO_STABLE_APPROVED_SHA", stable)
+        self.assertIn('test "$GITHUB_SHA" = "$APPROVED_SHA"', stable)
+        self.assertIn('test "$GITHUB_SHA" = "$(git rev-parse origin/main)"', stable)
+        self.assertIn("vars.KLYRO_STABLE_APPROVED_APK_SHA256", stable)
+        verifier = 'tools/stable_candidate.py --verify-publication release-assets'
+        self.assertIn(verifier, stable)
+        self.assertIn('"$GITHUB_REF_NAME" "$GITHUB_SHA" "$APPROVED_APK_SHA256"', stable)
+        self.assertLess(stable.index(verifier), stable.index('gh release create'))
+        self.assertIn("name: klyro-shell-stable-candidate", stable)
+        self.assertNotIn("name: klyro-shell-debug", stable)
 
     def test_preview_is_branch_scoped_and_uses_public_release_assets(self):
         self.assertIn('releases/tags/preview-$branchHash', REPO)
@@ -47,8 +62,15 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn("github.ref_type == 'branch'", preview)
         self.assertIn("github.event_name == 'push'", preview)
         self.assertIn("github.event_name == 'workflow_dispatch'", preview)
-        self.assertIn("needs: debug-apk", preview)
-        self.assertIn("scope: [branch, global, stable]", preview)
+        publish_job = preview.split("\n  settings-experiment-ui:", 1)[0]
+        self.assertIn("needs: [debug-apk, update-navigation-ux-ui, settings-experiment-ui, learning-experiment-ui]", publish_job)
+        cumulative_condition = publish_job.split("github.ref_name != 'experiment/cumulative-preview-20261205'", 1)[1]
+        cumulative_condition = cumulative_condition.split("strategy:", 1)[0]
+        self.assertIn("github.ref_name != 'integration/senior-release-20261121'", cumulative_condition)
+        for job in ("update-navigation-ux-ui", "settings-experiment-ui", "learning-experiment-ui"):
+            self.assertIn(f"needs.{job}.result == 'success'", cumulative_condition)
+        self.assertIn("!startsWith(github.ref_name, 'experiment/')", WORKFLOW)
+        self.assertIn("scope: [branch, global]", preview)
         self.assertIn('tag="preview-latest"', preview)
         self.assertIn('CONSOLIDATED_BRANCH="integration/senior-release-20261121"', preview)
         self.assertIn('"$PREVIEW_SCOPE" == global && "$GITHUB_REF_NAME" != "$CONSOLIDATED_BRANCH"', preview)
@@ -71,8 +93,8 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('sourceBranch = manifest.optString("branch")', REPO)
         self.assertIn("publishedBranch.isBlank()", REPO)
         self.assertNotIn("Source branch: $source", SETTINGS)
-        self.assertIn('Text("Changes in this build"', CENTER)
-        self.assertIn("may not contain all installed features", CENTER)
+        self.assertIn("UpdateReleaseNotes(candidate.releaseInfo())", CENTER)
+        self.assertIn("R.string.updates_switch_preview", CENTER)
 
     def test_preview_release_uses_user_facing_notes_from_exact_build(self):
         self.assertIn("python3 tools/preview_release_notes.py", WORKFLOW)
@@ -85,9 +107,9 @@ class InAppUpdateContractTest(unittest.TestCase):
     def test_expired_preview_has_separate_message_and_recovery_action(self):
         self.assertIn('connection.responseCode in setOf(404, 410)', REPO)
         self.assertIn('stalePreview = true', REPO)
-        self.assertIn('Retry / refresh', CENTER)
+        self.assertIn("R.string.updates_retry", CENTER)
         self.assertIn('candidate != null && !stale', CENTER)
-        self.assertIn('if (isUpdateBusy() || updateStalePreview)', SETTINGS)
+        self.assertIn('if (isUpdateBusy() || awaitingInstallerReturn || updateStalePreview ||', SETTINGS)
 
     def test_channel_switch_is_disabled_during_update_operations(self):
         self.assertIn('enabled = !busy', CENTER)
@@ -104,7 +126,7 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('MAX_APK_BYTES = 250L * 1024L * 1024L', POLICY)
         self.assertIn('MAX_PREVIEW_ZIP_BYTES = 300L * 1024L * 1024L', POLICY)
         self.assertIn('actual != expected', REPO)
-        self.assertIn('copyAndHashUpdate(input, output, maxBytes)', REPO)
+        self.assertIn('copyAndHashUpdate(input, output, maxBytes, deadline::check)', REPO)
         self.assertIn('sha256(file) != digest', INSTALLER)
         transfer = (ROOT / "app/src/main/java/com/oryn/terminal/updates/KlyroUpdateTransfer.kt").read_text()
         self.assertIn('total > maxBytes', transfer)
@@ -134,7 +156,27 @@ class InAppUpdateContractTest(unittest.TestCase):
 
     def test_update_check_channel_and_install_actions_share_busy_guard(self):
         self.assertIn('fun isUpdateBusy() = updateChecking || updateDownloading || updateInstalling', SETTINGS)
-        self.assertIn('if (isUpdateBusy() || updateStalePreview) return@action', SETTINGS)
+        self.assertIn('!updatePreferences.permits(candidate.channel)) return@action', SETTINGS)
+
+    def test_latest_assets_must_be_uploaded_under_the_release(self):
+        self.assertIn('asset.optString("state") == "uploaded"', REPO)
+        self.assertIn('releases/download/$tag/$filename', REPO)
+        self.assertIn('if (latest.published()?.partialCheck != true)', SETTINGS)
+
+    def test_post_install_receipt_is_consumed_only_on_idle_foreground_home(self):
+        main = (ROOT / "app/src/main/java/com/oryn/terminal/MainActivity.kt").read_text()
+        journal = (ROOT / "app/src/main/java/com/oryn/terminal/updates/UpdateReleaseJournal.kt").read_text()
+        self.assertIn('if (idleHome && updateForeground && installedReleaseNotes == null)', main)
+        self.assertIn('takeInstalledNotes(', main)
+        self.assertIn('completedUpdate(previous, candidate, installed', journal)
+        self.assertIn('store.edit().remove(PENDING).putLong(PRESENTED, installed.code)', journal)
+
+    def test_history_is_separate_from_install_sources(self):
+        self.assertIn('fun stableHistory(): List<UpdateReleaseInfo>', REPO)
+        self.assertIn('if (section != "updates" || !showingUpdateHistory)', SETTINGS)
+        self.assertIn('updateJournal.observed(channel)', SETTINGS)
+        self.assertIn('if (updateHistoryLoading)', SETTINGS)
+        self.assertNotIn('check(releaseHistory', SETTINGS)
 
     def test_file_provider_is_confined_to_update_cache(self):
         self.assertIn('android:exported="false"', MANIFEST)
@@ -147,10 +189,13 @@ class InAppUpdateContractTest(unittest.TestCase):
         self.assertIn('KLYRO_RELEASE_VERSION_NAME', GRADLE)
         self.assertIn("tags: ['v*']", WORKFLOW)
 
-    def test_stable_release_is_signed_main_ancestor_and_digest_checked(self):
-        self.assertIn('git merge-base --is-ancestor "$GITHUB_SHA" origin/main', WORKFLOW)
+    def test_stable_release_matches_main_tip_and_approved_apk_digest(self):
+        self.assertIn('test "$GITHUB_SHA" = "$(git rev-parse origin/main)"', WORKFLOW)
         self.assertIn('klyro-shell.apk', WORKFLOW)
-        self.assertIn('test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"', WORKFLOW)
+        verifier = (ROOT / "tools/stable_candidate.py").read_text()
+        self.assertIn('apk_sha256(apk) != approved_digest', verifier)
+        self.assertIn('update.get("apkSha256") != approved_digest', verifier)
+        self.assertIn('hashes != [approved_digest]', verifier)
         self.assertIn('contents: write', WORKFLOW)
 
 

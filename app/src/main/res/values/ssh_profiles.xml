@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ssh_profiles">SSH profiles</string>
+    <string name="ssh_new_profile">New SSH profile</string>
+    <string name="ssh_edit_profile">Edit SSH profile</string>
+    <string name="ssh_loading">Loading profiles…</string>
+    <string name="ssh_read_failed">Couldn’t read these profiles. Existing data was not changed.</string>
+    <string name="ssh_destination">%1$s@%2$s · port %3$d</string>
+    <string name="ssh_selected_key">Key: %1$s</string>
+    <string name="ssh_host_prompt">OpenSSH will verify the host and prompt in the terminal if needed.</string>
+    <string name="ssh_connect">Connect</string>
+    <string name="ssh_remove_profile">Remove profile</string>
+    <string name="ssh_back">Back</string>
+    <string name="ssh_empty">No SSH profiles saved.</string>
+    <string name="ssh_limit">Up to %1$d profiles can be saved.</string>
+    <string name="ssh_write_failed">Couldn’t save the change. Try again.</string>
+    <string name="ssh_name">Profile name</string>
+    <string name="ssh_host">Host name or IP</string>
+    <string name="ssh_user">Username</string>
+    <string name="ssh_port">Port</string>
+    <string name="ssh_key">Optional private key</string>
+    <string name="ssh_no_key">No key selected</string>
+    <string name="ssh_key_help">Secure key files in the private .ssh folder appear here. A missing or unsafe key will not be used.</string>
+    <string name="ssh_invalid_profile">Enter a name, a host name or IP, a valid username and a port from 1 to 65535.</string>
+    <string name="ssh_save">Save profile</string>
+    <string name="ssh_client_missing">OpenSSH is not installed. Install openssh in Kopa’s Packages first.</string>
+    <string name="ssh_key_unavailable">The selected key is missing or not private. Check the file in .ssh or select another key.</string>
+    <string name="ssh_launch_failed">Couldn’t open an SSH terminal. Check that the private runtime is ready.</string>
+</resources>

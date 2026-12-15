@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.18" android:scaleY="0.18"
+        android:translateX="7" android:translateY="11">
+        <path android:name="terminal_prompt" android:fillColor="#FFFFFF"
+            android:pathData="M262,299 Q267,297 272,300 L294,310 Q303,314 294,319 L271,331 Q264,335 260,329 Q257,324 262,321 L278,314 L262,308 Q256,305 260,301 Z M310,330 Q315,327 321,331 Q333,342 346,332 Q352,327 356,332 Q361,337 355,342 Q335,360 312,342 Q306,337 310,330 Z" />
+    </group>
+</vector>

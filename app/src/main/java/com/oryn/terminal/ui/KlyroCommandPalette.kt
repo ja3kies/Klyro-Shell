@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,11 +22,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -131,8 +130,9 @@ internal fun KlyroCommandPalette(
     }
     var query by rememberSaveable { mutableStateOf("") }
     var showingGuide by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(showingGuide) {
-        if (!showingGuide) {
+    var managingCommandPacks by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(showingGuide, managingCommandPacks) {
+        if (!showingGuide && !managingCommandPacks) {
             androidx.compose.runtime.withFrameNanos { }
             searchFocus.requestFocus()
         }
@@ -145,8 +145,6 @@ internal fun KlyroCommandPalette(
     var pendingCautionId by rememberSaveable { mutableStateOf<String?>(null) }
     var pinnedOnly by rememberSaveable { mutableStateOf(false) }
     var availableOnly by rememberSaveable { mutableStateOf(false) }
-    var confirmClearRecent by rememberSaveable { mutableStateOf(false) }
-    var clearRecentFailed by rememberSaveable { mutableStateOf(false) }
     fun insertCurated(id: String, snippet: String) {
         if (onInsert(snippet)) {
             recordInsertion(id)
@@ -202,7 +200,7 @@ internal fun KlyroCommandPalette(
         }
     }
     val resultsScroll = rememberLazyListState()
-    LaunchedEffect(query, pinnedOnly, availableOnly, filteredDevTools.size) {
+    LaunchedEffect(query, pinnedOnly, availableOnly) {
         if (resultsScroll.layoutInfo.totalItemsCount > 0) resultsScroll.scrollToItem(0)
     }
     fun clearSearch() {
@@ -214,8 +212,13 @@ internal fun KlyroCommandPalette(
 
     KlyroModalTheme {
         KlyroSheet(onDismissRequest = onDismiss,
-            dismissEnabled = pendingCautionCommand == null && !confirmClearRecent) {
-            Column(
+            dismissEnabled = !managingCommandPacks && pendingCautionCommand == null) {
+            if (managingCommandPacks) {
+                Box(Modifier.fillMaxWidth().heightIn(max = KlyroUiMetrics.sheetContentMax).imePadding()) {
+                    KlyroPluginsPage(onBack = { managingCommandPacks = false },
+                        title = "Command packs", backLabel = "Palette")
+                }
+            } else Column(
                 modifier = Modifier.widthIn(max = KlyroUiMetrics.sheetContentWidth)
                     .fillMaxWidth()
                     .heightIn(max = KlyroUiMetrics.sheetContentMax)
@@ -229,7 +232,7 @@ internal fun KlyroCommandPalette(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    KlyroSheetTitle(if (showingGuide) "Welcome to Klyro" else "Command Palette",
+                    KlyroSheetTitle(if (showingGuide) "Welcome to Kopa" else "Command Palette",
                         modifier = Modifier.weight(1f))
                     TextButton(onClick = {
                         keyboard?.hide()
@@ -245,6 +248,9 @@ internal fun KlyroCommandPalette(
                     // One in-sheet help page; scroll independently on small phones.
                     Column(Modifier.fillMaxWidth().heightIn(max = KlyroUiMetrics.paletteListMax)
                         .verticalScroll(rememberScrollState())) {
+                        Text("Built-ins insert without Enter; press Enter to run. Developer Tools can run after explicit confirmation. Recent items are not Bash history.",
+                            color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                        KlyroInlineNotice(KlyroFirstCommandPolicy.SAFE_STARTER_HINT)
                         Text(KlyroWelcomeGuide.MESSAGE,
                             modifier = Modifier.fillMaxWidth().padding(8.dp),
                             fontFamily = FontFamily.Monospace,
@@ -252,7 +258,14 @@ internal fun KlyroCommandPalette(
                             color = colors.foreground)
                     }
                 } else {
+                    TextButton(onClick = {
+                        keyboard?.hide()
+                        managingCommandPacks = true
+                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text("Manage command packs")
+                    }
                     OutlinedTextField(
+                        shape = KlyroUiMetrics.inputFieldShape,
                         value = query,
                         onValueChange = {
                             query = KlyroTextLimit.takeCodePoints(it, KlyroCommandSearch.MAX_QUERY_LENGTH)
@@ -273,25 +286,18 @@ internal fun KlyroCommandPalette(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
                     )
-                    Text(
-                        "Built-ins insert without Enter; press Enter to run. Developer Tools can run after explicit confirmation. Recent items are not Bash history.",
-                        color = colors.muted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    TextButton(
-                        onClick = {
+                    // Keep the search and results visible even when the IME is open.
+                    if (query.isBlank() && recentIds.isEmpty() && pinnedIds.isEmpty()) {
+                        TextButton(onClick = {
                             keyboard?.hide()
                             if (KlyroFirstCommandPolicy.safeToInsert(KlyroFirstCommandPolicy.SAFE_STARTER)) {
                                 insertCurated(KlyroFirstCommandPolicy.SAFE_STARTER, KlyroFirstCommandPolicy.SAFE_STARTER)
                             }
-                        },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) {
-                        Text(KlyroFirstCommandPolicy.SAFE_STARTER_LABEL)
+                        }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                            Text(KlyroFirstCommandPolicy.SAFE_STARTER_LABEL)
+                        }
                     }
-                    KlyroInlineNotice(KlyroFirstCommandPolicy.SAFE_STARTER_HINT)
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val singleColumn = maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.5f
                     FlowRow(
@@ -362,7 +368,13 @@ internal fun KlyroCommandPalette(
                             verticalAlignment = Alignment.CenterVertically) {
                             Text("Recently inserted · ${recentIds.size}",
                                 color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                            TextButton(onClick = { clearRecentFailed = false; confirmClearRecent = true },
+                            TextButton(onClick = {
+                                val cleared = prefs.edit().remove("recent_inserts").commit()
+                                if (cleared) recentIds = emptyList()
+                                unsafeFeedback = !cleared
+                                info = if (cleared) "Recent insertions cleared." else
+                                    "Couldn’t clear recent insertions. Try again."
+                            },
                                 colors = ButtonDefaults.textButtonColors(
                                     contentColor = colors.foreground
                                 ), modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
@@ -375,13 +387,31 @@ internal fun KlyroCommandPalette(
                         if (pluginRegistryFailed) TextButton(onClick = onRetryPlugins) { Text("Retry plugins") }
                     }
                     info?.let { KlyroInlineNotice(it, isError = unsafeFeedback) }
-                    LazyColumn(
-                        state = resultsScroll,
+                    KlyroDevToolsSection(
+                        devToolEntries = filteredDevTools,
+                        availableIds = devToolAvailableIds,
+                        globalFavoriteIds = devToolFavoriteIds,
+                        workspaceFavoriteIds = devToolWorkspaceFavoriteIds,
+                        workspaceId = devToolWorkspaceId,
+                        workspaceName = devToolWorkspaceName,
+                        onToggleFavorite = onToggleDevToolFavorite,
+                        onInsertCommand = onInsertDevTool,
+                        onRunCommand = onRunDevTool,
+                        onUnavailableFeedback = onDevToolUnavailableFeedback,
+                        onClearFilters = { pinnedOnly = false; availableOnly = false },
+                        onRetry = onRetryDevTools,
+                        onImportManifest = onImportDevTools,
+                        onExportManifest = onExportDevTools,
+                        pinnedOnly = pinnedOnly,
+                        availableOnly = availableOnly,
+                        readFailed = devToolReadFailed,
+                        errorMessage = devToolErrorMessage,
+                        listState = resultsScroll,
+                        showDeveloperTools = filteredDevTools.isNotEmpty() || devToolReadFailed || devToolErrorMessage != null,
                         modifier = Modifier.fillMaxWidth()
                             .weight(1f, fill = false)
                             .heightIn(max = KlyroUiMetrics.paletteListMax),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                        prefix = {
                         if (matches.isEmpty() && pluginMatches.isEmpty() && filteredDevTools.isEmpty()) {
                             item {
                                 Column(Modifier.fillMaxWidth().padding(12.dp),
@@ -584,42 +614,17 @@ internal fun KlyroCommandPalette(
                                 }
                             }
                         }
-            if (filteredDevTools.isNotEmpty() || devToolReadFailed || devToolErrorMessage != null) {
-                item {
-                    KlyroDevToolsSection(
-                        devToolEntries = filteredDevTools,
-                        availableIds = devToolAvailableIds,
-                        globalFavoriteIds = devToolFavoriteIds,
-                        workspaceFavoriteIds = devToolWorkspaceFavoriteIds,
-                        workspaceId = devToolWorkspaceId,
-                        workspaceName = devToolWorkspaceName,
-                        onToggleFavorite = onToggleDevToolFavorite,
-                        onInsertCommand = onInsertDevTool,
-                        onRunCommand = onRunDevTool,
-                        onUnavailableFeedback = onDevToolUnavailableFeedback,
-                        onClearFilters = { pinnedOnly = false; availableOnly = false },
-                        onRetry = onRetryDevTools,
-                        onImportManifest = onImportDevTools,
-                        onExportManifest = onExportDevTools,
-                        pinnedOnly = pinnedOnly,
-                        availableOnly = availableOnly,
-                        readFailed = devToolReadFailed,
-                        errorMessage = devToolErrorMessage,
-                        modifier = Modifier.fillMaxWidth()
+                        }
                     )
-                }
-            }
-                    }
                 }
             }
         }
         pendingCautionCommand?.let { command ->
-            AlertDialog(
+            KlyroDialog(
                 onDismissRequest = {
                     pendingCautionCommand = null
                     pendingCautionId = null
                 },
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
                 containerColor = colors.sheet,
                 title = { Text("Review command") },
                 text = {
@@ -636,7 +641,7 @@ internal fun KlyroCommandPalette(
                     }
                 },
                 confirmButton = {
-                    Button(
+                    KlyroModalPrimaryButton(
                         onClick = {
                             val id = pendingCautionId
                             pendingCautionCommand = null
@@ -650,51 +655,14 @@ internal fun KlyroCommandPalette(
                                 info = "Command changed or is no longer available. Review it again."
                             }
                         },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent, contentColor = colors.onAccent
-                        )
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) { Text("Insert command") }
                 },
                 dismissButton = {
-                    TextButton(onClick = {
+                    KlyroModalQuietButton(onClick = {
                         pendingCautionCommand = null
                         pendingCautionId = null
                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text("Cancel")
-                    }
-                }
-            )
-        }
-        if (confirmClearRecent) {
-            AlertDialog(
-                onDismissRequest = { confirmClearRecent = false },
-                shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
-                containerColor = colors.sheet,
-                title = { Text("Clear recent insertions?") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                        Text("Only the recently inserted list is cleared. Running sessions, " +
-                            "Bash history and terminal pinned commands stay unchanged.")
-                        if (clearRecentFailed) KlyroInlineNotice(
-                            "Recent insertions could not be cleared on this device. Try again.",
-                            isError = true
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        if (prefs.edit().remove("recent_inserts").commit()) {
-                            recentIds = emptyList()
-                            confirmClearRecent = false
-                        } else {
-                            clearRecentFailed = true
-                        }
-                    }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Clear recent") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmClearRecent = false },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                         Text("Cancel")
                     }
                 }

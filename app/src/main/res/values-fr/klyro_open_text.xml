@@ -1,0 +1,9 @@
+<resources>
+    <string name="klyro_open_text_title">Ouvrir un fichier</string>
+    <string name="klyro_open_text_read_only">Lecture seule · Original inchangé</string>
+    <string name="klyro_open_text_close">Fermer</string>
+    <string name="klyro_open_text_unsupported">Ce fichier n’est pas reconnu comme du texte UTF-8 pris en charge.</string>
+    <string name="klyro_open_text_cannot_read">Impossible de lire ce fichier. Sélectionne-le à nouveau dans ton gestionnaire.</string>
+    <string name="klyro_open_text_too_large">Ce fichier dépasse la limite de 64 Kio de l’aperçu texte.</string>
+    <string name="klyro_open_text_empty">Fichier vide</string>
+</resources>

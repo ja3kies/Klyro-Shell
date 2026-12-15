@@ -8,6 +8,8 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         # The compact tile keeps full status text reachable at large font scales.
         status = MAIN.split('stateLabel,', 1)[1].split('homeStatus.terminalFailure?.let', 1)[0]
         self.assertIn('homeStatus.runtimeMessage', status)
+        self.assertIn('if (calmHomeReady) {', MAIN)
+        self.assertIn('R.string.home_environment_ready', MAIN)
         self.assertIn('liveRegion = LiveRegionMode.Polite', status)
         self.assertNotIn('maxLines =', status)
         self.assertIn('modifier = Modifier.weight(1f)', MAIN)
@@ -17,27 +19,26 @@ class RuntimeBadgeResponsiveTest(unittest.TestCase):
         self.assertIn('if (verifyingRuntime) "Checking…" else "Recheck"', action)
         self.assertIn('contentDescription = "Recheck environment"', action)
         self.assertIn('heightIn(min = 48.dp)', action)
-        self.assertIn('enabled = !verifyingRuntime && !installing', action)
+        self.assertIn('enabled = healthPhase.canRecheck()', action)
         shared = (Path(__file__).resolve().parents[1] /
             "app/src/main/java/com/oryn/terminal/ui/KlyroUiComponents.kt").read_text().split(
                 "internal fun KlyroSecondaryButton(", 1)[1]
         self.assertIn('ButtonDefaults.filledTonalButtonColors(', shared)
         self.assertIn('RoundedCornerShape(KlyroUiMetrics.controlCorner)', shared)
         self.assertIn('disabledContentColor', shared)
-        self.assertIn('accentAction = true', action)
+        self.assertIn('accentAction = false', action)
+        self.assertIn('if (runtimeVerified && !stackRuntimeAction) recheckAction()', MAIN)
+        self.assertIn('if (runtimeVerified && stackRuntimeAction) recheckAction()', MAIN)
 
-    def test_utility_bar_is_persistent_and_compact(self):
-        # Plugins/Settings are app chrome, not the last row of Home's scroll.
-        bar_call = MAIN.index('KlyroHomeUtilityBar(')
-        scroll_end = MAIN.index('verticalScroll(homeScrollState)')
-        self.assertLess(scroll_end, bar_call)
-        bar = MAIN.split('private fun KlyroHomeUtilityBar(', 1)[1]
-        self.assertIn('title = "Plugins"', bar)
-        self.assertIn('title = "Settings"', bar)
-        self.assertIn('Modifier.weight(1f)', bar)
-        self.assertIn('heightIn(min = KlyroUiMetrics.minTouch)', bar)
-        self.assertIn('contentDescription = "Plugins"', bar)
-        self.assertIn('contentDescription = "Settings"', bar)
+    def test_destinations_stay_near_the_terminal_and_adapt_at_large_text(self):
+        destinations = (Path(__file__).resolve().parents[1] /
+                        "app/src/main/java/com/oryn/terminal/ui/KlyroHomeDestinations.kt").read_text()
+        self.assertLess(MAIN.index("KlyroHomeDestinations("), MAIN.index("val recheckAction:"))
+        for label in ('"Workspaces"', '"Open Kopa plugins"', '"Open Kopa settings"'):
+            self.assertIn(label, destinations)
+        self.assertIn("LocalDensity.current.fontScale", destinations)
+        self.assertIn("KlyroHomeLayoutPolicy.stackDestinations(", destinations)
+        self.assertIn("KlyroUiMetrics.minTouch", destinations)
 
 if __name__ == "__main__":
     unittest.main()

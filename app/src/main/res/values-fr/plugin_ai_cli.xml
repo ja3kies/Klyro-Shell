@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugin_packages_ai_cli">CLI IA</string>
+    <string name="plugin_package_codex_description">Agent de programmation dans le terminal.</string>
+    <string name="plugin_package_aichat_description">Discute avec plusieurs fournisseurs IA depuis le terminal.</string>
+    <string name="plugin_packages_ai_cli_provider">Après installation, lance %1$s dans le terminal. Configure le fournisseur dans cet outil : un compte ou une clé API peut être requis.</string>
+</resources>

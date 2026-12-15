@@ -8,9 +8,10 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import java.security.MessageDigest
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 
 internal data class KlyroUpdateCandidate(
@@ -28,10 +29,22 @@ internal data class KlyroUpdateCandidate(
     val notesBaseSha: String? = null,
     val changeCount: Int? = null,
     val runId: String? = null,
-    val partialCheck: Boolean = false
-)
+    val partialCheck: Boolean = false,
+    val releaseTag: String? = null,
+    val publishedAt: String? = null
+) {
+    fun releaseInfo() = UpdateReleaseInfo(channel, version.name, version.code, notes,
+        publishedAt ?: builtAt, releaseTag, notesScope, runId)
+}
 
 internal sealed interface UpdateLookup {
+    fun published(): KlyroUpdateCandidate? = when (this) {
+        is Available -> candidate
+        is Current -> latest
+        is AheadOfChannel -> latest
+        NonePublished -> null
+    }
+
     data class Available(val candidate: KlyroUpdateCandidate) : UpdateLookup
     data class Current(val latest: KlyroUpdateCandidate) : UpdateLookup
     data class AheadOfChannel(val latest: KlyroUpdateCandidate) : UpdateLookup
@@ -78,14 +91,35 @@ internal class KlyroUpdateRepository(private val context: Context) {
     fun check(channel: UpdateChannel, installed: KlyroVersion): UpdateLookup =
         when (channel) {
             UpdateChannel.STABLE -> checkStable(installed)
-            UpdateChannel.PREVIEW -> checkPreview(installed)
+            UpdateChannel.PREVIEW -> if (UpdateChannelPreferences(context).permits(channel))
+                checkPreview(installed) else UpdateLookup.NonePublished
         }
 
-    private fun checkStable(installed: KlyroVersion): UpdateLookup = parallelLookup(
-        { checkRelease("$api/releases/latest", UpdateChannel.STABLE, installed) },
-        { checkRelease("$api/releases/tags/stable-latest", UpdateChannel.STABLE, installed,
-            branch = "main", expectedPrerelease = true) }
-    )
+    /** This browsing view is not an installation source. It contains only recent public Stable releases. */
+    fun stableHistory(): List<UpdateReleaseInfo> {
+        val history = JSONArray(getReleaseBody("$api/releases?per_page=12"))
+        return (0 until minOf(history.length(), 12)).mapNotNull { index ->
+            val release = history.optJSONObject(index) ?: return@mapNotNull null
+            val tag = release.optString("tag_name")
+            if (release.optBoolean("draft", true) || release.optBoolean("prerelease", true) ||
+                !isStableHistoryTag(tag)) return@mapNotNull null
+            val assets = release.optJSONArray("assets") ?: return@mapNotNull null
+            val apk = assets.findByName("klyro-shell.apk") ?: return@mapNotNull null
+            val manifest = assets.findByName("klyro-update.json") ?: return@mapNotNull null
+            if (!publishedAsset(apk, tag, "klyro-shell.apk") ||
+                !publishedAsset(manifest, tag, "klyro-update.json")) return@mapNotNull null
+            UpdateReleaseInfo(UpdateChannel.STABLE, tag.drop(1), null, release.optString("body").take(8_000),
+                release.optString("published_at").take(40).takeIf(String::isNotBlank), tag)
+        }
+    }
+
+    private fun publishedAsset(asset: JSONObject, tag: String, filename: String): Boolean =
+        asset.optString("state") == "uploaded" && asset.optLong("size", 0) > 0 &&
+            asset.optString("browser_download_url") ==
+            "https://github.com/ja3kies/Klyro-Shell/releases/download/$tag/$filename"
+
+    private fun checkStable(installed: KlyroVersion): UpdateLookup =
+        checkRelease("$api/releases/latest", UpdateChannel.STABLE, installed)
 
     private fun checkPreview(installed: KlyroVersion): UpdateLookup {
         val safeBranch = KlyroUpdatePolicy.CONSOLIDATED_PREVIEW_BRANCH
@@ -164,6 +198,11 @@ internal class KlyroUpdateRepository(private val context: Context) {
             ?: throw UpdateException("Release is missing the signed APK")
         val manifestAsset = assets.findByName("klyro-update.json")
             ?: throw UpdateException("Release is missing update metadata")
+        val tag = release.optString("tag_name")
+        if (!publishedAsset(apk, tag, "klyro-shell.apk") ||
+            !publishedAsset(manifestAsset, tag, "klyro-update.json")) {
+            throw UpdateException("Release files are not fully published. Check again shortly.", stalePreview = true)
+        }
         val manifest = getJson(manifestAsset.optString("browser_download_url"),
             manifestAsset.optString("digest").takeIf(String::isNotBlank))
         val publishedApkDigest = apk.optString("digest").takeIf(String::isNotBlank)?.let {
@@ -192,6 +231,11 @@ internal class KlyroUpdateRepository(private val context: Context) {
             archive = false,
             size = apk.optLong("size", 0)
         ) ?: throw UpdateException("Release update metadata failed validation")
+        if (channel == UpdateChannel.STABLE &&
+            !KlyroUpdatePolicy.matchesStableTag(release.optString("tag_name"), candidate.version.name)
+        ) {
+            return UpdateLookup.NonePublished
+        }
         val published = candidate.copy(
             sourceBranch = manifest.optString("branch").takeIf(String::isNotBlank),
             commitSha = manifest.optString("commitSha").takeIf { it.matches(Regex("[0-9a-f]{40}")) },
@@ -199,7 +243,10 @@ internal class KlyroUpdateRepository(private val context: Context) {
             notesScope = manifest.optString("notesScope").takeIf { channel == UpdateChannel.PREVIEW && it in setOf("sincePrevious", "recentHistory") },
             notesBaseSha = manifest.optString("notesBaseSha").takeIf { it.matches(Regex("[0-9a-f]{40}")) },
             changeCount = manifest.optInt("changeCount", -1).takeIf { channel == UpdateChannel.PREVIEW && it >= 0 },
-            runId = manifest.optString("runId").takeIf { it.matches(Regex("[0-9]{1,20}")) }
+            runId = manifest.optString("runId").takeIf { it.matches(Regex("[0-9]{1,20}")) },
+            releaseTag = tag,
+            publishedAt = (if (channel == UpdateChannel.PREVIEW) apk.optString("updated_at")
+                else release.optString("published_at")).take(40).takeIf(String::isNotBlank)
         )
         return when {
             KlyroUpdatePolicy.isNewer(installed, published.version) -> UpdateLookup.Available(published)
@@ -208,9 +255,16 @@ internal class KlyroUpdateRepository(private val context: Context) {
         }
     }
 
-    fun download(candidate: KlyroUpdateCandidate, onProgress: (Long, Long) -> Unit): File {
-        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-        if (!updatesDir.isDirectory) throw UpdateException("Update cache is unavailable")
+    fun download(
+        candidate: KlyroUpdateCandidate,
+        onVerifying: () -> Unit = {},
+        onProgress: (Long, Long) -> Unit
+    ): File {
+        val updatesDir = try {
+            UpdateCachePolicy.prepare(context.cacheDir)
+        } catch (_: java.io.IOException) {
+            throw UpdateException("Update cache is unavailable")
+        }
         // Keep recently handed-off APKs available to Android; remove abandoned old transfers.
         val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
         updatesDir.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { it.delete() }
@@ -226,9 +280,10 @@ internal class KlyroUpdateRepository(private val context: Context) {
             }
             if (!candidate.isArchive && expected == null) throw UpdateException("Missing APK SHA-256 digest")
             val actual = transfer(candidate.downloadUrl, source,
-                candidate.artifactSize.takeIf { it > 0 } ?:
-                    if (candidate.isArchive) KlyroUpdatePolicy.MAX_PREVIEW_ZIP_BYTES else KlyroUpdatePolicy.MAX_APK_BYTES,
+                UpdateRoutePolicy.limit(candidate.artifactSize, if (candidate.isArchive)
+                    KlyroUpdatePolicy.MAX_PREVIEW_ZIP_BYTES else KlyroUpdatePolicy.MAX_APK_BYTES),
                 candidate.channel == UpdateChannel.PREVIEW, onProgress)
+            onVerifying()
             if (candidate.artifactSize > 0 && source.length() != candidate.artifactSize) {
                 throw UpdateException("APK size differs from the published build. Refresh and retry.",
                     stalePreview = true)
@@ -305,11 +360,51 @@ internal class KlyroUpdateRepository(private val context: Context) {
             downloadUrl, if (archive) digest else "sha256:$apkDigest", archive, size)
     }
 
-    private fun JSONArray.findByName(name: String): JSONObject? =
-        (0 until length()).mapNotNull { optJSONObject(it) }.firstOrNull { it.optString("name") == name }
+    private fun JSONArray.findByName(name: String): JSONObject? {
+        var match: JSONObject? = null
+        for (index in 0 until length()) {
+            val item = optJSONObject(index) ?: continue
+            if (item.optString("name") != name) continue
+            if (match != null) throw UpdateException("Release contains duplicate update assets")
+            match = item
+        }
+        return match
+    }
 
-    private fun getJson(url: String, assetDigest: String? = null): JSONObject {
-        if (!url.startsWith("https://api.github.com/") && !url.startsWith("https://github.com/")) {
+    private fun openUpdateConnection(
+        url: String, timeout: Int, json: Boolean, deadline: UpdateReadDeadline
+    ): HttpURLConnection {
+        var address = URI.create(url)
+        var followed = 0
+        while (true) {
+            deadline.check()
+            val connection = address.toURL().openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = if (json) 12_000 else 15_000
+                connection.readTimeout = timeout
+                connection.useCaches = false
+                connection.setRequestProperty("Cache-Control", "no-cache")
+                connection.setRequestProperty("User-Agent", "Klyro-Shell-Updater")
+                if (json) connection.setRequestProperty("Accept", "application/vnd.github+json")
+                val status = connection.responseCode
+                deadline.check()
+                if (status !in setOf(301, 302, 303, 307, 308)) return connection
+                address = UpdateRoutePolicy.redirect(address, connection.getHeaderField("Location"), followed++)
+                    ?: throw UpdateException("Unexpected update redirect")
+            } catch (failure: Throwable) {
+                connection.disconnect()
+                throw failure
+            }
+            connection.disconnect()
+        }
+    }
+
+    private fun getJson(url: String, assetDigest: String? = null): JSONObject =
+        JSONObject(getReleaseBody(url, assetDigest))
+
+    private fun getReleaseBody(url: String, assetDigest: String? = null): String {
+        if (!UpdateRoutePolicy.metadata(url)) {
             throw UpdateException("Unexpected update metadata URL")
         }
         val key = assetDigest?.let {
@@ -317,24 +412,21 @@ internal class KlyroUpdateRepository(private val context: Context) {
         }
         // Always retrieve a fresh release snapshot; reuse only content-addressed,
         // previously verified manifest bytes. No TTL-based update staleness.
-        key?.let { manifests.get(it) }?.let { return JSONObject(it) }
-        val connection = URL(url).openConnection() as HttpURLConnection
+        key?.let { manifests.get(it) }?.let { return it }
+        val deadline = UpdateReadDeadline(TimeUnit.SECONDS.toNanos(45))
+        val connection = openUpdateConnection(url, 20_000, json = true, deadline = deadline)
         try {
-            connection.connectTimeout = 12_000
-            connection.readTimeout = 20_000
-            connection.useCaches = false
-            connection.setRequestProperty("Cache-Control", "no-cache")
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
-            connection.setRequestProperty("User-Agent", "Klyro-Shell-Updater")
-            connection.connect()
             if (connection.responseCode !in 200..299) throw UpdateException("GitHub returned HTTP ${connection.responseCode}")
             val bytes = connection.inputStream.use { input ->
                 val output = ByteArrayOutputStream()
                 val buffer = ByteArray(8 * 1024)
                 var total = 0
                 while (true) {
+                    deadline.check()
                     val count = input.read(buffer)
+                    deadline.check()
                     if (count < 0) break
+                    if (count == 0) throw UpdateException("Update metadata response made no progress")
                     total += count
                     if (total > 512 * 1024) throw UpdateException("Update metadata exceeds size limit")
                     output.write(buffer, 0, count)
@@ -342,9 +434,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
                 output.toByteArray()
             }
             val body = bytes.toString(Charsets.UTF_8)
-            val json = JSONObject(body)
             if (key != null) manifests.verifyAndStore(key, bytes)
-            return json
+            return body
         } finally { connection.disconnect() }
     }
 
@@ -352,17 +443,12 @@ internal class KlyroUpdateRepository(private val context: Context) {
         url: String, destination: File, maxBytes: Long, isPreview: Boolean,
         onProgress: (Long, Long) -> Unit
     ): String {
-        if (!url.startsWith("https://api.github.com/") && !url.startsWith("https://github.com/")) {
+        if (!UpdateRoutePolicy.download(url)) {
             throw UpdateException("Unexpected download URL")
         }
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val deadline = UpdateReadDeadline(TimeUnit.MINUTES.toNanos(10))
+        val connection = openUpdateConnection(url, 30_000, json = false, deadline = deadline)
         try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            connection.useCaches = false
-            connection.setRequestProperty("Cache-Control", "no-cache")
-            connection.setRequestProperty("User-Agent", "Klyro-Shell-Updater")
-            connection.connect()
             if (connection.responseCode !in 200..299) {
                 if (isPreview && connection.responseCode in setOf(404, 410)) {
                     throw UpdateException("This Preview build has expired. Check again to find the latest build.",
@@ -377,8 +463,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
             val declared = connection.contentLengthLong
             if (declared > maxBytes) throw UpdateException("Download exceeds the size limit")
             return connection.inputStream.use { input -> FileOutputStream(destination).use { output ->
-                val result = copyAndHashUpdate(input, output, maxBytes) { total ->
-                    onProgress(total, declared.takeIf { it > 0 } ?: maxBytes)
+                val result = copyAndHashUpdate(input, output, maxBytes, deadline::check) { total ->
+                    onProgress(total, declared.takeIf { it > 0 } ?: -1L)
                 }
                 if (declared > 0 && result.size != declared)
                     throw UpdateException("Download was incomplete. Retry the update.")
@@ -388,15 +474,6 @@ internal class KlyroUpdateRepository(private val context: Context) {
             destination.delete()
             throw failure
         } finally { connection.disconnect() }
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(32 * 1024)
-            while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 }
 

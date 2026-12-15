@@ -42,11 +42,11 @@ class FinishedTerminalBackUiTest {
                         tabsWithUnreadOutput=emptySet(), finishedTabIds=setOf(7L),
                         jobSessions=mapOf(7L to session), lastOutputElapsedMs=emptyMap(),
                         onSelectWorkspace={}, onCreateWorkspace={true}, onRenameWorkspace={_,_->true},
-                        onDeleteWorkspace={ true }, onAssignWorkspace={_,_->}, diagnosticReport="Fixture",
+                        onDeleteWorkspace={ true }, onAssignWorkspace={ _, _ -> false }, diagnosticReport="Fixture",
                         onRecheck={}, currentSessionId={7L}, onSelectTab={}, onRenameTab={_,_->},
                         onCloseTab={id -> assertEquals(7L,id);removals++},
-                        onNewTab={}, onReturnHome={visible.value=false}, onImportFile={}, onExportFile={},
-                        onSetupStorage={}, onImportStorageFolder={}, sessionClient=client,
+                        onNewTab={}, onReturnHome={visible.value=false}, onImportFile={ true }, onExportFile={ true },
+                        onSetupStorage={ true }, onImportStorageFolder={ true }, sessionClient=client,
                         viewClient=viewClient, sessionFailureMessage=null,
                         nativePasteRequest=null, onNativePasteConsumed={}, onClose={})
                 }

@@ -79,14 +79,15 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertIn("fun selectTerminalOutput(expectedSelection: Boolean)", self.pane)
         self.assertIn("pasteClipboard()", self.pane)
 
-    def test_paste_icon_matches_paste_action(self):
-        self.assertIn("glyph = R.drawable.hugeicons_clipboard_paste", self.pane)
+    def test_paste_label_matches_paste_action(self):
+        paste = self.pane.split("val pasteKey:", 1)[1].split("val selectKey:", 1)[0]
+        self.assertNotIn("glyph =", paste)
         self.assertIn('description = "Paste clipboard"', self.pane)
 
-    def test_select_label_matches_select_action(self):
+    def test_select_icon_matches_select_action(self):
         select = self.pane.split("val selectKey:", 1)[1].split("val leftKey:", 1)[0]
         self.assertIn('TerminalExtraKey("SELECT"', select)
-        self.assertNotIn("glyph =", select)
+        self.assertIn("glyph = R.drawable.klyro_select_output", select)
         self.assertIn('"Select terminal output"', self.pane)
 
     def test_select_and_paste_have_independent_availability(self):
@@ -142,14 +143,14 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertIn("pendingMultilinePaste == null && selectedOutput == null", self.pane)
 
     def test_active_output_updates_selectable_action(self):
-        self.assertIn("outputRevision = terminalState.outputRevision(terminalState.activeTabId)", self.activity)
+        self.assertIn("outputRevision = { terminalState.outputRevision(terminalState.activeTabId) }", self.activity)
         self.assertIn("remember(session, outputRevision, terminalActionRevision)", self.pane)
         self.assertIn("queueOutputUpdate(tabId)", self.viewmodel)
         self.assertIn("outputRevisions[id] = (outputRevisions[id] ?: 0L) + 1L", self.viewmodel)
         self.assertIn("postDelayed(task, 120L)", self.viewmodel)
 
     def test_output_subscription_is_released_on_close(self):
-        self.assertIn("outputRevisions.remove(id)", self.viewmodel)
+        self.assertIn("outputRevisions.remove(entry.id)", self.viewmodel)
 
     def test_clipboard_availability_uses_actual_validated_text(self):
         self.assertIn("return readPlainText(manager) != null;", self.clipboard_reader)
@@ -175,25 +176,24 @@ class P0LifecycleAndShortcuts(unittest.TestCase):
         self.assertIn("Character.isLowSurrogate(text.charAt(start))", (APP / "ui/TerminalActionPolicy.java").read_text())
         self.assertIn("Character.isHighSurrogate(text.charAt(start - 1))", (APP / "ui/TerminalActionPolicy.java").read_text())
 
-    def test_terminal_header_prioritizes_centered_workspace_without_duplicate_logo(self):
-        self.assertIn("modifier = Modifier.align(Alignment.Center)", self.pane)
-        self.assertIn(".widthIn(max = 160.dp)", self.pane)
-        self.assertIn('onClickLabel = "Choose workspace"', self.pane)
-        self.assertIn('"TERMINAL"', self.pane)
+    def test_terminal_header_prioritizes_workspace_without_duplicate_logo(self):
+        header = self.pane.split("if (!compact) {", 1)[1].split("// The new-session action", 1)[0]
+        self.assertIn("Box(Modifier.weight(1f))", header)
+        self.assertIn("TextOverflow.Ellipsis", header)
+        self.assertIn('onClickLabel = "Choose workspace"', header)
+        self.assertNotIn('"TERMINAL"', header)
         self.assertNotIn("KlyroBrandChoice.selected(context)", self.pane)
         self.assertNotIn("R.drawable.ic_klyro_brand_b", self.pane)
 
-    def test_apk_version_advances_past_0412_without_downgrade(self):
+    def test_android_counter_preserves_preview_installation_order(self):
         import re
         gradle = (ROOT / "app/build.gradle.kts").read_text()
         code_match = re.search(r"val baseKlyroVersionCode\s*=\s*(\d+)", gradle)
-        version_match = re.search(r'val baseKlyroVersionName\s*=\s*"0\.4\.(\d+)-dev"', gradle)
         self.assertIsNotNone(code_match)
-        self.assertIsNotNone(version_match)
-        code, patch = int(code_match.group(1)), int(version_match.group(1))
-        self.assertGreaterEqual(code, 31, "Standalone APK must not downgrade 0.4.23-dev")
-        self.assertGreaterEqual(patch, 24)
-        self.assertEqual(code, patch + 7)
+        code = int(code_match.group(1))
+        self.assertEqual(code + 2213 * 100 + 1, 221332, "Preserve the previous cumulative calculation")
+        self.assertGreater(code + 2214 * 100 + 1, code + 2213 * 100 + 99)
+        self.assertIn("run * 100 + attempt", gradle)
         self.assertIn("versionCode = finalVersionCode", gradle)
 
     def test_failed_bootstrap_cannot_modify_existing_shell_profile(self):

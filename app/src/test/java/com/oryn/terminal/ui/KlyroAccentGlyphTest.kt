@@ -13,19 +13,22 @@ class KlyroAccentGlyphTest {
         return (maxOf(first, second) + .05f) / (minOf(first, second) + .05f)
     }
 
-    @Test fun selectionGlyphIsSofterButStillDistinguishable() {
-        for (preset in KlyroColors.primary) {
-            val swatch = KlyroColors.create(true, preset.id)
-            val soft = accentGlyphTint(swatch.accent)
-            val ratio = contrast(soft, swatch.accent)
-            assertTrue("${preset.id}, contrast=$ratio", ratio >= 3f)
-            assertTrue(ratio <= contrast(swatch.onAccent, swatch.accent))
-            val factor = soft.red / swatch.accent.red.coerceAtLeast(.001f)
-            if (swatch.accent.red > .025f) {
-                assertEquals(swatch.accent.green * factor, soft.green, .012f)
-                assertEquals(swatch.accent.blue * factor, soft.blue, .012f)
+    @Test fun jiggleUsesOppositePhasesAndNothingMovesWhenDisabled() {
+        assertEquals(0f, accentEditTilt(null, false), 0f)
+        assertEquals(0f, accentEditTilt(null, true), 0f)
+        assertEquals(4.5f, accentEditTilt(.05f, false), .001f)
+        assertEquals(-4.5f, accentEditTilt(.05f, true), .001f)
+    }
+
+    @Test fun selectionOutlineUsesOneNeutralInkPerThemeAndContrastsWithItsGap() {
+        for (dark in listOf(false, true)) {
+            val expected = if (dark) Color.White else Color.Black
+            for (id in KlyroColors.accents + listOf("custom:#FF000000", "custom:#FFFFFFFF", "custom:#80FFBCD9")) {
+                val theme = KlyroColors.create(dark, id)
+                val stroke = accentSelectionBorder(theme.dark)
+                assertEquals(expected, stroke)
+                assertTrue(contrast(stroke, theme.sheet) >= 3f)
             }
-            assertTrue(soft.luminance() < swatch.accent.luminance())
         }
     }
 }

@@ -7,11 +7,17 @@ public final class KlyroDiagnostics {
     private static final int MAX_LENGTH = 700;
     private static final Pattern PRIVATE_PATH =
             Pattern.compile("/(?:data/(?:data|user/[0-9]+)/[^\\s:]+|storage/emulated/[0-9]+/[^\\s:]+)");
+    private static final Pattern PRIVATE_URI =
+            Pattern.compile("(?i)\\b(?:https?|content|file)://[^\\s]+");
+    private static final Pattern PRIVATE_HEADER =
+            Pattern.compile("(?im)(\\b(?:proxy-authorization|authorization|set-cookie|cookie|x-api-key|x-auth-token)[ \\t]*:)[^\\r\\n]*");
     private KlyroDiagnostics() {}
 
     public static String sanitize(String message) {
         if (message == null || message.trim().isEmpty()) return "No further details";
-        String redacted = PRIVATE_PATH.matcher(message).replaceAll("[private-path]");
+        String redacted = PRIVATE_HEADER.matcher(message).replaceAll("$1 [redacted]");
+        redacted = PRIVATE_URI.matcher(redacted).replaceAll("[private-uri]");
+        redacted = PRIVATE_PATH.matcher(redacted).replaceAll("[private-path]");
         StringBuilder output = new StringBuilder();
         for (int i = 0; i < redacted.length() && output.length() < MAX_LENGTH; i++) {
             char c = redacted.charAt(i);

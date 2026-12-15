@@ -6,7 +6,7 @@ import static org.junit.Assert.*;
 /** Explicitly verify generated-only migration of Klyro's old neon prompt. */
 public class ShellProfileThemeTest {
     private static final String THEMED =
-            "export PS1='\\[\\e[36m\\]klyro\\[\\e[0m\\] \\w $ '";
+        "export PS1='\\[\\e[36m\\]klyro\\[\\e[0m\\] \\[\\e[33m\\]\\w\\[\\e[0m\\] $ '";
 
     @Test public void migratesOnlyGeneratedKlyroAndOrynPrompts() {
         String klyro =
@@ -16,6 +16,16 @@ public class ShellProfileThemeTest {
         assertEquals(THEMED, TermuxBootstrapInstaller.migrateGeneratedPrompt(klyro));
         assertEquals(THEMED, TermuxBootstrapInstaller.migrateGeneratedPrompt(oryn));
         assertEquals(THEMED, TermuxBootstrapInstaller.migrateGeneratedPrompt(THEMED));
+    }
+
+    @Test public void migratesTheCurrentSingleColorPromptAndPreservesCrlf() {
+        String previous =
+            "export PS1='\\[\\e[36m\\]klyro\\[\\e[0m\\] \\w $ '";
+        assertEquals("# existing profile\r\n" + THEMED + "\r\n",
+                TermuxBootstrapInstaller.migrateGeneratedPrompt("# existing profile\r\n" + previous + "\r\n"));
+        assertEquals("# " + previous, TermuxBootstrapInstaller.migrateGeneratedPrompt("# " + previous));
+        assertEquals(previous + " # user annotation",
+                TermuxBootstrapInstaller.migrateGeneratedPrompt(previous + " # user annotation"));
     }
 
     @Test public void preservesUserDefinedPromptsAndUnrelatedLines() {

@@ -1,0 +1,33 @@
+<resources>
+    <string name="plugin_index_checking">Checking the local APT index…</string>
+    <string name="plugin_search_failed_previous">Search failed. Previous results are still visible.</string>
+    <string name="plugin_search_failed_local">Could not search the local APT index.</string>
+    <string name="plugin_search_previous">Could not read the index. Showing previous results.</string>
+    <string name="plugin_search_index_unavailable">Index unavailable. Showing previous results.</string>
+    <string name="plugin_search_updating">Checking the index again. Previous results are still visible.</string>
+    <string name="plugin_search_in_progress">Searching the local APT index…</string>
+    <string name="plugin_search_retry">Retry search</string>
+    <string name="plugin_catalog_back">Back</string>
+    <string name="plugin_catalog_title">Plugins</string>
+    <string name="plugin_catalog_explore">Explore</string>
+    <string name="plugin_catalog_find_packages">Find packages</string>
+    <string name="plugin_catalog_find_extensions">Find extensions</string>
+    <string name="plugin_catalog_no_installed_extensions">No extensions installed.</string>
+    <string name="plugin_catalog_no_extensions">No matching extensions.</string>
+    <string name="plugin_catalog_reset_filters">Clear filters</string>
+    <string name="plugin_catalog_show_available">Show available items</string>
+    <string name="plugin_catalog_installed">Installed</string>
+    <string name="plugin_index_runtime_setup">Private Termux setup is in progress.</string>
+    <string name="plugin_index_local_read_failed">Could not read the local package list.</string>
+    <string name="plugin_index_retry_read">Check again</string>
+    <string name="plugin_index_runtime_unavailable">Set up Private Termux before installing packages.</string>
+    <string name="plugin_index_missing">No local package index. Refresh it to search the repositories.</string>
+    <string name="plugin_index_offline_no_index">Offline with no local package index.</string>
+    <string name="plugin_index_offline_local">Offline. Search the local package index.</string>
+    <string name="plugin_index_stale">The local package index may be out of date.</string>
+    <string name="plugin_index_untrusted">Could not authenticate or read the package index.</string>
+    <string name="plugin_index_versions_unknown">Could not verify the installed versions.</string>
+    <string name="plugin_search_query_help">Enter at least two characters of a package name.</string>
+    <string name="plugin_search_installed_empty">No matching installed packages.</string>
+    <string name="plugin_search_packages_empty">No packages match this name.</string>
+</resources>

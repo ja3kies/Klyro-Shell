@@ -11,7 +11,7 @@ class EndSessionRotationTest(unittest.TestCase):
  def test_destruction_is_only_user_confirmed(self):
   dialog=S.split("if (showEndSessionConfirmation)",1)[1]
   self.assertIn("expected == currentSessionId()",dialog)
-  self.assertIn("tabs.any { it.first == expected }",dialog)
+  self.assertIn("scopedTabs.any { it.first == expected }",dialog)
   self.assertIn("onCloseTab(expected)",dialog)
   self.assertIn("KlyroCloseSessionDialog(",dialog)
 if __name__=="__main__":unittest.main()

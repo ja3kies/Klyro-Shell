@@ -97,6 +97,10 @@ class KlyroDevToolsProductionTest {
         val dev = File(home, ".config/dev").apply { mkdirs() }
         val outside = File(root, "outside").apply { mkdirs() }
         try {
+            val localBin = File(home, ".local/bin").apply { mkdirs() }
+            File(localBin, "project-cli").apply { writeText("echo ok"); setExecutable(true) }
+            val nested = File(localBin, "nested").apply { mkdir() }
+            File(nested, "hidden-cli").apply { writeText("echo no"); setExecutable(true) }
             val script = File(bin, "my-tool").apply {
                 writeText("#!/bin/sh\necho ok\n", StandardCharsets.UTF_8); setExecutable(true)
             }
@@ -109,6 +113,11 @@ class KlyroDevToolsProductionTest {
 
             val result = KlyroDevToolsDiscovery.discoverKlyroPrivateHome(home, null)
             val names = result.commands.map { it.id }.toSet()
+            assertTrue("project-cli" in result.availableCommandNames)
+            assertFalse("hidden-cli" in names)
+            val cli = result.commands.single { it.id == "project-cli" }
+            assertEquals("project-cli", cli.buildCommand())
+            assertEquals("project-cli 'My Project'", cli.buildCommand("My Project"))
             assertTrue("my-tool" in names)
             assertTrue("myalias" in names)
             assertTrue("myfunc" in names)
@@ -120,6 +129,28 @@ class KlyroDevToolsProductionTest {
             assertTrue(result.warnings.none { it.contains("Termux") })
             assertTrue(script.canExecute())
         } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun discoveryPreservesExecutableAliasAndRejectsLinkedRoots() {
+        val root = Files.createTempDirectory("klyro-devtools-boundary").toFile()
+        try {
+            val home = File(root, "home").apply { mkdirs() }
+            val prefix = File(root, "prefix").apply { mkdirs() }
+            val bin = File(prefix, "bin").apply { mkdirs() }
+            val real = File(bin, "actual-tool").apply { writeText("test"); setExecutable(true) }
+            Files.createSymbolicLink(File(bin, "tool-alias").toPath(), real.toPath())
+            val outside = File(root, "outside").apply { mkdirs() }
+            File(outside, "outside-tool").apply { writeText("test"); setExecutable(true) }
+            Files.createSymbolicLink(File(home, "bin").toPath(), outside.toPath())
+            val result = KlyroDevToolsDiscovery.discoverKlyroPrivateHome(home, prefix)
+            assertTrue("tool-alias" in result.availableCommandNames)
+            assertFalse("outside-tool" in result.availableCommandNames)
+            assertFalse(result.commands.any { it.id == "outside-tool" })
+        } finally {
+            // Unlink before deleting the fixture tree.
+            Files.deleteIfExists(File(root, "home/bin").toPath())
             root.deleteRecursively()
         }
     }

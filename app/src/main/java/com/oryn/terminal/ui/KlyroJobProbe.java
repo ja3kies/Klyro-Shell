@@ -73,13 +73,41 @@ public final class KlyroJobProbe {
         // Limit scope to the owning TerminalSession PID; do not enumerate /proc.
         File statFile = new File("/proc/" + pid + "/stat");
         try (BufferedReader reader = new BufferedReader(new FileReader(statFile))) {
-            Sample result = parseStat(pid, reader.readLine());
+            String stat = reader.readLine();
+            Sample result = parseStat(pid, stat);
+            if (result.hasForegroundJob()) {
+                // The PTY child can be PRoot. Interactive Bash then owns a different
+                // foreground group even while waiting for input at its prompt.
+                try (BufferedReader leader = new BufferedReader(new FileReader(
+                        new File("/proc/" + result.foregroundGroup + "/stat")))) {
+                    result = verifyForegroundLeader(result, stat, leader.readLine());
+                }
+            }
             // A closed PTY may disappear while /proc is being read.
             return session.isRunning() ? result : new Sample(State.ENDED, pid, 0);
         } catch (IOException | SecurityException exception) {
             return session.isRunning()
                     ? new Sample(State.UNAVAILABLE, pid, 0)
                     : new Sample(State.ENDED, pid, 0);
+        }
+    }
+
+    static Sample verifyForegroundLeader(Sample candidate, String owner, String leader) {
+        Sample unknown = new Sample(State.UNAVAILABLE, candidate.shellPid, 0);
+        if (leader == null || !candidate.hasForegroundJob()) return unknown;
+        Sample group = parseStat(candidate.foregroundGroup, leader);
+        if (group.state != State.SHELL_FOREGROUND) return unknown;
+        String[] a = owner.substring(owner.lastIndexOf(')') + 1).trim().split("\\s+");
+        String[] b = leader.substring(leader.lastIndexOf(')') + 1).trim().split("\\s+");
+        if (!a[3].equals(b[3]) || !a[4].equals(b[4]) ||
+                !b[2].equals(b[5]) || !b[2].equals(String.valueOf(candidate.foregroundGroup))) return unknown;
+        String name = leader.substring(leader.indexOf('(') + 1, leader.lastIndexOf(')'));
+        switch (name) {
+            case "bash": case "-bash": case "sh": case "dash": case "zsh":
+            case "fish": case "ksh": case "mksh": case "proot":
+                return new Sample(State.SHELL_FOREGROUND, candidate.shellPid, candidate.foregroundGroup);
+            default:
+                return candidate;
         }
     }
 

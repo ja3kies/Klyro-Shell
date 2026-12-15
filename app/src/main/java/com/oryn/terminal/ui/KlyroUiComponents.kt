@@ -28,7 +28,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,8 +44,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.PaddingValues
@@ -62,7 +59,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -99,6 +95,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.oryn.terminal.R
 
+internal const val KLYRO_TOUCH_PRESS_ALPHA = .02f
+
 /**
  * Consistent, low-noise touch feedback for the entire Klyro Compose surface.
  *
@@ -113,9 +111,9 @@ import com.oryn.terminal.R
 internal fun KlyroTransparentTouchFeedback(content: @Composable () -> Unit) {
     val focusAccent = LocalKlyroColors.current.accent
     val quietAlpha = RippleAlpha(
-        pressedAlpha = .08f,
-        draggedAlpha = .06f,
-        hoveredAlpha = .04f,
+        pressedAlpha = KLYRO_TOUCH_PRESS_ALPHA,
+        draggedAlpha = KLYRO_TOUCH_PRESS_ALPHA,
+        hoveredAlpha = KLYRO_TOUCH_PRESS_ALPHA,
         focusedAlpha = .14f
     )
     CompositionLocalProvider(
@@ -137,6 +135,7 @@ internal fun KlyroTransparentTouchFeedback(content: @Composable () -> Unit) {
 internal fun KlyroSheet(
     onDismissRequest: () -> Unit,
     dismissEnabled: Boolean = true,
+    showDragHandle: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = LocalKlyroColors.current
@@ -178,6 +177,11 @@ internal fun KlyroSheet(
             }
         }
     }
+    val outlineShape = RoundedCornerShape(
+        topStart = KlyroUiMetrics.sheetCorner, topEnd = KlyroUiMetrics.sheetCorner
+    )
+    // Material owns the rounded surface and its moving anchor. A border on
+    // the caller modifier paints before that offset and cuts across the sheet.
     ModalBottomSheet(
         modifier = Modifier.testTag("klyro-modal-sheet")
             .then(if (homePattern != null) Modifier.onSizeChanged {
@@ -188,11 +192,8 @@ internal fun KlyroSheet(
         onDismissRequest = { dismissal.dismiss(enabled.value, !sheetState.isVisible) { closeOwner.value() } },
         containerColor = colors.sheet,
         contentColor = colors.foreground,
-        shape = RoundedCornerShape(
-            topStart = KlyroUiMetrics.sheetCorner,
-            topEnd = KlyroUiMetrics.sheetCorner
-        ),
-        dragHandle = if (dismissEnabled) { { BottomSheetDefaults.DragHandle(color = colors.muted) } } else null,
+        shape = outlineShape,
+        dragHandle = if (dismissEnabled && showDragHandle) { { BottomSheetDefaults.DragHandle(color = colors.muted) } } else null,
         content = {
             if (homePattern != null) {
                 // LocalView here belongs to the modal's own Android window.
@@ -312,12 +313,14 @@ internal fun KlyroMenuItem(
     icon: Int,
     destructive: Boolean = false,
     enabled: Boolean = true,
+    emphasized: Boolean = false,
     onClick: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
     val ink = if (!enabled) colors.muted else if (destructive) colors.danger else colors.foreground
     DropdownMenuItem(
-        text = { Text(label, color = ink) },
+        text = { Text(label, color = ink,
+            fontWeight = if (emphasized) FontWeight.SemiBold else null) },
         leadingIcon = { Icon(painterResource(icon), contentDescription = null, tint = ink,
             modifier = Modifier.size(KlyroUiMetrics.glyphSmall)) },
         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
@@ -349,10 +352,9 @@ internal fun KlyroLicenseDialog(
             }
         }
     }
-    AlertDialog(
+    KlyroDialog(
         modifier = Modifier.testTag("klyro-license-dialog"),
         onDismissRequest = onDismissRequest,
-        shape = RoundedCornerShape(KlyroUiMetrics.modalCorner),
         containerColor = colors.sheet,
         title = { Text(title) },
         text = {
@@ -367,8 +369,7 @@ internal fun KlyroLicenseDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismissRequest,
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Close") }
+            KlyroModalQuietButton(onClick = onDismissRequest) { Text("Close") }
         }
     )
 }
@@ -409,15 +410,7 @@ internal fun KlyroEmptyState(
         ) {
             Text(title, color = colors.foreground, fontWeight = FontWeight.SemiBold)
             Text(detail, color = colors.muted, style = MaterialTheme.typography.bodySmall)
-            Button(
-                onClick = onAction,
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                ),
-                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-            ) {
+            KlyroPrimaryButton(onClick = onAction) {
                 Text(actionLabel, fontWeight = FontWeight.SemiBold)
                 if (trailing) {
                     Icon(
@@ -547,7 +540,6 @@ internal fun KlyroSecondaryButton(
     val focused by interaction.collectIsFocusedAsState()
     val base = if (accentAction) lerp(colors.key, colors.accent, .10f) else colors.key
     val container = when {
-        pressed && enabled -> lerp(base, colors.foreground, .17f)
         focused && enabled -> lerp(base, colors.accent, .18f)
         else -> base
     }

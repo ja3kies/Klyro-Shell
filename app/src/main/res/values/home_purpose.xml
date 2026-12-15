@@ -1,0 +1,24 @@
+<resources>
+    <string name="home_open_terminal">Open terminal</string>
+    <string name="home_opening_terminal">Opening terminal…</string>
+    <string name="home_resume_session">Resume session</string>
+    <string name="home_view_saved_output">View saved output</string>
+    <string name="home_environment_ready">Environment ready</string>
+    <string name="home_setup_installing">Installing environment…</string>
+    <string name="home_setup_verifying">Checking terminal…</string>
+    <string name="home_setup_blocked">Close active sessions to install</string>
+    <string name="home_setup_recheck">Check again</string>
+    <string name="home_setup_verify">Verify environment</string>
+    <string name="home_setup_retry_proot">Retry installing PRoot</string>
+    <string name="home_setup_install_proot">Install PRoot</string>
+    <string name="home_setup_retry">Retry terminal setup</string>
+    <string name="home_setup">Set up terminal</string>
+    <plurals name="home_workspace_open">
+        <item quantity="one">%d open session</item>
+        <item quantity="other">%d open sessions</item>
+    </plurals>
+    <plurals name="home_workspace_retained">
+        <item quantity="one">%d saved output</item>
+        <item quantity="other">%d saved outputs</item>
+    </plurals>
+</resources>

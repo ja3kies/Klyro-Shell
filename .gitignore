@@ -10,3 +10,6 @@ __pycache__/
 app/src/main/jniLibs/
 app/src/main/assets/proot/
 app/src/main/assets/fonts/JetBrainsMono-Regular.ttf
+
+# Local shrink-anything reports and undo snapshots.
+/.shrink/

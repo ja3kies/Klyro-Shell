@@ -1,0 +1,18 @@
+<resources>
+    <string name="health_recheck">Vérifier l’environnement</string>
+    <string name="health_unavailable">La vérification de l’environnement est temporairement indisponible.</string>
+    <string name="health_setup_missing">Installation de l’environnement incomplète</string>
+    <string name="health_setup_missing_help">Termine l’installation de l’environnement privé depuis l’accueil avant de lancer une vérification.</string>
+    <string name="health_inspection_failed">État de l’environnement indisponible</string>
+    <string name="health_inspection_failed_help">Relance l’application pour réessayer de lire l’état de l’installation.</string>
+    <string name="health_installing">Installation de l’environnement en cours</string>
+    <string name="health_installing_help">Attends la fin de l’installation avant de vérifier.</string>
+    <string name="health_checking">Vérification de l’environnement…</string>
+    <string name="health_checking_help">Le rapport s’actualise à la fin de la vérification locale.</string>
+    <string name="health_unchecked">Environnement non vérifié</string>
+    <string name="health_probe_failed">Échec de la vérification de l’environnement</string>
+    <string name="health_warning">Prêt avec des avertissements</string>
+    <string name="health_ready">Environnement prêt</string>
+    <string name="health_scope">Vérifie Bash, l’identifiant utilisateur (UID), APT et pkg sur cet appareil. Ne teste ni le réseau ni les commandes en cours.</string>
+    <string name="health_last_check">Dernière vérification terminée : %1$s</string>
+</resources>

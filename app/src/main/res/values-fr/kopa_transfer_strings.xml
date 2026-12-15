@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kopa_transfer_title">Transfert vers Kopa</string>
+    <string name="kopa_transfer_scope">Transfère les noms des espaces de travail et les réglages d’apparence via un fichier local. Les fichiers de projet, sessions, commandes, secrets et autorisations de dossier sont exclus.</string>
+    <string name="kopa_transfer_export">Créer un fichier de transfert</string>
+    <string name="kopa_transfer_select">Choisir un fichier de transfert</string>
+    <string name="kopa_transfer_review">Vérifier l’import · %1$d nom(s) d’espace</string>
+    <string name="kopa_transfer_appearance">Thème : %1$s · Accent : %2$s</string>
+    <string name="kopa_transfer_preserve">Seuls les nouveaux noms sont ajoutés, dans la limite des places disponibles. Les espaces et réglages existants sont conservés. Les dossiers de projet se transfèrent séparément.</string>
+    <string name="kopa_transfer_apply">Ajouter les données manquantes</string>
+    <string name="kopa_transfer_wait">En attente du sélecteur Android ou du fichier local…</string>
+    <string name="kopa_transfer_exported">Fichier de transfert enregistré. Tes données d’origine n’ont pas changé.</string>
+    <string name="kopa_transfer_applied">Import terminé : %1$d espace(s), %2$d réglage(s) d’apparence ajouté(s).</string>
+    <string name="kopa_transfer_partial">%1$d espace(s) ajouté(s), mais les réglages d’apparence n’ont pas pu être enregistrés.</string>
+    <string name="kopa_transfer_failed">Le transfert a échoué. Vérifie le fichier ou l’accès au stockage, puis réessaie.</string>
+</resources>

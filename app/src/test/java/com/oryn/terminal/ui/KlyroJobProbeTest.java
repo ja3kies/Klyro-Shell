@@ -60,6 +60,16 @@ public class KlyroJobProbeTest {
         assertEquals("1h 2m", KlyroJobProbe.elapsedLabel(1000, 3721000));
     }
 
+    @Test public void wrapperAndInteractiveBashDoNotLookLikeARunningCommand() {
+        String wrapper = "42 (proot) S 1 42 42 88 51";
+        KlyroJobProbe.Sample sample = KlyroJobProbe.parseStat(42, wrapper);
+        assertFalse(KlyroJobProbe.verifyForegroundLeader(sample, wrapper,
+                "51 (bash) S 42 51 42 88 51").hasForegroundJob());
+        assertTrue(KlyroJobProbe.verifyForegroundLeader(sample, wrapper,
+                "51 (sleep) S 42 51 42 88 51").hasForegroundJob());
+        assertFalse(KlyroJobProbe.verifyForegroundLeader(sample, wrapper, null).hasForegroundJob());
+    }
+
     @Test public void stoppedPtyIsNotRepresentedAsRunning() {
         assertEquals(KlyroJobProbe.State.ENDED, KlyroJobProbe.sample(null).state);
         assertEquals("Session ended", KlyroJobProbe.statusLabel(

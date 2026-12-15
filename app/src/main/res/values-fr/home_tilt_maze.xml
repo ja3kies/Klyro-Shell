@@ -1,0 +1,8 @@
+<resources>
+    <string name="home_tilt_maze_title">Labyrinthe infini</string>
+    <string name="home_tilt_maze_description">Incline le téléphone pour guider la bille</string>
+    <string name="home_tilt_maze_left">Aller à gauche</string>
+    <string name="home_tilt_maze_right">Aller à droite</string>
+    <string name="home_tilt_maze_up">Monter</string>
+    <string name="home_tilt_maze_down">Descendre</string>
+</resources>

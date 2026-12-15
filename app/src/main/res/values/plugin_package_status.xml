@@ -1,0 +1,44 @@
+<resources>
+    <string name="plugin_failure_install">Installation failed</string>
+    <string name="plugin_failure_refresh">Package index not refreshed</string>
+    <string name="plugin_failure_check">Package verification failed</string>
+    <string name="plugin_failure_storage">Not enough free storage in Kopa. Free some space before retrying.</string>
+    <string name="plugin_failure_locked">Another APT or pkg operation is using the package manager. Let it finish before retrying.</string>
+    <string name="plugin_failure_interrupted">A previous dpkg operation was interrupted. The package database needs to be repaired before retrying.</string>
+    <string name="plugin_failure_trust">APT could not verify the package or repository. Kopa did not bypass the check.</string>
+    <string name="plugin_failure_index">The package index and the repository disagree. Refresh the index, then open the package again.</string>
+    <string name="plugin_failure_network">APT could not reach the repository. Check the connection before retrying.</string>
+    <string name="plugin_failure_dependencies">APT could not resolve the required dependencies. No forced changes were attempted.</string>
+    <string name="plugin_failure_configuration">The package manager could not unpack or configure a package. Installation is not confirmed.</string>
+    <string name="plugin_failure_timeout">The package manager did not finish in time. Check the installed version before retrying.</string>
+    <string name="plugin_failure_unknown">APT stopped without a recognized cause. Installation is not confirmed.</string>
+    <string name="plugin_failure_exit">APT exit code: %1$d</string>
+    <string name="plugin_package_verification">Available version</string>
+    <string name="plugin_package_private_scope">Installs in Kopa’s private Termux environment.</string>
+    <string name="plugin_package_jdk_headless">For Gradle and the terminal. The optional X11 add-on is not installed with it.</string>
+    <string name="plugin_refresh_index">Refresh index</string>
+    <string name="plugin_index_refreshed">Package index refreshed. Review the available version before installing.</string>
+    <string name="plugin_package_installed_title">Package installed</string>
+    <string name="plugin_package_installed_version">%1$s · Version %2$s</string>
+    <string name="plugin_package_command_launch">Launch in the Kopa terminal</string>
+    <string name="plugin_package_command_check">Check in the Kopa terminal</string>
+    <string name="plugin_package_command_help">See options in the Kopa terminal</string>
+    <string name="plugin_package_command_copy">Copy command</string>
+    <string name="plugin_package_command_copied">Command copied</string>
+    <string name="plugin_package_command_copy_error">Couldn’t copy the command.</string>
+    <string name="plugin_package_command_shell">Shell</string>
+    <string name="plugin_package_update_all">Update all</string>
+    <string name="plugin_package_update_scope">Updates Kopa’s APT packages without removing any. Some versions may be kept.</string>
+    <string name="plugin_package_update_none">No installed package changed. APT may have kept some versions.</string>
+    <string name="plugin_failure_upgrade">Package update not confirmed</string>
+    <plurals name="plugin_package_updated_count">
+        <item quantity="one">%d package updated.</item>
+        <item quantity="other">%d packages updated.</item>
+    </plurals>
+    <string name="plugin_package_apt_installed">APT packages</string>
+    <string name="plugin_package_npm_global">npm · Global packages</string>
+    <string name="plugin_package_pip_default">pip · Default Python</string>
+    <string name="plugin_package_companion_loading">Reading npm and pip…</string>
+    <string name="plugin_package_companion_unavailable">This list could not be read.</string>
+    <string name="plugin_package_companion_empty">No installed packages.</string>
+</resources>

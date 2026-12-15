@@ -1,0 +1,18 @@
+<resources>
+    <string name="health_recheck">Recheck environment</string>
+    <string name="health_unavailable">The environment check is unavailable right now.</string>
+    <string name="health_setup_missing">Environment setup incomplete</string>
+    <string name="health_setup_missing_help">Finish setting up the private runtime from Home before running a check.</string>
+    <string name="health_inspection_failed">Environment status unavailable</string>
+    <string name="health_inspection_failed_help">Restart the app to retry reading the installed runtime.</string>
+    <string name="health_installing">Environment setup in progress</string>
+    <string name="health_installing_help">Wait for setup to finish before checking.</string>
+    <string name="health_checking">Checking the environment…</string>
+    <string name="health_checking_help">The report refreshes when the local check finishes.</string>
+    <string name="health_unchecked">Environment not checked</string>
+    <string name="health_probe_failed">Environment check failed</string>
+    <string name="health_warning">Ready with warnings</string>
+    <string name="health_ready">Environment ready</string>
+    <string name="health_scope">Checks Bash, UID, APT and pkg on this device. Does not check the network or running commands.</string>
+    <string name="health_last_check">Last completed check: %1$s</string>
+</resources>

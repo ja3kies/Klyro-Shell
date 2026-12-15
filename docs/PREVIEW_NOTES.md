@@ -1,3 +1,8 @@
+- Reduce work during terminal output: Find wakes only on changes, the collapsed dock skips screen scans, and Home ignores background output revisions.
+- Redesign Terminal header for a one-row workspace/session view where space allows, with fixed actions and a smooth Rainline only while a foreground command is detected.
+- Home gives the current session first priority, keeps the animated cover, and makes healthy environment status quieter.
+- The terminal starts with a left-aligned workspace switcher and keeps More in a separate, fixed touch target.
+- The session rail shows a thin position indicator only when it can scroll. Rounder tabs keep background sessions quiet, and Rainline moves only for detected jobs.
 - Saved custom accent colors are reusable directly from My colors, preserving opacity; Edit and Remove remain separate actions.
 - Resume the last open terminal session directly from Home, even before executing a command.
 - Open Workspaces from Home at any time; the row shows the current workspace.

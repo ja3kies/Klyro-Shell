@@ -9,7 +9,10 @@ class ToolbeltStatePolishTest(unittest.TestCase):
         pane = (UI / "TerminalPane.kt").read_text()
         for name, end in (("findKey", "clearKey"), ("selectKey", "leftKey")):
             key = pane.split("val " + name + ":", 1)[1].split("val " + end + ":", 1)[0]
-            self.assertNotIn("glyph =", key)
+            if name == "selectKey":
+                self.assertIn("glyph = R.drawable.klyro_select_output", key)
+            else:
+                self.assertNotIn("glyph =", key)
             self.assertIn("enabled = canSelect", key)
         self.assertIn("active = showTranscriptSearch", pane)
         self.assertIn("active = selectedOutput != null", pane)
@@ -26,6 +29,10 @@ class ToolbeltStatePolishTest(unittest.TestCase):
         self.assertIn("cautionOnPress = true", clear)
         key = pane.split("internal fun TerminalExtraKey(", 1)[1]
         self.assertIn("held || recentPress", key)
+        self.assertIn("copy(alpha = KLYRO_TOUCH_PRESS_ALPHA)", key)
+        self.assertIn(".compositeOver(baseKeyBackground)", key)
+        self.assertIn("if (held && enabled && holdHint)", key)
+        self.assertIn("delay(400)", key)
         self.assertIn("!enabled -> ShortcutState.INACTIVE", key)
         self.assertIn("cautionHeld -> colors.warningInk", key)
         self.assertIn("if (cautionHeld) colors.warningContainer", key)

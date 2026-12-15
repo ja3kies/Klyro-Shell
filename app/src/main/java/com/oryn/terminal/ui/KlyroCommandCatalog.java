@@ -70,6 +70,10 @@ public final class KlyroCommandCatalog {
         commands.add(utility("git status", "git status", "Show repository changes"));
         commands.add(utility("python", "python", "Open Python if installed"));
         commands.add(utility("node", "node", "Open Node.js if installed"));
+        commands.add(new Entry("klyro-chart", "klyro-chart --demo",
+                "Plot numeric samples offline", "Utilities",
+                "Klyro private runtime; use --ascii if Braille is not visible. The demo only runs after Enter.",
+                true, false));
         commands.add(new Entry("termux-info", "klyro-info",
                 "Show private Klyro environment details", "Klyro Android integration",
                 "Read-only Klyro equivalent; does not inspect the separate Termux app.",
@@ -78,8 +82,8 @@ public final class KlyroCommandCatalog {
                 "Configure Termux repository mirrors", "Repository tools",
                 "Only if the command exists in Klyro's private prefix", true, true));
         commands.add(new Entry("termux-setup-storage", "klyro-setup-storage",
-                "Choose an Android storage folder", "Klyro Android integration",
-                "Klyro's SAF equivalent. It opens Android's folder picker; it does not create a POSIX storage mount. No command is run until you press Enter.",
+                "Request Android shared storage access", "Klyro Android integration",
+                "Without arguments or with --shared, requests Android shared storage permission for new terminal sessions. Use --folder for scoped imports. No command is run until you press Enter.",
                 true, true));
         ENTRIES = Collections.unmodifiableList(commands);
     }

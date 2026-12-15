@@ -29,7 +29,7 @@ import org.junit.Test
 class KlyroTransparentTouchFeedbackUiTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun noVisibleRippleDoesNotDisableMaterialOrFoundationActions() {
+    @Test fun twoPercentRipplePreservesMaterialAndFoundationActions() {
         var foundationClicks = 0
         var materialClicks = 0
         var pressedAlpha: Float? = null
@@ -63,7 +63,7 @@ class KlyroTransparentTouchFeedbackUiTest {
             .assertHasClickAction()
             .performClick()
         ui.runOnIdle {
-            assertEquals(0f, pressedAlpha)
+            assertEquals(.02f, pressedAlpha)
             assertEquals(.14f, focusedAlpha)
             assertEquals(1, foundationClicks)
             assertEquals(1, materialClicks)

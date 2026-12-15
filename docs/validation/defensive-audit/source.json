@@ -1,0 +1,892 @@
+[
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_asset_downloads_are_bounded_and_digest_checked",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_channel_switch_is_disabled_during_update_operations",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_ci_embeds_branch_and_stable_semver_override",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_expired_preview_has_separate_message_and_recovery_action",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_file_provider_is_confined_to_update_cache",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_final_apk_validation_is_off_main_before_installer_handoff",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_installer_checks_package_version_and_same_signer",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_installer_requires_user_approved_android_handoff",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_invalid_and_replaced_apks_are_removed_from_cache",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_only_cumulative_branch_may_publish_global_preview",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_preview_is_branch_scoped_and_uses_public_release_assets",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_preview_rejects_unrelated_branch_even_with_newer_build_number",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_preview_release_uses_user_facing_notes_from_exact_build",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_settings_checks_on_entry_and_has_manual_recheck",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_settings_has_both_channels_and_saved_choice",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_settings_sheet_cannot_be_dismissed_mid_install_verification",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_stable_release_is_signed_main_ancestor_and_digest_checked",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_stable_source_selects_latest_release_and_named_apk",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_in_app_updates_contract.InAppUpdateContractTest.test_update_check_channel_and_install_actions_share_busy_guard",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_adversarial_three_passes.KlyroThreePassAdversarialAudit.test_pass_one_untrusted_plugin_file_cannot_execute_code",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_adversarial_three_passes.KlyroThreePassAdversarialAudit.test_pass_three_compact_layout_and_launcher_consistency",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_adversarial_three_passes.KlyroThreePassAdversarialAudit.test_pass_two_shortcuts_preserve_selection_without_accidental_paste",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_background_resume_contract.BackgroundResumeContract.test_conditional_view_detach_does_not_detach_replacement",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_background_resume_contract.BackgroundResumeContract.test_one_refresh_is_coalesced_on_main_looper",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_background_resume_contract.BackgroundResumeContract.test_output_is_not_queued_during_background",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_background_resume_contract.BackgroundResumeContract.test_paused_activity_disables_terminal_ui_not_pty",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_background_resume_contract.BackgroundResumeContract.test_picker_request_is_not_dropped_when_activity_pauses_or_recreates",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_background_resume_contract.BackgroundResumeContract.test_released_view_detaches_both_clients",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_background_resume_contract.BackgroundResumeContract.test_remote_clipboard_write_requires_matching_visible_tab",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_background_resume_contract.BackgroundResumeContract.test_resumed_activity_refreshes_live_sessions",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_background_resume_contract.BackgroundResumeContract.test_storage_bridge_poll_runs_on_io_dispatcher",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_background_resume_contract.BackgroundResumeContract.test_ui_resumes_from_emulator_without_restarting_shell",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_end_session_rotation.EndSessionRotationTest.test_confirmation_state_survives_rotation",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_end_session_rotation.EndSessionRotationTest.test_destruction_is_only_user_confirmed",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_extra_protection_wiring.ExtraProtectionWiring.test_batch_is_single_flight_and_bounds_all_provider_rows_and_bytes",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_extra_protection_wiring.ExtraProtectionWiring.test_import_publishes_without_a_check_then_overwrite_window",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_extra_protection_wiring.ExtraProtectionWiring.test_updater_does_not_delegate_redirect_policy_to_network_stack",
+    "group": "updates",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_failed_pty_recovery.FailedPtyRecoveryContracts.test_failed_tab_visible_read_only_and_copyable",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_failed_pty_recovery.FailedPtyRecoveryContracts.test_failure_retains_scrollback_and_code_without_closing_tab",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_failed_pty_recovery.FailedPtyRecoveryContracts.test_finished_tab_allows_explicit_close",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_failed_pty_recovery.FailedPtyRecoveryContracts.test_new_session_without_pid_still_owns_foreground_service",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_failed_pty_recovery.FailedPtyRecoveryContracts.test_service_tracks_running_ptys_not_just_open_tabs",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_failed_pty_recovery.FailedPtyRecoveryContracts.test_successfully_completed_tabs_preserve_output",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_failed_pty_recovery.FailedPtyRecoveryContracts.test_switching_tabs_recovers_failed_tabs_exit_notice",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_native_paste_request_races.NativePasteRaceContracts.test_invalid_or_inaccessible_native_clipboard_reports_rejection",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_native_paste_request_races.NativePasteRaceContracts.test_main_activity_transfers_whole_request_not_text",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_native_paste_request_races.NativePasteRaceContracts.test_native_single_line_reports_failed_enqueue_and_retains_bracket_mode",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_native_paste_request_races.NativePasteRaceContracts.test_native_view_is_revalidated_when_handler_delivers",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_native_paste_request_races.NativePasteRaceContracts.test_only_the_exact_request_can_be_consumed",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_native_paste_request_races.NativePasteRaceContracts.test_pane_keeps_origin_tab_and_consumes_exact_request",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_native_paste_request_races.NativePasteRaceContracts.test_request_has_unique_identity_for_duplicate_payloads",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_active_output_updates_selectable_action",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_all_action_falls_back_to_clipboard",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_all_action_selects_only_when_output_is_copyable",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_all_uses_realtime_clipboard_availability",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_apk_version_advances_past_0412_without_downgrade",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_arrow_long_press_retained",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_back_handler_preserves_unsaved_dialog_flow",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_clipboard_availability_uses_actual_validated_text",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_clipboard_listener_is_disposed",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_empty_clipboard_cannot_claim_paste_available",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_end_has_direct_touch_target",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_end_remains_available_in_compact_row",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_end_respects_alternate_buffer",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_end_uses_shared_navigation_policy",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_failed_bootstrap_cannot_modify_existing_shell_profile",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_foreground_notification_is_silent",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_foreground_notification_refresh_does_not_realert",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_foreground_notification_reopens_terminal",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_inactivity_never_terminates_a_user_started_job",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_multiline_paste_preview_is_bounded_and_disclosed",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_native_paste_confirmation_is_retained",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_native_paste_does_not_auto_run_unvalidated_multiline",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_native_pty_refresh_is_bounded_to_a_frame",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_notification_reports_actual_session_count",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_notification_uses_immutable_pending_intent",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_one_dedicated_paste_key",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_output_subscription_is_released_on_close",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_paste_confirmation_is_retained",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_paste_has_no_sticky_active_state",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_paste_label_matches_paste_action",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_select_and_paste_have_independent_availability",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_select_icon_matches_select_action",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_service_destruction_does_not_kill_process_owned_ptys",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_service_never_restarts_after_process_death",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_service_start_is_guarded_by_running_ptys",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_service_stops_when_no_running_ptys_remain",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_shortcut_has_four_visual_states",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_stop_without_sessions_uses_start_id",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_terminal_header_prioritizes_workspace_without_duplicate_logo",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_transcript_preview_does_not_split_surrogate_pairs",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_p0_lifecycle_shortcuts.P0LifecycleAndShortcuts.test_unicode_noncharacters_cannot_reach_shell",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_platform_defensive_boundary.PlatformDefensiveBoundary.test_activity_target_is_not_a_direct_public_entry",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_platform_defensive_boundary.PlatformDefensiveBoundary.test_android_http_cleartext_disabled",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_platform_defensive_boundary.PlatformDefensiveBoundary.test_cloud_backup_excludes_every_private_domain",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_platform_defensive_boundary.PlatformDefensiveBoundary.test_device_transfer_excludes_every_private_domain",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_platform_defensive_boundary.PlatformDefensiveBoundary.test_installer_handoff_cannot_bypass_validation_by_public_api",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_platform_defensive_boundary.PlatformDefensiveBoundary.test_launcher_aliases_exist_and_have_only_launcher_route",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_platform_defensive_boundary.PlatformDefensiveBoundary.test_no_broad_storage_or_sensor_permissions",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_platform_defensive_boundary.PlatformDefensiveBoundary.test_only_launcher_aliases_are_public",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_platform_defensive_boundary.PlatformDefensiveBoundary.test_updater_provider_is_private_and_cache_only",
+    "group": "android_platform",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_async_import.PluginSlowProviderContract.test_preview_runs_on_io_dispatcher_and_shows_busy",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_busy_dismissal.PluginOperationUXContract.test_back_and_home_are_blocked_while_writing",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_busy_dismissal.PluginOperationUXContract.test_every_confirmation_cannot_dismiss_during_mutation",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_busy_dismissal.PluginOperationUXContract.test_live_feedback_is_neutral_and_accessible",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_confirm_rotation.PluginConfirmationRotationTest.test_pending_ids_saveable_and_confirmed_only_by_click",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_import_rotation.ImportedPreviewRestorationTest.test_manifest_uri_is_saved_and_reparsed_in_io",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_missing_bundle.MissingBundledPackRecovery.test_stale_bundle_provides_dismissible_fallback",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_picker_mime.PluginPickerUX.test_open_document_filters_manifest_types",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_picker_mime.PluginPickerUX.test_preview_and_install_remain_explicit",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_registry_io.PluginPersistenceTest.test_mutations_run_in_io_and_disable_competing_controls",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_registry_io.PluginPersistenceTest.test_registry_initial_load_is_async_and_has_loading_feedback",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_registry_refresh_race.RegistryRefreshRace.test_refresh_key_cancels_prior_snapshot",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_registry_refresh_race.RegistryRefreshRace.test_rotation_recovery_cancels_stale_reads_and_accepts_a_valid_snapshot",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_rotation_completion.PluginRotationCompletion.test_completed_mutations_are_reconciled_by_ids",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_rotation_completion.PluginRotationCompletion.test_confirmed_write_outlives_composition_and_notifies_new_page",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_rotation_completion.PluginRotationCompletion.test_user_can_cancel_recovered_confirmation",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugin_stale_remove.PluginStaleRemovalTest.test_missing_item_has_safe_dialog_and_no_uninstall",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_plugins_import_arbitration.PluginImportArbitrationTest.test_document_result_cannot_replace_pending_mutation",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_protected_product_contracts.ProtectedProductContracts.test_cumulative_publication_is_head_and_ancestry_checked",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_protected_product_contracts.ProtectedProductContracts.test_workspace_edit_delete_are_direct_and_protected",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_clipboard_availability_refreshes_on_resume",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_clipboard_listener_unregisters",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_clipboard_rejects_uris_and_intents",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_copy_feedback_explains_copy_all",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_copy_handles_reversed_selection",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_copy_handles_unavailable_clipboard",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_failed_clipboard_reads_do_not_crash_terminal",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_finished_session_can_still_be_copied",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_finished_session_cannot_receive_confirmed_multiline_paste",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_finished_session_cannot_receive_direct_paste",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_finished_session_cannot_receive_native_paste",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_lifecycle_observer_uses_supported_activity_owner",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_multiline_paste_still_requires_confirmation",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_native_select_context_menu_never_pastes",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_no_invisible_control_text_can_be_pasted",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_select_mode_never_silently_switches_to_paste",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_select_paste_matches_displayed_mode",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_selection_snapshot_is_bounded",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_select_paste_adversarial.SelectPasteAdversarialAudit.test_shortcut_colors_are_differentiated_without_removing_context",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_session_confirmation_rotation.SessionConfirmTest.test_close_confirm_survives_rotation_not_autoexecuted",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_session_paste_review_ux.PasteReviewUxContracts.test_confirm_checks_tab_binding_and_reports_failure",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_session_paste_review_ux.PasteReviewUxContracts.test_large_preview_discloses_omitted_text",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_session_paste_review_ux.PasteReviewUxContracts.test_pending_review_has_original_tab_identity",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_setup_recovery_ux.SetupRecoveryUXContract.test_live_sessions_block_runtime_mutations_not_checks",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_setup_recovery_ux.SetupRecoveryUXContract.test_runtime_badge_ignores_unrelated_session_error",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_setup_recovery_ux.SetupRecoveryUXContract.test_runtime_check_keeps_existing_terminal_failure_visible",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_shortcut_contract.ShortcutRegressionContracts.test_clear_accepts_partial_prompt_without_writing_to_shell",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_shortcut_contract.ShortcutRegressionContracts.test_clear_refreshes_local_transcript_action_mode",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_shortcut_contract.ShortcutRegressionContracts.test_clear_warns_when_only_history_was_removed",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_shortcut_contract.ShortcutRegressionContracts.test_clipboard_read_is_not_based_on_stale_cached_state",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_shortcut_contract.ShortcutRegressionContracts.test_copy_selection_works_even_before_native_view_attaches",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_shortcut_contract.ShortcutRegressionContracts.test_more_menu_always_offers_explicit_paste",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_shortcut_contract.ShortcutRegressionContracts.test_paste_available_when_selection_mode_appears",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_shortcut_contract.ShortcutRegressionContracts.test_swap_paste_select_positions_and_appearance",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_shortcut_dispatch_race.RaceSafeShortcutDispatch.test_arrow_and_end_guarded_at_dispatch",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_shortcut_dispatch_race.RaceSafeShortcutDispatch.test_esc_tab_guarded_at_dispatch",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_shortcut_dispatch_race.RaceSafeShortcutDispatch.test_exited_pty_releases_sticky_modifiers",
+    "group": "terminal_input",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_stale_action_guards.StaleActions.test_async_session_launch_does_not_attach_to_deleted_workspace",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_stale_action_guards.StaleActions.test_runtime_install_and_session_open_do_not_cross",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_stale_action_guards.StaleActions.test_workspace_sheet_passes_displayed_target_and_reads_actual_result",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_terminal_runtime_warning_action.RuntimeWarningActionContract.test_review_action_opens_diagnostics_directly",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_terminal_runtime_warning_action.RuntimeWarningActionContract.test_warning_uses_a_dedicated_action_banner",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_terminal_runtime_warning_action.RuntimeWarningActionContract.test_warning_visibility_and_dismissal_contract_are_preserved",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_ux_closure_plugins_palette.PluginPaletteClosure.test_available_mode_does_not_mislabel_plugin_suggestions",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_ux_closure_plugins_palette.PluginPaletteClosure.test_confirmed_bundle_is_not_reentrant",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_ux_closure_plugins_palette.PluginPaletteClosure.test_errors_survive_rotation_and_share_accessible_component",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_ux_closure_plugins_palette.PluginPaletteClosure.test_installed_and_explore_preserve_independent_scroll",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_ux_closure_plugins_palette.PluginPaletteClosure.test_palette_feedback_uses_common_notice",
+    "group": "plugin_data",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_workspace_delete_target.WorkspaceDeletionTargetTest.test_confirmation_is_still_required",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_workspace_delete_target.WorkspaceDeletionTargetTest.test_general_and_removed_projects_cannot_be_deleted",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_workspace_editor_rotation.WorkspaceDraftTest.test_draft_state_saved",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_workspace_editor_rotation.WorkspaceDraftTest.test_external_dismiss_preserves_editor_draft",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_klyro_workspace_editor_rotation.WorkspaceDraftTest.test_save_requires_nonempty_name",
+    "group": "runtime_and_targeting",
+    "result": "PASS"
+  },
+  {
+    "id": "test_prepare_proot_runtime.SignedRepositoryParsingTest.test_index_must_match_the_sha256_section",
+    "group": "host_runtime_tool",
+    "result": "PASS"
+  },
+  {
+    "id": "test_prepare_proot_runtime.SignedRepositoryParsingTest.test_rejects_traversal_absolute_paths_and_missing_hashes",
+    "group": "host_runtime_tool",
+    "result": "PASS"
+  },
+  {
+    "id": "test_prepare_proot_runtime.SignedRepositoryParsingTest.test_requires_all_pinned_arm64_packages",
+    "group": "host_runtime_tool",
+    "result": "PASS"
+  },
+  {
+    "id": "test_prepare_proot_runtime.SignedRepositoryParsingTest.test_selects_pinned_version_after_newer_versions",
+    "group": "host_runtime_tool",
+    "result": "PASS"
+  }
+]
