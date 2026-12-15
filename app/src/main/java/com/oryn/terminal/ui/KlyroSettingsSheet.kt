@@ -1039,6 +1039,7 @@ internal fun KlyroSettingsSheet(
                                 if (onSetupSharedStorage()) onDismiss()
                             }
                         }
+                        MagiskRootStatusSetting()
 
                         KlyroSectionHeading("Import / export")
                         if (authorized || authorizedFolderCount == -2) {

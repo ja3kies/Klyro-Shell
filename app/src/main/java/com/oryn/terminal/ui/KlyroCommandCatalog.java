@@ -67,6 +67,10 @@ public final class KlyroCommandCatalog {
         commands.add(pkg("pkg upgrade", "pkg upgrade", "Upgrade installed packages", true));
         commands.add(pkg("pkg list-installed", "pkg list-installed", "List installed packages", false));
         commands.add(utility("clear", "clear", "Clear the shell screen"));
+        commands.add(new Entry("su", "su",
+                "Open a root shell via Magisk (Kopa bridge); su -c runs one command",
+                "Utilities", "Provided by Kopa's Magisk root bridge; requires Magisk",
+                true, false));
         commands.add(utility("git status", "git status", "Show repository changes"));
         commands.add(utility("python", "python", "Open Python if installed"));
         commands.add(utility("node", "node", "Open Node.js if installed"));
