@@ -2286,6 +2286,12 @@ internal fun TerminalExtraKey(
     onClick: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
+    val context = LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val hapticEnabled = remember(context) {
+        context.getSharedPreferences(com.oryn.terminal.KlyroTerminalUiPreferences.FILE, android.content.Context.MODE_PRIVATE)
+            .getBoolean("haptic_feedback", true)
+    }
     val tooltipOffset = with(LocalDensity.current) { (-60).dp.roundToPx() }
     val interaction = remember { MutableInteractionSource() }
     val held by interaction.collectIsPressedAsState()
@@ -2398,6 +2404,9 @@ internal fun TerminalExtraKey(
                         // A quick tap must be perceptible even when the press arrives and ends
                         // before the next rendered frame. This is acknowledgment, not success.
                         if (enabled) {
+                            if (hapticEnabled) {
+                                view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                            }
                             recentPress = true
                             activation++
                             onClick()

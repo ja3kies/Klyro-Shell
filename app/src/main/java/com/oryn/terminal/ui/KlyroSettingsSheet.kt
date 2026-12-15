@@ -783,6 +783,7 @@ internal fun KlyroSettingsSheet(
                                                 .putBoolean(com.oryn.terminal.HOME_MASCOT_ENABLED, enabled).apply()
                                         }
                                     )
+                                    Text("Style", color = colors.muted, style = MaterialTheme.typography.labelMedium)
                                     Column(Modifier.selectableGroup(),
                                         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
                                         HomeIllustration.entries.forEach { option ->
@@ -794,11 +795,11 @@ internal fun KlyroSettingsSheet(
                                                         illustrationPrefs.edit().putString("kind", option.name).apply()
                                                     }.semantics { selected = active },
                                                 shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                                color = colors.key,
+                                                color = if (active) colors.accent.copy(alpha = .10f) else colors.key,
                                                 border = if (active) BorderStroke(1.dp, colors.accent) else null
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(KlyroUiMetrics.spaceSm),
+                                                    modifier = Modifier.padding(horizontal = KlyroUiMetrics.spaceMd, vertical = KlyroUiMetrics.spaceSm),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                                                 ) {
@@ -814,48 +815,43 @@ internal fun KlyroSettingsSheet(
                                                             else -> option.description
                                                         }
                                                         Text(label, color = colors.foreground,
-                                                            style = MaterialTheme.typography.bodyMedium)
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
                                                         Text(description, color = colors.muted,
-                                                            style = MaterialTheme.typography.labelSmall)
+                                                            style = MaterialTheme.typography.bodySmall)
                                                     }
-                                                    if (active) Text("Selected", color = colors.accent,
-                                                        style = MaterialTheme.typography.labelSmall)
+                                                    if (active) {
+                                                        Icon(painterResource(R.drawable.hugeicons_checkmark_circle_01),
+                                                            contentDescription = null, tint = colors.accent,
+                                                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                     if (illustration.kind != HomeIllustration.TILT_MAZE) {
-                                        KlyroAnimatedSwitchRow("Advanced settings", "Customize animation behavior",
-                                            checked = illustration.advanced, motionEnabled = motionEnabled,
-                                            onCheckedChange = { enabled ->
-                                                illustrationPrefs.edit().putBoolean("advanced", enabled).apply()
-                                            })
-                                        if (illustration.advanced) {
-                                            val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
-                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("Animation speed", color = colors.muted, modifier = Modifier.weight(1f))
-                                                Text(speedLabel, color = colors.foreground)
-                                            }
-                                            KlyroThinSlider(
-                                                value = illustration.speed,
-                                                onValueChange = { illustrationPrefs.edit().putFloat("speed",
-                                                    HomeIllustrationSettings.normalizeSpeed(it)).apply() },
-                                                valueRange = .5f..2f, steps = 5, valueLabel = speedLabel,
-                                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Home animation speed" }
-                                            )
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                Text("Slower", color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                                                Text("Faster", color = colors.muted, style = MaterialTheme.typography.labelSmall)
-                                            }
+                                        val speedLabel = "${'$'}{illustration.speed.toString().removeSuffix(".0")}×"
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Animation speed", color = colors.foreground,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                modifier = Modifier.weight(1f))
+                                            Text(speedLabel, color = colors.muted,
+                                                style = MaterialTheme.typography.labelMedium)
                                             if (illustration.speed != 1f) {
                                                 TextButton(onClick = {
                                                     illustrationPrefs.edit().putFloat("speed", 1f).apply()
-                                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                                    .semantics { contentDescription = "Reset home animation speed" }) {
+                                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                                                     Text("Reset")
                                                 }
                                             }
                                         }
+                                        KlyroThinSlider(
+                                            value = illustration.speed,
+                                            onValueChange = { illustrationPrefs.edit().putFloat("speed",
+                                                HomeIllustrationSettings.normalizeSpeed(it)).apply() },
+                                            valueRange = .5f..2f, steps = 5, valueLabel = speedLabel,
+                                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Home animation speed" }
+                                        )
                                     }
                                 }
                             }
@@ -997,24 +993,27 @@ internal fun KlyroSettingsSheet(
                         fun setBoolean(key: String, enabled: Boolean, assign: (Boolean) -> Unit) {
                             assign(enabled); terminalPrefs.edit().putBoolean(key, enabled).apply()
                         }
-                        Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).toggleable(
-                            adaptiveHeader, role = Role.Switch) { setBoolean(KlyroTerminalUiPreferences.ADAPTIVE_HEADER, it) { value -> adaptiveHeader = value } },
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { Text("Adaptive header"); Text("Compact header when keyboard open or text is large", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
-                            Switch(checked = adaptiveHeader, onCheckedChange = null)
-                        }
-                        Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).toggleable(
-                            adaptiveToolbar, role = Role.Switch) { setBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, it) { value -> adaptiveToolbar = value } },
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { Text("Adaptive toolbar"); Text("Use one row when the keyboard is open or text is large", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
-                            Switch(checked = adaptiveToolbar, onCheckedChange = null)
-                        }
-                        Row(Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch).toggleable(
-                            sessionDrawer, role = Role.Switch) { setBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, it) { value -> sessionDrawer = value } },
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { Text("Session drawer"); Text("Optional session switcher", color = colors.muted, style = MaterialTheme.typography.bodySmall) }
-                            Switch(checked = sessionDrawer, onCheckedChange = null)
-                        }
+                        KlyroAnimatedSwitchRow(
+                            "Adaptive header",
+                            "Compact header when keyboard is open or text is large.",
+                            checked = adaptiveHeader,
+                            motionEnabled = motionEnabled,
+                            onCheckedChange = { setBoolean(KlyroTerminalUiPreferences.ADAPTIVE_HEADER, it) { value -> adaptiveHeader = value } }
+                        )
+                        KlyroAnimatedSwitchRow(
+                            "Adaptive toolbar",
+                            "Use one row when the keyboard is open or text is large.",
+                            checked = adaptiveToolbar,
+                            motionEnabled = motionEnabled,
+                            onCheckedChange = { setBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, it) { value -> adaptiveToolbar = value } }
+                        )
+                        KlyroAnimatedSwitchRow(
+                            "Session drawer",
+                            "Optional session switcher.",
+                            checked = sessionDrawer,
+                            motionEnabled = motionEnabled,
+                            onCheckedChange = { setBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, it) { value -> sessionDrawer = value } }
+                        )
                         KlyroPromptPreference(motionEnabled)
                     }
                     "files" -> {
