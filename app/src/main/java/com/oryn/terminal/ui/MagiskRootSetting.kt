@@ -43,7 +43,8 @@ internal fun MagiskRootStatusSetting() {
             when {
                 magiskTmp == null ->
                     "Not detected on this device" to
-                        "Kopa found no Magisk runtime (its /debug_ramdisk, /sbin, or dynamic /dev tmpfs locations are not visible to the app)."
+                        "Kopa found no Magisk runtime (its /debug_ramdisk, /sbin, or dynamic /dev tmpfs locations are not visible to the app). " +
+                        "Some Magisk forks hide the runtime from app mount namespaces: in the Magisk app, set Settings > Mount namespace mode > Global and exclude Kopa from DenyList/hiding, then reopen a terminal."
                 !bridgeReady ->
                     "Magisk found — open a terminal once to finish setup" to
                         "Magisk runtime detected at $magiskTmp. The su bridge files are generated when a terminal session starts."
