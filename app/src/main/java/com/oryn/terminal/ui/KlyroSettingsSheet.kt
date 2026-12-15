@@ -830,7 +830,7 @@ internal fun KlyroSettingsSheet(
                                         }
                                     }
                                     if (illustration.kind != HomeIllustration.TILT_MAZE) {
-                                        val speedLabel = "${'$'}{illustration.speed.toString().removeSuffix(".0")}×"
+                                        val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                             Text("Animation speed", color = colors.foreground,
                                                 style = MaterialTheme.typography.bodyMedium,

@@ -2289,7 +2289,7 @@ internal fun TerminalExtraKey(
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
     val hapticEnabled = remember(context) {
-        context.getSharedPreferences(com.oryn.terminal.KlyroTerminalUiPreferences.FILE, android.content.Context.MODE_PRIVATE)
+        context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, android.content.Context.MODE_PRIVATE)
             .getBoolean("haptic_feedback", true)
     }
     val tooltipOffset = with(LocalDensity.current) { (-60).dp.roundToPx() }
