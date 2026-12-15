@@ -135,7 +135,7 @@ private fun ImportLoadingDialog(title: String, message: String) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
         ) {
-            OrbitLoadingAnimation(
+            PixelLoadingAnimation(
                 accent = colors.accent,
                 track = colors.muted.copy(alpha = 0.25f),
                 modifier = Modifier.size(88.dp)
@@ -148,76 +148,114 @@ private fun ImportLoadingDialog(title: String, message: String) {
 }
 
 /**
- * Creative loading animation: a soft pulsing ring with three orbiting dots.
- * No external dependency (pure Compose Canvas).
+ * Pixel-grid loading animation (retro pixel wave), no external dependency.
  */
 @Composable
-private fun OrbitLoadingAnimation(
+private fun PixelLoadingAnimation(
     accent: Color,
     track: Color,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "kopa-import")
-    val rotation by transition.animateFloat(
+    val transition = rememberInfiniteTransition(label = "kopa-import-pixels")
+    val phase by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing)),
-        label = "rotation"
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing)),
+        label = "phase"
     )
     val pulse by transition.animateFloat(
-        initialValue = 0.82f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse),
         label = "pulse"
     )
-    val sweep by transition.animateFloat(
-        initialValue = 40f,
-        targetValue = 220f,
-        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Reverse),
-        label = "sweep"
-    )
-
     Canvas(modifier = modifier) {
-        val r = size.minDimension / 2f
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val ringR = r * 0.72f
-
-        // track ring
-        drawCircle(color = track, radius = ringR, style = Stroke(width = r * 0.08f))
-
-        // pulsing inner glow
-        drawCircle(
-            color = accent.copy(alpha = 0.10f),
-            radius = ringR * 0.55f * pulse
-        )
-        drawCircle(
-            color = accent.copy(alpha = 0.18f),
-            radius = ringR * 0.30f * (2f - pulse)
-        )
-
-        // rotating arc
-        drawArc(
-            color = accent,
-            startAngle = rotation,
-            sweepAngle = sweep,
-            useCenter = false,
-            topLeft = Offset(center.x - ringR, center.y - ringR),
-            size = androidx.compose.ui.geometry.Size(ringR * 2, ringR * 2),
-            style = Stroke(width = r * 0.10f, cap = StrokeCap.Round)
-        )
-
-        // orbiting dots
-        val dotAngles = listOf(0f, 120f, 240f)
-        dotAngles.forEachIndexed { i, base ->
-            val angle = Math.toRadians((rotation + base).toDouble())
-            val dotR = r * (0.10f - i * 0.015f)
-            val x = center.x + cos(angle).toFloat() * ringR
-            val y = center.y + sin(angle).toFloat() * ringR
-            drawCircle(
-                color = accent.copy(alpha = 0.35f + (i * 0.2f)),
-                radius = dotR,
-                center = Offset(x, y)
-            )
+        val cols = 7
+        val rows = 7
+        val gap = size.minDimension * 0.07f
+        val cell = (size.minDimension - gap * (cols - 1)) / cols
+        val totalW = cols * cell + (cols - 1) * gap
+        val totalH = rows * cell + (rows - 1) * gap
+        val ox = (size.width - totalW) / 2f
+        val oy = (size.height - totalH) / 2f
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                val d = (c + r).toFloat() / ((cols - 1) + (rows - 1)).toFloat()
+                val t = (phase - d + 1f) % 1f
+                val wave = when {
+                    t < 0.16f -> t / 0.16f
+                    t < 0.32f -> 1f - ((t - 0.16f) / 0.16f)
+                    else -> 0f
+                }
+                val base = 0.12f
+                val a = (base + wave * 0.88f).coerceIn(0f, 1f)
+                val isCenter = (r in 2..4 && c in 2..4)
+                val color = when {
+                    a > 0.75f -> accent
+                    a > 0.35f -> accent.copy(alpha = 0.45f + a * 0.35f)
+                    isCenter -> track.copy(alpha = 0.20f + pulse * 0.10f)
+                    else -> track.copy(alpha = 0.10f + a * 0.15f)
+                }
+                val x = ox + c * (cell + gap)
+                val y = oy + r * (cell + gap)
+                val inset = if (a > 0.6f) 0f else cell * 0.08f
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(x + inset, y + inset),
+                    size = androidx.compose.ui.geometry.Size(cell - inset * 2, cell - inset * 2),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(cell * 0.22f, cell * 0.22f)
+                )
+            }
         }
     }
+}
+
+@Composable
+internal fun EraseLocalDataSetting() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var confirm by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    if (confirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!busy) confirm = false },
+            title = { Text("Erase local data?") },
+            text = { Text("This deletes files in Kopa’s home folder (imports, projects, configs). This cannot be undone.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    if (busy) return@TextButton
+                    busy = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val home = OrynPaths(context.filesDir, File(context.applicationInfo.nativeLibraryDir)).home
+                                if (home.exists()) {
+                                    home.listFiles()?.forEach { child ->
+                                        child.deleteRecursively()
+                                    }
+                                }
+                            }
+                            status = "Local data erased."
+                        } catch (_: Exception) {
+                            status = "Could not erase some data."
+                        } finally {
+                            busy = false
+                            confirm = false
+                        }
+                    }
+                }) { Text(if (busy) "Erasing…" else "Erase") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { if (!busy) confirm = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    SettingsRowLink(
+        "Erase local data",
+        status ?: "Delete files in Kopa home.",
+        R.drawable.hugeicons_alert_02
+    ) { if (!busy) confirm = true }
 }

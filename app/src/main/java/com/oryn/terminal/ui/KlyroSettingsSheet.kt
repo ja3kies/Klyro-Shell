@@ -934,6 +934,18 @@ internal fun KlyroSettingsSheet(
                         )
                     }
                     "keyboard" -> {
+                        val kbdPrefs = remember(context) { context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, android.content.Context.MODE_PRIVATE) }
+                        var hapticFeedback by remember { mutableStateOf(kbdPrefs.getBoolean("haptic_feedback", true)) }
+                        KlyroAnimatedSwitchRow(
+                            "Haptic feedback",
+                            "Light vibration on key touches.",
+                            checked = hapticFeedback,
+                            motionEnabled = motionEnabled,
+                            onCheckedChange = { enabled ->
+                                hapticFeedback = enabled
+                                kbdPrefs.edit().putBoolean("haptic_feedback", enabled).apply()
+                            }
+                        )
                         KlyroSectionHeading(stringResource(R.string.settings_modifiers_heading))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1047,37 +1059,9 @@ internal fun KlyroSettingsSheet(
                             R.drawable.hugeicons_upload_01) {
                             if (onExportFile()) onDismiss()
                         }
+                        EraseLocalDataSetting()
 
                         LocalKopaMigration.current?.let { KopaMigrationSetting(it) }
-                    }
-                    "privacy" -> {
-                        KlyroSectionHeading("Data & permissions")
-                        Text("Files stay in Kopa's private storage. Network is used only for features you trigger (packages/updates).",
-                            style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                        SettingsRowLink("Files & storage", "Manage folder access and imports.",
-                            R.drawable.hugeicons_folder_01) { section = "files" }
-                        SettingsRowLink("Diagnostics & reports", "Local reports you can copy/share.",
-                            R.drawable.hugeicons_pulse_rectangle_01) { section = "diagnostics" }
-                        SettingsRowLink("Android permissions", "Open system app settings.",
-                            R.drawable.hugeicons_settings_01) {
-                            cannotOpenPermissions = !runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                        data = Uri.parse("package:${context.packageName}")
-                                    }
-                                )
-                            }.isSuccess
-                        }
-                        if (cannotOpenPermissions) {
-                            KlyroInlineNotice(
-                                stringResource(R.string.settings_privacy_android_unavailable),
-                                isError = true
-                            )
-                            TextButton(onClick = { cannotOpenPermissions = false },
-                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                Text(stringResource(android.R.string.cancel))
-                            }
-                        }
                     }
                     "freeze" -> FreezeReportsPane(onStabilityTestStarted = onDismiss, showHeading = false)
                     "diagnostics" -> {
