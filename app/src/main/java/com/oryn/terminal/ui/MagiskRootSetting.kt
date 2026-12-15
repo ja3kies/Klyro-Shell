@@ -16,6 +16,7 @@ import com.oryn.terminal.core.OrynPaths
 import com.oryn.terminal.root.KopaRootBridge
 import com.oryn.terminal.termux.MagiskRuntimeLocator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -37,6 +38,13 @@ internal fun MagiskRootStatusSetting() {
     LaunchedEffect(Unit) {
         KopaRootBridge.init(context)
         KopaRootBridge.refresh()
+        while (true) {
+            delay(2000)
+            KopaRootBridge.refresh()
+        }
+    }
+
+    LaunchedEffect(Unit) {
         val computed = withContext(Dispatchers.IO) {
             val magiskTmp = runCatching { MagiskRuntimeLocator.findMagiskTmp() }.getOrNull()
             val paths = runCatching {
@@ -53,9 +61,9 @@ internal fun MagiskRootStatusSetting() {
                 bridgeReady,
                 when {
                     magiskTmp == null ->
-                        "Kopa found no Magisk runtime (its /debug_ramdisk, /sbin, or dynamic /dev tmpfs locations are not visible to the app). " +
-                            "Some Magisk forks hide the runtime from app mount namespaces: in the Magisk app, set Settings > Mount namespace mode > Global and exclude Kopa from DenyList/hiding, then reopen a terminal. " +
-                            "As a fallback, Kopa can reach a root Shizuku server instead: start Shizuku in root mode and allow access when asked."
+                        "Magisk runtime isn't visible to Kopa (hidden from app namespaces). " +
+                            "Tap this row to allow Shizuku root access, then reopen a terminal. " +
+                            "Or set Magisk Settings > Mount namespace mode = Global and reboot."
                     !bridgeReady ->
                         "Magisk runtime detected at $magiskTmp. The su bridge files are generated when a terminal session starts."
                     else ->
@@ -106,7 +114,10 @@ internal fun MagiskRootStatusSetting() {
         R.drawable.hugeicons_terminal
     ) {
         if (!magiskVisible && bridgeState == KopaRootBridge.State.NO_PERMISSION) {
-            KopaRootBridge.requestPermission()
+            KopaRootBridge.refresh()
+            if (KopaRootBridge.state.value == KopaRootBridge.State.NO_PERMISSION) {
+                KopaRootBridge.requestPermission()
+            }
         } else {
             showInfo = true
         }

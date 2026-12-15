@@ -659,10 +659,8 @@ public final class TermuxBootstrapInstaller {
                     fi
                 fi
                 if [[ -z "${KLYRO_MAGISK_SU:-}" ]]; then
-                    echo "Kopa: Magisk runtime was not found. Kopa searched /debug_ramdisk, /sbin and Magisk's dynamic /dev runtime locations." >&2
-                    echo "Kopa: Root cannot start until the Magisk runtime is visible to the Android app process." >&2
-                    echo "Kopa: Some Magisk forks hide the runtime from app mount namespaces." >&2
-                    echo "Kopa: Fix in the Magisk app: Settings > Mount namespace mode > Global, and exclude Kopa from DenyList/hiding. Then reopen this terminal." >&2
+                    echo "Kopa: root unavailable (Magisk runtime hidden from apps)." >&2
+                    echo "Kopa: allow Shizuku in Settings > Storage > Root shell (su) — or set Magisk Mount namespace=Global and REBOOT." >&2
                     exit 127
                 fi
                 if [[ ! -x "$KLYRO_MAGISK_SU" ]]; then

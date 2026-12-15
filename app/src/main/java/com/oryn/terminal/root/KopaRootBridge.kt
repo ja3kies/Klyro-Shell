@@ -65,11 +65,14 @@ object KopaRootBridge {
                 return
             }
             service = connected
-            startSocketServer()
+            Log.i(TAG, "user service connected")
+            runCatching { startSocketServer() }
+                .onFailure { Log.w(TAG, "socket server start failed.", it) }
             _state.value = State.READY
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            Log.i(TAG, "user service disconnected")
             teardown("disconnected")
         }
     }
@@ -77,23 +80,30 @@ object KopaRootBridge {
     fun init(context: Context) {
         if (!initialized.compareAndSet(false, true)) return
         appContext = context.applicationContext
+        Log.i(TAG, "init")
+        runCatching { Shizuku.addBinderReceivedListener { refresh() } }
+            .onFailure { Log.w(TAG, "addBinderReceivedListener failed.", it) }
         runCatching {
-            Shizuku.addBinderReceivedListener { refresh() }
             Shizuku.addBinderDeadListener {
+                Log.i(TAG, "binder dead")
                 teardown("binder dead")
                 refresh()
             }
+        }.onFailure { Log.w(TAG, "addBinderDeadListener failed.", it) }
+        runCatching {
             Shizuku.addRequestPermissionResultListener { _, grantResult ->
+                Log.i(TAG, "permission result: $grantResult")
                 if (grantResult == PackageManager.PERMISSION_GRANTED) refresh()
                 else if (_state.value != State.READY) _state.value = State.NO_PERMISSION
             }
-        }
+        }.onFailure { Log.w(TAG, "addRequestPermissionResultListener failed.", it) }
         refresh()
     }
 
     fun refresh() {
         val context = appContext ?: return
         val ping = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        Log.i(TAG, "refresh: ping=$ping state=${_state.value}")
         if (!ping) {
             if (service != null) teardown("binder gone")
             _state.value = State.NO_SERVER
@@ -102,13 +112,27 @@ object KopaRootBridge {
         val granted = runCatching { Shizuku.checkSelfPermission() }
             .getOrDefault(PackageManager.PERMISSION_DENIED) == PackageManager.PERMISSION_GRANTED
         if (!granted) {
+            Log.i(TAG, "refresh: permission denied")
             if (service != null) teardown("permission revoked")
             _state.value = State.NO_PERMISSION
             return
         }
+        Log.i(TAG, "refresh: ping=true granted=true state=${_state.value}")
         if (service != null) {
             _state.value = State.READY
             return
+        }
+        val bindingSince = bindRequestedAt
+        if (_state.value == State.BINDING && bindingSince > 0 &&
+            System.currentTimeMillis() - bindingSince < 15_000
+        ) {
+            return
+        }
+        if (_state.value == State.BINDING && bindingSince > 0) {
+            Log.w(TAG, "bind stuck for >15s, retrying")
+            userServiceArgs?.let { args ->
+                runCatching { Shizuku.unbindUserService(args, connection, true) }
+            }
         }
         bind(context)
     }
@@ -117,7 +141,11 @@ object KopaRootBridge {
         runCatching { Shizuku.requestPermission(REQUEST_CODE) }
     }
 
+    @Volatile private var bindRequestedAt: Long = 0
+
     private fun bind(context: Context) {
+        Log.i(TAG, "binding user service")
+        bindRequestedAt = System.currentTimeMillis()
         _state.value = State.BINDING
         val args = Shizuku.UserServiceArgs(
             ComponentName(context, KopaRootService::class.java.name)
