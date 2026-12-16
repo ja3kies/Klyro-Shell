@@ -165,7 +165,6 @@ internal fun KlyroSettingsSheet(
     var showHugeiconsLicense by rememberSaveable { mutableStateOf(false) }
     var showIllustrationLicense by rememberSaveable { mutableStateOf(false) }
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
-    var cannotOpenPermissions by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val chooseFolder: () -> Unit = { if (onSetupStorage()) onDismiss() }
     val chooseStorage: () -> Unit = {
@@ -334,7 +333,6 @@ internal fun KlyroSettingsSheet(
             showFontLicense -> showFontLicense = false
             showHugeiconsLicense -> showHugeiconsLicense = false
             showIllustrationLicense -> showIllustrationLicense = false
-            cannotOpenPermissions -> cannotOpenPermissions = false
             section == "updates" && showingUpdateHistory -> showingUpdateHistory = false
             section != "home" -> section =
                 KlyroSettingsBackPolicy.sectionForBack(section) ?: "home"
@@ -841,10 +839,6 @@ internal fun KlyroSettingsSheet(
                         onRetryFolderCheck = { folderRevision += 1 },
                         allFilesGranted = allFilesGranted,
                         onAllowStorageAccess = chooseStorage
-                    )
-                            }.isSuccess
-                        },
-                        onDismissPermissionsNotice = { cannotOpenPermissions = false }
                     )
                     "freeze" -> FreezeReportsPane(onStabilityTestStarted = onDismiss, showHeading = false)
                     "diagnostics" -> KlyroDiagnosticsSettingsSection(

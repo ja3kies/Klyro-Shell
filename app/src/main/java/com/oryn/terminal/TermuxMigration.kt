@@ -30,8 +30,26 @@ internal object TermuxMigration {
         val importedDirs: Int,
         val skipped: Int,
         val bytes: Long,
-        val warnings: List<String>
+        val warnings: List<String>,
+        val byCategory: Map<Category, Int> = emptyMap()
     )
+
+    enum class Category { SCRIPTS, DOTFILES, PROJECTS, OTHER }
+
+    fun categoryOf(mapped: String): Category {
+        val segments = mapped.split('/')
+        val first = segments.firstOrNull().orEmpty()
+        val inScriptsDir = first == "bin" || first == "scripts" || first == ".shortcuts" ||
+            (first == ".local" && segments.getOrNull(1) == "bin") ||
+            (first == ".termux" && segments.getOrNull(1) == "tasker")
+        return when {
+            inScriptsDir || mapped.endsWith(".sh") || mapped.endsWith(".py") -> Category.SCRIPTS
+            first.startsWith(".") -> Category.DOTFILES
+            first in setOf("projects", "project", "src", "dev", "code", "repos", "github") ||
+                "projects" in segments -> Category.PROJECTS
+            else -> Category.OTHER
+        }
+    }
 
     private const val MAX_FILE_BYTES = 64L * 1024L * 1024L
     private const val MAX_TOTAL_BYTES = 1024L * 1024L * 1024L // 1 GiB
@@ -41,10 +59,29 @@ internal object TermuxMigration {
         input: InputStream,
         fileName: String,
         targetHome: File,
+        includeCategories: Set<Category>? = null,
         onProgress: (String) -> Unit = {}
     ): Report {
         val root = targetHome.canonicalFile
         if (!root.isDirectory && !root.mkdirs()) throw IOException("Cannot access Klyro HOME")
+        return dispatch(input, fileName, onProgress,
+            onTar = { importTar(it, root, includeCategories, onProgress) },
+            onZip = { importZip(it, root, includeCategories, onProgress) })
+    }
+
+    /** Counts files/bytes per category without writing (pre-import selection). */
+    fun listCategories(input: InputStream, fileName: String): Map<Category, Pair<Int, Long>> =
+        dispatch(input, fileName, {},
+            onTar = { stream -> listTarCategories(stream) },
+            onZip = { stream -> listZipCategories(stream) })
+
+    private fun <T> dispatch(
+        input: InputStream,
+        fileName: String,
+        onProgress: (String) -> Unit,
+        onTar: (InputStream) -> T,
+        onZip: (InputStream) -> T
+    ): T {
         val name = fileName.lowercase()
         BufferedInputStream(input).use { buffered ->
             buffered.mark(4)
@@ -54,46 +91,115 @@ internal object TermuxMigration {
             return when {
                 name.endsWith(".zip") || (read >= 2 && magic[0] == 0x50.toByte() && magic[1] == 0x4B.toByte()) -> {
                     onProgress("Reading ZIP archive…")
-                    importZip(buffered, root, onProgress)
+                    onZip(buffered)
                 }
                 name.endsWith(".tar.gz") || name.endsWith(".tgz") ||
                     (read >= 2 && magic[0] == 0x1f.toByte() && magic[1] == 0x8b.toByte()) -> {
                     onProgress("Reading tar.gz archive…")
-                    GZIPInputStream(buffered).use { gz -> importTar(BufferedInputStream(gz), root, onProgress) }
+                    GZIPInputStream(buffered).use { gz -> onTar(BufferedInputStream(gz)) }
                 }
                 name.endsWith(".tar") -> {
                     onProgress("Reading tar archive…")
-                    importTar(buffered, root, onProgress)
+                    onTar(buffered)
                 }
-                else -> throw IOException("Unsupported archive type. Use a .tar.gz, .tgz, .tar or .zip backup.")
+                else -> throw IOException("Unsupported archive ($fileName). Use a .tar.gz, .tgz, .tar or .zip backup.")
             }
         }
     }
 
-    private fun importZip(input: InputStream, root: File, onProgress: (String) -> Unit): Report {
+    private fun listTarCategories(input: InputStream): Map<Category, Pair<Int, Long>> {
+        val counts = mutableMapOf<Category, Pair<Int, Long>>()
+        val header = ByteArray(512)
+        var pendingLongName: String? = null
+        var entries = 0
+        while (entries < MAX_ENTRIES) {
+            readFully(input, header) ?: break
+            if (header.all { it == 0.toByte() }) break
+            val nameRaw = pendingLongName ?: headerString(header, 0, 100)
+            pendingLongName = null
+            val prefix = headerString(header, 345, 155)
+            val name = if (prefix.isNotEmpty() && !nameRaw.contains('/')) "$prefix/$nameRaw" else nameRaw
+            val size = parseOctal(header, 124, 12)
+            val type = header[156].toInt().toChar()
+            if (type == 'L') { pendingLongName = readStringPayload(input, size); skipPadding(input, size); continue }
+            if (type == 'K' || type == 'x' || type == 'g' || type == 'X') { skipPayload(input, size); skipPadding(input, size); continue }
+            entries++
+            val mapped = mapPath(name)
+            val isRegular = type == '\u0000' || type == '0' || type == ' '
+            if (mapped != null && isRegular && !name.endsWith("/")) {
+                val category = categoryOf(mapped)
+                val (count, bytes) = counts.getOrDefault(category, 0 to 0L)
+                counts[category] = (count + 1) to (bytes + size)
+            }
+            skipPayload(input, size); skipPadding(input, size)
+        }
+        return counts
+    }
+
+    private fun listZipCategories(input: InputStream): Map<Category, Pair<Int, Long>> {
+        val counts = mutableMapOf<Category, Pair<Int, Long>>()
+        ZipInputStream(input).use { zip ->
+            var entry = zip.nextEntry
+            var entries = 0
+            while (entry != null && entries < MAX_ENTRIES) {
+                entries++
+                val mapped = mapPath(entry.name)
+                if (mapped != null && !entry.isDirectory) {
+                    val category = categoryOf(mapped)
+                    val (count, bytes) = counts.getOrDefault(category, 0 to 0L)
+                    counts[category] = (count + 1) to (bytes + entry.size.coerceAtLeast(0L))
+                }
+                zip.closeEntry()
+                entry = zip.nextEntry
+            }
+        }
+        return counts
+    }
+
+    private fun importZip(
+        input: InputStream,
+        root: File,
+        includeCategories: Set<Category>?,
+        onProgress: (String) -> Unit
+    ): Report {
         var files = 0; var dirs = 0; var skipped = 0; var bytes = 0L; val warnings = mutableListOf<String>()
+        val byCategory = mutableMapOf<Category, Int>()
         ZipInputStream(input).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
                 if (files + dirs + skipped >= MAX_ENTRIES) { warnings += "Stopped at entry limit ($MAX_ENTRIES)."; break }
                 val mapped = mapPath(entry.name)
                 if (mapped == null) { skipped++; entry = zip.nextEntry; continue }
-                val target = safeTarget(root, mapped) ?: run { skipped++; entry = zip.nextEntry; continue }
+                val category = categoryOf(mapped)
+                if (includeCategories != null && category !in includeCategories) {
+                    skipped++; zip.closeEntry(); entry = zip.nextEntry; continue
+                }
+                val target = safeTarget(root, mapped) ?: run { skipped++; zip.closeEntry(); entry = zip.nextEntry; continue }
                 if (entry.isDirectory) {
                     ensureDir(root, target); dirs++
                 } else {
                     val size = copyEntry(zip, root, target, bytes)
-                    if (size < 0) skipped++ else { files++; bytes += size; if (files % 25 == 0) onProgress("Imported $files files…") }
+                    if (size < 0) skipped++ else {
+                        files++; bytes += size
+                        byCategory[category] = (byCategory[category] ?: 0) + 1
+                        if (files % 25 == 0) onProgress("Imported $files files…")
+                    }
                 }
                 zip.closeEntry()
                 entry = zip.nextEntry
             }
         }
-        return Report(files, dirs, skipped, bytes, warnings)
+        return Report(files, dirs, skipped, bytes, warnings, byCategory)
     }
 
-    private fun importTar(input: InputStream, root: File, onProgress: (String) -> Unit): Report {
+    private fun importTar(
+        input: InputStream,
+        root: File,
+        includeCategories: Set<Category>?,
+        onProgress: (String) -> Unit
+    ): Report {
         var files = 0; var dirs = 0; var skipped = 0; var bytes = 0L; val warnings = mutableListOf<String>()
+        val byCategory = mutableMapOf<Category, Int>()
         val header = ByteArray(512)
         var pendingLongName: String? = null
         while (true) {
@@ -115,6 +221,9 @@ internal object TermuxMigration {
             if (type == 'x' || type == 'g' || type == 'X') { skipPayload(input, size); skipPadding(input, size); continue }
 
             val mapped = mapPath(name)
+            if (mapped != null && includeCategories != null && categoryOf(mapped) !in includeCategories) {
+                skipPayload(input, size); skipPadding(input, size); skipped++; continue
+            }
             val isDir = type == '5' || name.endsWith("/")
             val isRegular = type == '\u0000' || type == '0' || (type == ' ' && !isDir)
             val isLink = type == '2' || type == '1' // symlink or hardlink
@@ -138,6 +247,8 @@ internal object TermuxMigration {
                     skipPadding(input, size)
                     if (n < 0) skipped++ else {
                         files++; bytes += n
+                        val category = categoryOf(mapped)
+                        byCategory[category] = (byCategory[category] ?: 0) + 1
                         if (mode and 0x49L != 0L) runCatching { target.setExecutable(true, false) }
                         if (files % 25 == 0) onProgress("Imported $files files…")
                     }
@@ -145,7 +256,7 @@ internal object TermuxMigration {
                 else -> { skipPayload(input, size); skipPadding(input, size); skipped++ } // devices, fifos, etc.
             }
         }
-        return Report(files, dirs, skipped, bytes, warnings)
+        return Report(files, dirs, skipped, bytes, warnings, byCategory)
     }
 
     private fun mapPath(raw: String): String? {

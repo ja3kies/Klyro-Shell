@@ -62,7 +62,12 @@ internal fun TermuxBackupImportSetting() {
     var error by remember { mutableStateOf<String?>(null) }
     var detectedBackup by remember { mutableStateOf<File?>(null) }
 
-    fun startImport(name: String, declaredSize: Long, open: () -> InputStream?) {
+    fun startImport(
+        name: String,
+        declaredSize: Long,
+        open: () -> InputStream?,
+        categories: Set<TermuxMigration.Category>? = null
+    ) {
         if (busy) return
         busy = true
         error = null
@@ -92,7 +97,7 @@ internal fun TermuxBackupImportSetting() {
                         )
                     }
                     open()?.use { input ->
-                        TermuxMigration.importArchive(input, name, paths.home) { msg ->
+                        TermuxMigration.importArchive(input, name, paths.home, categories) { msg ->
                             progressNote = msg
                         }
                     } ?: throw IOException("Cannot open selected archive")
@@ -107,6 +112,42 @@ internal fun TermuxBackupImportSetting() {
                 error = e.message ?: "unknown error"
                 status = "Import failed"
             } finally {
+                busy = false
+            }
+        }
+    }
+
+    var pendingCategories by remember { mutableStateOf<Map<TermuxMigration.Category, Pair<Int, Long>>?>(null) }
+    var pendingName by remember { mutableStateOf("") }
+    var pendingSize by remember { mutableStateOf(-1L) }
+    var pendingOpen by remember { mutableStateOf<(() -> InputStream?)?>(null) }
+
+    fun beginImport(name: String, declaredSize: Long, open: () -> InputStream?) {
+        if (busy) return
+        busy = true
+        error = null
+        result = null
+        progressNote = "Listing backup…"
+        scope.launch {
+            try {
+                val counts = withContext(Dispatchers.IO) {
+                    open()?.use { TermuxMigration.listCategories(it, name) }
+                        ?: throw IOException("Cannot open selected archive")
+                }
+                busy = false
+                if (counts.size <= 1) {
+                    startImport(name, declaredSize, open)
+                } else {
+                    pendingName = name
+                    pendingSize = declaredSize
+                    pendingOpen = open
+                    pendingCategories = counts
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                error = e.message ?: "unknown error"
+                status = "Import failed"
                 busy = false
             }
         }
@@ -151,13 +192,31 @@ internal fun TermuxBackupImportSetting() {
                 declaredSize = if (c.columnCount > 1 && !c.isNull(1)) c.getLong(1) else -1L
             }
         }
-        startImport(name, declaredSize) { context.contentResolver.openInputStream(uri) }
+        beginImport(name, declaredSize) { context.contentResolver.openInputStream(uri) }
     }
 
     if (busy) {
         ImportLoadingDialog(
             title = "Importing Termux backup",
             message = progressNote
+        )
+    }
+
+    pendingCategories?.let { counts ->
+        ImportCategoriesDialog(
+            counts = counts,
+            onDismiss = {
+                pendingCategories = null
+                pendingOpen = null
+            },
+            onConfirm = { selected ->
+                val open = pendingOpen
+                val importName = pendingName
+                val importSize = pendingSize
+                pendingCategories = null
+                pendingOpen = null
+                if (open != null) startImport(importName, importSize, open, selected)
+            }
         )
     }
 
@@ -175,7 +234,7 @@ internal fun TermuxBackupImportSetting() {
             "${backup.name} · ${backupSizeMb} MB in Download",
             R.drawable.hugeicons_download_01
         ) {
-            if (!busy) startImport(backup.name, backup.length()) { backup.inputStream() }
+            if (!busy) beginImport(backup.name, backup.length()) { backup.inputStream() }
         }
     }
 
@@ -196,6 +255,65 @@ internal fun TermuxBackupImportSetting() {
             }
         }
     }
+}
+
+@Composable
+private fun ImportCategoriesDialog(
+    counts: Map<TermuxMigration.Category, Pair<Int, Long>>,
+    onDismiss: () -> Unit,
+    onConfirm: (Set<TermuxMigration.Category>) -> Unit
+) {
+    val colors = LocalKlyroColors.current
+    var selected by remember(counts) { mutableStateOf(counts.keys.toSet()) }
+    val labels = mapOf(
+        TermuxMigration.Category.SCRIPTS to "Scripts & tools",
+        TermuxMigration.Category.DOTFILES to "Dotfiles & config",
+        TermuxMigration.Category.PROJECTS to "Projects",
+        TermuxMigration.Category.OTHER to "Everything else"
+    )
+    KlyroDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.sheet,
+        title = { Text("Choose what to import") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                TermuxMigration.Category.entries.forEach { category ->
+                    val (count, bytes) = counts[category] ?: (0 to 0L)
+                    if (count > 0) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                        ) {
+                            androidx.compose.material3.Checkbox(
+                                checked = category in selected,
+                                onCheckedChange = { checked ->
+                                    selected = if (checked) selected + category else selected - category
+                                }
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(labels[category] ?: category.name,
+                                    style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
+                                Text("$count files · ${bytes / 1_000_000} MB",
+                                    style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            KlyroModalPrimaryButton(
+                enabled = selected.isNotEmpty(),
+                onClick = { onConfirm(selected) },
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+            ) { Text("Import") }
+        },
+        dismissButton = {
+            KlyroModalQuietButton(onClick = onDismiss,
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable
@@ -252,6 +370,21 @@ private fun ImportResultDialog(report: TermuxMigration.Report, onDismiss: () -> 
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.foreground
             )
+            if (report.byCategory.size > 1) {
+                val labels = mapOf(
+                    TermuxMigration.Category.SCRIPTS to "Scripts",
+                    TermuxMigration.Category.DOTFILES to "Dotfiles",
+                    TermuxMigration.Category.PROJECTS to "Projects",
+                    TermuxMigration.Category.OTHER to "Other"
+                )
+                Text(
+                    TermuxMigration.Category.entries.mapNotNull { category ->
+                        report.byCategory[category]?.let { n -> "${labels[category]}: $n files" }
+                    }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.muted
+                )
+            }
             if (hasSkipped) {
                 Text(
                     "${report.skipped} items skipped",

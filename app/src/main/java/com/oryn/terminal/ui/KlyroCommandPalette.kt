@@ -98,7 +98,7 @@ internal fun KlyroCommandPalette(
     devToolWorkspaceFavoriteIds: Set<String> = emptySet(),
     devToolWorkspaceId: String? = null,
     devToolWorkspaceName: String = "Workspace",
-    onToggleDevToolFavorite: (String, com.oryn.terminal.plugins.KlyroDevToolFavoriteScope) -> Unit = { _, _ -> },
+    onToggleDevToolFavorite: (String, com.oryn.terminal.plugins.KlyroDevToolFavoriteScope) -> Boolean = { _, _ -> true },
     onDevToolUnavailableFeedback: (KlyroDevToolEntry) -> Unit = {},
     onImportDevTools: (android.net.Uri) -> Unit = {},
     onExportDevTools: (android.net.Uri) -> Unit = {},
@@ -411,7 +411,14 @@ internal fun KlyroCommandPalette(
                         workspaceFavoriteIds = devToolWorkspaceFavoriteIds,
                         workspaceId = devToolWorkspaceId,
                         workspaceName = devToolWorkspaceName,
-                        onToggleFavorite = onToggleDevToolFavorite,
+                        onToggleFavorite = { id, scope ->
+                            val ok = onToggleDevToolFavorite(id, scope)
+                            if (!ok) {
+                                unsafeFeedback = true
+                                info = "Could not save favorite. Try again."
+                            }
+                            ok
+                        },
                         onInsertCommand = onInsertDevTool,
                         onRunCommand = onRunDevTool,
                         onUnavailableFeedback = onDevToolUnavailableFeedback,

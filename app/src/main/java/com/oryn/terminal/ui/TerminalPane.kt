@@ -1975,8 +1975,7 @@ isPluginCommandActive = pluginManager::isActiveCommand,
             devToolWorkspaceId = pinnedWorkspaceId,
             devToolWorkspaceName = pinnedWorkspaceName,
             onToggleDevToolFavorite = { id, scope ->
-                val ok = devToolFavoritesStore.toggle(id, scope, pinnedWorkspaceId)
-                if (!ok) Toast.makeText(context, "Could not save developer-tool favorite.", Toast.LENGTH_SHORT).show()
+                devToolFavoritesStore.toggle(id, scope, pinnedWorkspaceId)
             },
             onDevToolUnavailableFeedback = { entry ->
                 Toast.makeText(context,
