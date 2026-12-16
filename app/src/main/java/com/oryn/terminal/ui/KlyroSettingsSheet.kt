@@ -1033,11 +1033,13 @@ internal fun KlyroSettingsSheet(
                             else -> StorageAccessState.NONE
                         }
                         if (storageAccessState == StorageAccessState.ALL_FILES) {
-                            SettingsRowLink(
-                                "Storage access",
-                                "All files access granted",
-                                R.drawable.hugeicons_folder_01
-                            ) { chooseStorage() }
+                            KlyroActionRow(
+                                label = "Storage access",
+                                subtitle = "All files access granted",
+                                icon = R.drawable.hugeicons_folder_01,
+                                enabled = false,
+                                onClick = {}
+                            )
                         } else if (!authorized && authorizedFolderCount != -2) {
                             KlyroPrimaryButton(onClick = chooseStorage, modifier = Modifier.fillMaxWidth()) {
                                 Text("Allow storage access")
