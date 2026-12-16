@@ -8,8 +8,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,16 +68,15 @@ private fun klyroLauncherIconName(choice: String): String = when (choice) {
 }
 
 @Composable
-private fun klyroTintName(tint: String): String = when (tint) {
-    KlyroBrandChoice.TINT_PINK -> stringResource(R.string.launcher_icon_tint_pink)
-    KlyroBrandChoice.TINT_YELLOW -> stringResource(R.string.launcher_icon_tint_yellow)
-    KlyroBrandChoice.TINT_PURPLE -> stringResource(R.string.launcher_icon_tint_purple)
-    KlyroBrandChoice.TINT_GREEN -> stringResource(R.string.launcher_icon_tint_green)
-    KlyroBrandChoice.TINT_MONO -> stringResource(R.string.launcher_icon_tint_mono)
-    else -> tint
-}
+private fun klyroTintName(tint: String?): String = when (tint) {
+        KlyroBrandChoice.TINT_PINK -> stringResource(R.string.launcher_icon_tint_pink)
+        KlyroBrandChoice.TINT_YELLOW -> stringResource(R.string.launcher_icon_tint_yellow)
+        KlyroBrandChoice.TINT_PURPLE -> stringResource(R.string.launcher_icon_tint_purple)
+        KlyroBrandChoice.TINT_GREEN -> stringResource(R.string.launcher_icon_tint_green)
+        KlyroBrandChoice.TINT_MONO -> stringResource(R.string.launcher_icon_tint_mono)
+        else -> stringResource(R.string.launcher_icon_color)
+    }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun KlyroLauncherIconGallery(
     selectedBrand: String,
@@ -107,71 +107,6 @@ internal fun KlyroLauncherIconGallery(
         derivedStateOf { winkProgress.value in 0.10f..0.84f }
     }
 
-    @Composable
-    fun ChoiceTile(base: String, tint: String?, subtitle: String, tileModifier: Modifier = Modifier) {
-        val choice = if (tint == null) base else KlyroBrandChoice.tinted(base, tint)
-        val label = klyroLauncherIconLabel(choice)
-        val active = brandReady && selectedBrand == choice
-        Surface(
-            modifier = tileModifier
-                .heightIn(min = KlyroUiMetrics.minTouch)
-                .testTag("launcher-choice-$choice")
-                .semantics { contentDescription = label }
-                .selectable(selected = active, enabled = enabled, role = Role.RadioButton) {
-                    if (!active) onChoose(choice)
-                },
-            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-            color = Color.Transparent
-        ) {
-            Column(
-                modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceSm),
-                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                val frame = if (active) Modifier.border(
-                    KlyroUiMetrics.selectedBorder, colors.accent,
-                    RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                ) else Modifier
-                KlyroLauncherThumbnail(
-                    choice, frame.padding(KlyroUiMetrics.spaceXs),
-                    wink = motionEnabled && ribbonWinks && active && choice == KlyroBrandChoice.RIBBON
-                )
-                Text(subtitle, color = colors.foreground,
-                    modifier = Modifier.clearAndSetSemantics { },
-                    style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-                if (active) {
-                    Icon(painterResource(R.drawable.hugeicons_tick_01), contentDescription = null,
-                        tint = colors.accent, modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                } else {
-                    Spacer(Modifier.size(KlyroUiMetrics.glyphSmall))
-                }
-            }
-        }
-    }
-
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-        Text(
-            stringResource(R.string.launcher_icon_color),
-            style = MaterialTheme.typography.titleSmall,
-            color = colors.foreground,
-            modifier = Modifier.semantics { heading() }
-        )
-        KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = 220.dp) {
-            KlyroBrandChoice.BASES.forEach { base -> ChoiceTile(base, null, klyroLauncherIconName(base), Modifier.weight(1f)) }
-        }
-
-        KlyroBrandChoice.TINTS.forEach { tint ->
-            Text(
-                klyroTintName(tint),
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.foreground,
-                modifier = Modifier.semantics { heading() }
-            )
-            KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = 220.dp) {
-                KlyroBrandChoice.BASES.forEach { base -> ChoiceTile(base, tint, klyroLauncherIconName(base), Modifier.weight(1f)) }
-            }
-        }
-    }
     val statusText = when {
         updating -> stringResource(R.string.launcher_icon_updating)
         checking -> stringResource(R.string.launcher_icon_checking)
@@ -180,19 +115,112 @@ internal fun KlyroLauncherIconGallery(
         changed -> stringResource(R.string.launcher_icon_changed)
         else -> stringResource(R.string.launcher_icon_home_note)
     }
-    Text(statusText, color = if (failed) colors.danger else colors.muted,
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    if (failed && !brandReady && enabled) {
-        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-            Text(stringResource(R.string.launcher_icon_retry))
+
+    Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)) {
+        // Current icon preview — confirms what's active at a glance.
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(KlyroUiMetrics.groupCorner),
+            color = colors.surface,
+            tonalElevation = 0.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(KlyroUiMetrics.groupPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
+            ) {
+                KlyroLauncherThumbnail(
+                    selectedBrand,
+                    Modifier,
+                    wink = motionEnabled && ribbonWinks && brandReady && selectedBrand == KlyroBrandChoice.RIBBON,
+                    size = 76.dp
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(R.string.launcher_icon_current),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.muted
+                    )
+                    Text(
+                        if (brandReady) klyroLauncherIconLabel(selectedBrand)
+                        else stringResource(R.string.launcher_icon_choose),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.foreground
+                    )
+                    Text(
+                        statusText,
+                        color = if (failed) colors.danger else colors.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+            }
+        }
+        if (failed && !brandReady && enabled) {
+            TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                Text(stringResource(R.string.launcher_icon_retry))
+            }
+        }
+
+        // One group per logo: original + color variants together (less repetition).
+        KlyroBrandChoice.BASES.forEach { base ->
+            KlyroAppearanceGroup(klyroLauncherIconName(base)) {
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                    val variants = listOf<String?>(null) + KlyroBrandChoice.TINTS
+                    KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = 260.dp) {
+                        variants.forEach { tint ->
+                            val choice = if (tint == null) base else KlyroBrandChoice.tinted(base, tint)
+                            val label = klyroLauncherIconLabel(choice)
+                            val active = brandReady && selectedBrand == choice
+                            Surface(
+                                modifier = Modifier.weight(1f)
+                                    .heightIn(min = KlyroUiMetrics.minTouch)
+                                    .testTag("launcher-choice-$choice")
+                                    .semantics { contentDescription = label }
+                                    .selectable(selected = active, enabled = enabled, role = Role.RadioButton) {
+                                        if (!active) onChoose(choice)
+                                    },
+                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                                color = Color.Transparent
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceSm),
+                                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    val frame = if (active) Modifier.border(
+                                        KlyroUiMetrics.selectedBorder, colors.accent,
+                                        RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                                    ) else Modifier
+                                    KlyroLauncherThumbnail(
+                                        choice, frame.padding(KlyroUiMetrics.spaceXs),
+                                        wink = motionEnabled && ribbonWinks && active && choice == KlyroBrandChoice.RIBBON
+                                    )
+                                    Text(klyroTintName(tint), color = colors.foreground,
+                                        modifier = Modifier.clearAndSetSemantics { },
+                                        style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                                    if (active) {
+                                        Icon(painterResource(R.drawable.hugeicons_tick_01), contentDescription = null,
+                                            tint = colors.accent, modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                                    } else {
+                                        Spacer(Modifier.size(KlyroUiMetrics.glyphSmall))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun KlyroLauncherThumbnail(choice: String, modifier: Modifier = Modifier, wink: Boolean = false) {
-    val size = 68.dp
+private fun KlyroLauncherThumbnail(
+    choice: String,
+    modifier: Modifier = Modifier,
+    wink: Boolean = false,
+    size: androidx.compose.ui.unit.Dp = 68.dp
+) {
     val base = KlyroBrandChoice.base(choice)
     val tint = KlyroBrandChoice.tint(choice)
     val foreground = when (base) {
