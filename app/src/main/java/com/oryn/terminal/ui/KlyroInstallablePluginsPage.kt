@@ -425,6 +425,11 @@ internal fun KlyroInstallablePluginsPage(
                         style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.plugins_hero_body), color = colors.muted,
                         style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                        KlyroPluginStatChip(stringResource(R.string.plugins_stat_available, (indexResults ?: KlyroInstallableCatalog.featured).size))
+                        val installedCount = trustedInstalled.size
+                        if (installedCount > 0) KlyroPluginStatChip(stringResource(R.string.plugins_stat_installed, installedCount))
+                    }
                 }
             }
         }

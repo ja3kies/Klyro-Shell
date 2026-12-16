@@ -767,7 +767,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
 }
 
 @Composable
-private fun KlyroPluginStatChip(label: String) {
+internal fun KlyroPluginStatChip(label: String) {
     val colors = LocalKlyroColors.current
     Surface(color = colors.key, shape = RoundedCornerShape(999.dp)) {
         Text(label, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
