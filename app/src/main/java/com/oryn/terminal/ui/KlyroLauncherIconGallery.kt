@@ -62,7 +62,7 @@ internal fun klyroLauncherIconLabel(choice: String): String {
 @Composable
 private fun klyroLauncherIconName(choice: String): String = when (choice) {
     KlyroBrandChoice.RIBBON -> stringResource(R.string.launcher_icon_ribbon)
-    else -> "Neon Obsidian"
+    else -> "Klyro Mark"
 }
 
 @Composable
