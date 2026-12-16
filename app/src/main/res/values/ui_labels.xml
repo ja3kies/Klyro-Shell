@@ -1,0 +1,19 @@
+<resources>
+    <string name="appearance_app_theme">App theme</string>
+    <string name="settings_get_started">Get started</string>
+    <string name="settings_skip_for_now">Skip for now</string>
+    <string name="appearance_font_size">Font size</string>
+    <string name="appearance_style">Style</string>
+    <string name="appearance_animation_speed">Animation speed</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="repair_replace_bootstrap">Replace private bootstrap</string>
+    <string name="export_private_file_title">Export a private file</string>
+    <string name="export_private_file_path_label">Path relative to HOME</string>
+    <string name="export_private_file_choose">Choose destination</string>
+    <string name="action_copy">Copy</string>
+    <string name="repair_bootstrap_action">Repair private bootstrap</string>
+    <string name="repair_bootstrap_title">Repair private bootstrap?</string>
+    <string name="repair_bootstrap_close_sessions">Close all running sessions before repairing.</string>
+    <string name="repair_bootstrap_body">Replace the private bootstrap runtime with the bundled bootstrap? Repair removes and recreates the runtime, so package installs and customizations under %1$s are lost. Files in HOME are kept.</string>
+</resources>

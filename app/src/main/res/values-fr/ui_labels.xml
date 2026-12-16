@@ -1,0 +1,19 @@
+<resources>
+    <string name="appearance_app_theme">Thème de l’app</string>
+    <string name="settings_get_started">Bien démarrer</string>
+    <string name="settings_skip_for_now">Plus tard</string>
+    <string name="appearance_font_size">Taille de police</string>
+    <string name="appearance_style">Style</string>
+    <string name="appearance_animation_speed">Vitesse d’animation</string>
+    <string name="action_reset">Réinitialiser</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="repair_replace_bootstrap">Remplacer le bootstrap privé</string>
+    <string name="export_private_file_title">Exporter un fichier privé</string>
+    <string name="export_private_file_path_label">Chemin relatif au HOME</string>
+    <string name="export_private_file_choose">Choisir la destination</string>
+    <string name="action_copy">Copier</string>
+    <string name="repair_bootstrap_action">Réparer le bootstrap privé</string>
+    <string name="repair_bootstrap_title">Réparer le bootstrap privé ?</string>
+    <string name="repair_bootstrap_close_sessions">Ferme toutes les sessions en cours avant de réparer.</string>
+    <string name="repair_bootstrap_body">Remplacer l’environnement bootstrap privé par celui fourni avec l’app ? La réparation supprime puis recrée l’environnement : les paquets installés et personnalisations sous %1$s seront perdus. Les fichiers du HOME sont conservés.</string>
+</resources>

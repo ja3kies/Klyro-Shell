@@ -925,7 +925,7 @@ class MainActivity : ComponentActivity() {
                                 exportPathError = null
                             },
                             containerColor = visualPalette.sheet,
-                            title = { Text("Export a private file") },
+                            title = { Text(stringResource(R.string.export_private_file_title)) },
                             text = {
                                 OutlinedTextField(
                                     shape = KlyroUiMetrics.inputFieldShape,
@@ -934,7 +934,7 @@ class MainActivity : ComponentActivity() {
                                         exportRelativePath = KlyroTextLimit.takeCodePoints(it, 512)
                                         exportPathError = null
                                     },
-                                    label = { Text("Path relative to HOME") },
+                                    label = { Text(stringResource(R.string.export_private_file_path_label)) },
                                     singleLine = true,
                                     isError = exportPathError != null,
                                     supportingText = {
@@ -963,7 +963,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }, enabled = exportRelativePath.isNotBlank(),
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                    Text("Choose destination")
+                                    Text(stringResource(R.string.export_private_file_choose))
                                 }
                             },
                             dismissButton = {
@@ -971,7 +971,7 @@ class MainActivity : ComponentActivity() {
                                     showExportPathDialog = false
                                     exportPathError = null
                                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                    Text("Cancel")
+                                    Text(stringResource(R.string.action_cancel))
                                 }
                             }
                         )
@@ -2111,7 +2111,7 @@ private fun OrynTerminalApp(
                                                 .semantics { contentDescription = "Copy technical details" },
                                             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)
                                         ) {
-                                            Text("Copy", color = ui.accent, fontSize = 13.sp)
+                                            Text(stringResource(R.string.action_copy), color = ui.accent, fontSize = 13.sp)
                                         }
                                     }
                                 }
@@ -2145,7 +2145,7 @@ private fun OrynTerminalApp(
                                 TextButton(
                                     onClick = { showRepairConfirmation = true },
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                ) { Text("Repair private bootstrap", color = ui.warningInk) }
+                                ) { Text(stringResource(R.string.repair_bootstrap_action), color = ui.warningInk) }
                             }
                         }
                     }
@@ -2246,7 +2246,7 @@ private fun OrynTerminalApp(
             KlyroDialog(
                 onDismissRequest = { showRepairConfirmation = false },
                 containerColor = ui.sheet,
-                title = { Text("Repair private bootstrap?") },
+                title = { Text(stringResource(R.string.repair_bootstrap_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
                         Text(
@@ -2267,13 +2267,13 @@ private fun OrynTerminalApp(
                             onRepair()
                         },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text("Replace private bootstrap", fontWeight = FontWeight.SemiBold) }
+                    ) { Text(stringResource(R.string.repair_replace_bootstrap), fontWeight = FontWeight.SemiBold) }
                 },
                 dismissButton = {
                     KlyroModalQuietButton(
                         onClick = { showRepairConfirmation = false },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text("Cancel") }
+                    ) { Text(stringResource(R.string.action_cancel)) }
                 }
             )
         }

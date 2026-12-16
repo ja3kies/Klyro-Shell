@@ -523,7 +523,7 @@ internal fun KlyroSettingsSheet(
                                 (bridgeServerUid == 0 || bridgeServerUid == -1))
                         val storageDone = allFilesGranted || authorizedFolderCount > 0
                         if (!onboardingDismissed && !(storageDone && rootDone && termuxImported)) {
-                            KlyroSectionHeading("Get started")
+                            KlyroSectionHeading(stringResource(R.string.settings_get_started))
                             Surface(
                                 color = colors.tile,
                                 shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
@@ -551,7 +551,7 @@ internal fun KlyroSettingsSheet(
                                                 .edit().putBoolean("onboarding_dismissed", true).apply()
                                         },
                                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                    ) { Text("Skip for now") }
+                                    ) { Text(stringResource(R.string.settings_skip_for_now)) }
                                 }
                             }
                         }
@@ -689,7 +689,7 @@ internal fun KlyroSettingsSheet(
                                             horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text("Font size", color = colors.muted,
+                                            Text(stringResource(R.string.appearance_font_size), color = colors.muted,
                                                 modifier = Modifier.weight(1f),
                                                 style = MaterialTheme.typography.bodyMedium)
                                             Text(
@@ -702,7 +702,7 @@ internal fun KlyroSettingsSheet(
                                                     onClick = onResetFont,
                                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                                                         .semantics { contentDescription = "Reset font size" }
-                                                ) { Text("Reset", style = MaterialTheme.typography.labelMedium) }
+                                                ) { Text(stringResource(R.string.action_reset), style = MaterialTheme.typography.labelMedium) }
                                             }
                                         }
                                         KlyroThinSlider(
@@ -750,7 +750,7 @@ internal fun KlyroSettingsSheet(
                                                 .putBoolean(com.oryn.terminal.HOME_MASCOT_ENABLED, enabled).apply()
                                         }
                                     )
-                                    Text("Style", color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                                    Text(stringResource(R.string.appearance_style), color = colors.muted, style = MaterialTheme.typography.labelMedium)
                                     Column(Modifier.selectableGroup(),
                                         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
                                         HomeIllustration.entries.forEach { option ->
@@ -799,7 +799,7 @@ internal fun KlyroSettingsSheet(
                                     if (illustration.kind != HomeIllustration.TILT_MAZE) {
                                         val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Animation speed", color = colors.foreground,
+                                            Text(stringResource(R.string.appearance_animation_speed), color = colors.foreground,
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 modifier = Modifier.weight(1f))
                                             Text(speedLabel, color = colors.muted,
@@ -808,7 +808,7 @@ internal fun KlyroSettingsSheet(
                                                 TextButton(onClick = {
                                                     illustrationPrefs.edit().putFloat("speed", 1f).apply()
                                                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                                    Text("Reset")
+                                                    Text(stringResource(R.string.action_reset))
                                                 }
                                             }
                                         }

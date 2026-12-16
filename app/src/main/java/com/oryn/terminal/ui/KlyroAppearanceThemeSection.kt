@@ -133,7 +133,7 @@ internal fun KlyroAppearanceThemeSection(
     val context = LocalContext.current
     val colors = LocalKlyroColors.current
     val appearanceInlineWidth = 240.dp
-    KlyroAppearanceGroup("App theme") {
+    KlyroAppearanceGroup(stringResource(R.string.appearance_app_theme)) {
                                 KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
                                     listOf("system" to "System", "light" to "Light",
                                         "dark" to "Dark").forEach { (mode, label) ->
