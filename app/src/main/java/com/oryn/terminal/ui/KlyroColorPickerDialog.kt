@@ -446,10 +446,10 @@ internal fun KlyroColorPickerDialog(
                         }
                         if (!validDraft) Text(stringResource(if (rgbMode) R.string.picker_invalid_rgb else R.string.picker_invalid_hex),
                             style = MaterialTheme.typography.labelSmall, color = colors.danger,
-                            modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                            modifier = Modifier.padding(top = KlyroUiMetrics.spaceXs).semantics { liveRegion = LiveRegionMode.Polite })
                         if (samplingFailed) Text(stringResource(R.string.picker_sample_failed),
                             style = MaterialTheme.typography.labelSmall, color = colors.danger,
-                            modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                            modifier = Modifier.padding(top = KlyroUiMetrics.spaceXs).semantics { liveRegion = LiveRegionMode.Polite })
                         val lastColors = stringResource(R.string.picker_last_colors)
                         PickerCapsule(Modifier.fillMaxWidth().padding(top = 10.dp), panel, stroke) {
                             Row(
@@ -467,7 +467,7 @@ internal fun KlyroColorPickerDialog(
                         }
                         if (favorites.isEmpty()) Text(stringResource(R.string.picker_no_saved_colors),
                             color = colors.muted, style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(vertical = 12.dp).testTag("kivii-picker-empty"))
+                            modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceMd).testTag("kivii-picker-empty"))
                         else BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 9.dp)) {
                             val columnLimit = if (density.fontScale > 1.3f) 4 else 8
                             val columns = (maxWidth.value / KlyroUiMetrics.minTouch.value)

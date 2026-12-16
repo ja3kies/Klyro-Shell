@@ -952,6 +952,12 @@ internal fun KlyroInstallablePluginsPage(
                             perform { packPreferences.update { it.install(entry.id) }; installedNotice }
                         }
                     }
+                    packKind == TerminalPackKind.THEME && active -> ModalCatalogButton("Restore previous") {
+                        perform { packPreferences.update { it.restore(packKind) }; "Previous terminal selection restored." }
+                    }
+                    packKind == TerminalPackKind.THEME && entry.id in packs.installed -> ModalCatalogButton("Apply") {
+                        perform { packPreferences.update { it.apply(entry.id) }; "${entry.name} applied to the terminal." }
+                    }
                     active && packKind == TerminalPackKind.KEYS -> ModalCatalogButton("Restore previous") {
                         perform { packPreferences.update { it.restore(packKind) }; "Previous terminal selection restored." }
                     }
