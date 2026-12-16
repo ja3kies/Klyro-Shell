@@ -137,7 +137,7 @@ internal fun KlyroThemePreviewCard(
             }
             Text(label, modifier = Modifier.fillMaxWidth(),
                 color = labelColor,
-                fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 12.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }

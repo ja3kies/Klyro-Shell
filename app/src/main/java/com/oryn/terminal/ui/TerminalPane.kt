@@ -838,7 +838,7 @@ fun TerminalPane(
                             contentDescription = null,
                             modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                     } else {
-                        Text("8/8", fontSize = 10.sp, color = TerminalMuted,
+                        Text("8/8", fontSize = 11.sp, color = TerminalMuted,
                             fontWeight = FontWeight.Medium)
                     }
                 }
@@ -2370,7 +2370,7 @@ internal fun TerminalExtraKey(
                     tint = stateInk
                 )
                 if (iconCaption != null) {
-                    Text(iconCaption, fontSize = 9.sp,
+                    Text(iconCaption, fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1, color = stateInk)
                 }

@@ -805,7 +805,7 @@ private fun PluginHeading(plugin: KlyroPluginRecord, detail: String, modifier: M
                 fontSize = 15.sp, lineHeight = 20.sp, modifier = Modifier.semantics { heading() })
             Text(plugin.description, color = colors.muted, fontSize = 12.sp, lineHeight = 17.sp)
             if (detail.isNotBlank()) {
-                Text(detail, color = colors.muted, fontSize = 11.sp)
+                Text(detail, color = colors.muted, fontSize = 12.sp)
             }
         }
     }

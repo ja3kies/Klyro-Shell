@@ -57,6 +57,7 @@ Dernière mise à jour : 2026-12-16
 | R36 | 2026-12-16 | Réarmer les mots ne doivent jamais être coupés entre deux lignes | 🔄 | `LineBreak.Simple` + `Hyphens.None` (ActionRow, SettingsControl, notices) + ruptures aux `/` (chemins). Reste : vérifier sur tous les écrans aux grandes tailles de police. | À définir |
 | R37 | 2026-12-16 | Réinstaller Kopa | ✅ | Aura été désinstallée par l’utilisateur ; réinstall du dernier build vert, lancement vérifié. | À définir |
 | R38 | 2026-12-16 | Simplifier / rendre direct et limpide le parcours utilisateur | 🔄 | Voir § Parcours utilisateur ci-dessous (fait + priorités restantes). | Revue finale complète |
+| R40 | 2026-12-16 | Tailles de police minimales (recherche de standards + correction des textes sous le seuil) | ✅ | UI : plancher 11sp (Material labelSmall ; corps ≥12sp) — token mort 10sp supprimé, caption icônes 9→11sp, badge 10→11sp, détails descriptifs 11→12sp, labels thèmes 11→12sp. Terminal : plancher utilisateur 9→10sp (défaut 14sp inchangé). | À définir |
 | R39 | 2026-12-16 | Cahier des requêtes (.md) mis à jour à chaque requête, revue finale une par une (optimisation/automatisation) | ✅ | Ce document. Règle : toute nouvelle requête = nouvelle ligne + statut. | Mettre à jour à chaque requête |
 
 ---

@@ -212,7 +212,6 @@ object KlyroUiMetrics {
     val glyphMedium = 24.dp
     val accentSwatch = 36.dp
     val iconWell = 40.dp
-    val shortcutCaption = 10.sp
     val bentoMinHeight = 86.dp
     val bentoInnerPadding = 12.dp
     val bentoGridGap = 8.dp
