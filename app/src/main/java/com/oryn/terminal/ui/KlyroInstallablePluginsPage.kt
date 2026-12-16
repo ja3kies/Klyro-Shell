@@ -410,8 +410,23 @@ internal fun KlyroInstallablePluginsPage(
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                 Text(stringResource(R.string.plugin_catalog_back), color = colors.foreground)
             }
-            Text(stringResource(R.string.plugin_catalog_title), style = MaterialTheme.typography.headlineMedium, color = colors.foreground,
-                modifier = Modifier.semantics { heading() })
+            Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
+                Text(stringResource(R.string.plugin_catalog_title), style = MaterialTheme.typography.headlineMedium, color = colors.foreground,
+                    modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.plugins_insert_hint), color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        item("catalog-hero") {
+            Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
+                Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                    Text(stringResource(R.string.plugins_hero_title), color = colors.foreground,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.plugins_hero_body), color = colors.muted,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
         progressRow?.let { work ->
             item("catalog-package-progress") {
