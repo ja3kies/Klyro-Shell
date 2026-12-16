@@ -11,3 +11,26 @@
 
 No source code was modified by this run.
 
+## Run 3ac212f3568b — 2026-12-16T03:58:31Z
+
+- Mode: apply-safe-docs · elapsed 0.62s · CI: skipped (pass --ci-readonly to query gh)
+- [ci_trigger] CI push trigger present (no action) — validated=True (workflow trigger re-read)
+- [logbook_pending] 9 pending logbook rows to advance — validated=True (pending rows=9)
+- [icon_expanders] Audit non-rotating expand icons — validated=True (rescan hits=3 (informational))
+- [duplicate_integration] Audit duplicate declarations/labels before adding integrations — validated=True (rescan duplicate hits=8 (informational))
+- [hygiene:self_compile] ok=True (py_compile passed)
+- [hygiene:git_diff_check] ok=True (clean)
+
+No source code was modified by this run.
+
+## Run f408d2585f05 — 2026-12-16T03:58:50Z
+
+- Mode: apply-safe-docs · elapsed 0.54s · CI: skipped (pass --ci-readonly to query gh)
+- [ci_trigger] CI push trigger present (no action) — validated=True (workflow trigger re-read)
+- [logbook_pending] 9 pending logbook rows to advance — validated=True (pending rows=9)
+- [icon_expanders] Audit non-rotating expand icons — validated=True (rescan hits=3 (informational))
+- [hygiene:self_compile] ok=True (py_compile passed)
+- [hygiene:git_diff_check] ok=True (clean)
+
+No source code was modified by this run.
+

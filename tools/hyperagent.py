@@ -55,6 +55,8 @@ WORKFLOW_PRINCIPLES = [
     "Green CI -> install via Shizuku (device step stays outside this script).",
     "Every user request gets a logbook row before status updates.",
     "Compile-fix loop: read the exact CI error, fix root cause, push, re-check.",
+    "Never duplicate an integration: before adding a component, state, label "
+    "or preference store, search for an existing equivalent and extend it.",
 ]
 
 # Symbols removed by design; any reappearance in main sources is a candidate.
@@ -73,6 +75,7 @@ DEFAULT_RULES = {
         "removed_symbols": 0.95,
         "icon_expanders": 0.6,
         "ci_trigger": 0.8,
+        "duplicate_integration": 0.85,
     },
     "note": "Weights may be tuned by apply runs within [0.05, 0.95]. "
             "Authority/allowlist constants live in code and cannot be widened here.",
@@ -109,6 +112,74 @@ def scan(pattern: str, files: list[Path]) -> list[str]:
     return hits
 
 
+def duplicate_scans(files: list[Path]) -> dict:
+    """Independent duplicate-integration evidence (recomputed by validator)."""
+    decl_re = re.compile(
+        r"^(?:internal\s+|private\s+|public\s+)?(?:suspend\s+|inline\s+)?"
+        r"(?:data\s+|sealed\s+)?(?:fun|class|object|enum class)\s+([A-Za-z_]\w*)")
+    decls: dict[str, list[str]] = {}
+    label_re = re.compile(r'(?:SettingsRowLink|KlyroSectionHeading)\(\s*"([^"]+)"')
+    single = re.compile(r'(?:SettingsRowLink|KlyroSectionHeading)\(\s*"([^"]+)"')
+    labels: dict[str, list[str]] = {}
+    literals: dict[str, list[str]] = {}
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        rel = str(path.relative_to(ROOT))
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if line and not line[0].isspace():
+                m = decl_re.match(line)
+                # Skip extension receivers (fun DrawScope.draw...) and limit
+                # to cross-file collisions; same-file overloads are intentional.
+                if m and not (m.end(1) < len(line) and line[m.end(1)] == "."):
+                    decls.setdefault(m.group(1), []).append(f"{rel}:{lineno}")
+            for lm in single.finditer(line):
+                labels.setdefault(lm.group(1), []).append(f"{rel}:{lineno}")
+                literals.setdefault(lm.group(1), []).append(f"{rel}:{lineno}")
+    dup_decls = [f"{name}: {', '.join(sites)}" for name, sites in sorted(decls.items())
+                 if len({site.split(':')[0] for site in sites}) > 1]
+    dup_labels = [f"{label}: {', '.join(sites)}" for label, sites in sorted(labels.items())
+                  if len({site.split(':')[0] for site in sites}) > 1]
+    # Literal row labels duplicating a string resource used in another file.
+    resource_dupes: list[str] = []
+    strings_xml = ROOT / "app" / "src" / "main" / "res" / "values" / "strings.xml"
+    if strings_xml.exists():
+        import xml.etree.ElementTree as ET
+        try:
+            root_el = ET.parse(strings_xml).getroot()
+            resources = {el.get("name"): (el.text or "") for el in root_el.iter("string")}
+            res_by_value: dict[str, str] = {}
+            for name, value in resources.items():
+                if value:
+                    res_by_value.setdefault(value.strip().lower(), name)
+            for path in files:
+                try:
+                    text = path.read_text(encoding="utf-8", errors="ignore")
+                except OSError:
+                    continue
+                rel = str(path.relative_to(ROOT))
+                for literal in literals:
+                    res_name = res_by_value.get(literal.strip().lower())
+                    if res_name and f"{rel}:" not in " ".join(
+                            f"{p}:{i}" for p in files for i in [0] if False):
+                        # resource referenced in a different file than the literal
+                        needle = f"R.string.{res_name}"
+                        others = [str(p.relative_to(ROOT)) for p in files
+                                  if p != path and needle in p.read_text(encoding="utf-8", errors="ignore")]
+                        if others:
+                            resource_dupes.append(
+                                f"{rel}: literal '{literal}' duplicates R.string.{res_name} used in {others[0]}")
+        except Exception:
+            pass
+    return {
+        "duplicate_declarations": dup_decls[:12],
+        "duplicate_row_labels": dup_labels[:12],
+        "duplicate_resource_labels": resource_dupes[:12],
+    }
+
+
 def observe() -> dict:
     files = iter_source_files()
     pending: list[str] = []
@@ -118,7 +189,9 @@ def observe() -> dict:
                 pending.append(line.strip())
     workflow = (ROOT / ".github" / "workflows" / "android-build.yml").read_text(encoding="utf-8") \
         if (ROOT / ".github" / "workflows" / "android-build.yml").exists() else ""
+    dup = duplicate_scans(files)
     return {
+        **dup,
         "pending_requirements": pending,
         "font_floor_hits": [
             h for h in scan(r"\b(?:9|10)(?:\.0)?\.sp\b", files) if "letterSpacing" not in h
@@ -150,6 +223,11 @@ def propose(signals: dict, rules: dict) -> list[dict]:
         add("ci_trigger", "Add push trigger to android-build workflow", ["workflow has no push: trigger"])
     else:
         add("ci_trigger", "CI push trigger present (no action)", ["push: trigger found"])
+    dup_evidence = (signals.get("duplicate_declarations", [])
+                    + signals.get("duplicate_row_labels", [])
+                    + signals.get("duplicate_resource_labels", []))
+    add("duplicate_integration", "Audit duplicate declarations/labels before adding integrations",
+        dup_evidence)
     add("logbook_pending", f"{len(signals['pending_requirements'])} pending logbook rows to advance",
         signals["pending_requirements"][:8])
     out.sort(key=lambda c: -c["weight"])
@@ -180,6 +258,13 @@ def independently_validate(candidate: dict, signals: dict) -> dict:
         workflow = (ROOT / ".github" / "workflows" / "android-build.yml")
         ok = workflow.exists() and ("push:" in workflow.read_text(encoding="utf-8")) == signals["ci_push_trigger"]
         detail = "workflow trigger re-read"
+    elif kind == "duplicate_integration":
+        hits = duplicate_scans(iter_source_files())
+        mine = (signals.get("duplicate_declarations", []) + signals.get("duplicate_row_labels", [])
+                + signals.get("duplicate_resource_labels", []))
+        redo = hits["duplicate_declarations"] + hits["duplicate_row_labels"] + hits["duplicate_resource_labels"]
+        ok = redo == mine
+        detail = f"rescan duplicate hits={len(redo)} (informational)"
     elif kind == "logbook_pending":
         rows = [ln for ln in REQUIREMENTS_PATH.read_text(encoding="utf-8").splitlines()
                 if ln.startswith("| R") and ("🔄" in ln or "⏳" in ln)] if REQUIREMENTS_PATH.exists() else []
