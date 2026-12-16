@@ -50,6 +50,9 @@ object KopaRootBridge {
     private val _permissionGranted = MutableStateFlow(false)
     val permissionGranted: StateFlow<Boolean> = _permissionGranted
 
+    private val _serverUid = MutableStateFlow(-1)
+    val serverUid: StateFlow<Int> = _serverUid
+
     private const val TAG = "KopaRootBridge"
     private const val REQUEST_CODE = 1
     private const val ENV_FILE = ".kopa-root-env"
@@ -76,7 +79,13 @@ object KopaRootBridge {
                 .onFailure { Log.w(TAG, "socket server start failed.", it) }
             val wasReady = _state.value == State.READY
             _state.value = State.READY
-            if (!wasReady) toast("Shizuku root ready — su works in terminal")
+            _serverUid.value = runCatching { Shizuku.getUid() }.getOrDefault(-1)
+            if (!wasReady) {
+                toast(
+                    if (_serverUid.value == 0) "Shizuku root ready — su works in terminal"
+                    else "Shizuku connected (not root) — start it as root for su"
+                )
+            }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -88,7 +97,8 @@ object KopaRootBridge {
     fun init(context: Context) {
         if (!initialized.compareAndSet(false, true)) return
         appContext = context.applicationContext
-        Log.i(TAG, "init")
+        RootEnvironment.detect(appContext)
+        Log.i(TAG, "init: manager=${RootEnvironment.managerKind}")
         runCatching { Shizuku.addBinderReceivedListener { refresh() } }
             .onFailure { Log.w(TAG, "addBinderReceivedListener failed.", it) }
         runCatching {
@@ -117,6 +127,7 @@ object KopaRootBridge {
     fun refresh() {
         val context = appContext ?: return
         val ping = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        _serverUid.value = if (ping) runCatching { Shizuku.getUid() }.getOrDefault(-1) else -1
         Log.i(TAG, "refresh: ping=$ping state=${_state.value}")
         if (!ping) {
             _permissionGranted.value = false

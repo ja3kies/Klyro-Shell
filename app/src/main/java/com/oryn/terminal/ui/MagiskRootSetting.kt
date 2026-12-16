@@ -24,11 +24,21 @@ import androidx.compose.ui.text.style.LineBreak
 import com.oryn.terminal.R
 import com.oryn.terminal.core.OrynPaths
 import com.oryn.terminal.root.KopaRootBridge
+import com.oryn.terminal.root.RootEnvironment
 import com.oryn.terminal.termux.MagiskRuntimeLocator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+
+private data class RootProbe(
+    val magiskTmp: String?,
+    val bridgeReady: Boolean,
+    val kind: RootEnvironment.Kind,
+    val detail: String
+)
+
+private enum class RootEnv { VISIBLE, MAGISK_HIDDEN, ALT_ROOT_HIDDEN, NO_MANAGER, UNKNOWN_HIDDEN }
 
 /**
  * Live status for root access in the terminal: either the managed Magisk
@@ -41,6 +51,8 @@ internal fun MagiskRootStatusSetting() {
     val context = LocalContext.current
     val bridgeState by KopaRootBridge.state.collectAsState()
     val shizukuGranted by KopaRootBridge.permissionGranted.collectAsState()
+    val serverUid by KopaRootBridge.serverUid.collectAsState()
+    var managerKind by remember { mutableStateOf(RootEnvironment.Kind.UNKNOWN) }
     var magiskStatus by remember { mutableStateOf("Checking Magisk…") }
     var magiskVisible by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<String?>(null) }
@@ -58,6 +70,7 @@ internal fun MagiskRootStatusSetting() {
     LaunchedEffect(Unit) {
         val computed = withContext(Dispatchers.IO) {
             val magiskTmp = runCatching { MagiskRuntimeLocator.findMagiskTmp() }.getOrNull()
+            val kind = RootEnvironment.detect(context)
             val displayTmp = magiskTmp?.allowBreaksAtSeparators()
             val paths = runCatching {
                 OrynPaths(
@@ -68,10 +81,18 @@ internal fun MagiskRootStatusSetting() {
             val bridgeReady = paths != null &&
                 File(context.filesDir, "klyro-runtime/magisk-root-launcher.sh").isFile &&
                 File(paths.prefix, "libexec/klyro-root/bin/su").let { it.isFile && it.canExecute() }
-            Triple(
-                magiskTmp,
-                bridgeReady,
-                when {
+            RootProbe(
+                magiskTmp = magiskTmp,
+                bridgeReady = bridgeReady,
+                kind = kind,
+                detail = when {
+                    magiskTmp == null && kind == RootEnvironment.Kind.NONE ->
+                        "No root manager (Magisk/KernelSU/APatch) detected on this device. " +
+                            "Tap this row to allow Shizuku root access, then reopen a terminal."
+                    magiskTmp == null &&
+                        (kind == RootEnvironment.Kind.KERNELSU || kind == RootEnvironment.Kind.APATCH) ->
+                        "Root manager detected, but its runtime isn't visible to Kopa from app namespaces. " +
+                            "Tap this row to allow Shizuku root access, then reopen a terminal."
                     magiskTmp == null ->
                         "Magisk runtime isn't visible to Kopa (hidden from app namespaces). " +
                             "Tap this row to allow Shizuku root access, then reopen a terminal."
@@ -82,17 +103,20 @@ internal fun MagiskRootStatusSetting() {
                 }
             )
         }
-        magiskVisible = computed.first != null
+        magiskVisible = computed.magiskTmp != null
+        managerKind = computed.kind
         magiskStatus = when {
-            computed.first == null -> null
-            !computed.second -> "Magisk found — open a terminal once to finish setup"
+            computed.magiskTmp == null -> null
+            !computed.bridgeReady -> "Magisk found — open a terminal once to finish setup"
             else -> "Ready — type su in a terminal"
         } ?: magiskStatus
-        detail = computed.third
+        detail = computed.detail
     }
 
     val status = when {
         magiskVisible -> magiskStatus
+        bridgeState == KopaRootBridge.State.READY && serverUid != 0 && serverUid != -1 ->
+            "Shizuku connected without root — start it as root for su"
         bridgeState == KopaRootBridge.State.READY -> "Root via Shizuku ready — su works in terminal"
         bridgeState == KopaRootBridge.State.ERROR -> "Shizuku authorized — root service failed to start (tap)"
         bridgeState == KopaRootBridge.State.BINDING ->
@@ -102,18 +126,36 @@ internal fun MagiskRootStatusSetting() {
         else -> "Not detected — start Shizuku for root access"
     }
 
-    // Environment variables: guidance below branches only on these, so a
-    // device already on Mount namespace=Global never sees change advice.
-    val needsNamespaceGuidance = !magiskVisible && bridgeState != KopaRootBridge.State.READY
-    val namespaceAdvice = if (needsNamespaceGuidance) {
-        "If Mount namespace isn't already Global: set it in Magisk (Settings > Mount namespace mode > Global), then REBOOT. " +
-            "If it's already Global and you already rebooted, restart the Shizuku server from the Shizuku app."
-    } else {
-        null
+    // Environment state for every user profile. Guidance branches only on
+    // these variables, so a device already on Mount namespace=Global (and
+    // rebooted) never sees change advice, and other root setups get their
+    // own instructions instead of Magisk-specific text.
+    val rootEnv = when {
+        magiskVisible -> RootEnv.VISIBLE
+        managerKind == RootEnvironment.Kind.MAGISK -> RootEnv.MAGISK_HIDDEN
+        managerKind == RootEnvironment.Kind.KERNELSU || managerKind == RootEnvironment.Kind.APATCH ->
+            RootEnv.ALT_ROOT_HIDDEN
+        managerKind == RootEnvironment.Kind.NONE -> RootEnv.NO_MANAGER
+        else -> RootEnv.UNKNOWN_HIDDEN
+    }
+    val shizukuRootReady = bridgeState == KopaRootBridge.State.READY &&
+        (serverUid == 0 || serverUid == -1)
+    val namespaceAdvice = when {
+        shizukuRootReady -> null
+        rootEnv == RootEnv.MAGISK_HIDDEN || rootEnv == RootEnv.UNKNOWN_HIDDEN ->
+            "If Mount namespace isn't already Global: set it in Magisk (Settings > Mount namespace mode > Global), then REBOOT. " +
+                "If it's already Global and you already rebooted, restart the Shizuku server from the Shizuku app."
+        rootEnv == RootEnv.ALT_ROOT_HIDDEN ->
+            "Your root manager's runtime isn't visible to Kopa from app namespaces. Use the Shizuku root bridge above (tap to allow), or check app-visibility settings in your root manager."
+        rootEnv == RootEnv.NO_MANAGER ->
+            "Root in the terminal needs Magisk/KernelSU/APatch, or a Shizuku server started as root. Tap the row to allow Shizuku once it runs as root."
+        else -> null
     }
 
     val stepNote = when {
         magiskVisible -> null
+        bridgeState == KopaRootBridge.State.READY && serverUid != 0 && serverUid != -1 ->
+            "Shizuku is connected but running as shell (uid $serverUid), not root: su commands will not be elevated. Restart Shizuku from a root shell (e.g. via Magisk) in the Shizuku app."
         bridgeState == KopaRootBridge.State.READY -> "Shizuku root service is connected."
         shizukuGranted && bridgeState == KopaRootBridge.State.BINDING ->
             "Shizuku is authorized; Kopa is connecting the root service. Keep this screen open a few seconds, then reopen a terminal."

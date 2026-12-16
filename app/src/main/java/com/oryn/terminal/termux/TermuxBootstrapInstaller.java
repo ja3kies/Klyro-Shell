@@ -449,6 +449,7 @@ public final class TermuxBootstrapInstaller {
         File rootLauncher = new File(paths.getFilesDir(), "klyro-runtime/magisk-root-launcher.sh");
         args.add("KLYRO_MAGISK_SU=" + (magiskTmp == null ? "" : magiskTmp + "/su"));
         args.add("KLYRO_MAGISK_VISIBLE=" + (magiskTmp != null ? "1" : "0"));
+        args.add("KOPA_ROOT_MANAGER=" + com.oryn.terminal.root.RootEnvironment.INSTANCE.getManagerKind().name());
         args.add("KLYRO_ROOT_LAUNCHER=" + rootLauncher.getAbsolutePath());
         if (rootMode) args.add("KLYRO_ROOT=1");
         args.add("TERM=xterm-256color");
@@ -660,12 +661,17 @@ public final class TermuxBootstrapInstaller {
                     fi
                 fi
                 if [[ -z "${KLYRO_MAGISK_SU:-}" ]]; then
-                    echo "Kopa: root unavailable (Magisk runtime hidden from apps)." >&2
-                    if [[ "${KLYRO_MAGISK_VISIBLE:-0}" != "1" ]]; then
-                        echo "Kopa: if Mount namespace isn't already Global, set it in Magisk then REBOOT — or allow Shizuku in Settings > Storage > Root shell (su)." >&2
-                    else
-                        echo "Kopa: allow Shizuku in Settings > Storage > Root shell (su), or restart the Shizuku server." >&2
-                    fi
+                    echo "Kopa: root unavailable." >&2
+                    case "${KOPA_ROOT_MANAGER:-UNKNOWN}" in
+                        NONE) echo "Kopa: no Magisk/KernelSU/APatch detected. Root needs a root manager, or a Shizuku server started as root (Settings > Storage > Root shell (su))." >&2 ;;
+                        KERNELSU|APATCH) echo "Kopa: KernelSU/APatch detected but hidden from apps. Allow Shizuku root in Settings > Storage > Root shell (su)." >&2 ;;
+                        *)
+                            if [[ "${KLYRO_MAGISK_VISIBLE:-0}" != "1" ]]; then
+                                echo "Kopa: if Mount namespace isn't already Global, set it in Magisk then REBOOT — or allow Shizuku in Settings > Storage > Root shell (su)." >&2
+                            else
+                                echo "Kopa: allow Shizuku in Settings > Storage > Root shell (su), or restart the Shizuku server." >&2
+                            fi ;;
+                    esac
                     exit 127
                 fi
                 if [[ ! -x "$KLYRO_MAGISK_SU" ]]; then
