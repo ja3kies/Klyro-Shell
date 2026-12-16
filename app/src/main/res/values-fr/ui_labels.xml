@@ -205,4 +205,50 @@
     <string name="plugins_sessions_workspace">Sessions dans cet espace de travail : %1$d</string>
     <string name="plugins_running_shells">Shells en cours : %1$d</string>
     <string name="plugins_finished_sessions">Sessions terminées : %1$d</string>
+
+    <string name="plugins_title">Plugins</string>
+    <string name="plugins_close_search">Fermer la recherche de packs</string>
+    <string name="plugins_search">Rechercher des packs</string>
+    <string name="plugins_clear_query">Effacer la recherche</string>
+    <string name="plugins_tab_explore">Explorer</string>
+    <string name="plugins_tab_installed">Installés</string>
+    <string name="plugins_tab_installed_count">Installés (%1$d)</string>
+    <string name="plugins_updating">Mise à jour des plugins locaux…</string>
+    <string name="plugins_loading">Chargement des plugins locaux…</string>
+    <string name="plugins_match_one">1 pack correspondant</string>
+    <string name="plugins_match_many">%1$d packs correspondants</string>
+    <string name="plugins_no_matches">Aucun résultat</string>
+    <string name="plugins_no_matches_detail">Essaie un nom de pack ou une commande shell.</string>
+    <string name="plugins_show_all">Afficher tous les packs</string>
+    <string name="plugins_none_installed">Rien d’installé pour l’instant</string>
+    <string name="plugins_none_installed_detail">Parcours les packs hors ligne ou importe un fichier JSON.</string>
+    <string name="plugins_browse">Explorer les plugins</string>
+    <string name="plugins_hide_commands">Masquer les commandes</string>
+    <string name="plugins_view_commands">Voir les commandes</string>
+    <string name="plugins_enabled">Activé</string>
+    <string name="plugins_disabled">Désactivé</string>
+    <string name="plugins_remove_name">Retirer %1$s</string>
+    <string name="plugins_enable_name">Activer %1$s</string>
+    <string name="plugins_disable_name">Désactiver %1$s</string>
+    <string name="plugins_reading_file">Lecture du fichier…</string>
+    <string name="plugins_choose_file">Choisir un fichier</string>
+    <string name="plugins_hero_title">Ta boîte à outils de commandes</string>
+    <string name="plugins_hero_body">Des packs hors ligne sélectionnés qui insèrent des commandes sûres dans ton terminal. Rien ne s’exécute sans toi.</string>
+    <string name="plugins_stat_available">%1$d disponibles</string>
+    <string name="plugins_stat_installed">%1$d installés</string>
+
+    <string name="plugins_remove_title">Retirer %1$s ?</string>
+    <string name="plugins_loading_one">Chargement du plugin…</string>
+    <string name="plugins_unavailable_one">Plugin indisponible</string>
+    <string name="plugins_remove_body">Ses suggestions de commandes seront retirées. Les sessions du terminal et les fichiers utilisateur ne sont pas affectés.</string>
+    <string name="plugins_loading_list">Klyro lit encore la liste des plugins installés. Elle se mettra à jour à la fin du chargement.</string>
+    <string name="plugins_remove_gone">Ce plugin n’est plus installé. Ferme cette boîte de dialogue.</string>
+    <string name="plugins_removing">Suppression…</string>
+    <string name="plugins_command_count">%1$d commandes</string>
+    <string name="plugins_review_add">Vérifier et ajouter %1$s</string>
+
+    <string name="plugins_error_invalid">Fichier de pack de commandes invalide</string>
+    <string name="plugins_error_load">Impossible de charger les plugins locaux</string>
+    <string name="plugins_error_load_retry">Impossible de charger les plugins locaux. Réessaie pour actualiser la liste.</string>
+    <string name="plugins_error_confirm">Impossible de confirmer l’opération précédente. Recharge la liste avant de réessayer.</string>
 </resources>

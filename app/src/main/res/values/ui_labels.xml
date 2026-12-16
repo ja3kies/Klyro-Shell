@@ -205,4 +205,50 @@
     <string name="plugins_sessions_workspace">Sessions in this workspace: %1$d</string>
     <string name="plugins_running_shells">Running shells: %1$d</string>
     <string name="plugins_finished_sessions">Finished sessions: %1$d</string>
+
+    <string name="plugins_title">Plugins</string>
+    <string name="plugins_close_search">Close pack search</string>
+    <string name="plugins_search">Search packs</string>
+    <string name="plugins_clear_query">Clear query</string>
+    <string name="plugins_tab_explore">Explore</string>
+    <string name="plugins_tab_installed">Installed</string>
+    <string name="plugins_tab_installed_count">Installed (%1$d)</string>
+    <string name="plugins_updating">Updating local plugins…</string>
+    <string name="plugins_loading">Loading local plugins…</string>
+    <string name="plugins_match_one">1 matching pack</string>
+    <string name="plugins_match_many">%1$d matching packs</string>
+    <string name="plugins_no_matches">No matches</string>
+    <string name="plugins_no_matches_detail">Try a pack name or a shell command.</string>
+    <string name="plugins_show_all">Show all packs</string>
+    <string name="plugins_none_installed">Nothing installed yet</string>
+    <string name="plugins_none_installed_detail">Browse offline packs or import a JSON file.</string>
+    <string name="plugins_browse">Explore plugins</string>
+    <string name="plugins_hide_commands">Hide commands</string>
+    <string name="plugins_view_commands">View commands</string>
+    <string name="plugins_enabled">Enabled</string>
+    <string name="plugins_disabled">Disabled</string>
+    <string name="plugins_remove_name">Remove %1$s</string>
+    <string name="plugins_enable_name">Enable %1$s</string>
+    <string name="plugins_disable_name">Disable %1$s</string>
+    <string name="plugins_reading_file">Reading file…</string>
+    <string name="plugins_choose_file">Choose file</string>
+    <string name="plugins_hero_title">Your command toolkit</string>
+    <string name="plugins_hero_body">Curated offline packs that insert safe commands into your terminal. Nothing runs without you.</string>
+    <string name="plugins_stat_available">%1$d available</string>
+    <string name="plugins_stat_installed">%1$d installed</string>
+
+    <string name="plugins_remove_title">Remove %1$s?</string>
+    <string name="plugins_loading_one">Loading plugin…</string>
+    <string name="plugins_unavailable_one">Plugin unavailable</string>
+    <string name="plugins_remove_body">This removes its command suggestions. Terminal sessions and user files are not affected.</string>
+    <string name="plugins_loading_list">Klyro is still reading the installed plugin list. This will update when loading finishes.</string>
+    <string name="plugins_remove_gone">This plugin is no longer installed. Close this dialog.</string>
+    <string name="plugins_removing">Removing…</string>
+    <string name="plugins_command_count">%1$d commands</string>
+    <string name="plugins_review_add">Review and add %1$s</string>
+
+    <string name="plugins_error_invalid">Invalid command pack file</string>
+    <string name="plugins_error_load">Unable to load local plugins</string>
+    <string name="plugins_error_load_retry">Unable to load local plugins. Retry to refresh the list.</string>
+    <string name="plugins_error_confirm">Unable to confirm the previous operation. Reload the list before retrying.</string>
 </resources>
