@@ -195,4 +195,14 @@
     <string name="action_install">Install</string>
     <string name="plugins_installed">Installed</string>
     <string name="action_review">Review</string>
+
+    <string name="plugins_featured">Featured</string>
+    <string name="plugins_installed_version">Installed v%1$s</string>
+    <string name="plugins_pkg_warning">May download dependencies. Existing packages will not be removed.</string>
+    <string name="plugins_bundled_offline">Bundled · Offline · Terminal only</string>
+    <string name="plugins_builtin_report_desc">Built into Klyro. Uses session counts only; no shell, files, or network.</string>
+    <string name="plugins_disable_report">Disable report</string>
+    <string name="plugins_sessions_workspace">Sessions in this workspace: %1$d</string>
+    <string name="plugins_running_shells">Running shells: %1$d</string>
+    <string name="plugins_finished_sessions">Finished sessions: %1$d</string>
 </resources>

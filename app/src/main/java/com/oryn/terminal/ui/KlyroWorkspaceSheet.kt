@@ -829,7 +829,7 @@ internal fun KlyroWorkspaceSheet(
                 },
                 dismissButton = {
                     KlyroModalQuietButton(onClick = { deletingId = null },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_cancel)) }
                 }
             )
         }

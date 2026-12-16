@@ -581,7 +581,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                     ) {
                         item {
-                            Text("${KlyroCounts.of(record.commands.size, "command")} · bundled offline pack",
+                            Text(stringResource(R.string.plugins_bundled_meta, record.commands.size),
                                 color = colors.muted)
                         }
                         item {
@@ -653,7 +653,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
-                        Text("${KlyroCounts.of(record.commands.size, "proposed command shortcut")} · v${record.version}",
+                        Text(stringResource(R.string.plugins_install_meta, record.commands.size, record.version),
                             color = colors.muted)
                     }
                     items(record.commands) { command ->
@@ -687,7 +687,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                     },
                     enabled = !registryLoading && !mutationBusy && !confirmedMutationPending,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                ) { Text("Cancel") }
+                ) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }
@@ -736,7 +736,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                     },
                     enabled = !mutationBusy && !confirmedMutationPending,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                ) { Text("Cancel") }
+                ) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

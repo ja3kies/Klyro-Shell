@@ -703,7 +703,7 @@ internal fun KlyroInstallablePluginsPage(
                 }
             }
             if (showFeatured) item("featured-packages") {
-                Text("Featured", style = MaterialTheme.typography.titleSmall, color = colors.foreground,
+                Text(stringResource(R.string.plugins_featured), style = MaterialTheme.typography.titleSmall, color = colors.foreground,
                     modifier = Modifier.semantics { heading() })
             }
             items(ungroupedPackages, key = { "${it.kind}:${it.id}" }) { entry ->
@@ -901,7 +901,7 @@ internal fun KlyroInstallablePluginsPage(
                             Text(packageDetails,
                                 color = if (readyCandidate == null && candidateReady) colors.warningInk else colors.foreground,
                                 style = MaterialTheme.typography.bodyMedium)
-                            installed?.let { Text("Installed v$it", color = colors.foreground) }
+                            installed?.let { Text(stringResource(R.string.plugins_installed_version, it), color = colors.foreground) }
                             when (entry.id) {
                                 "llama-cpp" -> Text(stringResource(R.string.plugin_package_local_model, "llama-cli"), color = colors.muted)
                                 "ollama" -> Text(stringResource(R.string.plugin_package_local_model, "ollama"), color = colors.muted)
@@ -910,14 +910,14 @@ internal fun KlyroInstallablePluginsPage(
                             if (entry.id == "openjdk-17") Text(
                                 stringResource(R.string.plugin_package_jdk_headless),
                                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
-                            if (packageCanInstall) Text("May download dependencies. Existing packages will not be removed.",
+                            if (packageCanInstall) Text(stringResource(R.string.plugins_pkg_warning),
                                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
                         }
                         packKind == TerminalPackKind.THEME -> {
                             KlyroTerminalThemeDetails(entry.id, entry.description, entry.id in packs.installed, active)
                         }
                         packKind == TerminalPackKind.KEYS -> {
-                            Text("Bundled · Offline · Terminal only", color = colors.muted)
+                            Text(stringResource(R.string.plugins_bundled_offline), color = colors.muted)
                             KlyroTerminalPacks.keyRows(entry.id).forEach { row ->
                                 Text(row.joinToString("   ") { it.text }, color = colors.foreground, fontFamily = FontFamily.Monospace)
                             }
@@ -925,11 +925,11 @@ internal fun KlyroInstallablePluginsPage(
                                 else "Preview only. Installing does not change your terminal.", color = colors.muted)
                         }
                         else -> {
-                            Text("Built into Klyro. Uses session counts only; no shell, files, or network.", color = colors.muted)
+                            Text(stringResource(R.string.plugins_builtin_report_desc), color = colors.muted)
                             if (entry.id == "workspace-report" && reportEnabled) {
                                 KlyroModalQuietButton(onClick = {
                                     perform { runtime.setExtensionEnabled(false); "Workspace report disabled." }
-                                }) { Text("Disable report") }
+                                }) { Text(stringResource(R.string.plugins_disable_report)) }
                             }
                         }
                     }
@@ -987,12 +987,12 @@ internal fun KlyroInstallablePluginsPage(
         ) {
             KlyroSheetTitle("Workspace report")
             Text(report.name, style = MaterialTheme.typography.titleSmall)
-            Text("Sessions in this workspace: ${report.total}")
-            Text("Running shells: ${(report.total - report.finished).coerceAtLeast(0)}")
-            Text("Finished sessions: ${report.finished}")
+            Text(stringResource(R.string.plugins_sessions_workspace, report.total))
+            Text(stringResource(R.string.plugins_running_shells, (report.total - report.finished).coerceAtLeast(0)))
+            Text(stringResource(R.string.plugins_finished_sessions, report.finished))
             KlyroModalQuietButton(
                 onClick = { showReport = false }, modifier = Modifier.align(Alignment.End)
-            ) { Text("Done") }
+            ) { Text(stringResource(R.string.action_done)) }
         }
     }
 }
