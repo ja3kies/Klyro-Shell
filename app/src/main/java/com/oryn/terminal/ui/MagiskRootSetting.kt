@@ -74,8 +74,7 @@ internal fun MagiskRootStatusSetting() {
                 when {
                     magiskTmp == null ->
                         "Magisk runtime isn't visible to Kopa (hidden from app namespaces). " +
-                            "Tap this row to allow Shizuku root access, then reopen a terminal. " +
-                            "Or set Magisk Settings > Mount namespace mode = Global and reboot."
+                            "Tap this row to allow Shizuku root access, then reopen a terminal."
                     !bridgeReady ->
                         "Magisk runtime detected at $displayTmp. The su bridge files are generated when a terminal session starts."
                     else ->
@@ -101,6 +100,16 @@ internal fun MagiskRootStatusSetting() {
         bridgeState == KopaRootBridge.State.NO_PERMISSION -> "Tap to allow Shizuku root access"
         shizukuGranted -> "Shizuku authorized — tap for status"
         else -> "Not detected — start Shizuku for root access"
+    }
+
+    // Environment variables: guidance below branches only on these, so a
+    // device already on Mount namespace=Global never sees change advice.
+    val needsNamespaceGuidance = !magiskVisible && bridgeState != KopaRootBridge.State.READY
+    val namespaceAdvice = if (needsNamespaceGuidance) {
+        "If Mount namespace isn't already Global: set it in Magisk (Settings > Mount namespace mode > Global), then REBOOT. " +
+            "If it's already Global and you already rebooted, restart the Shizuku server from the Shizuku app."
+    } else {
+        null
     }
 
     val stepNote = when {
@@ -141,7 +150,7 @@ internal fun MagiskRootStatusSetting() {
                 .animateContentSize()
         ) {
             Text(
-                (detail ?: "") + (stepNote?.let { "\n\n" + it } ?: "") +
+                (detail ?: "") + (namespaceAdvice?.let { "\n\n" + it } ?: "") + (stepNote?.let { "\n\n" + it } ?: "") +
                     "\n\nIn a terminal:\n" +
                     "• su — interactive root shell\n" +
                     "• su -c \'command\' — run one root command\n\n" +

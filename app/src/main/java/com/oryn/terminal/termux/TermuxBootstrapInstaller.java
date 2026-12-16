@@ -448,6 +448,7 @@ public final class TermuxBootstrapInstaller {
                 + "/system/bin:/system/xbin:" + guestHome + "/bin:" + guestHome + "/.local/bin");
         File rootLauncher = new File(paths.getFilesDir(), "klyro-runtime/magisk-root-launcher.sh");
         args.add("KLYRO_MAGISK_SU=" + (magiskTmp == null ? "" : magiskTmp + "/su"));
+        args.add("KLYRO_MAGISK_VISIBLE=" + (magiskTmp != null ? "1" : "0"));
         args.add("KLYRO_ROOT_LAUNCHER=" + rootLauncher.getAbsolutePath());
         if (rootMode) args.add("KLYRO_ROOT=1");
         args.add("TERM=xterm-256color");
@@ -660,7 +661,11 @@ public final class TermuxBootstrapInstaller {
                 fi
                 if [[ -z "${KLYRO_MAGISK_SU:-}" ]]; then
                     echo "Kopa: root unavailable (Magisk runtime hidden from apps)." >&2
-                    echo "Kopa: allow Shizuku in Settings > Storage > Root shell (su) — or set Magisk Mount namespace=Global and REBOOT." >&2
+                    if [[ "${KLYRO_MAGISK_VISIBLE:-0}" != "1" ]]; then
+                        echo "Kopa: if Mount namespace isn't already Global, set it in Magisk then REBOOT — or allow Shizuku in Settings > Storage > Root shell (su)." >&2
+                    else
+                        echo "Kopa: allow Shizuku in Settings > Storage > Root shell (su), or restart the Shizuku server." >&2
+                    fi
                     exit 127
                 fi
                 if [[ ! -x "$KLYRO_MAGISK_SU" ]]; then
