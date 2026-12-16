@@ -587,22 +587,6 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(wrapped)
     }
 
-    private fun applyAppLanguage(tag: String) {
-        getSharedPreferences("klyro_ui_theme", MODE_PRIVATE)
-            .edit().putString("app_language", tag).apply()
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            val localeManager = getSystemService(android.app.LocaleManager::class.java)
-            localeManager?.applicationLocales = if (tag.isEmpty()) {
-                android.os.LocaleList.getEmptyLocaleList()
-            } else {
-                android.os.LocaleList.forLanguageTags(tag)
-            }
-            // The framework recreates activities with the new locales.
-        } else {
-            recreate()
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.oryn.terminal.ui.KlyroAccentRotationController.start(applicationContext)
@@ -1604,6 +1588,7 @@ private fun OrynTerminalApp(
     val homeStatus = KlyroHomeStatusPolicy.resolve(status, sessionFailureMessage)
     // Preserve the plugin route across rotation; navigating back never stops a PTY.
     var showPlugins by rememberSaveable { mutableStateOf(false) }
+    val languageContext = androidx.compose.ui.platform.LocalContext.current
     var showLearning by rememberSaveable { mutableStateOf(false) }
     var showHomeSettings by rememberSaveable { mutableStateOf(false) }
     var showHistoryFromHome by rememberSaveable { mutableStateOf(false) }
@@ -1810,7 +1795,7 @@ private fun OrynTerminalApp(
                 onLaunchSsh = onLaunchSsh,
                 onReturnHome = onReturnHome,
                 onOpenPlugins = { showPlugins = true },
-                onLanguageChange = { applyAppLanguage(it) },
+                onLanguageChange = { applyAppLanguage(languageContext, it) },
                 onSetupStorage = onSetupStorage,
                 onImportStorageFolder = onImportStorageFolder,
                 sessionClient = sessionClient,
@@ -2276,5 +2261,22 @@ private fun OrynTerminalApp(
                 }
             )
         }
+    }
+}
+
+internal fun applyAppLanguage(context: android.content.Context, tag: String) {
+    val appContext = context.applicationContext
+    appContext.getSharedPreferences("klyro_ui_theme", android.content.Context.MODE_PRIVATE)
+        .edit().putString("app_language", tag).apply()
+    if (android.os.Build.VERSION.SDK_INT >= 33) {
+        val localeManager = appContext.getSystemService(android.app.LocaleManager::class.java)
+        localeManager?.applicationLocales = if (tag.isEmpty()) {
+            android.os.LocaleList.getEmptyLocaleList()
+        } else {
+            android.os.LocaleList.forLanguageTags(tag)
+        }
+        // The framework recreates activities with the new locales.
+    } else {
+        (context as? android.app.Activity)?.recreate()
     }
 }
