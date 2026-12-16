@@ -52,6 +52,18 @@ data class KlyroColors(
         fun normalizedThemeMode(id: String?): String =
             id?.takeIf { it in themeModes } ?: "system"
 
+        /**
+         * Application palette only. Monochrome terminal schemes are terminal
+         * packs (see KlyroTerminalPacks), never app themes; legacy mono modes
+         * still resolve to their closest light/dark app palette here.
+         */
+        fun resolve(themeMode: String?, accentId: String?, systemDark: Boolean): KlyroColors {
+            val mode = normalizedThemeMode(themeMode)
+            val dark = mode == "dark" || mode == "mono-black" || mode == "mono-contrast" ||
+                (mode == "system" && systemDark)
+            return create(dark, accentId)
+        }
+
         /** Distinct primary hues and intentionally darker light-mode counterparts. */
         data class AccentOption(
             val id: String,
@@ -67,7 +79,9 @@ data class KlyroColors(
             AccentOption("lime", "Electric blue", "#8690FF", ELECTRIC_BLUE_HEX, ELECTRIC_BLUE_HEX),
             AccentOption("cyan", "Cyan", "#00F0FF", "#006779"),
             AccentOption("coral", "Coral", "#F57C41", "#A33C11"),
-            AccentOption("orchid", "Orchid", "#CA5DEC", "#77349B")
+            AccentOption("orchid", "Orchid", "#CA5DEC", "#77349B"),
+            // Adaptive monochrome accent: black in light mode, white in dark.
+            AccentOption("black", "Black", "#FFFFFF", "#000000")
         )
         val extended = listOf(
             AccentOption("wine", "Wine", "#FF7894", "#8D0826", "#8D0826"),

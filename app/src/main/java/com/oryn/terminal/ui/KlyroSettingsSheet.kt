@@ -139,6 +139,7 @@ internal fun KlyroSettingsSheet(
     onCopyDiagnostic: () -> Unit,
     onShareDiagnostic: () -> Unit,
     onDismiss: () -> Unit,
+    onOpenPlugins: (() -> Unit)? = null,
     fromHome: Boolean = false,
     initialUpdateHistory: Boolean = false,
 ) {
@@ -578,9 +579,9 @@ internal fun KlyroSettingsSheet(
                         Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)) {
                             KlyroSectionHeading(stringResource(R.string.appearance_application_section))
                             KlyroAppearanceGroup("App theme") {
-                                KlyroSettingsChoiceGrid(columns = 4, minimumInlineWidth = appearanceInlineWidth) {
+                                KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
                                     listOf("system" to "System", "light" to "Light",
-                                        "dark" to "Dark", "mono-black" to "OLED").forEach { (mode, label) ->
+                                        "dark" to "Dark").forEach { (mode, label) ->
                                         KlyroThemePreviewCard(
                                             mode = mode, label = label, active = themeMode == mode,
                                             accentId = accentId,
@@ -589,20 +590,15 @@ internal fun KlyroSettingsSheet(
                                         )
                                     }
                                 }
-                                Text("Monochrome", color = colors.muted,
-                                    style = MaterialTheme.typography.labelMedium)
-                                KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = appearanceInlineWidth) {
-                                    listOf("mono-contrast" to "Contrast",
-                                        "mono-paper" to "Paper").forEach { (mode, label) ->
-                                        KlyroThemePreviewCard(
-                                            mode = mode, label = label, active = themeMode == mode,
-                                            accentId = accentId,
-                                            modifier = Modifier.weight(1f),
-                                            onClick = { onThemeModeChange(mode) }
-                                        )
-                                    }
-                                }
-                                if (!themeMode.startsWith("mono-")) {
+                                val terminalPackState = rememberTerminalPackState()
+                                SettingsRowLink(
+                                    "Terminal theme",
+                                    terminalPackState.theme?.let { packId ->
+                                        com.oryn.terminal.plugins.KlyroTerminalPacks.entries
+                                            .firstOrNull { it.id == packId }?.name
+                                    } ?: "Default",
+                                    R.drawable.hugeicons_terminal
+                                ) { onOpenPlugins?.invoke() }
                                     Column {
                                         val accents = accentPalette.state.visible
                                         val railState = rememberLazyListState()
@@ -785,7 +781,6 @@ internal fun KlyroSettingsSheet(
 
                                     }
                                 }
-                            } else {
                                 KlyroSectionHeading(stringResource(R.string.appearance_home_section))
                                 KlyroAppearanceGroup(stringResource(R.string.appearance_home_illustration_heading)) {
                                     val mascotEnabled = com.oryn.terminal.rememberHomeMascotEnabled()
@@ -799,19 +794,6 @@ internal fun KlyroSettingsSheet(
                                                 .putBoolean(com.oryn.terminal.HOME_MASCOT_ENABLED, enabled).apply()
                                         }
                                     )
-                                    if (mascotEnabled) {
-                                        Surface(
-                                            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
-                                            color = colors.key,
-                                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
-                                        ) {
-                                            com.oryn.terminal.KlyroHomePixelCover(
-                                                height = 88.dp,
-                                                screenChrome = colors.sheet,
-                                                illustration = illustration
-                                            )
-                                        }
-                                    }
                                     Text("Style", color = colors.muted, style = MaterialTheme.typography.labelMedium)
                                     Column(Modifier.selectableGroup(),
                                         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
@@ -883,7 +865,6 @@ internal fun KlyroSettingsSheet(
                                         )
                                     }
                                 }
-                            }
                             SettingsRowLink(
                                 stringResource(R.string.launcher_icon_page),
                                 if (brandReady) klyroLauncherIconLabel(selectedBrand)

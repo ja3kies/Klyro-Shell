@@ -198,8 +198,7 @@ internal fun HomeSessionSurface(
             if (mascotEnabled) {
                 val palette = remember(ui.accentId, ui.accent, hasError) {
                     // Use the dark variant of the selected accent against the dark portrait.
-                    val accent = if (ui.accentId.startsWith("mono-")) ui.accent
-                    else KlyroColors.create(dark = true, accentId = ui.accentId).accent
+                    val accent = KlyroColors.create(dark = true, accentId = ui.accentId).accent
                     KlyroMascotPalette(accent, hasError = hasError)
                 }
                 val tap = if (enabled && !running) {

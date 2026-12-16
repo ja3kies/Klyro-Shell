@@ -652,11 +652,26 @@ class MainActivity : ComponentActivity() {
                 themePreferences.registerOnSharedPreferenceChangeListener(listener)
                 onDispose { themePreferences.unregisterOnSharedPreferenceChangeListener(listener) }
             }
+            // One-time migration: legacy mono app themes become an app
+            // light/dark mode plus the equivalent terminal pack extension.
+            LaunchedEffect(Unit) {
+                val storedMode = themePreferences.getString("theme_mode", null)
+                if (storedMode?.startsWith("mono-") == true) {
+                    val packId = if (storedMode == "mono-paper") "mono-paper" else "mono-black"
+                    val appMode = if (storedMode == "mono-paper") "light" else "dark"
+                    themePreferences.edit().putString("theme_mode", appMode).commit()
+                    runCatching {
+                        com.oryn.terminal.ui.KlyroTerminalPackPreferences(applicationContext)
+                            .update { it.install(packId).apply(packId) }
+                    }
+                    themeMode = appMode
+                }
+            }
             val darkTheme = themeMode == "dark" || themeMode == "mono-black" ||
+                themeMode == "mono-contrast" ||
                 (themeMode == "system" && isSystemInDarkTheme())
             val palette = remember(darkTheme, accentId, themeMode) {
-                if (themeMode.startsWith("mono-")) KlyroColors.monochrome(themeMode)
-                else KlyroColors.create(darkTheme, accentId)
+                KlyroColors.resolve(themeMode, accentId, isSystemInDarkTheme())
             }
             // SideEffect runs after EVERY recomposition, including every
             // output-revision tick emitted by pkg/apt. Binder/window insets

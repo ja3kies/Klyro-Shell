@@ -194,24 +194,16 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Check and install Klyro updates").assertIsDisplayed()
     }
 
-    @Test fun monochromeChoicesAreDirectAndOledSharesTheAppearanceModes() {
-        val mode = mutableStateOf("light")
-        ui.setContent {
-            MaterialTheme {
-                Fixture("appearance", themeMode = mode.value, onThemeModeChange = { mode.value = it })
-            }
-        }
-        // No expander: OLED and both monochrome styles are proposed directly.
-        ui.onNodeWithContentDescription("Monochrome themes").assertDoesNotExist()
-        ui.onNodeWithTag("theme-preview-mono-black").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithTag("theme-preview-mono-contrast").assertIsDisplayed()
-        ui.onNodeWithTag("theme-preview-mono-paper").assertIsDisplayed()
-        ui.onNodeWithTag("theme-preview-mono-black").performClick()
-        ui.onNodeWithTag("theme-preview-mono-black").assertIsSelected()
-        ui.runOnIdle { assertEquals("mono-black", mode.value) }
-        ui.onNodeWithTag("theme-preview-mono-paper").performScrollTo().performClick()
-        ui.runOnIdle { assertEquals("mono-paper", mode.value) }
-        ui.onNodeWithContentDescription("Choose custom accent").assertDoesNotExist()
+    @Test fun appearanceModesExcludeMonochromeTerminalPacks() {
+        ui.setContent { MaterialTheme { Fixture("appearance") } }
+        // Monochrome schemes live in Plugins as terminal packs, not app themes.
+        ui.onNodeWithTag("theme-preview-mono-black").assertDoesNotExist()
+        ui.onNodeWithTag("theme-preview-mono-paper").assertDoesNotExist()
+        ui.onNodeWithTag("theme-preview-mono-contrast").assertDoesNotExist()
+        ui.onNodeWithTag("theme-preview-system").assertIsDisplayed()
+        ui.onNodeWithTag("theme-preview-light").assertIsDisplayed()
+        ui.onNodeWithTag("theme-preview-dark").assertIsDisplayed()
+        ui.onNodeWithText("Terminal theme").assertIsDisplayed()
     }
 
     @Test fun accentTargetsKeepTheirSizeInNarrowAppearance() {
