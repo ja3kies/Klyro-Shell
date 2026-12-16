@@ -545,7 +545,10 @@ internal fun KlyroCommandPalette(
                                     Column(Modifier.weight(1f)) {
                                         Text(script.label, fontWeight = FontWeight.SemiBold,
                                             color = colors.foreground)
-                                        Text(script.path, color = colors.muted,
+                                        Text(
+                                            if (script.executable) script.path
+                                            else script.path + " · not executable (chmod +x first)",
+                                            color = if (script.executable) colors.muted else colors.warningInk,
                                             fontFamily = FontFamily.Monospace,
                                             style = MaterialTheme.typography.bodySmall,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -728,7 +731,12 @@ internal fun KlyroCommandPalette(
     }
 }
 
-private data class KlyroUserScript(val label: String, val path: String, val insert: String)
+private data class KlyroUserScript(
+    val label: String,
+    val path: String,
+    val insert: String,
+    val executable: Boolean
+)
 
 private fun discoverUserScripts(homeDir: File?): List<KlyroUserScript> {
     if (homeDir == null || !homeDir.isDirectory) return emptyList()
@@ -751,7 +759,7 @@ private fun discoverUserScripts(homeDir: File?): List<KlyroUserScript> {
         if (!executable) return
         val displayPath = file.absolutePath.replaceFirst(homeDir.absolutePath, "~")
         val quoted = shellQuote(file.absolutePath)
-        out += KlyroUserScript(label = name, path = displayPath, insert = quoted)
+        out += KlyroUserScript(label = name, path = displayPath, insert = quoted, executable = file.canExecute())
     }
     roots.filter { it.isDirectory }.forEach { dir ->
         dir.listFiles()?.sortedBy { it.name.lowercase() }?.forEach { add(it) }

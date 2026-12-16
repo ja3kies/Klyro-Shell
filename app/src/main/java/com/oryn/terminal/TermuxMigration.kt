@@ -105,6 +105,7 @@ internal object TermuxMigration {
             val prefix = headerString(header, 345, 155)
             val name = if (prefix.isNotEmpty() && !nameRaw.contains('/')) "$prefix/$nameRaw" else nameRaw
             val size = parseOctal(header, 124, 12)
+            val mode = parseOctal(header, 100, 8)
             val type = header[156].toInt().toChar()
             val linkName = headerString(header, 157, 100)
 
@@ -135,7 +136,11 @@ internal object TermuxMigration {
                 isRegular -> {
                     val n = copyTarFile(input, size, root, target, bytes)
                     skipPadding(input, size)
-                    if (n < 0) skipped++ else { files++; bytes += n; if (files % 25 == 0) onProgress("Imported $files files…") }
+                    if (n < 0) skipped++ else {
+                        files++; bytes += n
+                        if (mode and 0x49L != 0L) runCatching { target.setExecutable(true, false) }
+                        if (files % 25 == 0) onProgress("Imported $files files…")
+                    }
                 }
                 else -> { skipPayload(input, size); skipPadding(input, size); skipped++ } // devices, fifos, etc.
             }

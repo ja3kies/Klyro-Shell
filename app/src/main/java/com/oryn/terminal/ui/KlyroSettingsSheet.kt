@@ -111,6 +111,8 @@ import androidx.compose.ui.platform.LocalDensity
  * the shell and all file actions remain delegated to Android's SAF handlers.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private enum class StorageAccessState { NONE, FOLDER_ONLY, ALL_FILES }
+
 @Composable
 internal fun KlyroSettingsSheet(
     initialSection: String,
@@ -262,6 +264,7 @@ internal fun KlyroSettingsSheet(
         }
     }
     var authorizedFolderCount by remember { mutableStateOf(-1) }
+    var allFilesGranted by remember { mutableStateOf(false) }
     var folderRevision by remember { mutableStateOf(0) }
     LaunchedEffect(context, section, folderRevision) {
         if (section == "files") {
@@ -277,6 +280,10 @@ internal fun KlyroSettingsSheet(
                         it.isReadPermission && it.uri.toString() in savedTrees
                     }
                 }.getOrDefault(-2)
+            }
+            allFilesGranted = withContext(Dispatchers.IO) {
+                android.os.Build.VERSION.SDK_INT >= 30 &&
+                    android.os.Environment.isExternalStorageManager()
             }
         }
     }
@@ -974,7 +981,18 @@ internal fun KlyroSettingsSheet(
                             }.isSuccess
                             if (!launched) chooseFolder()
                         }
-                        if (!authorized && authorizedFolderCount != -2) {
+                        val storageAccessState = when {
+                            allFilesGranted -> StorageAccessState.ALL_FILES
+                            authorized -> StorageAccessState.FOLDER_ONLY
+                            else -> StorageAccessState.NONE
+                        }
+                        if (storageAccessState == StorageAccessState.ALL_FILES) {
+                            SettingsRowLink(
+                                "Storage access",
+                                "All files access granted",
+                                R.drawable.hugeicons_folder_01
+                            ) { chooseStorage() }
+                        } else if (!authorized && authorizedFolderCount != -2) {
                             KlyroPrimaryButton(onClick = chooseStorage, modifier = Modifier.fillMaxWidth()) {
                                 Text("Allow storage access")
                             }

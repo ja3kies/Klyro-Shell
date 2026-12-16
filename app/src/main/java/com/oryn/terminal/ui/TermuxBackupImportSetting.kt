@@ -75,8 +75,31 @@ internal fun TermuxBackupImportSetting() {
                     )
                     paths.prepareLayout()
                     var name = "termux-backup.tar.gz"
-                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                        if (c.moveToFirst()) name = c.getString(0) ?: name
+                    var declaredSize = -1L
+                    context.contentResolver.query(
+                        uri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                        null, null, null
+                    )?.use { c ->
+                        if (c.moveToFirst()) {
+                            name = c.getString(0) ?: name
+                            declaredSize = if (c.columnCount > 1 && !c.isNull(1)) c.getLong(1) else -1L
+                        }
+                    }
+                    val lowerName = name.lowercase()
+                    val supportedName = lowerName.endsWith(".tar.gz") || lowerName.endsWith(".tgz") ||
+                        lowerName.endsWith(".tar") || lowerName.endsWith(".zip")
+                    if (!supportedName) {
+                        throw IOException("Unsupported archive ($name). Choose a Termux backup (.tar.gz, .tar or .zip).")
+                    }
+                    val freeBytes = runCatching {
+                        android.os.StatFs(paths.home.absolutePath).availableBytes
+                    }.getOrDefault(Long.MAX_VALUE)
+                    if (declaredSize > 0 && freeBytes < declaredSize) {
+                        throw IOException(
+                            "Not enough free space in Kopa home: backup needs about " +
+                                "${declaredSize / 1_000_000} MB, only ${freeBytes / 1_000_000} MB free."
+                        )
                     }
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         TermuxMigration.importArchive(input, name, paths.home) { msg ->
