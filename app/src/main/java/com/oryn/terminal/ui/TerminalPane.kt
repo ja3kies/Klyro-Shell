@@ -218,6 +218,7 @@ fun TerminalPane(
     onReorderWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
     onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
     onOpenPlugins: (() -> Unit)? = null,
+    onLanguageChange: (String) -> Unit = {},
     onLaunchSsh: ((com.oryn.terminal.ssh.KopaSshProfile) -> Unit)? = null
 ) {
     val ui = LocalKlyroColors.current
@@ -1238,6 +1239,12 @@ fun TerminalPane(
                 findDockOutput()
             }
         }
+        val lfKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("LF", description = "Insert line feed (new line without executing)",
+                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) {
+                sendCodePointIfRunning(session, 10)
+            }
+        }
         val clearKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("CLEAR", description = "Clear terminal screen at shell; otherwise clear scrollback", glyph = R.drawable.hugeicons_eraser,
                 cautionOnPress = true, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys && session.emulator?.isAlternateBufferActive != true &&
@@ -1330,6 +1337,7 @@ fun TerminalPane(
                     Column(Modifier.weight(1f)) {
                         KlyroTerminalKeyRow(keyCount = 2) { pageUpKey(); pageDownKey() }
                         KlyroTerminalKeyRow(keyCount = 2) { findKey(); pasteKey() }
+                        KlyroTerminalKeyRow(keyCount = 1) { lfKey() }
                     }
                     Column(Modifier.weight(1f)) {
                 KlyroPinnedCommandBar(
@@ -1532,6 +1540,7 @@ fun TerminalPane(
                 if (fnActive) add("Fn")
             },
             onSetupStorage = onSetupStorage,
+            onLanguageChange = onLanguageChange,
             onImportStorageFolder = onImportStorageFolder,
             diagnosticReport = diagnosticReport,
             onRecheckEnvironment = onRecheck,

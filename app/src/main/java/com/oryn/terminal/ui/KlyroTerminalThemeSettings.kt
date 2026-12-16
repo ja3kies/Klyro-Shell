@@ -275,7 +275,7 @@ private fun ThemeEntryRow(name: String, supporting: String, modifier: Modifier, 
 }
 
 @Composable
-private fun ThemeSelectionRow(
+internal fun ThemeSelectionRow(
     name: String, description: String?, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit
 ) {
     val colors = LocalKlyroColors.current

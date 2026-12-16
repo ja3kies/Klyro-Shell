@@ -568,6 +568,41 @@ class MainActivity : ComponentActivity() {
     private var installer: TermuxBootstrapInstaller? = null
     private var runtimeInstaller: ProotRuntimeInstaller? = null
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        // Pre-Android-13 manual locale; on 33+ the framework per-app locale
+        // (set in applyAppLanguage) drives string resources instead.
+        val tag = if (android.os.Build.VERSION.SDK_INT < 33) {
+            newBase.getSharedPreferences("klyro_ui_theme", MODE_PRIVATE)
+                .getString("app_language", "") ?: ""
+        } else {
+            ""
+        }
+        val wrapped = if (tag.isNotEmpty()) {
+            val config = android.content.res.Configuration(newBase.resources.configuration)
+            config.setLocale(java.util.Locale.forLanguageTag(tag))
+            newBase.createConfigurationContext(config)
+        } else {
+            newBase
+        }
+        super.attachBaseContext(wrapped)
+    }
+
+    private fun applyAppLanguage(tag: String) {
+        getSharedPreferences("klyro_ui_theme", MODE_PRIVATE)
+            .edit().putString("app_language", tag).apply()
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val localeManager = getSystemService(android.app.LocaleManager::class.java)
+            localeManager?.applicationLocales = if (tag.isEmpty()) {
+                android.os.LocaleList.getEmptyLocaleList()
+            } else {
+                android.os.LocaleList.forLanguageTags(tag)
+            }
+            // The framework recreates activities with the new locales.
+        } else {
+            recreate()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.oryn.terminal.ui.KlyroAccentRotationController.start(applicationContext)
@@ -1775,6 +1810,7 @@ private fun OrynTerminalApp(
                 onLaunchSsh = onLaunchSsh,
                 onReturnHome = onReturnHome,
                 onOpenPlugins = { showPlugins = true },
+                onLanguageChange = { applyAppLanguage(it) },
                 onSetupStorage = onSetupStorage,
                 onImportStorageFolder = onImportStorageFolder,
                 sessionClient = sessionClient,

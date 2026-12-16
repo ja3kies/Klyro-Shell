@@ -57,6 +57,8 @@ WORKFLOW_PRINCIPLES = [
     "Compile-fix loop: read the exact CI error, fix root cause, push, re-check.",
     "Never duplicate an integration: before adding a component, state, label "
     "or preference store, search for an existing equivalent and extend it.",
+    "Study upstream Termux implementations before rewriting terminal/root "
+    "features; reuse proven mechanisms where licence allows (absorbed R62).",
 ]
 
 # Symbols removed by design; any reappearance in main sources is a candidate.

@@ -139,6 +139,7 @@ internal fun KlyroSettingsSheet(
     onCopyDiagnostic: () -> Unit,
     onShareDiagnostic: () -> Unit,
     onDismiss: () -> Unit,
+    onLanguageChange: (String) -> Unit = {},
     fromHome: Boolean = false,
     initialUpdateHistory: Boolean = false,
 ) {
@@ -166,6 +167,13 @@ internal fun KlyroSettingsSheet(
     var showIllustrationLicense by rememberSaveable { mutableStateOf(false) }
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    var appLanguageTag by rememberSaveable {
+        mutableStateOf(
+            context.getSharedPreferences("klyro_ui_theme", Context.MODE_PRIVATE)
+                .getString("app_language", "") ?: ""
+        )
+    }
+    var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
     val chooseFolder: () -> Unit = { if (onSetupStorage()) onDismiss() }
     val chooseStorage: () -> Unit = {
         val launched = runCatching {
@@ -592,6 +600,49 @@ internal fun KlyroSettingsSheet(
                                 onUpdateAccentPalette = { next, preferred -> updateAccentPalette(next, preferred) },
                                 rotationContent = { KlyroAccentRotationSetting(accentRotation) }
                             )
+                                SettingsRowLink(
+                                    "Language",
+                                    when (appLanguageTag) {
+                                        "fr" -> "Français"
+                                        "en" -> "English"
+                                        else -> "System default"
+                                    },
+                                    R.drawable.hugeicons_settings_01
+                                ) { showLanguagePicker = true }
+                                if (showLanguagePicker) {
+                                    KlyroDialog(
+                                        onDismissRequest = { showLanguagePicker = false },
+                                        containerColor = colors.sheet,
+                                        title = { Text("Language") },
+                                        text = {
+                                            Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                                                listOf(
+                                                    "" to "System default",
+                                                    "en" to "English",
+                                                    "fr" to "Français"
+                                                ).forEach { (tag, label) ->
+                                                    ThemeSelectionRow(
+                                                        label,
+                                                        description = null,
+                                                        selected = appLanguageTag == tag,
+                                                        enabled = true,
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        appLanguageTag = tag
+                                                        showLanguagePicker = false
+                                                        onLanguageChange(tag)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        confirmButton = {
+                                            KlyroModalQuietButton(
+                                                onClick = { showLanguagePicker = false },
+                                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                            ) { Text("Close") }
+                                        }
+                                    )
+                                }
                                 KlyroSectionHeading(stringResource(R.string.appearance_terminal_section))
                                 KlyroAppearanceGroup("Terminal text") {
                                     KlyroTerminalThemeSettings()

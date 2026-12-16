@@ -28,6 +28,11 @@ Executable : `tools/hyperagent.py` (Python stdlib uniquement, aucun appel LLM).
 - CI verte → installation Shizuku (étape appareil hors autorité de l’agent).
 - Une ligne de cahier par requête, statut tenu à jour.
 - Boucle compile→erreur exacte→cause racine→correctif→CI.
+- Anti-doublon : avant toute intégration, vérifier qu’aucun composant, état,
+  label ou store équivalent n’existe déjà (déclarations, labels de lignes,
+  littéraux dupliquant une ressource string utilisée ailleurs).
+- Étudier les implémentations Termux upstream avant de réécrire une
+  fonctionnalité terminal/root (réutiliser les mécanismes éprouvés).
 
 ## Frontières d’autorité (fixes, non modifiables par l’agent)
 
