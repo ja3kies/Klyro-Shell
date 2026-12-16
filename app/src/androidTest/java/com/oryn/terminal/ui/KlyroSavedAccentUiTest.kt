@@ -54,8 +54,7 @@ class KlyroSavedAccentUiTest {
                     accentId = accentId, onAccentIdChange = onChange, fontSizeSp = 14f,
                     fontFamilyId = "system", onFontFamilyChange = {}, onFontChange = {},
                     onResetFont = {}, onResetModifiers = {}, activeModifiers = emptySet(),
-                    onSetupStorage = { true }, onImportStorageFolder = { true }, onImportFile = { true }, onExportFile = { true },
-                    diagnosticReport = "Fixture", onRecheckEnvironment = {}, onCopyDiagnostic = {},
+                    onSetupStorage = { true }, onImportStorageFolder = { true }, diagnosticReport = "Fixture", onRecheckEnvironment = {}, onCopyDiagnostic = {},
                     onShareDiagnostic = {}, onDismiss = {}
                 )
             }

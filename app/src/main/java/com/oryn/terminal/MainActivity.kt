@@ -693,12 +693,8 @@ class MainActivity : ComponentActivity() {
             // their final values, avoiding per-frame native and Binder updates.
             val motionEnabled = rememberHomeMotionEnabled()
             val visualPalette = com.oryn.terminal.ui.rememberAnimatedKlyroPalette(palette, motionEnabled)
-            val migrationAccess = remember(themePreferences) {
-                com.oryn.terminal.ui.KopaMigrationAccess(workspaceStore, themePreferences)
-            }
             CompositionLocalProvider(LocalKlyroColors provides visualPalette,
-                LocalKlyroMotionEnabled provides motionEnabled,
-                com.oryn.terminal.ui.LocalKopaMigration provides migrationAccess) {
+                LocalKlyroMotionEnabled provides motionEnabled) {
                 MaterialTheme(
                     colorScheme = if (darkTheme) darkColorScheme(
                         surface = visualPalette.chrome,
@@ -839,20 +835,7 @@ class MainActivity : ComponentActivity() {
                     onNewTab = ::launchBash,
                     onLaunchSsh = { launchSession(it) },
                     onReturnHome = { showWelcomeScreen = true },
-                    onImportFile = ::chooseFileToImport,
-                    onExportFile = ::chooseFileToExport,
                     onSetupStorage = ::chooseStorageFolder,
-                    onSetupSharedStorage = {
-                        if (!showSharedStorageSetup && !sharedStorageRequestActive && !sharedStorageFinishing &&
-                            pendingStorageRequestToken == null
-                        ) {
-                            showSharedStorageSetup = true
-                            true
-                        } else {
-                            Toast.makeText(this, R.string.settings_shared_storage_busy, Toast.LENGTH_SHORT).show()
-                            false
-                        }
-                    },
                     onImportStorageFolder = ::importFromAuthorizedFolder,
                     terminalTitle = terminalState.terminalTitle,
                     sessionClient = terminalState.sessionClient,
@@ -1583,10 +1566,7 @@ private fun OrynTerminalApp(
     onNewTab: () -> Unit,
     onLaunchSsh: ((com.oryn.terminal.ssh.KopaSshProfile) -> Unit)? = null,
     onReturnHome: () -> Unit,
-    onImportFile: () -> Boolean,
-    onExportFile: () -> Boolean,
     onSetupStorage: () -> Boolean,
-    onSetupSharedStorage: () -> Boolean,
     onImportStorageFolder: () -> Boolean,
     terminalTitle: String,
     sessionClient: OrynTerminalSessionClient?,
@@ -1813,10 +1793,7 @@ private fun OrynTerminalApp(
                 onLaunchSsh = onLaunchSsh,
                 onReturnHome = onReturnHome,
                 onOpenPlugins = { showPlugins = true },
-                onImportFile = onImportFile,
-                onExportFile = onExportFile,
                 onSetupStorage = onSetupStorage,
-                onSetupSharedStorage = onSetupSharedStorage,
                 onImportStorageFolder = onImportStorageFolder,
                 sessionClient = sessionClient,
                 viewClient = viewClient,
@@ -2213,10 +2190,7 @@ private fun OrynTerminalApp(
             onResetModifiers = { viewClient?.releaseModifiers() },
             activeModifiers = homeModifiers,
             onSetupStorage = onSetupStorage,
-            onSetupSharedStorage = onSetupSharedStorage,
             onImportStorageFolder = onImportStorageFolder,
-            onImportFile = onImportFile,
-            onExportFile = onExportFile,
             diagnosticReport = diagnosticReport,
             onRecheckEnvironment = onRecheck,
             healthPhase = healthPhase,

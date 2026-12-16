@@ -127,8 +127,6 @@ internal fun KlyroSettingsSheet(
     activeModifiers: Set<String>,
     onSetupStorage: () -> Boolean,
     onImportStorageFolder: () -> Boolean,
-    onImportFile: () -> Boolean,
-    onExportFile: () -> Boolean,
     diagnosticReport: String,
     onRecheckEnvironment: () -> Unit,
     healthPhase: KlyroHealthReport.Phase = KlyroHealthReport.Phase.UNCHECKED,
@@ -138,7 +136,6 @@ internal fun KlyroSettingsSheet(
     onDismiss: () -> Unit,
     fromHome: Boolean = false,
     initialUpdateHistory: Boolean = false,
-    onSetupSharedStorage: (() -> Boolean)? = null
 ) {
     var section by rememberSaveable(initialSection) {
         mutableStateOf(initialSection.takeIf {
@@ -968,17 +965,8 @@ internal fun KlyroSettingsSheet(
                         val authorized = authorizedFolderCount > 0
                         KlyroSectionHeading("Storage")
                         val chooseFolder: () -> Unit = { if (onSetupStorage()) onDismiss() }
-                        val chooseStorage: () -> Unit = {
-                            val launched = runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                        Uri.parse("package:${context.packageName}"))
-                                )
-                            }.isSuccess
-                            if (!launched) chooseFolder()
-                        }
                         if (!authorized && authorizedFolderCount != -2) {
-                            KlyroPrimaryButton(onClick = chooseStorage, modifier = Modifier.fillMaxWidth()) {
+                            KlyroPrimaryButton(onClick = chooseFolder, modifier = Modifier.fillMaxWidth()) {
                                 Text("Allow storage access")
                             }
                         } else {

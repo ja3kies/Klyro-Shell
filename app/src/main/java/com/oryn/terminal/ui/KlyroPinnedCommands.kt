@@ -192,7 +192,7 @@ internal fun KlyroPinnedCommandBar(
                                     KlyroMenuItem("Delete", R.drawable.hugeicons_trash, destructive = true) {
                                         menuId = null; remove = command
                                     }
-                                    KlyroMenuItem("Reorder", R.drawable.hugeicons_more_vertical, enabled = shown.size > 1) {
+                                    KlyroMenuItem("Reorder", R.drawable.hugeicons_drag_drop_vertical, enabled = shown.size > 1) {
                                         menuId = null; reorder = true
                                     }
                                 }

@@ -220,7 +220,7 @@ internal fun KlyroGradleCatalog(
                                     Featured.SPOTLESS -> R.string.gradle_catalog_spotless
                                 }), color = colors.muted, style = MaterialTheme.typography.bodySmall)
                             }
-                            Icon(painterResource(if (shown) R.drawable.hugeicons_arrow_down_02 else R.drawable.hugeicons_chevron_right),
+                            Icon(painterResource(if (shown) R.drawable.hugeicons_arrow_up_02 else R.drawable.hugeicons_arrow_down_02),
                                 null, tint = colors.muted, modifier = Modifier.size(20.dp))
                         }
                     }

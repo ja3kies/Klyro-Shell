@@ -58,17 +58,14 @@ class SettingsRefinementUiTest {
         onRecheckEnvironment: () -> Unit = {},
         onDismiss: () -> Unit = {},
         fromHome: Boolean = false,
-        onSharedStorage: (() -> Boolean)? = null,
         onChooseFolder: () -> Boolean = { true },
-        onImportFile: () -> Boolean = { true }
     ) {
         KlyroSettingsSheet(
             initialSection = initialSection, themeMode = themeMode, onThemeModeChange = onThemeModeChange,
             accentId = "cyan", onAccentIdChange = {}, fontSizeSp = fontSize,
             fontFamilyId = "system", onFontFamilyChange = {}, onFontChange = onFontChange,
             onResetFont = {}, onResetModifiers = {}, activeModifiers = emptySet(),
-            onSetupStorage = onChooseFolder, onSetupSharedStorage = onSharedStorage, onImportStorageFolder = { true }, onImportFile = onImportFile, onExportFile = { true },
-            diagnosticReport = report, healthPhase = healthPhase, lastEnvironmentCheck = lastEnvironmentCheck,
+            onSetupStorage = onChooseFolder, onImportStorageFolder = { true }, diagnosticReport = report, healthPhase = healthPhase, lastEnvironmentCheck = lastEnvironmentCheck,
             onRecheckEnvironment = onRecheckEnvironment, onCopyDiagnostic = {},
             onShareDiagnostic = {}, onDismiss = onDismiss, fromHome = fromHome
         )
@@ -85,36 +82,6 @@ class SettingsRefinementUiTest {
         ui.onNodeWithTag("klyro-settings-heading")
             .assertTextEquals(context.getString(R.string.settings_route_files))
         ui.runOnIdle { assertEquals(0, closes) }
-    }
-
-    @Test fun refusedStorageActionsKeepSettingsOpenAndAcceptedActionDismissesOnce() {
-        var imports = 0
-        var shared = 0
-        var closes = 0
-        val visible = mutableStateOf(true)
-        ui.setContent { MaterialTheme {
-            if (visible.value) Fixture(
-                "files",
-                onImportFile = { ++imports == 2 },
-                onSharedStorage = { shared++; false },
-                onDismiss = { closes++; visible.value = false }
-            )
-        } }
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val direct = context.getString(com.oryn.terminal.R.string.shared_storage_title)
-        val file = context.getString(com.oryn.terminal.R.string.klyro_import_label)
-        ui.onNodeWithText(direct).performScrollTo().assertIsDisplayed().performClick()
-        ui.onNodeWithText(file).performScrollTo().assertIsDisplayed().performClick()
-        ui.runOnIdle {
-            assertEquals(1, shared)
-            assertEquals(1, imports)
-            assertEquals(0, closes)
-        }
-        ui.onNodeWithText(file).assertIsDisplayed().performClick()
-        ui.runOnIdle {
-            assertEquals(2, imports)
-            assertEquals(1, closes)
-        }
     }
 
     @Test fun largeTextThemeChoicesStackAndRemainClickable() {

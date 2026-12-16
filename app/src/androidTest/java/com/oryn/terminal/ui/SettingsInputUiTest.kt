@@ -28,8 +28,7 @@ class SettingsInputUiTest {
                         fontSizeSp = selectedSize, fontFamilyId = "default",
                         onFontFamilyChange = {}, onFontChange = { selectedSize = it },
                         onResetFont = {}, onResetModifiers = {}, activeModifiers = emptySet(),
-                        onSetupStorage = { true }, onImportStorageFolder = { true }, onImportFile = { true },
-                        onExportFile = { true }, diagnosticReport = "", onRecheckEnvironment = {},
+                        onSetupStorage = { true }, onImportStorageFolder = { true }, diagnosticReport = "", onRecheckEnvironment = {},
                         onCopyDiagnostic = {}, onShareDiagnostic = {}, onDismiss = {}
                     )
                 }
