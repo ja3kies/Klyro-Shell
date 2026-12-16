@@ -139,7 +139,6 @@ internal fun KlyroSettingsSheet(
     onCopyDiagnostic: () -> Unit,
     onShareDiagnostic: () -> Unit,
     onDismiss: () -> Unit,
-    onOpenPlugins: (() -> Unit)? = null,
     fromHome: Boolean = false,
     initialUpdateHistory: Boolean = false,
 ) {
@@ -590,15 +589,6 @@ internal fun KlyroSettingsSheet(
                                         )
                                     }
                                 }
-                                val terminalPackState = rememberTerminalPackState()
-                                SettingsRowLink(
-                                    "Terminal theme",
-                                    terminalPackState.theme?.let { packId ->
-                                        com.oryn.terminal.plugins.KlyroTerminalPacks.entries
-                                            .firstOrNull { it.id == packId }?.name
-                                    } ?: "Default",
-                                    R.drawable.hugeicons_terminal
-                                ) { onOpenPlugins?.invoke() }
                                     Column {
                                         val accents = accentPalette.state.visible
                                         val railState = rememberLazyListState()
@@ -698,7 +688,6 @@ internal fun KlyroSettingsSheet(
                                     }
                                 }
                             }
-                            if (!fromHome) {
                                 KlyroSectionHeading(stringResource(R.string.appearance_terminal_section))
                                 KlyroAppearanceGroup("Terminal text") {
                                     KlyroTerminalThemeSettings()
@@ -810,7 +799,7 @@ internal fun KlyroSettingsSheet(
                                                 border = if (active) BorderStroke(1.dp, colors.accent) else null
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(horizontal = KlyroUiMetrics.spaceMd, vertical = KlyroUiMetrics.spaceSm),
+                                                    modifier = Modifier.padding(horizontal = KlyroUiMetrics.spaceMd, vertical = KlyroUiMetrics.spaceXs),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                                                 ) {
@@ -874,7 +863,6 @@ internal fun KlyroSettingsSheet(
                                 ribbonWinkEvent = 0
                                 section = "launcher-icons"
                             }
-                            if (!fromHome) {
                                 KlyroAppearanceDisclosure(
                                     expanded = advancedAppearance,
                                     motionEnabled = motionEnabled,
@@ -894,8 +882,6 @@ internal fun KlyroSettingsSheet(
                                         TerminalFrameMotifPicker()
                                     }
                                 }
-                            }
-                        }
                     }
                     "launcher-icons" -> {
                         KlyroLauncherIconGallery(

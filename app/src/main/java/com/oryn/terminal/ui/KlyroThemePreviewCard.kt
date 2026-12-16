@@ -85,7 +85,7 @@ internal fun KlyroThemePreviewCard(
     val pressed by pressSource.collectIsPressedAsState()
     Surface(
         modifier = modifier
-            .heightIn(min = 78.dp)
+            .heightIn(min = 64.dp)
             .clickable(interactionSource = pressSource,
                 indication = androidx.compose.foundation.LocalIndication.current,
                 role = Role.RadioButton, onClickLabel = "Use $label theme", onClick = onClick)
@@ -100,7 +100,7 @@ internal fun KlyroThemePreviewCard(
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth().height(40.dp)
+                modifier = Modifier.fillMaxWidth().height(28.dp)
                     .border(KlyroUiMetrics.selectedBorder, current.accent.copy(alpha = selection), RoundedCornerShape(selectedCorner))
                     .padding(2.dp).clearAndSetSemantics { },
                 contentAlignment = Alignment.Center
@@ -108,7 +108,7 @@ internal fun KlyroThemePreviewCard(
                 if (mode == "system") {
                     // One preview for BOTH device appearances, never inherit a stale mono preview.
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(40.dp)
+                        modifier = Modifier.fillMaxWidth().height(28.dp)
                             .clip(RoundedCornerShape((selectedCorner - 2.dp).coerceAtLeast(4.dp)))
                     ) {
                         listOf(lightPreview, darkPreview).forEach { palette ->
@@ -125,7 +125,7 @@ internal fun KlyroThemePreviewCard(
                     }
                 } else {
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(40.dp)
+                        modifier = Modifier.fillMaxWidth().height(28.dp)
                             .background(preview.terminal, RoundedCornerShape((selectedCorner - 2.dp).coerceAtLeast(4.dp)))
                             .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically

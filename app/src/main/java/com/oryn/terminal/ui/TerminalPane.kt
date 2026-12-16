@@ -1538,7 +1538,6 @@ fun TerminalPane(
                 if (fnActive) add("Fn")
             },
             onSetupStorage = onSetupStorage,
-            onOpenPlugins = onOpenPlugins,
             onImportStorageFolder = onImportStorageFolder,
             diagnosticReport = diagnosticReport,
             onRecheckEnvironment = onRecheck,
