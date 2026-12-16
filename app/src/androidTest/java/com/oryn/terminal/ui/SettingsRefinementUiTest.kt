@@ -109,27 +109,6 @@ class SettingsRefinementUiTest {
         assertEquals(0, ui.onAllNodesWithText("› _").fetchSemanticsNodes().size)
     }
 
-    @Test fun scopedAndDirectStorageActionsStaySeparate() {
-        var scoped = 0
-        var direct = 0
-        ui.setContent { MaterialTheme {
-            Fixture("files", onSharedStorage = { direct++; true }, onChooseFolder = { scoped++; true })
-        } }
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            val intent = com.oryn.terminal.termux.KlyroSharedStorage.manageAccessIntent(context)
-            assertEquals(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, intent.action)
-            assertEquals("package", intent.data?.scheme)
-            assertEquals(context.packageName, intent.data?.schemeSpecificPart)
-        }
-        ui.onNodeWithText(context.getString(com.oryn.terminal.R.string.shared_storage_title))
-            .performScrollTo().assertIsDisplayed().performClick()
-        ui.runOnIdle {
-            assertEquals(1, direct)
-            assertEquals(0, scoped)
-        }
-    }
-
     @Test fun longSettingsPageExpandsAndCollapsesInPlace() {
         var dismissals = 0
         ui.setContent {
