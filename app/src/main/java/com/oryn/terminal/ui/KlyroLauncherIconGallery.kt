@@ -108,12 +108,12 @@ internal fun KlyroLauncherIconGallery(
     }
 
     @Composable
-    fun ChoiceTile(base: String, tint: String?, subtitle: String) {
+    fun ChoiceTile(base: String, tint: String?, subtitle: String, tileModifier: Modifier = Modifier) {
         val choice = if (tint == null) base else KlyroBrandChoice.tinted(base, tint)
         val label = klyroLauncherIconLabel(choice)
         val active = brandReady && selectedBrand == choice
         Surface(
-            modifier = Modifier.weight(1f)
+            modifier = tileModifier
                 .heightIn(min = KlyroUiMetrics.minTouch)
                 .testTag("launcher-choice-$choice")
                 .semantics { contentDescription = label }
@@ -157,7 +157,7 @@ internal fun KlyroLauncherIconGallery(
             modifier = Modifier.semantics { heading() }
         )
         KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = 220.dp) {
-            KlyroBrandChoice.BASES.forEach { base -> ChoiceTile(base, null, klyroLauncherIconName(base)) }
+            KlyroBrandChoice.BASES.forEach { base -> ChoiceTile(base, null, klyroLauncherIconName(base), Modifier.weight(1f)) }
         }
 
         KlyroBrandChoice.TINTS.forEach { tint ->
@@ -168,7 +168,7 @@ internal fun KlyroLauncherIconGallery(
                 modifier = Modifier.semantics { heading() }
             )
             KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = 220.dp) {
-                KlyroBrandChoice.BASES.forEach { base -> ChoiceTile(base, tint, klyroLauncherIconName(base)) }
+                KlyroBrandChoice.BASES.forEach { base -> ChoiceTile(base, tint, klyroLauncherIconName(base), Modifier.weight(1f)) }
             }
         }
     }
