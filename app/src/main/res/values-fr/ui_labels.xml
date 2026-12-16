@@ -173,4 +173,26 @@
     <string name="storage_allow_access">Autoriser l’accès au stockage</string>
     <string name="devtools_confirm_title">Confirmer %1$s</string>
     <string name="devtools_confirm_body">La sortie du terminal et le code de sortie du shell font foi ; la mise en file n’est pas une exécution réussie.</string>
+
+    <string name="action_back">Retour</string>
+    <string name="action_home">Accueil</string>
+    <string name="plugins_find_pack">Trouver un pack ou une commande</string>
+    <string name="plugins_insert_hint">Les packs de commandes insèrent des commandes dans ton terminal.</string>
+    <string name="action_remove">Retirer</string>
+    <string name="plugins_import_title">Importer un pack</string>
+    <string name="plugins_import_body">Choisis un fichier JSON jusqu’à 16 Ko. Vérifie ses commandes avant de l’installer.</string>
+    <string name="plugins_add_title">Ajouter %1$s ?</string>
+    <string name="plugins_bundled_meta">%1$d commandes · pack hors ligne intégré</string>
+    <string name="plugins_insert_suggestion">Insère une suggestion dans Bash, puis appuie sur Entrée pour l’exécuter.</string>
+    <string name="plugins_adding">Ajout…</string>
+    <string name="plugins_add_pack">Ajouter le pack</string>
+    <string name="plugins_unavailable_title">Pack indisponible</string>
+    <string name="plugins_unavailable_body">Ce pack intégré n’est plus disponible. Ferme cette boîte de dialogue.</string>
+    <string name="plugins_install_title">Installer %1$s ?</string>
+    <string name="plugins_install_meta">%1$d raccourcis de commande proposés · v%2$s</string>
+    <string name="plugins_insert_only">Les commandes sont seulement insérées. Vérifie-les avant d’appuyer sur Entrée.</string>
+    <string name="plugins_installing">Installation…</string>
+    <string name="action_install">Installer</string>
+    <string name="plugins_installed">Installé</string>
+    <string name="action_review">Vérifier</string>
 </resources>

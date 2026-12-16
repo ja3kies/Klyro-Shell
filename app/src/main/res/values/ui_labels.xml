@@ -173,4 +173,26 @@
     <string name="storage_allow_access">Allow storage access</string>
     <string name="devtools_confirm_title">Confirm %1$s</string>
     <string name="devtools_confirm_body">Terminal output and shell exit status are authoritative; queueing is not successful execution.</string>
+
+    <string name="action_back">Back</string>
+    <string name="action_home">Home</string>
+    <string name="plugins_find_pack">Find a pack or command</string>
+    <string name="plugins_insert_hint">Command packs insert commands into your terminal.</string>
+    <string name="action_remove">Remove</string>
+    <string name="plugins_import_title">Import a pack</string>
+    <string name="plugins_import_body">Choose a JSON file up to 16 KiB. Review its commands before installing.</string>
+    <string name="plugins_add_title">Add %1$s?</string>
+    <string name="plugins_bundled_meta">%1$d commands · bundled offline pack</string>
+    <string name="plugins_insert_suggestion">Insert a suggestion in Bash, then press Enter to run it.</string>
+    <string name="plugins_adding">Adding…</string>
+    <string name="plugins_add_pack">Add pack</string>
+    <string name="plugins_unavailable_title">Pack unavailable</string>
+    <string name="plugins_unavailable_body">This bundled pack is no longer available. Close this dialog.</string>
+    <string name="plugins_install_title">Install %1$s?</string>
+    <string name="plugins_install_meta">%1$d proposed command shortcuts · v%2$s</string>
+    <string name="plugins_insert_only">Commands are inserted only. Review them before pressing Enter.</string>
+    <string name="plugins_installing">Installing…</string>
+    <string name="action_install">Install</string>
+    <string name="plugins_installed">Installed</string>
+    <string name="action_review">Review</string>
 </resources>

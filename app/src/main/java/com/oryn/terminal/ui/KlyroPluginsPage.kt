@@ -70,6 +70,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -319,9 +320,9 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                 Icon(painterResource(R.drawable.hugeicons_arrow_left_01),
                     contentDescription = null, modifier = Modifier.size(20.dp))
                 when {
-                    searching -> Text("Back")
+                    searching -> Text(stringResource(R.string.action_back))
                     backLabel != null -> Text(backLabel)
-                    else -> Text("Home")
+                    else -> Text(stringResource(R.string.action_home))
                 }
             }
             Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold,
@@ -340,7 +341,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                 query = KlyroTextLimit.takeCodePoints(it, 128)
             }, modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
                 shape = KlyroUiMetrics.inputFieldShape,
-                label = { Text("Find a pack or command") }, singleLine = true,
+                label = { Text(stringResource(R.string.plugins_find_pack)) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                 trailingIcon = {
@@ -351,7 +352,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                     }) { Icon(painterResource(R.drawable.hugeicons_cancel_circle), "Clear query") }
                 })
             LaunchedEffect(Unit) { searchFocus.requestFocus() }
-        } else Text("Command packs insert commands into your terminal.",
+        } else Text(stringResource(R.string.plugins_insert_hint),
             color = colors.muted, fontSize = 13.sp, lineHeight = 18.sp)
 
         Row(
@@ -424,7 +425,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                     onClick = { registryRevision += 1 },
                     enabled = !registryLoading && !mutationBusy && !confirmedMutationPending,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                ) { Text("Retry") }
+                ) { Text(stringResource(R.string.action_retry)) }
             }
             if (query.isNotBlank() && !registryLoading && !registryReadFailed) {
                 Text(if (visible.size == 1) "1 matching pack" else "${visible.size} matching packs",
@@ -479,7 +480,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                                     .semantics { contentDescription = "Remove ${plugin.name}" }
                             ) {
-                                Text("Remove")
+                                Text(stringResource(R.string.action_remove))
                             }
                             }
                             if (expanded) SelectionContainer {
@@ -534,9 +535,9 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                     shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
                     Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Import a pack", color = colors.foreground,
+                        Text(stringResource(R.string.plugins_import_title), color = colors.foreground,
                             fontWeight = FontWeight.SemiBold)
-                        Text("Choose a JSON file up to 16 KiB. Review its commands before installing.",
+                        Text(stringResource(R.string.plugins_import_body),
                             color = colors.muted, fontSize = 12.sp)
                         KlyroSecondaryButton(
                             onClick = {
@@ -573,7 +574,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                     }
                 },
                 containerColor = colors.sheet,
-                title = { Text("Add ${record.name}?") },
+                title = { Text(stringResource(R.string.plugins_add_title, record.name)) },
                 text = {
                     LazyColumn(
                         Modifier.fillMaxWidth().heightIn(max = 360.dp),
@@ -584,7 +585,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                                 color = colors.muted)
                         }
                         item {
-                            Text("Insert a suggestion in Bash, then press Enter to run it.",
+                            Text(stringResource(R.string.plugins_insert_suggestion),
                                 color = colors.foreground)
                         }
                         items(record.commands) { command ->
@@ -609,7 +610,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                             }
                         },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { if (confirmedBundledId == id) Text("Adding…") else Text("Add pack") }
+                    ) { if (confirmedBundledId == id) Text(stringResource(R.string.plugins_adding)) else Text(stringResource(R.string.plugins_add_pack)) }
                 },
                 dismissButton = {
                     KlyroModalQuietButton(
@@ -619,7 +620,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                         },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             )
@@ -627,11 +628,11 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
             KlyroDialog(
                 onDismissRequest = { pendingBundledId = null; error = null },
                 containerColor = colors.sheet,
-                title = { Text("Pack unavailable") },
-                text = { Text("This bundled pack is no longer available. Close this dialog.") },
+                title = { Text(stringResource(R.string.plugins_unavailable_title)) },
+                text = { Text(stringResource(R.string.plugins_unavailable_body)) },
                 confirmButton = {
                     KlyroModalQuietButton(onClick = { pendingBundledId = null; error = null }) {
-                        Text("Close")
+                        Text(stringResource(R.string.action_close))
                     }
                 }
             )
@@ -647,7 +648,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                 }
             },
             containerColor = colors.sheet,
-            title = { Text("Install ${record.name}?") },
+            title = { Text(stringResource(R.string.plugins_install_title, record.name)) },
             text = {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -661,7 +662,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                             fontSize = 12.sp)
                     }
                     item {
-                        Text("Commands are inserted only. Review them before pressing Enter.",
+                        Text(stringResource(R.string.plugins_insert_only),
                             color = colors.warningInk, fontSize = 12.sp)
                     }
                     error?.let { message -> item { KlyroInlineNotice(message, isError = true) } }
@@ -676,7 +677,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                         confirmedImportId = null
                         page = "installed"
                     }
-                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { if (confirmedImportId == record.id) Text("Installing…") else Text("Install") }
+                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { if (confirmedImportId == record.id) Text(stringResource(R.string.plugins_installing)) else Text(stringResource(R.string.action_install)) }
             },
             dismissButton = {
                 KlyroModalQuietButton(
@@ -761,7 +762,7 @@ internal fun KlyroExplorePluginCard(
                             contentDescription = null, tint = colors.foreground,
                             modifier = Modifier.size(16.dp))
                         Spacer(Modifier.size(6.dp))
-                        Text("Installed", color = colors.foreground, fontSize = 13.sp)
+                        Text(stringResource(R.string.plugins_installed), color = colors.foreground, fontSize = 13.sp)
                     }
                 } else {
                     KlyroSecondaryButton(
@@ -770,7 +771,7 @@ internal fun KlyroExplorePluginCard(
                             contentDescription = "Review and add ${plugin.name}"
                         },
                         accentAction = false
-                    ) { Text("Review") }
+                    ) { Text(stringResource(R.string.action_review)) }
                 }
             }
             if (stacked) {
