@@ -725,16 +725,30 @@ internal fun KlyroSettingsSheet(
                             } else {
                                 KlyroSectionHeading(stringResource(R.string.appearance_home_section))
                                 KlyroAppearanceGroup(stringResource(R.string.appearance_home_illustration_heading)) {
+                                    val mascotEnabled = com.oryn.terminal.rememberHomeMascotEnabled()
                                     KlyroAnimatedSwitchRow(
                                         stringResource(R.string.home_mascot),
                                         stringResource(R.string.appearance_home_mascot_help),
-                                        checked = com.oryn.terminal.rememberHomeMascotEnabled(),
+                                        checked = mascotEnabled,
                                         motionEnabled = motionEnabled,
                                         onCheckedChange = { enabled ->
                                             illustrationPrefs.edit()
                                                 .putBoolean(com.oryn.terminal.HOME_MASCOT_ENABLED, enabled).apply()
                                         }
                                     )
+                                    if (mascotEnabled) {
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
+                                            color = colors.key,
+                                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
+                                        ) {
+                                            com.oryn.terminal.KlyroHomePixelCover(
+                                                height = 88.dp,
+                                                screenChrome = colors.sheet,
+                                                illustration = illustration
+                                            )
+                                        }
+                                    }
                                     Text("Style", color = colors.muted, style = MaterialTheme.typography.labelMedium)
                                     Column(Modifier.selectableGroup(),
                                         verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
@@ -882,6 +896,15 @@ internal fun KlyroSettingsSheet(
                     "keyboard" -> {
                         val kbdPrefs = remember(context) { context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, android.content.Context.MODE_PRIVATE) }
                         var hapticFeedback by remember { mutableStateOf(kbdPrefs.getBoolean("haptic_feedback", true)) }
+                        KlyroSectionHeading("Feedback")
+                        Surface(
+                            color = colors.tile,
+                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+                                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                            ) {
                         KlyroAnimatedSwitchRow(
                             "Haptic feedback",
                             "Light vibration on key touches.",
@@ -892,7 +915,17 @@ internal fun KlyroSettingsSheet(
                                 kbdPrefs.edit().putBoolean("haptic_feedback", enabled).apply()
                             }
                         )
+                            }
+                        }
                         KlyroSectionHeading(stringResource(R.string.settings_modifiers_heading))
+                        Surface(
+                            color = colors.tile,
+                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+                                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                            ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
@@ -934,8 +967,19 @@ internal fun KlyroSettingsSheet(
                         }
                         Text("Hold a direction key for its extended action.",
                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                            }
+                        }
                         KlyroSectionHeading(stringResource(R.string.settings_layout_heading),
                             stringResource(R.string.settings_layout_help))
+                        Surface(
+                            color = colors.tile,
+                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+                                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                            ) {
+
                         val terminalPrefs = remember(context) {
                             context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, Context.MODE_PRIVATE)
                         }
@@ -967,6 +1011,8 @@ internal fun KlyroSettingsSheet(
                             onCheckedChange = { setBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, it) { value -> sessionDrawer = value } }
                         )
                         KlyroPromptPreference(motionEnabled)
+                            }
+                        }
                     }
                     "files" -> {
                         val authorized = authorizedFolderCount > 0
