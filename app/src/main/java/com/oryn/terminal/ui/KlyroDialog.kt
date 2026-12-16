@@ -46,7 +46,9 @@ internal fun KlyroDialog(
         title = {
             Box(Modifier.semantics(mergeDescendants = true) { heading() }) {
                 ProvideTextStyle(MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp
+                    fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp,
+                    lineBreak = androidx.compose.ui.text.style.LineBreak.Simple,
+                    hyphens = androidx.compose.ui.text.style.Hyphens.None
                 )) { title() }
             }
         },
