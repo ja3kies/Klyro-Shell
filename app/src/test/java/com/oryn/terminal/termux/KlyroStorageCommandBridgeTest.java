@@ -32,7 +32,7 @@ public class KlyroStorageCommandBridgeTest {
         }
     }
 
-    @Test(timeout = 20000) public void defaultSharedAndFolderFlagsAllOpenTheScopedPicker() throws Exception {
+    @Test(timeout = 20000) public void defaultAndSharedRequestPermissionWhileFolderIsExplicit() throws Exception {
         for (String mode : new String[] {"", "--shared", "--folder"}) {
             Path home = Files.createTempDirectory("klyro-storage-mode");
             Path script = home.resolve("helper.sh");
@@ -52,9 +52,10 @@ public class KlyroStorageCommandBridgeTest {
                     if (request == null) Thread.sleep(25);
                 }
                 assertNotNull("No request for " + mode, request);
-                assertTrue("Plain token expected for " + mode + ": " + request,
-                        request.matches("[0-9]{1,12}-[0-9]{1,6}-[0-9]{1,6}"));
-                bridge.finish(request, "OK");
+                boolean shared = !mode.equals("--folder");
+                assertEquals(shared, request.startsWith(KlyroStorageCommandBridge.SHARED_PREFIX));
+                String token = shared ? request.substring(KlyroStorageCommandBridge.SHARED_PREFIX.length()) : request;
+                bridge.finish(token, shared ? "SHARED_OK" : "OK");
                 assertTrue(helper.waitFor(4, java.util.concurrent.TimeUnit.SECONDS));
                 assertEquals(0, helper.exitValue());
             } finally {
@@ -92,18 +93,17 @@ public class KlyroStorageCommandBridgeTest {
         }
     }
 
-    @Test public void legacySharedPrefixIsAcceptedAsPlainToken() throws Exception {
+    @Test public void explicitSharedRequestIsDistinctFromScopedFolderRequest() throws Exception {
         Path home = Files.createTempDirectory("klyro-shared");
         KlyroStorageCommandBridge bridge = new KlyroStorageCommandBridge(home.toFile());
         assertNull(bridge.poll());
         Path control = home.resolve(".klyro-control");
         Path request = control.resolve("storage.request");
-        // Helpers installed by older builds still prefix requests; poll strips it.
         Files.write(request, "shared:123-4-5\n".getBytes(StandardCharsets.UTF_8));
-        assertEquals("123-4-5", bridge.poll());
+        assertEquals("shared:123-4-5", bridge.poll());
         assertNull(bridge.poll());
-        bridge.finish("123-4-5", "OK");
-        assertEquals("OK\n", new String(Files.readAllBytes(control.resolve("storage.response.123-4-5")),
+        bridge.finish("123-4-5", "SHARED_OK");
+        assertEquals("SHARED_OK\n", new String(Files.readAllBytes(control.resolve("storage.response.123-4-5")),
                 StandardCharsets.UTF_8));
         Files.write(request, "shared:../../path\n".getBytes(StandardCharsets.UTF_8));
         assertNull(bridge.poll());
@@ -120,10 +120,6 @@ public class KlyroStorageCommandBridgeTest {
             try {
                 bridge.finish("123-4-5", "PATH=/data/data/secret");
                 fail("unsafe status accepted");
-            } catch (IOException expected) {}
-            try {
-                bridge.finish("123-4-5", "SHARED_OK");
-                fail("obsolete shared status accepted");
             } catch (IOException expected) {}
             assertNull(bridge.poll()); // Creates the private control directory.
             Path request = home.resolve(".klyro-control/storage.request");

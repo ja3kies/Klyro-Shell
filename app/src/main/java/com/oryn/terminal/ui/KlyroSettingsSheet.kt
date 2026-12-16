@@ -965,8 +965,17 @@ internal fun KlyroSettingsSheet(
                         val authorized = authorizedFolderCount > 0
                         KlyroSectionHeading("Storage")
                         val chooseFolder: () -> Unit = { if (onSetupStorage()) onDismiss() }
+                        val chooseStorage: () -> Unit = {
+                            val launched = runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                        Uri.parse("package:${context.packageName}"))
+                                )
+                            }.isSuccess
+                            if (!launched) chooseFolder()
+                        }
                         if (!authorized && authorizedFolderCount != -2) {
-                            KlyroPrimaryButton(onClick = chooseFolder, modifier = Modifier.fillMaxWidth()) {
+                            KlyroPrimaryButton(onClick = chooseStorage, modifier = Modifier.fillMaxWidth()) {
                                 Text("Allow storage access")
                             }
                         } else {

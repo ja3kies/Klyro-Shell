@@ -176,6 +176,9 @@ class MainActivity : ComponentActivity() {
         }.getOrNull()
     }
     private var pendingStorageRequestToken: String? = null
+    private var pendingStorageRequestShared = false
+    private var sharedStorageRequestActive = false
+    private var sharedStorageFinishing = false
     private var storageBridgePollInFlight = false
     private var deferredStorageFolderPicker = false
     private var exportRelativePath by mutableStateOf("imports/klyro-export.txt")
@@ -195,7 +198,8 @@ class MainActivity : ComponentActivity() {
         }
         deferredStorageFolderPicker = false
         try {
-            if (!chooseStorageFolder()) completeStorageRequest("DENIED")
+            if (pendingStorageRequestShared) requestSharedStorageAccess()
+            else if (!chooseStorageFolder()) completeStorageRequest("DENIED")
         } catch (_: Exception) {
             completeStorageRequest("DENIED")
             Toast.makeText(this, "Unable to open Android folder picker",
@@ -206,7 +210,7 @@ class MainActivity : ComponentActivity() {
     private val storageBridgePoller = object : Runnable {
         override fun run() {
             if (!isFinishing && !isDestroyed && pendingStorageRequestToken == null &&
-                !storageBridgePollInFlight
+                !storageBridgePollInFlight && !sharedStorageRequestActive && !sharedStorageFinishing
             ) {
                 storageBridgePollInFlight = true
                 // Canonical paths and Files.readAllBytes can block on slow
@@ -221,7 +225,8 @@ class MainActivity : ComponentActivity() {
                         storageBridgePollInFlight = false
                     }
                     if (token != null && !isFinishing && !isDestroyed) {
-                        pendingStorageRequestToken = token
+                        pendingStorageRequestShared = token.startsWith(KlyroStorageCommandBridge.SHARED_PREFIX)
+                        pendingStorageRequestToken = token.removePrefix(KlyroStorageCommandBridge.SHARED_PREFIX)
                         launchPendingStoragePicker()
                     }
                 }
@@ -235,6 +240,7 @@ class MainActivity : ComponentActivity() {
     private fun completeStorageRequest(status: String) {
         val token = pendingStorageRequestToken ?: return
         pendingStorageRequestToken = null
+        pendingStorageRequestShared = false
         // Completing a setup-storage request writes to a private state file.
         // This can contend with dpkg filesystem activity; never run it from
         // an ActivityResult callback on the main thread.
@@ -271,6 +277,61 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this, "Folder authorization was not granted", Toast.LENGTH_LONG).show()
             }
         }
+
+    private val manageSharedStorageLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { finishSharedStorageAccess() }
+
+    private val legacySharedStorageLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { finishSharedStorageAccess() }
+
+    private fun requestSharedStorageAccess() {
+        if (sharedStorageRequestActive) return
+        sharedStorageRequestActive = true
+        try {
+            when {
+                KlyroSharedStorage.permissionGranted(this) -> finishSharedStorageAccess()
+                android.os.Build.VERSION.SDK_INT >= 30 ->
+                    manageSharedStorageLauncher.launch(KlyroSharedStorage.manageAccessIntent(this))
+                android.os.Build.VERSION.SDK_INT <= 28 -> legacySharedStorageLauncher.launch(arrayOf(
+                    android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                    android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+                ))
+                else -> finishSharedStorageAccess()
+            }
+        } catch (_: android.content.ActivityNotFoundException) {
+            finishSharedStorageAccess()
+        } catch (_: SecurityException) {
+            finishSharedStorageAccess()
+        }
+    }
+
+    private fun finishSharedStorageAccess() {
+        sharedStorageRequestActive = false
+        if (sharedStorageFinishing) return
+        sharedStorageFinishing = true
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val primary = KlyroSharedStorage.primaryIfGranted(applicationContext)
+                if (primary == null) null else runCatching {
+                    val paths = OrynPaths(filesDir, File(applicationInfo.nativeLibraryDir))
+                    KlyroSharedStorage.createHomeLinks(paths.home)
+                }.getOrDefault(false)
+            }
+            sharedStorageFinishing = false
+            val status = when (result) {
+                true -> "SHARED_OK"
+                false -> "SHARED_LINKS_PARTIAL"
+                null -> "DENIED"
+            }
+            if (pendingStorageRequestShared) completeStorageRequest(status)
+            val message = when (result) {
+                true -> R.string.shared_storage_ready
+                false -> R.string.shared_storage_links_kept
+                null -> R.string.shared_storage_denied
+            }
+            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+        }
+    }
 
     private var authorizedImportInProgress = false
 
@@ -515,6 +576,11 @@ class MainActivity : ComponentActivity() {
             savedInstanceState?.getString("klyro_pending_storage_request")
         deferredStorageFolderPicker = savedInstanceState
             ?.getBoolean("klyro_deferred_storage_picker", false) ?: false
+        pendingStorageRequestShared = savedInstanceState?.getBoolean("klyro_pending_shared_storage") ?: false
+        sharedStorageRequestActive = savedInstanceState?.getBoolean("klyro_shared_storage_active") ?: false
+        if (savedInstanceState?.getBoolean("klyro_shared_storage_finishing") == true) {
+            finishSharedStorageAccess()
+        }
         exportRelativePath = savedInstanceState?.getString("klyro_export_path") ?: "imports/klyro-export.txt"
         showExportPathDialog = savedInstanceState?.getBoolean("klyro_export_dialog") ?: false
         exportPathError = savedInstanceState?.getString("klyro_export_error")
@@ -955,6 +1021,9 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean("klyro_had_sessions", terminalState.hasOpenSessions())
         outState.putString("klyro_pending_storage_request", pendingStorageRequestToken)
         outState.putBoolean("klyro_deferred_storage_picker", deferredStorageFolderPicker)
+        outState.putBoolean("klyro_pending_shared_storage", pendingStorageRequestShared)
+        outState.putBoolean("klyro_shared_storage_active", sharedStorageRequestActive)
+        outState.putBoolean("klyro_shared_storage_finishing", sharedStorageFinishing)
         outState.putString("klyro_export_path", exportRelativePath)
         outState.putBoolean("klyro_export_dialog", showExportPathDialog)
         outState.putString("klyro_export_error", exportPathError)

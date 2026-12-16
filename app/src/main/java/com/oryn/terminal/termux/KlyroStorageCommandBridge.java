@@ -86,7 +86,7 @@ public final class KlyroStorageCommandBridge {
             return null;
         }
         Files.deleteIfExists(path);
-        return token;
+        return candidate;
     }
 
     /** Stores only a small status code. No private paths or URIs are returned. */
@@ -94,7 +94,8 @@ public final class KlyroStorageCommandBridge {
         if (token == null || !TOKEN.matcher(token).matches()) {
             throw new IOException("Invalid storage bridge token");
         }
-        if (!"OK".equals(status) && !"CANCELLED".equals(status) && !"DENIED".equals(status)) {
+        if (!"OK".equals(status) && !"CANCELLED".equals(status) &&
+                !"DENIED".equals(status) && !"SHARED_OK".equals(status) && !"SHARED_LINKS_PARTIAL".equals(status)) {
             throw new IOException("Invalid storage bridge result");
         }
         File folder = directory();
@@ -111,8 +112,10 @@ public final class KlyroStorageCommandBridge {
     public static String helperScript() {
         return "#!/data/data/com.termux/files/usr/bin/bash\n"
             + "# KLYRO_STORAGE_BRIDGE_V1\n"
+            + "MODE=\"\"\n"
             + "case \"$#:${1-}\" in\n"
-            + "  0:|1:--shared|1:--folder) ;;\n"
+            + "  0:|1:--shared) MODE=shared: ;;\n"
+            + "  1:--folder) ;;\n"
             + "  *) printf '%s\\n' 'Usage: klyro-setup-storage [--folder|--shared]'; exit 2 ;;\n"
             + "esac\n"
             + "umask 077\n"
@@ -120,7 +123,7 @@ public final class KlyroStorageCommandBridge {
             + "if [ -L \"$DIR\" ]; then printf '%s\\n' 'Unsafe control path'; exit 1; fi\n"
             + "mkdir -p -- \"$DIR\" || exit 1\n"
             + "TOKEN=\"$BASHPID-$RANDOM-$RANDOM\"\n"
-            + "PAYLOAD=\"$TOKEN\"\n"
+            + "PAYLOAD=\"$MODE$TOKEN\"\n"
             + "REQUEST=\"$DIR/storage.request\"\n"
             + "RESPONSE=\"$DIR/storage.response.$TOKEN\"\n"
             + "cleanup() {\n"
@@ -138,12 +141,18 @@ public final class KlyroStorageCommandBridge {
             + "  printf '%s\\n' 'Another storage request is pending.'\n"
             + "  exit 1\n"
             + "fi\n"
-            + "printf '%s\\n' 'Klyro: choose an Android folder for scoped imports.'\n"
+            + "if [ -n \"$MODE\" ]; then\n"
+            + "  printf '%s\\n' 'Klyro: review shared storage access in the app.'\n"
+            + "else\n"
+            + "  printf '%s\\n' 'Klyro: choose an Android folder for scoped imports.'\n"
+            + "fi\n"
             + "for ((i=0; i<240; i++)); do\n"
             + "  if [ -f \"$RESPONSE\" ]; then\n"
             + "    IFS= read -r RESULT < \"$RESPONSE\"\n"
             + "    rm -f -- \"$RESPONSE\"\n"
             + "    case \"$RESULT\" in\n"
+            + "      SHARED_OK) printf '%s\\n' 'Access granted. Open a new Klyro session, then use ~/storage/downloads.'; exit 0;;\n"
+            + "      SHARED_LINKS_PARTIAL) printf '%s\\n' 'Access granted. Existing links were kept; in a new session use /mnt/klyro-shared/Download.'; exit 0;;\n"
             + "      OK) printf '%s\\n' 'Folder authorized for Klyro SAF access.'; exit 0;;\n"
             + "      CANCELLED) printf '%s\\n' 'Storage setup cancelled.'; exit 1;;\n"
             + "      DENIED) printf '%s\\n' 'Storage permission denied.'; exit 1;;\n"
