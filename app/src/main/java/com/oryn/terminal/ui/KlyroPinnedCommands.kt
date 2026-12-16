@@ -308,7 +308,7 @@ internal fun KlyroPinnedCommandBar(
             }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                 Text(stringResource(R.string.action_delete))
             } }, dismissButton = { KlyroModalQuietButton(onClick = { remove = null },
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") } })
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_cancel)) } })
     }
     if (reorder) {
         var reorderFailed by remember { mutableStateOf(false) }
@@ -339,7 +339,7 @@ internal fun KlyroPinnedCommandBar(
                 KlyroModalQuietButton(
                     onClick = { reorder = false },
                     modifier = Modifier.align(Alignment.End)
-                ) { Text("Done") }
+                ) { Text(stringResource(R.string.action_done)) }
             }
         }
     }

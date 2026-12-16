@@ -556,7 +556,7 @@ internal fun EraseLocalDataSetting() {
             },
             dismissButton = {
                 KlyroModalQuietButton(onClick = { if (!busy) confirm = false }, enabled = !busy,
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

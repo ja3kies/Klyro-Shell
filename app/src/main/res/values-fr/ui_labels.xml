@@ -168,4 +168,9 @@
     <string name="terminal_search_limit">Limite de recherche atteinte (128 caractères)</string>
     <string name="action_dismiss">Ignorer</string>
     <string name="terminal_review_diagnostics">Voir les diagnostics</string>
+
+    <string name="keyboard_hold_hint">Maintiens une touche de direction pour son action étendue.</string>
+    <string name="storage_allow_access">Autoriser l’accès au stockage</string>
+    <string name="devtools_confirm_title">Confirmer %1$s</string>
+    <string name="devtools_confirm_body">La sortie du terminal et le code de sortie du shell font foi ; la mise en file n’est pas une exécution réussie.</string>
 </resources>

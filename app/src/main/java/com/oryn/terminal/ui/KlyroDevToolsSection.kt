@@ -375,7 +375,7 @@ internal fun KlyroDevToolsSection(
                             ArgumentPicker(entry, argumentInput, { argumentInput = KlyroTextLimit.takeCodePoints(it, KlyroDevToolsCatalog.MAX_ARGUMENT_LENGTH) })
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 KlyroModalQuietButton(onClick = { selectedArgEntry = null; argumentInput = "" }) {
-                                    Text("Cancel")
+                                    Text(stringResource(R.string.action_cancel))
                                 }
                                 KlyroPrimaryButton(onClick = { confirmArgument(entry) }, enabled = canConfirmArgument(entry),
                                     modifier = Modifier.weight(1f)) {
@@ -402,7 +402,7 @@ internal fun KlyroDevToolsSection(
                 pendingConfirmationArgument = null
             },
             containerColor = colors.sheet,
-            title = { Text("Confirm ${pending.entry.label}") },
+            title = { Text(stringResource(R.string.devtools_confirm_title, pending.entry.label)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (pending.entry.stateChanging)
@@ -412,7 +412,7 @@ internal fun KlyroDevToolsSection(
                         Text(pending.entry.buildCommand(pending.argument).orEmpty(), fontFamily = FontFamily.Monospace,
                             color = colors.foreground, modifier = Modifier.fillMaxWidth().padding(12.dp))
                     }
-                    Text("Terminal output and shell exit status are authoritative; queueing is not successful execution.",
+                    Text(stringResource(R.string.devtools_confirm_body),
                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 }
             },
@@ -432,7 +432,7 @@ internal fun KlyroDevToolsSection(
                     pendingConfirmationArgument = null
                 },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    .testTag("devtool-confirm-cancel")) { Text("Cancel") } }
+                    .testTag("devtool-confirm-cancel")) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 }

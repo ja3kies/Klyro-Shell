@@ -1508,7 +1508,7 @@ fun TerminalPane(
             },
             dismissButton = {
                 KlyroModalQuietButton(onClick = { closeSelection() },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Close") }
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_close)) }
             }
         )
         }
@@ -2207,7 +2207,7 @@ private fun KlyroTerminalWarningActions(
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-            ) { Text("Dismiss") }
+            ) { Text(stringResource(R.string.action_dismiss)) }
             KlyroTerminalDiagnosticsButton(
                 onClick = onReviewDiagnostics
             )

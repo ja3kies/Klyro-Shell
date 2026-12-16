@@ -168,4 +168,9 @@
     <string name="terminal_search_limit">Search text limit reached (128 characters)</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="terminal_review_diagnostics">Review diagnostics</string>
+
+    <string name="keyboard_hold_hint">Hold a direction key for its extended action.</string>
+    <string name="storage_allow_access">Allow storage access</string>
+    <string name="devtools_confirm_title">Confirm %1$s</string>
+    <string name="devtools_confirm_body">Terminal output and shell exit status are authoritative; queueing is not successful execution.</string>
 </resources>

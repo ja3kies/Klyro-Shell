@@ -117,7 +117,7 @@ internal fun KlyroKeyboardSettingsSection(
         Text(if (activeModifiers.isEmpty()) "All modifiers released"
             else "Release active modifiers")
     }
-    Text("Hold a direction key for its extended action.",
+    Text(stringResource(R.string.keyboard_hold_hint),
         style = MaterialTheme.typography.bodySmall, color = colors.muted)
         }
     }
@@ -186,11 +186,11 @@ internal fun KlyroFilesSettingsSection(
     }
     if (storageAccessState == StorageAccessState.ALL_FILES) {
         KlyroPrimaryButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-            Text("Allow storage access")
+            Text(stringResource(R.string.storage_allow_access))
         }
     } else if (!authorized && authorizedFolderCount != -2) {
         KlyroPrimaryButton(onClick = onAllowStorageAccess, modifier = Modifier.fillMaxWidth()) {
-            Text("Allow storage access")
+            Text(stringResource(R.string.storage_allow_access))
         }
     } else {
         SettingsRowLink(
