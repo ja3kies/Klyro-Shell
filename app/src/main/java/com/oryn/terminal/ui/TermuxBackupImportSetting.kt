@@ -120,9 +120,8 @@ internal fun TermuxBackupImportSetting() {
             val dirs = listOfNotNull(
                 paths?.let { File(it.home, "storage/downloads") },
                 runCatching {
-                    android.os.Environment.getExternalStoragePublicDirectory(
-                        android.os.Environment.DIRECTORY_DOWNLOAD
-                    )
+                    // DIRECTORY_DOWNLOAD was removed from the SDK 36 stub; the value is "Download".
+                    android.os.Environment.getExternalStoragePublicDirectory("Download")
                 }.getOrNull()
             ).mapNotNull { runCatching { it.canonicalFile }.getOrNull() }.distinct()
             dirs.asSequence()

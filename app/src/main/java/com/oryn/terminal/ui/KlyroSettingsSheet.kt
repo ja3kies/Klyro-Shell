@@ -1512,7 +1512,6 @@ private fun KlyroEnvironmentVerdict(
 }
 
 @Composable
-@Composable
 private fun ChecklistRow(
     done: Boolean,
     label: String,
@@ -1552,6 +1551,7 @@ private fun ChecklistRow(
     }
 }
 
+@Composable
 internal fun SettingsRowLink(title: String, subtitle: String, icon: Int, expanded: Boolean? = null, onClick: () -> Unit) {
     KlyroActionRow(label = title, subtitle = subtitle, icon = icon, onClick = onClick,
         trailing = true, iconWell = false, expanded = expanded)
