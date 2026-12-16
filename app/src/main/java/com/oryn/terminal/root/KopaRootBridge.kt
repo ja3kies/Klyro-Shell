@@ -172,7 +172,8 @@ object KopaRootBridge {
         _state.value = State.BINDING
         val args = Shizuku.UserServiceArgs(
             ComponentName(context, KopaRootService::class.java.name)
-        ).debuggable(BuildConfig.DEBUG).version(BuildConfig.VERSION_CODE)
+        ).processNameSuffix("root").debuggable(BuildConfig.DEBUG)
+            .version(BuildConfig.VERSION_CODE)
         userServiceArgs = args
         runCatching { Shizuku.bindUserService(args, connection) }
             .onFailure {
