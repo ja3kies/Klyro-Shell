@@ -44,7 +44,7 @@ class KlyroUpdateExperienceUiTest {
     private fun text(id: Int) = context.getString(id)
 
     private val build = KlyroUpdateCandidate(
-        channel = UpdateChannel.PREVIEW, version = KlyroVersion(20, "0.5.0-dev.20"),
+        channel = UpdateChannel.BETA, version = KlyroVersion(20, "0.5.0-dev.20"),
         notes = "- feat: restore the scroll bar — Drag to older output.",
         downloadUrl = "https://github.com/ja3kies/Klyro-Shell/releases/download/preview-latest/klyro-shell.apk",
         expectedDigest = "sha256:" + "a".repeat(64), isArchive = false, artifactSize = 10_000,
@@ -57,13 +57,13 @@ class KlyroUpdateExperienceUiTest {
         compose.setContent {
             CompositionLocalProvider(LocalKlyroMotionEnabled provides false) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    KlyroUpdateCenter("0.4.0", UpdateChannel.PREVIEW, UpdateLookup.Available(build),
+                    KlyroUpdateCenter("0.4.0", UpdateChannel.BETA, UpdateLookup.Available(build),
                         checking = false, downloading = false, verifying = false, installing = false,
                         progress = null, lastChecked = null, downloaded = false, error = null,
                         installMessage = null, stale = false, onChannel = {}, onRefresh = {},
                         onCancel = {}, onAction = { requests++ }, showingHistory = history.value,
                         onHistory = { history.value = true }, releaseHistory = listOf(build.releaseInfo()),
-                        previewOptedIn = true)
+                        betaOptedIn = true)
                 }
             }
         }
@@ -95,12 +95,12 @@ class KlyroUpdateExperienceUiTest {
         compose.setContent {
             CompositionLocalProvider(LocalKlyroMotionEnabled provides false) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    KlyroUpdateCenter("0.4.0", UpdateChannel.PREVIEW, result.value,
+                    KlyroUpdateCenter("0.4.0", UpdateChannel.BETA, result.value,
                         checking = checking.value, downloading = downloading.value, verifying = false, installing = false,
                         progress = if (downloading.value) .25f else null, lastChecked = null,
                         downloaded = false, error = null, installMessage = null, stale = false, onChannel = {},
                         onRefresh = { refreshes++ }, onCancel = { cancellations++ }, onAction = {},
-                        previewOptedIn = true)
+                        betaOptedIn = true)
                 }
             }
         }
@@ -154,27 +154,27 @@ class KlyroUpdateExperienceUiTest {
         val store = context.getSharedPreferences("klyro_updates", android.content.Context.MODE_PRIVATE)
         val oldChannel = store.getString("channel", null)
         val oldOptIn = if (store.contains("preview_opt_in")) store.getBoolean("preview_opt_in", false) else null
-        store.edit().putString("channel", UpdateChannel.PREVIEW.storageValue).remove("preview_opt_in").commit()
+        store.edit().putString("channel", UpdateChannel.BETA.storageValue).remove("preview_opt_in").commit()
         val preferences = UpdateChannelPreferences(context)
-        val enabled = mutableStateOf(preferences.previewOptedIn)
+        val enabled = mutableStateOf(preferences.betaOptedIn)
         try {
             assertEquals(UpdateChannel.STABLE, preferences.channel)
             compose.setContent {
                 CompositionLocalProvider(LocalKlyroMotionEnabled provides false) {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                        KlyroUpdateCenter("0.4.0", UpdateChannel.PREVIEW, UpdateLookup.Available(build),
+                        KlyroUpdateCenter("0.4.0", UpdateChannel.BETA, UpdateLookup.Available(build),
                             checking = false, downloading = false, verifying = false, installing = false,
                             progress = null, lastChecked = null, downloaded = true, error = null,
                             installMessage = null, stale = false, onChannel = {}, onRefresh = {},
-                            onCancel = {}, onAction = {}, previewOptedIn = enabled.value,
+                            onCancel = {}, onAction = {}, betaOptedIn = enabled.value,
                             onPreviewOptIn = {
-                                preferences.setPreviewOptIn(it)
+                                preferences.setBetaOptIn(it)
                                 enabled.value = it
                             })
                     }
                 }
             }
-            val toggle = compose.onNodeWithTag("klyro-preview-opt-in")
+            val toggle = compose.onNodeWithTag("klyro-beta-opt-in")
             val title = context.getString(R.string.updates_whats_new, build.version.name)
             toggle.assertIsOff()
             compose.onNodeWithText(title).assertDoesNotExist()
@@ -183,7 +183,7 @@ class KlyroUpdateExperienceUiTest {
             toggle.performClick()
             toggle.assertIsOn()
             compose.onNodeWithText(text(R.string.updates_install)).performScrollTo().assertIsDisplayed()
-            assertEquals(UpdateChannel.PREVIEW, UpdateChannelPreferences(context).channel)
+            assertEquals(UpdateChannel.BETA, UpdateChannelPreferences(context).channel)
 
             toggle.performScrollTo().performClick()
             toggle.assertIsOff()

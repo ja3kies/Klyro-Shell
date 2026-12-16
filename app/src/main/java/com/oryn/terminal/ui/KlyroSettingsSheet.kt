@@ -205,7 +205,7 @@ internal fun KlyroSettingsSheet(
     val illustration by rememberHomeIllustrationSettings()
     val illustrationPrefs = remember(context) { homeIllustrationPrefs(context) }
     val updatePreferences = remember(context) { UpdateChannelPreferences(context) }
-    var previewOptedIn by remember(updatePreferences) { mutableStateOf(updatePreferences.previewOptedIn) }
+    var betaOptedIn by remember(updatePreferences) { mutableStateOf(updatePreferences.betaOptedIn) }
     var updateChannel by remember(updatePreferences) { mutableStateOf(updatePreferences.channel) }
     var updateRevision by remember { mutableStateOf(0) }
     var updateCheckJob by remember { mutableStateOf<Job?>(null) }
@@ -932,12 +932,12 @@ internal fun KlyroSettingsSheet(
                             historyLoading = updateHistoryLoading,
                             historyFailed = updateHistoryFailed,
                             onRetryHistory = { updateHistoryRetry++ },
-                            previewOptedIn = previewOptedIn,
-                            previewPreferenceEnabled = !updateInstalling && !awaitingInstallerReturn,
-                            onPreviewOptIn = { enabled ->
-                                if (enabled != previewOptedIn && !updateInstalling && !awaitingInstallerReturn) {
-                                    updatePreferences.setPreviewOptIn(enabled)
-                                    previewOptedIn = enabled
+                            betaOptedIn = betaOptedIn,
+                            betaPreferenceEnabled = !updateInstalling && !awaitingInstallerReturn,
+                            onBetaOptIn = { enabled ->
+                                if (enabled != betaOptedIn && !updateInstalling && !awaitingInstallerReturn) {
+                                    updatePreferences.setBetaOptIn(enabled)
+                                    betaOptedIn = enabled
                                     changeUpdateChannel(updatePreferences.channel)
                                 }
                             },

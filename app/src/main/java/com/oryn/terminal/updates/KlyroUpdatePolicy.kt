@@ -3,17 +3,20 @@ package com.oryn.terminal.updates
 /** Pure update rules shared by metadata parsing and the Settings UI. */
 enum class UpdateChannel(val storageValue: String, val label: String) {
     STABLE("stable", "Stable"),
-    PREVIEW("preview", "Preview");
+    BETA("beta", "Beta");
 
     companion object {
-        fun fromStorage(value: String?): UpdateChannel =
-            entries.firstOrNull { it.storageValue == value } ?: STABLE
+        fun fromStorage(value: String?): UpdateChannel = when (value) {
+            "beta", "preview" -> BETA
+            "stable" -> STABLE
+            else -> entries.firstOrNull { it.storageValue == value } ?: STABLE
+        }
     }
 }
 
 internal data class KlyroVersion(val code: Long, val name: String)
 
-internal data class PreviewArtifact(
+internal data class BetaArtifact(
     val name: String,
     val expired: Boolean,
     val sizeBytes: Long,
@@ -25,11 +28,11 @@ internal data class PreviewArtifact(
 
 internal object KlyroUpdatePolicy {
     const val PACKAGE_NAME = "com.klyro.shell"
-    const val CONSOLIDATED_PREVIEW_BRANCH = "integration/senior-release-20261121"
-    const val SIGNED_PREVIEW_ARTIFACT = "klyro-shell-debug"
+    const val CONSOLIDATED_BETA_BRANCH = "integration/senior-release-20261121"
+    const val SIGNED_BETA_ARTIFACT = "klyro-shell-debug"
     const val WORKFLOW_PATH = ".github/workflows/android-build.yml"
     const val MAX_APK_BYTES = 250L * 1024L * 1024L
-    const val MAX_PREVIEW_ZIP_BYTES = 300L * 1024L * 1024L
+    const val MAX_BETA_ZIP_BYTES = 300L * 1024L * 1024L
 
     fun branchOrMain(raw: String?): String {
         val branch = raw?.trim().orEmpty()
@@ -51,9 +54,9 @@ internal object KlyroUpdatePolicy {
     fun operationsIdle(checking: Boolean, downloading: Boolean, installing: Boolean): Boolean =
         !checking && !downloading && !installing
 
-    fun isEligiblePreview(artifact: PreviewArtifact, branch: String): Boolean =
-        artifact.name == SIGNED_PREVIEW_ARTIFACT && !artifact.expired &&
-            artifact.sizeBytes in 1..MAX_PREVIEW_ZIP_BYTES &&
+    fun isEligibleBeta(artifact: BetaArtifact, branch: String): Boolean =
+        artifact.name == SIGNED_BETA_ARTIFACT && !artifact.expired &&
+            artifact.sizeBytes in 1..MAX_BETA_ZIP_BYTES &&
             artifact.branch == branch && artifact.workflowPath == WORKFLOW_PATH &&
             artifact.runConclusion == "success" &&
             artifact.digest?.matches(Regex("sha256:[a-fA-F0-9]{64}")) == true

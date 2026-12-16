@@ -5,7 +5,7 @@ import org.junit.Test
 
 class UpdateCenterLookupTest {
     private fun build(code: Long) = KlyroUpdateCandidate(
-        UpdateChannel.PREVIEW, KlyroVersion(code, "build-$code"), "Fix $code",
+        UpdateChannel.BETA, KlyroVersion(code, "build-$code"), "Fix $code",
         "https://github.com/ja3kies/Klyro-Shell/releases/download/preview-latest/klyro-shell.apk",
         "sha256:" + "a".repeat(64), false, 1000
     )
@@ -32,6 +32,6 @@ class UpdateCenterLookupTest {
     }
 
     @Test fun missingNotesDoNotInventMaintenance() {
-        assertEquals("Detailed release notes are not available for this build.", previewUserNotes("", ""))
+        assertEquals("Detailed release notes are not available for this build.", betaUserNotes("", ""))
     }
 }

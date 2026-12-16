@@ -71,7 +71,7 @@ internal fun newestPreview(global: UpdateLookup, branch: UpdateLookup): UpdateLo
             .maxByOrNull { it.latest.version.code } ?: UpdateLookup.NonePublished
 
 /** Read user-facing notes without exposing the legacy technical release body. */
-internal fun previewUserNotes(notes: String?, legacyBody: String): String {
+internal fun betaUserNotes(notes: String?, legacyBody: String): String {
     val text = notes?.trim()?.takeIf { it.isNotEmpty() } ?: legacyBody.trim()
     if (text.isBlank() || text.startsWith("Signed Android build for ")) {
         return "Detailed release notes are not available for this build."
@@ -91,7 +91,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
     fun check(channel: UpdateChannel, installed: KlyroVersion): UpdateLookup =
         when (channel) {
             UpdateChannel.STABLE -> checkStable(installed)
-            UpdateChannel.PREVIEW -> if (UpdateChannelPreferences(context).permits(channel))
+            UpdateChannel.BETA -> if (UpdateChannelPreferences(context).permits(channel))
                 checkPreview(installed) else UpdateLookup.NonePublished
         }
 
@@ -122,7 +122,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
         checkRelease("$api/releases/latest", UpdateChannel.STABLE, installed)
 
     private fun checkPreview(installed: KlyroVersion): UpdateLookup {
-        val safeBranch = KlyroUpdatePolicy.CONSOLIDATED_PREVIEW_BRANCH
+        val safeBranch = KlyroUpdatePolicy.CONSOLIDATED_BETA_BRANCH
         val branchHash = MessageDigest.getInstance("SHA-256")
             .digest(safeBranch.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
@@ -132,9 +132,9 @@ internal class KlyroUpdateRepository(private val context: Context) {
         // A temporary publication race or failed endpoint must not hide a valid peer.
         return parallelLookup(
             { checkRelease("$api/releases/tags/preview-$branchHash",
-                UpdateChannel.PREVIEW, installed, safeBranch) },
+                UpdateChannel.BETA, installed, safeBranch) },
             { checkRelease("$api/releases/tags/preview-latest",
-                UpdateChannel.PREVIEW, installed, safeBranch, ignoreOtherBranch = true) }
+                UpdateChannel.BETA, installed, safeBranch, ignoreOtherBranch = true) }
         )
     }
 
@@ -166,7 +166,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
         installed: KlyroVersion,
         branch: String? = null,
         ignoreOtherBranch: Boolean = false,
-        expectedPrerelease: Boolean = channel == UpdateChannel.PREVIEW
+        expectedPrerelease: Boolean = channel == UpdateChannel.BETA
     ): UpdateLookup {
         // A release may be replaced between its API response and asset retrieval.
         // Re-read the complete snapshot once, never mix inconsistent metadata.
@@ -216,7 +216,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
             if (ignoreOtherBranch) return UpdateLookup.NonePublished
             throw UpdateException("Preview metadata does not match the installed branch")
         }
-        if (channel == UpdateChannel.PREVIEW) {
+        if (channel == UpdateChannel.BETA) {
             val publishedBranch = manifest.optString("branch")
             if (publishedBranch.isBlank() || KlyroUpdatePolicy.branchOrMain(publishedBranch) != publishedBranch)
                 throw UpdateException("Preview metadata contains an invalid source branch")
@@ -224,7 +224,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
         val candidate = manifest.toCandidate(
             channel = channel,
             notes = if (expectedPrerelease)
-                previewUserNotes(manifest.optString("releaseNotes"), release.optString("body"))
+                betaUserNotes(manifest.optString("releaseNotes"), release.optString("body"))
             else release.optString("body").take(8_000),
             downloadUrl = apk.optString("browser_download_url"),
             digest = apk.optString("digest").takeIf(String::isNotBlank),
@@ -240,12 +240,12 @@ internal class KlyroUpdateRepository(private val context: Context) {
             sourceBranch = manifest.optString("branch").takeIf(String::isNotBlank),
             commitSha = manifest.optString("commitSha").takeIf { it.matches(Regex("[0-9a-f]{40}")) },
             builtAt = manifest.optString("builtAt").take(40).takeIf(String::isNotBlank),
-            notesScope = manifest.optString("notesScope").takeIf { channel == UpdateChannel.PREVIEW && it in setOf("sincePrevious", "recentHistory") },
+            notesScope = manifest.optString("notesScope").takeIf { channel == UpdateChannel.BETA && it in setOf("sincePrevious", "recentHistory") },
             notesBaseSha = manifest.optString("notesBaseSha").takeIf { it.matches(Regex("[0-9a-f]{40}")) },
-            changeCount = manifest.optInt("changeCount", -1).takeIf { channel == UpdateChannel.PREVIEW && it >= 0 },
+            changeCount = manifest.optInt("changeCount", -1).takeIf { channel == UpdateChannel.BETA && it >= 0 },
             runId = manifest.optString("runId").takeIf { it.matches(Regex("[0-9]{1,20}")) },
             releaseTag = tag,
-            publishedAt = (if (channel == UpdateChannel.PREVIEW) apk.optString("updated_at")
+            publishedAt = (if (channel == UpdateChannel.BETA) apk.optString("updated_at")
                 else release.optString("published_at")).take(40).takeIf(String::isNotBlank)
         )
         return when {
@@ -281,8 +281,8 @@ internal class KlyroUpdateRepository(private val context: Context) {
             if (!candidate.isArchive && expected == null) throw UpdateException("Missing APK SHA-256 digest")
             val actual = transfer(candidate.downloadUrl, source,
                 UpdateRoutePolicy.limit(candidate.artifactSize, if (candidate.isArchive)
-                    KlyroUpdatePolicy.MAX_PREVIEW_ZIP_BYTES else KlyroUpdatePolicy.MAX_APK_BYTES),
-                candidate.channel == UpdateChannel.PREVIEW, onProgress)
+                    KlyroUpdatePolicy.MAX_BETA_ZIP_BYTES else KlyroUpdatePolicy.MAX_APK_BYTES),
+                candidate.channel == UpdateChannel.BETA, onProgress)
             onVerifying()
             if (candidate.artifactSize > 0 && source.length() != candidate.artifactSize) {
                 throw UpdateException("APK size differs from the published build. Refresh and retry.",
@@ -328,7 +328,7 @@ internal class KlyroUpdateRepository(private val context: Context) {
                 }
             }
             source.delete()
-            if (found != 1 || manifestFound != 1 || !apk.isFile || apk.length() == 0L) throw UpdateException("Signed APK or metadata was not found in preview archive")
+            if (found != 1 || manifestFound != 1 || !apk.isFile || apk.length() == 0L) throw UpdateException("Signed APK or metadata was not found in beta archive")
             val manifest = JSONObject(manifestFile.readText())
             if (manifest.optString("packageName") != KlyroUpdatePolicy.PACKAGE_NAME ||
                 manifest.optLong("versionCode") != candidate.version.code ||

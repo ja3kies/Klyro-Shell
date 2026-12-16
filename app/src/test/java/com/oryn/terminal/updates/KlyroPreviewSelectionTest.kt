@@ -6,7 +6,7 @@ import org.junit.Test
 class KlyroPreviewSelectionTest {
     private fun available(code: Long, branch: String): UpdateLookup.Available =
         UpdateLookup.Available(KlyroUpdateCandidate(
-            channel = UpdateChannel.PREVIEW,
+            channel = UpdateChannel.BETA,
             version = KlyroVersion(code, "preview-$code"),
             notes = "",
             downloadUrl = "https://github.com/example",
@@ -47,13 +47,13 @@ class KlyroPreviewSelectionTest {
 
     @Test fun previewNotesPreferPublishedFeatures() {
         assertEquals("• New font\n• Home animation",
-            previewUserNotes("- New font\n- Home animation", "Signed Android build for main. CI run: 1. Commit: abc."))
-        assertEquals("• Existing notes", previewUserNotes(null, "- Existing notes"))
+            betaUserNotes("- New font\n- Home animation", "Signed Android build for main. CI run: 1. Commit: abc."))
+        assertEquals("• Existing notes", betaUserNotes(null, "- Existing notes"))
     }
 
     @Test fun technicalOnlyLegacyNotesNeverReachUpdateCard() {
         assertEquals("Detailed release notes are not available for this build.",
-            previewUserNotes("", "Signed Android build for integration. CI run: 1. Commit: abc."))
+            betaUserNotes("", "Signed Android build for integration. CI run: 1. Commit: abc."))
     }
 
 }

@@ -27,7 +27,7 @@ class UpdateReleaseInfoTest {
     }
 
     @Test fun installReceiptRequiresExactNewInstalledIdentityAndMustNotReplay() {
-        val release = UpdateReleaseInfo(UpdateChannel.PREVIEW, "build-20", 20, "Fix")
+        val release = UpdateReleaseInfo(UpdateChannel.BETA, "build-20", 20, "Fix")
         assertTrue(completedUpdate(18, release, KlyroVersion(20, "build-20"), 18))
         assertFalse(completedUpdate(0, release, KlyroVersion(20, "build-20"), 0))
         assertFalse(completedUpdate(18, release, KlyroVersion(18, "build-18"), 0))
