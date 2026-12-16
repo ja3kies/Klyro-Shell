@@ -82,7 +82,7 @@ internal fun KlyroDiagnosticsSettingsSection(
                             contentDescription = null,
                             modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                         Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
-                        Text("Copy")
+                        Text(stringResource(R.string.action_copy_label))
                     }
                     KlyroSecondaryButton(
                         onClick = onShareDiagnostic,
@@ -93,10 +93,10 @@ internal fun KlyroDiagnosticsSettingsSection(
                             contentDescription = null,
                             modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                         Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
-                        Text("Share")
+                        Text(stringResource(R.string.action_share))
                     }
                 }
-                Text("Review before sharing. Raw errors and terminal transcripts are excluded.",
+                Text(stringResource(R.string.diagnostic_share_hint),
                     color = colors.muted, style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(KlyroUiMetrics.spaceSm))
             }
@@ -123,13 +123,13 @@ internal fun KlyroAboutSettingsSection(
             ) {
                 Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold,
                     color = colors.foreground)
-                Text("Version $version · ARM64", color = colors.muted,
+                Text(stringResource(R.string.about_version, version), color = colors.muted,
                     style = MaterialTheme.typography.labelMedium)
             }
-            Text("Termux TerminalView / TerminalSession",
+            Text(stringResource(R.string.about_termux_base),
                 color = colors.foreground,
                 style = MaterialTheme.typography.bodyMedium)
-            Text("Private ARM64 Linux runtime · stored in the app sandbox",
+            Text(stringResource(R.string.about_runtime),
                 color = colors.muted,
                 style = MaterialTheme.typography.bodySmall)
         }

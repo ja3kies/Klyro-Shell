@@ -65,6 +65,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
@@ -387,7 +388,7 @@ internal fun KlyroLicenseDialog(
             }
         },
         confirmButton = {
-            KlyroModalQuietButton(onClick = onDismissRequest) { Text("Close") }
+            KlyroModalQuietButton(onClick = onDismissRequest) { Text(stringResource(R.string.action_close)) }
         }
     )
 }

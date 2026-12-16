@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -85,7 +86,7 @@ internal fun KlyroSessionSheet(
                     KlyroSheetTitle(sessionName.ifBlank { "Session" },
                         modifier = Modifier.weight(1f))
                     KlyroModalQuietButton(onClick = onDismiss) {
-                        Text("Done")
+                        Text(stringResource(R.string.action_done))
                     }
                 }
                 // Terminal identity and dismissal stay visible while actions scroll.
@@ -178,7 +179,7 @@ internal fun KlyroRenameSessionDialog(
             properties = androidx.compose.ui.window.DialogProperties(
                 dismissOnBackPress = value.text == name, dismissOnClickOutside = value.text == name),
             containerColor = colors.sheet,
-            title = { Text("Rename terminal", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.session_rename_title), fontWeight = FontWeight.Bold) },
             text = {
                 // AlertDialog owns a separate Android window. Wait for the
                 // input node to be attached there before asking it for focus.
@@ -212,20 +213,20 @@ internal fun KlyroRenameSessionDialog(
                         .onGloballyPositioned { if (it.isAttached) fieldPlaced = true },
                     isError = value.text.trim().isBlank() && value.text.isNotEmpty(),
                     supportingText = {
-                        Text("Maximum 32 characters. Save or Cancel to close a changed name.")
+                        Text(stringResource(R.string.session_rename_hint))
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { saveRename() }),
-                    label = { Text("Session name") },
+                    label = { Text(stringResource(R.string.session_name_label)) },
                 )
             },
             confirmButton = {
-                KlyroModalPrimaryButton(enabled = canSave, onClick = { saveRename() }) { Text("Save") }
+                KlyroModalPrimaryButton(enabled = canSave, onClick = { saveRename() }) { Text(stringResource(R.string.action_save)) }
             },
             dismissButton = {
                 KlyroModalQuietButton(onClick = { keyboard?.hide(); onDismiss() },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

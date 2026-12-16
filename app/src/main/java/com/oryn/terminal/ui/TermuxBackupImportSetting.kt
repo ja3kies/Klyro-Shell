@@ -283,7 +283,7 @@ private fun ImportCategoriesDialog(
     KlyroDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.sheet,
-        title = { Text("Choose what to import") },
+        title = { Text(stringResource(R.string.import_choose_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
                 TermuxMigration.Category.entries.forEach { category ->
@@ -303,7 +303,7 @@ private fun ImportCategoriesDialog(
                             Column(Modifier.weight(1f)) {
                                 Text(labels[category] ?: category.name,
                                     style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
-                                Text("$count files · ${bytes / 1_000_000} MB",
+                                Text(stringResource(R.string.import_files_size, count, bytes / 1_000_000),
                                     style = MaterialTheme.typography.bodySmall, color = colors.muted)
                             }
                         }
@@ -316,11 +316,11 @@ private fun ImportCategoriesDialog(
                 enabled = selected.isNotEmpty(),
                 onClick = { onConfirm(selected) },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-            ) { Text("Import") }
+            ) { Text(stringResource(R.string.action_import_selected)) }
         },
         dismissButton = {
             KlyroModalQuietButton(onClick = onDismiss,
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -354,7 +354,7 @@ private fun ImportLoadingDialog(title: String, message: String, onCancel: () -> 
                 color = colors.muted
             )
             TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                Text("Cancel import")
+                Text(stringResource(R.string.import_cancel))
             }
         }
     }
@@ -414,12 +414,12 @@ private fun ImportResultDialog(report: TermuxMigration.Report, onDismiss: () -> 
                     color = colors.muted
                 )
             } else {
-                Text("Everything from the backup was imported.", style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                Text(stringResource(R.string.import_all_done), style = MaterialTheme.typography.bodySmall, color = colors.muted)
             }
             if (report.warnings.isNotEmpty()) {
-                Text("Notes: " + report.warnings.joinToString(" "), style = MaterialTheme.typography.bodySmall, color = colors.warningInk)
+                Text(stringResource(R.string.import_notes, report.warnings.joinToString(" ")), style = MaterialTheme.typography.bodySmall, color = colors.warningInk)
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("OK") }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.action_ok)) }
         }
     }
 }
@@ -435,14 +435,14 @@ private fun ImportErrorDialog(message: String, onDismiss: () -> Unit) {
                 .padding(KlyroUiMetrics.spaceXl),
             verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
         ) {
-            Text("Couldn't import backup", style = MaterialTheme.typography.titleMedium, color = colors.danger)
+            Text(stringResource(R.string.import_failed_title), style = MaterialTheme.typography.titleMedium, color = colors.danger)
             Text(message, style = MaterialTheme.typography.bodyMedium, color = colors.foreground)
             Text(
                 "Check that the file is a valid Termux backup (.tar.gz/.tar/.zip) and that Kopa has enough free storage, then try again.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.muted
             )
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Close") }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.action_close)) }
         }
     }
 }
@@ -523,7 +523,7 @@ internal fun EraseLocalDataSetting() {
         KlyroDialog(
             onDismissRequest = { if (!busy) confirm = false },
             containerColor = colors.sheet,
-            title = { Text("Erase Kopa home data?") },
+            title = { Text(stringResource(R.string.import_erase_title)) },
             text = {
                 Text(
                     "This permanently deletes files in Kopa’s home folder (imports, projects, scripts, configs). App settings are not removed. This can’t be undone.",

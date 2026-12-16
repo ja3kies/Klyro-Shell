@@ -16,11 +16,11 @@ internal fun TerminalPasteDialog(review: TerminalPasteReview, onDismiss: () -> U
         KlyroDialog(
             containerColor = LocalKlyroColors.current.sheet,
             onDismissRequest = onDismiss,
-            title = { Text("Review terminal paste") },
+            title = { Text(stringResource(R.string.paste_review_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Pasting multiple lines may execute commands in the terminal.")
-                    Text("${review.lineCount} lines • ${review.utf8ByteCount} UTF-8 bytes",
+                    Text(stringResource(R.string.paste_review_body))
+                    Text(stringResource(R.string.paste_review_meta, review.lineCount, review.utf8ByteCount),
                         style = MaterialTheme.typography.labelMedium)
                     Text(
                         if (expanded) review.text else review.preview,
@@ -34,20 +34,20 @@ internal fun TerminalPasteDialog(review: TerminalPasteReview, onDismiss: () -> U
                             "Only the first ${review.preview.length} of ${review.text.length} characters are shown. The entire script will be pasted.",
                             style = MaterialTheme.typography.labelSmall
                         )
-                        TextButton(onClick = { expanded = true }) { Text("Show complete text") }
+                        TextButton(onClick = { expanded = true }) { Text(stringResource(R.string.paste_show_complete)) }
                     } else {
-                        Text("Complete clipboard text shown above.",
+                        Text(stringResource(R.string.paste_complete_shown),
                             style = MaterialTheme.typography.labelSmall)
                     }
                 }
             },
             confirmButton = {
                 KlyroModalPrimaryButton(enabled = !review.isPreviewTruncated || expanded, onClick = onConfirm,
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Paste all ${review.lineCount} lines") }
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.paste_all, review.lineCount)) }
             },
             dismissButton = {
                 KlyroModalQuietButton(onClick = onDismiss,
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

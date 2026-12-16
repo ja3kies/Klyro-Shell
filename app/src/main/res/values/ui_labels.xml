@@ -90,4 +90,35 @@
     <string name="devtools_retry">Retry developer tools</string>
     <string name="action_import">Import</string>
     <string name="action_export">Export</string>
+
+    <string name="import_choose_title">Choose what to import</string>
+    <string name="import_files_size">%1$d files · %2$d MB</string>
+    <string name="action_import_selected">Import</string>
+    <string name="import_cancel">Cancel import</string>
+    <string name="import_all_done">Everything from the backup was imported.</string>
+    <string name="import_notes">Notes: %1$s</string>
+    <string name="action_ok">OK</string>
+    <string name="import_failed_title">Couldn’t import backup</string>
+    <string name="action_close">Close</string>
+    <string name="import_erase_title">Erase Kopa home data?</string>
+
+    <string name="paste_review_title">Review terminal paste</string>
+    <string name="paste_review_body">Pasting multiple lines may execute commands in the terminal.</string>
+    <string name="paste_review_meta">%1$d lines • %2$d UTF-8 bytes</string>
+    <string name="paste_show_complete">Show complete text</string>
+    <string name="paste_complete_shown">Complete clipboard text shown above.</string>
+    <string name="paste_all">Paste all %1$d lines</string>
+    <string name="session_rename_title">Rename terminal</string>
+    <string name="session_rename_hint">Maximum 32 characters. Save or Cancel to close a changed name.</string>
+    <string name="session_name_label">Session name</string>
+    <string name="action_save">Save</string>
+    <string name="action_done">Done</string>
+    <string name="action_copy_label">Copy</string>
+    <string name="action_share">Share</string>
+    <string name="diagnostic_share_hint">Review before sharing. Raw errors and terminal transcripts are excluded.</string>
+    <string name="about_version">Version %1$s · ARM64</string>
+    <string name="about_termux_base">Termux TerminalView / TerminalSession</string>
+    <string name="about_runtime">Private ARM64 Linux runtime · stored in the app sandbox</string>
+    <string name="drawer_switch_session">Switch session</string>
+    <string name="drawer_new_terminal">New terminal</string>
 </resources>

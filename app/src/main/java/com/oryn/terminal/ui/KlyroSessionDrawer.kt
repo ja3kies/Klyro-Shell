@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -69,10 +70,10 @@ internal fun KlyroSessionDrawer(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     KlyroSheetTitle("Sessions", Modifier.weight(1f))
                     KlyroModalQuietButton(onClick = onDismiss) {
-                        Text("Close")
+                        Text(stringResource(R.string.action_close))
                     }
                 }
-                Text("Switch session", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.drawer_switch_session), color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 Surface(
                     modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                         .clickable(enabled = canCreateSession, role = Role.Button, onClickLabel = "New terminal", onClick = {
@@ -83,7 +84,7 @@ internal fun KlyroSessionDrawer(
                 ) {
                     Row(Modifier.padding(KlyroUiMetrics.spaceMd), verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.hugeicons_plus_sign), null, modifier = Modifier.size(20.dp))
-                        Text("New terminal", Modifier.padding(start = KlyroUiMetrics.spaceSm))
+                        Text(stringResource(R.string.drawer_new_terminal), Modifier.padding(start = KlyroUiMetrics.spaceSm))
                     }
                 }
                 tabs.forEach { (id, name) ->

@@ -90,4 +90,35 @@
     <string name="devtools_retry">Réessayer les outils développeur</string>
     <string name="action_import">Importer</string>
     <string name="action_export">Exporter</string>
+
+    <string name="import_choose_title">Choisir quoi importer</string>
+    <string name="import_files_size">%1$d fichiers · %2$d Mo</string>
+    <string name="action_import_selected">Importer</string>
+    <string name="import_cancel">Annuler l’import</string>
+    <string name="import_all_done">Tout le contenu de la sauvegarde a été importé.</string>
+    <string name="import_notes">Notes : %1$s</string>
+    <string name="action_ok">OK</string>
+    <string name="import_failed_title">Impossible d’importer la sauvegarde</string>
+    <string name="action_close">Fermer</string>
+    <string name="import_erase_title">Effacer les données home de Kopa ?</string>
+
+    <string name="paste_review_title">Vérifier le collage dans le terminal</string>
+    <string name="paste_review_body">Coller plusieurs lignes peut exécuter des commandes dans le terminal.</string>
+    <string name="paste_review_meta">%1$d lignes • %2$d octets UTF-8</string>
+    <string name="paste_show_complete">Afficher le texte complet</string>
+    <string name="paste_complete_shown">Texte complet du presse-papiers affiché ci-dessus.</string>
+    <string name="paste_all">Coller les %1$d lignes</string>
+    <string name="session_rename_title">Renommer le terminal</string>
+    <string name="session_rename_hint">32 caractères maximum. Enregistre ou annule pour fermer un nom modifié.</string>
+    <string name="session_name_label">Nom de la session</string>
+    <string name="action_save">Enregistrer</string>
+    <string name="action_done">Terminé</string>
+    <string name="action_copy_label">Copier</string>
+    <string name="action_share">Partager</string>
+    <string name="diagnostic_share_hint">Vérifie avant de partager. Les erreurs brutes et les transcriptions du terminal sont exclues.</string>
+    <string name="about_version">Version %1$s · ARM64</string>
+    <string name="about_termux_base">Termux TerminalView / TerminalSession</string>
+    <string name="about_runtime">Runtime Linux ARM64 privé · stocké dans le bac à sable de l’app</string>
+    <string name="drawer_switch_session">Changer de session</string>
+    <string name="drawer_new_terminal">Nouveau terminal</string>
 </resources>
