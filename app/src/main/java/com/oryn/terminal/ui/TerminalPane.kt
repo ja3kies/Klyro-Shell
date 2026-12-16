@@ -1007,13 +1007,13 @@ fun TerminalPane(
                         onClick = onReturnHome,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) {
-                        Text("Home", color = TerminalText, fontSize = 12.sp)
+                        Text(stringResource(R.string.terminal_home), color = TerminalText, fontSize = 12.sp)
                     }
                     TextButton(
                         onClick = { endSessionTargetId = activeTabId },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) {
-                        Text("Close tab", color = TerminalText, fontSize = 12.sp)
+                        Text(stringResource(R.string.terminal_close_tab), color = TerminalText, fontSize = 12.sp)
                     }
                     }
                 }
@@ -1327,9 +1327,9 @@ fun TerminalPane(
                     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.Top) {
-                        Text("Extra keys", color = ui.muted, style = MaterialTheme.typography.labelSmall,
+                        Text(stringResource(R.string.terminal_extra_keys), color = ui.muted, style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
-                        Text("Pinned commands", color = ui.muted, style = MaterialTheme.typography.labelSmall,
+                        Text(stringResource(R.string.terminal_pinned_commands), color = ui.muted, style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1449,7 +1449,7 @@ fun TerminalPane(
 
             containerColor = ui.sheet,
             onDismissRequest = { closeSelection() },
-            title = { Text("Select terminal output") },
+            title = { Text(stringResource(R.string.terminal_select_output)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (truncated) {
@@ -1465,17 +1465,17 @@ fun TerminalPane(
                         )
                     }
                     if (visibleOutput.isEmpty()) {
-                        Text("No output available to select.")
+                        Text(stringResource(R.string.terminal_no_output))
                     } else {
                         if (pages.size > 1) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { goToPage(selectionPageIndex + 1) },
-                                    enabled = selectionPageIndex < pages.lastIndex) { Text("Older") }
+                                    enabled = selectionPageIndex < pages.lastIndex) { Text(stringResource(R.string.terminal_older)) }
                                 Text("${selectionPageIndex + 1} / ${pages.size}",
                                     modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     style = MaterialTheme.typography.labelMedium)
                                 TextButton(onClick = { goToPage(selectionPageIndex - 1) },
-                                    enabled = selectionPageIndex > 0) { Text("Newer") }
+                                    enabled = selectionPageIndex > 0) { Text(stringResource(R.string.terminal_newer)) }
                             }
                         }
                         key(selectionPageIndex) {
@@ -1783,7 +1783,7 @@ fun TerminalPane(
                                             Toast.LENGTH_SHORT).show()
                                     },
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                ) { Text("Copy excerpt") }
+                                ) { Text(stringResource(R.string.terminal_copy_excerpt)) }
                             }
                         }
                     }
@@ -1854,7 +1854,7 @@ fun TerminalPane(
                         }
                     }
                     if (com.oryn.terminal.core.KlyroTextLimit.codePointCount(transcriptQuery) >= 128) {
-                        Text("Search text limit reached (128 characters)",
+                        Text(stringResource(R.string.terminal_search_limit),
                             color = ui.muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -1878,7 +1878,7 @@ fun TerminalPane(
             },
             dismissButton = {
                 KlyroModalQuietButton(onClick = { showTranscriptSearch = false },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_cancel)) }
             }
         )
         }
@@ -2144,7 +2144,7 @@ internal fun KlyroTerminalRuntimeWarningBanner(
                     TextButton(
                         onClick = onDismiss,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text("Dismiss", color = ui.foreground) }
+                    ) { Text(stringResource(R.string.action_dismiss), color = ui.foreground) }
                     KlyroTerminalDiagnosticsButton(
                         onClick = onReviewDiagnostics
                     )
@@ -2196,7 +2196,7 @@ private fun KlyroTerminalWarningActions(
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-            ) { Text("Dismiss") }
+            ) { Text(stringResource(R.string.action_dismiss)) }
         }
     } else {
         Row(
@@ -2220,7 +2220,7 @@ private fun KlyroTerminalDiagnosticsButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    KlyroPrimaryButton(onClick = onClick, modifier = modifier) { Text("Review diagnostics") }
+    KlyroPrimaryButton(onClick = onClick, modifier = modifier) { Text(stringResource(R.string.terminal_review_diagnostics)) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

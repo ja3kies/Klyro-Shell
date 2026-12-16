@@ -155,4 +155,17 @@
     <string name="workspace_confirm_close">Confirm close</string>
     <string name="workspace_keep_sessions">Keep sessions</string>
     <string name="workspace_delete_title">Delete %1$s?</string>
+
+    <string name="terminal_home">Home</string>
+    <string name="terminal_close_tab">Close tab</string>
+    <string name="terminal_extra_keys">Extra keys</string>
+    <string name="terminal_pinned_commands">Pinned commands</string>
+    <string name="terminal_select_output">Select terminal output</string>
+    <string name="terminal_no_output">No output available to select.</string>
+    <string name="terminal_older">Older</string>
+    <string name="terminal_newer">Newer</string>
+    <string name="terminal_copy_excerpt">Copy excerpt</string>
+    <string name="terminal_search_limit">Search text limit reached (128 characters)</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="terminal_review_diagnostics">Review diagnostics</string>
 </resources>

@@ -155,4 +155,17 @@
     <string name="workspace_confirm_close">Confirmer la fermeture</string>
     <string name="workspace_keep_sessions">Garder les sessions</string>
     <string name="workspace_delete_title">Supprimer %1$s ?</string>
+
+    <string name="terminal_home">Accueil</string>
+    <string name="terminal_close_tab">Fermer l’onglet</string>
+    <string name="terminal_extra_keys">Touches supplémentaires</string>
+    <string name="terminal_pinned_commands">Commandes épinglées</string>
+    <string name="terminal_select_output">Sélectionner la sortie du terminal</string>
+    <string name="terminal_no_output">Aucune sortie à sélectionner.</string>
+    <string name="terminal_older">Plus ancien</string>
+    <string name="terminal_newer">Plus récent</string>
+    <string name="terminal_copy_excerpt">Copier l’extrait</string>
+    <string name="terminal_search_limit">Limite de recherche atteinte (128 caractères)</string>
+    <string name="action_dismiss">Ignorer</string>
+    <string name="terminal_review_diagnostics">Voir les diagnostics</string>
 </resources>
