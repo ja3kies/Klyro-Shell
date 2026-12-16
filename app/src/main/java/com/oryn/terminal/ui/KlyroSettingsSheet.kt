@@ -673,6 +673,7 @@ internal fun KlyroSettingsSheet(
                                         )
 
                                     }
+                                }
                                 KlyroSectionHeading(stringResource(R.string.appearance_home_section))
                                 KlyroAppearanceGroup(stringResource(R.string.appearance_home_illustration_heading)) {
                                     val mascotEnabled = com.oryn.terminal.rememberHomeMascotEnabled()
@@ -785,6 +786,7 @@ internal fun KlyroSettingsSheet(
                                         TerminalFrameMotifPicker()
                                     }
                                 }
+                            }
                     }
                     "launcher-icons" -> {
                         KlyroLauncherIconGallery(
