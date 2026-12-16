@@ -636,8 +636,105 @@ internal fun KlyroSettingsSheet(
                                         }
                                     )
                                 }
+                            KlyroAppearanceGroup(stringResource(R.string.launcher_icon_page)) {
+                                SettingsRowLink(
+                                    if (brandReady) klyroLauncherIconLabel(selectedBrand)
+                                    else stringResource(R.string.launcher_icon_choose),
+                                    "",
+                                    R.drawable.hugeicons_grid2x2
+                                ) {
+                                    ribbonWinkEvent = 0
+                                    section = "launcher-icons"
+                                }
+                            }
+
+
+                                KlyroSectionHeading(stringResource(R.string.appearance_home_section))
+                                KlyroAppearanceGroup(stringResource(R.string.appearance_home_illustration_heading)) {
+                                    val mascotEnabled = com.oryn.terminal.rememberHomeMascotEnabled()
+                                    KlyroAnimatedSwitchRow(
+                                        stringResource(R.string.home_mascot),
+                                        stringResource(R.string.appearance_home_mascot_help),
+                                        checked = mascotEnabled,
+                                        motionEnabled = motionEnabled,
+                                        onCheckedChange = { enabled ->
+                                            illustrationPrefs.edit()
+                                                .putBoolean(com.oryn.terminal.HOME_MASCOT_ENABLED, enabled).apply()
+                                        }
+                                    )
+                                    Text(stringResource(R.string.appearance_style), color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                                    Column(Modifier.selectableGroup(),
+                                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
+                                        HomeIllustration.entries.forEach { option ->
+                                            val active = illustration.kind == option
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth()
+                                                    .heightIn(min = KlyroUiMetrics.minTouch)
+                                                    .clickable(role = Role.RadioButton) {
+                                                        illustrationPrefs.edit().putString("kind", option.name).apply()
+                                                    }.semantics { selected = active },
+                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                                                color = if (active) colors.accent.copy(alpha = .10f) else colors.key,
+                                                border = if (active) BorderStroke(1.dp, colors.accent) else null
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = KlyroUiMetrics.spaceMd, vertical = KlyroUiMetrics.spaceXs),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                                                ) {
+                                                    Column(Modifier.weight(1f)) {
+                                                        val label = when (option) {
+                                                            HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_title)
+                                                            HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_title)
+                                                            else -> option.label
+                                                        }
+                                                        val description = when (option) {
+                                                            HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_description)
+                                                            HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_description)
+                                                            else -> option.description
+                                                        }
+                                                        Text(label, color = colors.foreground,
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                                                        Text(description, color = colors.muted,
+                                                            style = MaterialTheme.typography.bodySmall)
+                                                    }
+                                                    if (active) {
+                                                        Icon(painterResource(R.drawable.hugeicons_checkmark_circle_01),
+                                                            contentDescription = null, tint = colors.accent,
+                                                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (illustration.kind != HomeIllustration.TILT_MAZE) {
+                                        val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(stringResource(R.string.appearance_animation_speed), color = colors.foreground,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                modifier = Modifier.weight(1f))
+                                            Text(speedLabel, color = colors.muted,
+                                                style = MaterialTheme.typography.labelMedium)
+                                            if (illustration.speed != 1f) {
+                                                TextButton(onClick = {
+                                                    illustrationPrefs.edit().putFloat("speed", 1f).apply()
+                                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                                                    Text(stringResource(R.string.action_reset))
+                                                }
+                                            }
+                                        }
+                                        KlyroThinSlider(
+                                            value = illustration.speed,
+                                            onValueChange = { illustrationPrefs.edit().putFloat("speed",
+                                                HomeIllustrationSettings.normalizeSpeed(it)).apply() },
+                                            valueRange = .5f..2f, steps = 5, valueLabel = speedLabel,
+                                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Home animation speed" }
+                                        )
+                                    }
+                                }
                                 KlyroSectionHeading(stringResource(R.string.appearance_terminal_section))
-                                KlyroAppearanceGroup("Terminal text") {
+                                KlyroAppearanceGroup(stringResource(R.string.appearance_terminal_text)) {
                                     KlyroTerminalThemeSettings()
                                     SettingsListDivider()
                                     val displayedFontSize = KlyroTerminalFonts.normalizeSize(fontSizeSp)
@@ -724,7 +821,7 @@ internal fun KlyroSettingsSheet(
                                     onClick = { advancedAppearance = !advancedAppearance }
                                 )
                                 if (advancedAppearance) {
-                                    KlyroAppearanceGroup("Terminal controls") {
+                                    KlyroAppearanceGroup(stringResource(R.string.appearance_terminal_controls)) {
                                         val glassEnabled = rememberTerminalDockGlass()
                                         val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
                                         KlyroAnimatedSwitchRow("Compact key bar", "Make the touch keys narrower and flatter.",
@@ -737,102 +834,6 @@ internal fun KlyroSettingsSheet(
                                         TerminalFrameMotifPicker()
                                     }
                                 }
-                                KlyroSectionHeading(stringResource(R.string.appearance_home_section))
-                                KlyroAppearanceGroup(stringResource(R.string.appearance_home_illustration_heading)) {
-                                    val mascotEnabled = com.oryn.terminal.rememberHomeMascotEnabled()
-                                    KlyroAnimatedSwitchRow(
-                                        stringResource(R.string.home_mascot),
-                                        stringResource(R.string.appearance_home_mascot_help),
-                                        checked = mascotEnabled,
-                                        motionEnabled = motionEnabled,
-                                        onCheckedChange = { enabled ->
-                                            illustrationPrefs.edit()
-                                                .putBoolean(com.oryn.terminal.HOME_MASCOT_ENABLED, enabled).apply()
-                                        }
-                                    )
-                                    Text(stringResource(R.string.appearance_style), color = colors.muted, style = MaterialTheme.typography.labelMedium)
-                                    Column(Modifier.selectableGroup(),
-                                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
-                                        HomeIllustration.entries.forEach { option ->
-                                            val active = illustration.kind == option
-                                            Surface(
-                                                modifier = Modifier.fillMaxWidth()
-                                                    .heightIn(min = KlyroUiMetrics.minTouch)
-                                                    .clickable(role = Role.RadioButton) {
-                                                        illustrationPrefs.edit().putString("kind", option.name).apply()
-                                                    }.semantics { selected = active },
-                                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                                color = if (active) colors.accent.copy(alpha = .10f) else colors.key,
-                                                border = if (active) BorderStroke(1.dp, colors.accent) else null
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = KlyroUiMetrics.spaceMd, vertical = KlyroUiMetrics.spaceXs),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                                                ) {
-                                                    Column(Modifier.weight(1f)) {
-                                                        val label = when (option) {
-                                                            HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_title)
-                                                            HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_title)
-                                                            else -> option.label
-                                                        }
-                                                        val description = when (option) {
-                                                            HomeIllustration.TILT_MAZE -> stringResource(R.string.home_tilt_maze_description)
-                                                            HomeIllustration.LINE_WAVE -> stringResource(R.string.home_line_wave_description)
-                                                            else -> option.description
-                                                        }
-                                                        Text(label, color = colors.foreground,
-                                                            style = MaterialTheme.typography.bodyMedium,
-                                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
-                                                        Text(description, color = colors.muted,
-                                                            style = MaterialTheme.typography.bodySmall)
-                                                    }
-                                                    if (active) {
-                                                        Icon(painterResource(R.drawable.hugeicons_checkmark_circle_01),
-                                                            contentDescription = null, tint = colors.accent,
-                                                            modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    if (illustration.kind != HomeIllustration.TILT_MAZE) {
-                                        val speedLabel = "${illustration.speed.toString().removeSuffix(".0")}×"
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(stringResource(R.string.appearance_animation_speed), color = colors.foreground,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                modifier = Modifier.weight(1f))
-                                            Text(speedLabel, color = colors.muted,
-                                                style = MaterialTheme.typography.labelMedium)
-                                            if (illustration.speed != 1f) {
-                                                TextButton(onClick = {
-                                                    illustrationPrefs.edit().putFloat("speed", 1f).apply()
-                                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                                    Text(stringResource(R.string.action_reset))
-                                                }
-                                            }
-                                        }
-                                        KlyroThinSlider(
-                                            value = illustration.speed,
-                                            onValueChange = { illustrationPrefs.edit().putFloat("speed",
-                                                HomeIllustrationSettings.normalizeSpeed(it)).apply() },
-                                            valueRange = .5f..2f, steps = 5, valueLabel = speedLabel,
-                                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Home animation speed" }
-                                        )
-                                    }
-                                }
-                            KlyroAppearanceGroup(stringResource(R.string.launcher_icon_page)) {
-                                SettingsRowLink(
-                                    if (brandReady) klyroLauncherIconLabel(selectedBrand)
-                                    else stringResource(R.string.launcher_icon_choose),
-                                    "",
-                                    R.drawable.hugeicons_grid2x2
-                                ) {
-                                    ribbonWinkEvent = 0
-                                    section = "launcher-icons"
-                                }
-                            }
-
                             }
                     }
                     "launcher-icons" -> {

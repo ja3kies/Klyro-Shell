@@ -16,4 +16,6 @@
     <string name="repair_bootstrap_title">Repair private bootstrap?</string>
     <string name="repair_bootstrap_close_sessions">Close all running sessions before repairing.</string>
     <string name="repair_bootstrap_body">Replace the private bootstrap runtime with the bundled bootstrap? Repair removes and recreates the runtime, so package installs and customizations under %1$s are lost. Files in HOME are kept.</string>
+    <string name="appearance_terminal_text">Terminal text</string>
+    <string name="appearance_terminal_controls">Terminal controls</string>
 </resources>

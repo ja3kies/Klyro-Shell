@@ -16,4 +16,6 @@
     <string name="repair_bootstrap_title">Réparer le bootstrap privé ?</string>
     <string name="repair_bootstrap_close_sessions">Ferme toutes les sessions en cours avant de réparer.</string>
     <string name="repair_bootstrap_body">Remplacer l’environnement bootstrap privé par celui fourni avec l’app ? La réparation supprime puis recrée l’environnement : les paquets installés et personnalisations sous %1$s seront perdus. Les fichiers du HOME sont conservés.</string>
+    <string name="appearance_terminal_text">Texte du terminal</string>
+    <string name="appearance_terminal_controls">Contrôles du terminal</string>
 </resources>
