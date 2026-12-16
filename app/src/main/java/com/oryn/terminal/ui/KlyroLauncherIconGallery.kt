@@ -120,12 +120,12 @@ internal fun KlyroLauncherIconGallery(
         // Current icon preview — confirms what's active at a glance.
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(KlyroUiMetrics.groupCorner),
-            color = colors.surface,
+            shape = RoundedCornerShape(KlyroUiMetrics.selectedCorner),
+            color = colors.tile,
             tonalElevation = 0.dp
         ) {
             Row(
-                modifier = Modifier.padding(KlyroUiMetrics.groupPadding),
+                modifier = Modifier.padding(KlyroUiMetrics.cardPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
             ) {
