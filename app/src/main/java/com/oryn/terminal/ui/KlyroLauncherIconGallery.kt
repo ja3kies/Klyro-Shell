@@ -4,12 +4,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -187,23 +185,13 @@ internal fun KlyroLauncherIconGallery(
                                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    val frame = if (active) Modifier.border(
-                                        KlyroUiMetrics.selectedBorder, colors.accent,
-                                        RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                                    ) else Modifier
                                     KlyroLauncherThumbnail(
-                                        choice, frame.padding(KlyroUiMetrics.spaceXs),
+                                        choice, Modifier.padding(KlyroUiMetrics.spaceXs),
                                         wink = motionEnabled && ribbonWinks && active && choice == KlyroBrandChoice.RIBBON
                                     )
                                     Text(klyroTintName(tint), color = colors.foreground,
                                         modifier = Modifier.clearAndSetSemantics { },
                                         style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                                    if (active) {
-                                        Icon(painterResource(R.drawable.hugeicons_tick_01), contentDescription = null,
-                                            tint = colors.accent, modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                                    } else {
-                                        Spacer(Modifier.size(KlyroUiMetrics.glyphSmall))
-                                    }
                                 }
                             }
                         }
