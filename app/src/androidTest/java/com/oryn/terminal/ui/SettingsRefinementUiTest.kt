@@ -308,8 +308,8 @@ class SettingsRefinementUiTest {
     @Test fun launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val before = KlyroBrandChoice.confirmedSelection(context) ?: KlyroBrandChoice.DEFAULT
-        val ribbonMono = KlyroBrandChoice.monochrome(KlyroBrandChoice.RIBBON)
-        val choice = if (before == ribbonMono) KlyroBrandChoice.monochrome(KlyroBrandChoice.ALTERNATIVE) else ribbonMono
+        val ribbonMono = KlyroBrandChoice.tinted(KlyroBrandChoice.RIBBON, KlyroBrandChoice.TINT_MONO)
+        val choice = if (before == ribbonMono) KlyroBrandChoice.tinted(KlyroBrandChoice.DEFAULT, KlyroBrandChoice.TINT_PINK) else ribbonMono
         val selected = ui.onNodeWithTag("launcher-choice-$choice")
         val status = ui.onNodeWithText(context.getString(R.string.launcher_icon_changed))
         try {

@@ -15,14 +15,20 @@ class KlyroLauncherIconUiTest {
             .setPackage(context.packageName)
         try {
             assertFalse(KlyroBrandChoice.select(context, "not-an-icon"))
-            val expected = listOf(
-                KlyroBrandChoice.DEFAULT to "com.oryn.terminal.LauncherB",
-                KlyroBrandChoice.RIBBON to "com.oryn.terminal.LauncherRibbon",
-                KlyroBrandChoice.ALTERNATIVE to "com.oryn.terminal.LauncherA",
-                KlyroBrandChoice.monochrome(KlyroBrandChoice.DEFAULT) to "com.oryn.terminal.LauncherBMono",
-                KlyroBrandChoice.monochrome(KlyroBrandChoice.RIBBON) to "com.oryn.terminal.LauncherRibbonMono",
-                KlyroBrandChoice.monochrome(KlyroBrandChoice.ALTERNATIVE) to "com.oryn.terminal.LauncherAMono"
-            )
+            val expected = buildList {
+                add(KlyroBrandChoice.DEFAULT to "com.oryn.terminal.LauncherB")
+                add(KlyroBrandChoice.RIBBON to "com.oryn.terminal.LauncherRibbon")
+                add(KlyroBrandChoice.tinted(KlyroBrandChoice.DEFAULT, KlyroBrandChoice.TINT_PINK) to "com.oryn.terminal.LauncherBPink")
+                add(KlyroBrandChoice.tinted(KlyroBrandChoice.DEFAULT, KlyroBrandChoice.TINT_YELLOW) to "com.oryn.terminal.LauncherBYellow")
+                add(KlyroBrandChoice.tinted(KlyroBrandChoice.DEFAULT, KlyroBrandChoice.TINT_PURPLE) to "com.oryn.terminal.LauncherBPurple")
+                add(KlyroBrandChoice.tinted(KlyroBrandChoice.DEFAULT, KlyroBrandChoice.TINT_GREEN) to "com.oryn.terminal.LauncherBGreen")
+                add(KlyroBrandChoice.tinted(KlyroBrandChoice.DEFAULT, KlyroBrandChoice.TINT_MONO) to "com.oryn.terminal.LauncherBMono")
+                add(KlyroBrandChoice.tinted(KlyroBrandChoice.RIBBON, KlyroBrandChoice.TINT_PINK) to "com.oryn.terminal.LauncherRibbonPink")
+                add(KlyroBrandChoice.tinted(KlyroBrandChoice.RIBBON, KlyroBrandChoice.TINT_YELLOW) to "com.oryn.terminal.LauncherRibbonYellow")
+                add(KlyroBrandChoice.tinted(KlyroBrandChoice.RIBBON, KlyroBrandChoice.TINT_PURPLE) to "com.oryn.terminal.LauncherRibbonPurple")
+                add(KlyroBrandChoice.tinted(KlyroBrandChoice.RIBBON, KlyroBrandChoice.TINT_GREEN) to "com.oryn.terminal.LauncherRibbonGreen")
+                add(KlyroBrandChoice.tinted(KlyroBrandChoice.RIBBON, KlyroBrandChoice.TINT_MONO) to "com.oryn.terminal.LauncherRibbonMono")
+            }
             val icons = mutableSetOf<Int>()
             for ((choice, launcher) in expected) {
                 assertTrue("Switch failed: " + choice, KlyroBrandChoice.select(context, choice))
@@ -31,7 +37,7 @@ class KlyroLauncherIconUiTest {
                 assertEquals(launcher, activity.name)
                 assertTrue("The launcher needs a distinct adaptive icon", icons.add(activity.icon))
             }
-            assertEquals(6, icons.size)
+            assertEquals(expected.size, icons.size)
         } finally {
             assertTrue("Restore launcher", KlyroBrandChoice.select(context, before))
         }
