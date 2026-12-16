@@ -79,4 +79,15 @@
 
     <string name="toast_technical_details_copied">Détails techniques copiés</string>
     <string name="toast_clipboard_unavailable">Presse-papiers indisponible</string>
+
+    <string name="palette_installed_plugins">Plugins installés</string>
+    <string name="palette_built_in_commands">Commandes intégrées</string>
+    <string name="action_run">Exécuter</string>
+    <string name="palette_review_command">Vérifier la commande</string>
+    <string name="palette_review_body">Cette commande peut modifier des paquets ou des fichiers installés. Elle sera insérée dans le terminal, pas exécutée automatiquement.</string>
+    <string name="palette_insert_command">Insérer la commande</string>
+    <string name="devtools_title">Outils développeur</string>
+    <string name="devtools_retry">Réessayer les outils développeur</string>
+    <string name="action_import">Importer</string>
+    <string name="action_export">Exporter</string>
 </resources>

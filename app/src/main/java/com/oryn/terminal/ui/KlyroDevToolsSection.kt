@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -238,7 +239,7 @@ internal fun KlyroDevToolsSection(
         if (showDeveloperTools) {
         item(key = "devtools:header") {
         Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-        Text("Developer Tools", color = colors.muted,
+        Text(stringResource(R.string.devtools_title), color = colors.muted,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
         if (readFailed || errorMessage != null) {
@@ -249,7 +250,7 @@ internal fun KlyroDevToolsSection(
                 TextButton(onClick = onRetry,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                         .testTag("devtool-retry")) {
-                    Text("Retry developer tools")
+                    Text(stringResource(R.string.devtools_retry))
                 }
             }
         }
@@ -266,11 +267,11 @@ internal fun KlyroDevToolsSection(
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = { importPicker.launch(arrayOf("application/json", "application/x-json", "text/plain", "*/*")) },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).weight(1f)) {
-                Icon(painterResource(R.drawable.hugeicons_download_01), null, modifier = Modifier.size(18.dp)); Text("Import")
+                Icon(painterResource(R.drawable.hugeicons_download_01), null, modifier = Modifier.size(18.dp)); Text(stringResource(R.string.action_import))
             }
             TextButton(onClick = { exportPicker.launch("klyro-devtools.json") },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).weight(1f)) {
-                Icon(painterResource(R.drawable.hugeicons_upload_01), null, modifier = Modifier.size(18.dp)); Text("Export")
+                Icon(painterResource(R.drawable.hugeicons_upload_01), null, modifier = Modifier.size(18.dp)); Text(stringResource(R.string.action_export))
             }
         }
 

@@ -79,4 +79,15 @@
 
     <string name="toast_technical_details_copied">Technical details copied</string>
     <string name="toast_clipboard_unavailable">Clipboard unavailable</string>
+
+    <string name="palette_installed_plugins">Installed plugins</string>
+    <string name="palette_built_in_commands">Built-in commands</string>
+    <string name="action_run">Run</string>
+    <string name="palette_review_command">Review command</string>
+    <string name="palette_review_body">This command may change installed packages or files. It will be inserted into the terminal, not run automatically.</string>
+    <string name="palette_insert_command">Insert command</string>
+    <string name="devtools_title">Developer Tools</string>
+    <string name="devtools_retry">Retry developer tools</string>
+    <string name="action_import">Import</string>
+    <string name="action_export">Export</string>
 </resources>

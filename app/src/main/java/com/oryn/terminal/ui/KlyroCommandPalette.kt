@@ -468,7 +468,7 @@ internal fun KlyroCommandPalette(
                         }
                         if (pluginMatches.isNotEmpty()) {
                             item {
-                                Text("Installed plugins", color = colors.muted,
+                                Text(stringResource(R.string.palette_installed_plugins), color = colors.muted,
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
                             }
@@ -525,7 +525,7 @@ internal fun KlyroCommandPalette(
                         }
                         if (scriptMatches.isNotEmpty()) {
                             item {
-                                Text("My scripts", color = colors.muted,
+                                Text(stringResource(R.string.palette_my_scripts), color = colors.muted,
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
                             }
@@ -585,7 +585,7 @@ internal fun KlyroCommandPalette(
                                             },
                                             enabled = script.executable,
                                             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                        ) { Text("Run") }
+                                        ) { Text(stringResource(R.string.action_run)) }
                                         val scriptPinned = "script:" + script.path in pinnedIds
                                         IconToggleButton(
                                             checked = scriptPinned,
@@ -609,7 +609,7 @@ internal fun KlyroCommandPalette(
                         }
                         if ((pluginMatches.isNotEmpty() || scriptMatches.isNotEmpty()) && matches.isNotEmpty()) {
                             item {
-                                Text("Built-in commands", color = colors.muted,
+                                Text(stringResource(R.string.palette_built_in_commands), color = colors.muted,
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
                             }
@@ -735,11 +735,10 @@ internal fun KlyroCommandPalette(
                     pendingCautionId = null
                 },
                 containerColor = colors.sheet,
-                title = { Text("Review command") },
+                title = { Text(stringResource(R.string.palette_review_command)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("This command may change installed packages or files. " +
-                            "It will be inserted into the terminal, not run automatically.",
+                        Text(stringResource(R.string.palette_review_body),
                             color = colors.foreground)
                         Surface(color = colors.key,
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)) {
@@ -765,14 +764,14 @@ internal fun KlyroCommandPalette(
                             }
                         },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text("Insert command") }
+                    ) { Text(stringResource(R.string.palette_insert_command)) }
                 },
                 dismissButton = {
                     KlyroModalQuietButton(onClick = {
                         pendingCautionCommand = null
                         pendingCautionId = null
                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             )
