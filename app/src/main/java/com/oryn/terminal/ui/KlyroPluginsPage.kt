@@ -494,6 +494,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                                     Modifier.size(KlyroUiMetrics.glyphSmall).rotate(commandsRotation))
                                 Text(if (expanded) stringResource(R.string.plugins_hide_commands) else stringResource(R.string.plugins_view_commands))
                             }
+                            val removeLabel = stringResource(R.string.plugins_remove_name, plugin.name)
                             TextButton(
                                 onClick = { error = null; removeId = plugin.id },
                                 enabled = !registryLoading && !mutationBusy && !confirmedMutationPending && !registryReadFailed,
@@ -501,7 +502,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                                     contentColor = colors.danger, disabledContentColor = colors.muted
                                 ),
                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                    .semantics { contentDescription = stringResource(R.string.plugins_remove_name, plugin.name) }
+                                    .semantics { contentDescription = removeLabel }
                             ) {
                                 Text(stringResource(R.string.action_remove))
                             }
@@ -514,6 +515,8 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                                     }
                                 }
                             }
+                            val toggleLabel = if (plugin.enabled) stringResource(R.string.plugins_disable_name, plugin.name)
+                                else stringResource(R.string.plugins_enable_name, plugin.name)
                             Row(verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
@@ -525,9 +528,7 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                                             applyChange({ manager.setEnabled(plugin.id, checked) })
                                         }
                                     ).semantics {
-                                        contentDescription =
-                                            if (plugin.enabled) stringResource(R.string.plugins_disable_name, plugin.name)
-                                            else stringResource(R.string.plugins_enable_name, plugin.name)
+                                        contentDescription = toggleLabel
                                     }) {
                                 Text(if (plugin.enabled) stringResource(R.string.plugins_enabled) else stringResource(R.string.plugins_disabled),
                                     modifier = Modifier.weight(1f),
@@ -797,10 +798,11 @@ internal fun KlyroExplorePluginCard(
                         Text(stringResource(R.string.plugins_installed), color = colors.foreground, fontSize = 13.sp)
                     }
                 } else {
+                    val reviewLabel = stringResource(R.string.plugins_review_add, plugin.name)
                     KlyroSecondaryButton(
                         enabled = enabled, onClick = onAdd,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).semantics {
-                            contentDescription = stringResource(R.string.plugins_review_add, plugin.name)
+                            contentDescription = reviewLabel
                         },
                         accentAction = false
                     ) { Text(stringResource(R.string.action_review)) }
