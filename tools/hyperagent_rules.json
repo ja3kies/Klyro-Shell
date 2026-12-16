@@ -1,0 +1,10 @@
+{
+  "weights": {
+    "logbook_pending": 0.75,
+    "font_floor": 0.9,
+    "removed_symbols": 0.95,
+    "icon_expanders": 0.65,
+    "ci_trigger": 0.85
+  },
+  "note": "Weights may be tuned by apply runs within [0.05, 0.95]. Authority/allowlist constants live in code and cannot be widened here."
+}
