@@ -1,8 +1,11 @@
 package com.oryn.terminal.ui
 
-import androidx.compose.material3.AlertDialog
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,7 +13,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import com.oryn.terminal.R
 import com.oryn.terminal.core.OrynPaths
 import com.oryn.terminal.root.KopaRootBridge
@@ -34,7 +44,7 @@ internal fun MagiskRootStatusSetting() {
     var magiskStatus by remember { mutableStateOf("Checking Magisk…") }
     var magiskVisible by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<String?>(null) }
-    var showInfo by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         KopaRootBridge.init(context)
@@ -107,26 +117,6 @@ internal fun MagiskRootStatusSetting() {
         else -> null
     }
 
-    if (showInfo) {
-        AlertDialog(
-            onDismissRequest = { showInfo = false },
-            title = { Text("Root shell (su)") },
-            text = {
-                Text(
-                    (detail ?: "") + (stepNote?.let { "\n\n" + it } ?: "") +
-                        "\n\nIn a terminal:\n" +
-                        "• su — interactive root shell\n" +
-                        "• su -c 'command' — run one root command\n\n" +
-                        "Magisk may prompt you to grant Kopa root access. " +
-                        "When root comes from Shizuku, commands run through the Shizuku root service and no Magisk prompt appears in the terminal."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showInfo = false }) { Text("OK") }
-            }
-        )
-    }
-
     SettingsRowLink(
         "Root shell (su)",
         status,
@@ -138,7 +128,29 @@ internal fun MagiskRootStatusSetting() {
         ) {
             KopaRootBridge.requestPermission()
         } else {
-            showInfo = true
+            expanded = !expanded
+        }
+    }
+
+    if (expanded) {
+        val colorsSetting = LocalKlyroColors.current
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(start = 48.dp, end = KlyroUiMetrics.spaceLg, bottom = KlyroUiMetrics.spaceSm)
+                .animateContentSize()
+        ) {
+            Text(
+                (detail ?: "") + (stepNote?.let { "\n\n" + it } ?: "") +
+                    "\n\nIn a terminal:\n" +
+                    "• su — interactive root shell\n" +
+                    "• su -c \'command\' — run one root command\n\n" +
+                    "Magisk may prompt you to grant Kopa root access. " +
+                    "When root comes from Shizuku, commands run through the Shizuku root service and no Magisk prompt appears in the terminal.",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    lineBreak = LineBreak.Simple, hyphens = Hyphens.None),
+                color = colorsSetting.muted,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
         }
     }
 }

@@ -304,36 +304,48 @@ internal fun EraseLocalDataSetting() {
     var status by remember { mutableStateOf<String?>(null) }
 
     if (confirm) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { if (!busy) confirm = false },
-            title = { Text("Erase Kopa home data?") },
-            text = { Text("This permanently deletes files in Kopa’s home folder (imports, projects, scripts, configs). App settings are not removed. This can’t be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (busy) return@TextButton
-                    busy = true
-                    scope.launch {
-                        try {
-                            withContext(Dispatchers.IO) {
-                                val home = OrynPaths(context.filesDir, File(context.applicationInfo.nativeLibraryDir)).home
-                                if (home.exists()) {
-                                    home.listFiles()?.forEach { child -> child.deleteRecursively() }
+        val colors = LocalKlyroColors.current
+        Dialog(onDismissRequest = { if (!busy) confirm = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.sheet, RoundedCornerShape(KlyroUiMetrics.modalCorner))
+                    .padding(KlyroUiMetrics.spaceXl),
+                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
+            ) {
+                Text("Erase Kopa home data?", style = MaterialTheme.typography.titleMedium, color = colors.foreground)
+                Text(
+                    "This permanently deletes files in Kopa’s home folder (imports, projects, scripts, configs). App settings are not removed. This can’t be undone.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.muted
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = { if (!busy) confirm = false }) { Text("Cancel") }
+                    TextButton(onClick = {
+                        if (busy) return@TextButton
+                        busy = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    val home = OrynPaths(context.filesDir, File(context.applicationInfo.nativeLibraryDir)).home
+                                    if (home.exists()) {
+                                        home.listFiles()?.forEach { child -> child.deleteRecursively() }
+                                    }
                                 }
+                                status = "Local data erased."
+                            } catch (_: Exception) {
+                                status = "Could not erase some data. Check available storage/permissions and try again."
+                            } finally {
+                                busy = false
+                                confirm = false
                             }
-                            status = "Local data erased."
-                        } catch (_: Exception) {
-                            status = "Could not erase some data. Check available storage/permissions and try again."
-                        } finally {
-                            busy = false
-                            confirm = false
                         }
-                    }
-                }) { Text(if (busy) "Erasing…" else "Erase data") }
-            },
-            dismissButton = {
-                TextButton(onClick = { if (!busy) confirm = false }) { Text("Cancel") }
+                    }) { Text(if (busy) "Erasing…" else "Erase data", color = colors.danger) }
+                }
             }
-        )
+        }
     }
 
     SettingsRowLink(

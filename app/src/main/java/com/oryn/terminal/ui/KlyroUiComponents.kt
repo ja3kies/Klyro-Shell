@@ -92,6 +92,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import com.oryn.terminal.R
 
@@ -297,10 +299,12 @@ internal fun KlyroActionRow(
             Text(label.allowBreaksAtSeparators(), color = if (!enabled) colors.muted else if (destructive)
                 colors.danger else colors.foreground,
                 fontWeight = if (subtitle == null) FontWeight.Medium else FontWeight.SemiBold,
-                style = MaterialTheme.typography.bodyMedium)
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    lineBreak = LineBreak.Simple, hyphens = Hyphens.None))
             if (!subtitle.isNullOrBlank()) {
                 Text(subtitle.allowBreaksAtSeparators(), color = colors.muted,
-                    style = MaterialTheme.typography.bodySmall)
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineBreak = LineBreak.Simple, hyphens = Hyphens.None))
             }
         }
         if (trailing) {
@@ -387,11 +391,12 @@ internal fun KlyroInlineNotice(message: String, isError: Boolean = false) {
         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
     ) {
         Text(
-            message,
+            message.allowBreaksAtSeparators(),
             modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.spaceMd)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             color = if (isError) colors.danger else colors.foreground,
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.bodySmall.copy(
+                lineBreak = LineBreak.Simple, hyphens = Hyphens.None)
         )
     }
 }

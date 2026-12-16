@@ -49,8 +49,12 @@ internal fun FreezeReportsPane(
                 FreezeRecorder.snapshotStabilityTimeline(store)
                 store.list().asReversed().map { it to store.preview(it) }
             }
-            status = if (reports.isEmpty()) "No recorded incidents. This does not prove that no freeze occurred." else "Local heuristics are not official Android ANRs. An unfinished report means recovery was not observed."
-        } catch (e: Exception) { status = "Unable to load diagnostics (${e.javaClass.simpleName}). Retry." }
+            status = when {
+                reports.isEmpty() -> "No incidents recorded."
+                reports.size == 1 -> "1 report · local heuristics, not official Android ANRs."
+                else -> "${reports.size} reports · local heuristics, not official Android ANRs."
+            }
+        } catch (e: Exception) { status = "Couldn't load reports. Tap Refresh to retry." }
     }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null && !busy) scope.launch {
@@ -71,15 +75,16 @@ internal fun FreezeReportsPane(
             finally { busy = false }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)) {
         if (showHeading) Text("Freeze reports", style = MaterialTheme.typography.titleLarge)
-        Text(status, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        FreezeRecorder.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Text(status, color = LocalKlyroColors.current.muted,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        FreezeRecorder.lastError?.let { KlyroInlineNotice(it, isError = true) }
         KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
             KlyroSecondaryButton(onClick = { revision++ }, enabled = !busy, accentAction = false,
                 modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)) { Text("Refresh") }
-            KlyroSecondaryButton(onClick = { export.launch("klyro-freeze-diagnostics.zip") },
-                enabled = !busy && reports.isNotEmpty(), accentAction = false,
+            KlyroPrimaryButton(onClick = { export.launch("klyro-freeze-diagnostics.zip") },
+                enabled = !busy && reports.isNotEmpty(),
                 modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)) { Text("Export ZIP") }
         }
         for ((id, body) in reports) {
@@ -150,41 +155,25 @@ private fun FreezeReportCard(
             else -> "Recovery unconfirmed"
         }
     }
-    var menuOpen by remember { mutableStateOf(false) }
-    val (focus, restoreFocus) = rememberKlyroMenuFocusReturn()
-    fun closeMenu() {
-        menuOpen = false
-        restoreFocus()
-    }
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("freeze-report-$id"),
         color = colors.tile,
         shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
     ) {
         Column(Modifier.padding(KlyroUiMetrics.spaceSm)) {
-            Row {
-                Box(Modifier.weight(1f)) {
-                    KlyroSettingsControl(date, modifier = Modifier.testTag("freeze-details-$id"),
-                        summary = state, icon = R.drawable.hugeicons_file_01, expanded = expanded, onClick = onToggle)
-                }
-                Box {
-                    IconButton(onClick = { menuOpen = true }, enabled = !busy,
-                        modifier = Modifier.focusRequester(focus).testTag("freeze-actions-$id")
-                            .size(KlyroUiMetrics.minTouch)) {
-                        Icon(painterResource(R.drawable.hugeicons_more_vertical),
-                            contentDescription = "Actions for report on $date", tint = colors.muted)
-                    }
-                    KlyroAnchoredMenu("Report actions", menuOpen, ::closeMenu) {
-                        KlyroMenuItem("Delete report", R.drawable.hugeicons_trash, destructive = true, enabled = !busy) {
-                            closeMenu()
-                            onDelete()
-                        }
+            KlyroSettingsControl(date, modifier = Modifier.fillMaxWidth().testTag("freeze-details-$id"),
+                summary = state, icon = null, expanded = expanded, onClick = onToggle)
+            if (expanded) {
+                Text(body, style = MaterialTheme.typography.bodySmall, color = colors.foreground,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState())
+                        .padding(KlyroUiMetrics.spaceSm))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDelete, enabled = !busy,
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                        Text("Delete report", color = colors.danger)
                     }
                 }
             }
-            if (expanded) Text(body, style = MaterialTheme.typography.bodySmall, color = colors.foreground,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState())
-                    .padding(KlyroUiMetrics.spaceSm))
         }
     }
 }
@@ -216,7 +205,7 @@ internal fun FreezeRecoveryNotice() {
                 containerColor = ui.sheet,
                 title = { Text("Klyro stopped responding") },
                 text = { Text("Klyro was unresponsive for several seconds, or Android recorded an ANR. A local diagnostic is available. This is not a root-cause determination.") },
-                confirmButton = { KlyroModalDangerButton(onClick = {
+                confirmButton = { KlyroModalPrimaryButton(onClick = {
                     FreezeRecorder.acknowledgeNotice(id); FreezeRecorder.openReports.value = true
                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("View / Export diagnostic") } },
                 dismissButton = { KlyroModalQuietButton(onClick = { FreezeRecorder.acknowledgeNotice(id) },

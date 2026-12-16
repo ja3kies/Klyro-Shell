@@ -969,8 +969,13 @@ internal fun KlyroSettingsSheet(
                         KlyroSectionHeading("Storage")
                         val chooseFolder: () -> Unit = { if (onSetupStorage()) onDismiss() }
                         val chooseStorage: () -> Unit = {
-                            val shared = onSetupSharedStorage
-                            if (shared != null && shared()) onDismiss() else chooseFolder()
+                            val launched = runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                        Uri.parse("package:${context.packageName}"))
+                                )
+                            }.isSuccess
+                            if (!launched) chooseFolder()
                         }
                         if (!authorized && authorizedFolderCount != -2) {
                             KlyroPrimaryButton(onClick = chooseStorage, modifier = Modifier.fillMaxWidth()) {
