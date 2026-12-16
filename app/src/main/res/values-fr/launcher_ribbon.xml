@@ -1,6 +1,14 @@
 <resources>
     <string name="launcher_icon_ribbon">K ruban</string>
-    <string name="launcher_icon_animal">Animal</string>
+    <string name="launcher_icon_tint_pink">Rose vif</string>
+    <string name="launcher_icon_tint_yellow">Jaune</string>
+    <string name="launcher_icon_tint_purple">Violet</string>
+    <string name="launcher_icon_tint_green">Vert</string>
+    <string name="launcher_icon_tint_mono">Monochrome</string>
+    <string name="launcher_icon_tint_pink_label">%1$s, rose vif</string>
+    <string name="launcher_icon_tint_yellow_label">%1$s, jaune</string>
+    <string name="launcher_icon_tint_purple_label">%1$s, violet</string>
+    <string name="launcher_icon_tint_green_label">%1$s, vert</string>
     <string name="launcher_icon_page">Icône de l’application</string>
     <string name="launcher_icon_back_to_appearance">Retour à Apparence</string>
     <string name="launcher_icon_choose">Choisir l’icône de l’écran d’accueil</string>

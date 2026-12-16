@@ -1,7 +1,15 @@
 <resources>
     <color name="launcher_icon_mono_background">#171717</color>
     <string name="launcher_icon_ribbon">Ribbon K</string>
-    <string name="launcher_icon_animal">Animal</string>
+    <string name="launcher_icon_tint_pink">Bright pink</string>
+    <string name="launcher_icon_tint_yellow">Yellow</string>
+    <string name="launcher_icon_tint_purple">Purple</string>
+    <string name="launcher_icon_tint_green">Green</string>
+    <string name="launcher_icon_tint_mono">Monochrome</string>
+    <string name="launcher_icon_tint_pink_label">%1$s, bright pink</string>
+    <string name="launcher_icon_tint_yellow_label">%1$s, yellow</string>
+    <string name="launcher_icon_tint_purple_label">%1$s, purple</string>
+    <string name="launcher_icon_tint_green_label">%1$s, green</string>
     <string name="launcher_icon_page">App icon</string>
     <string name="launcher_icon_back_to_appearance">Back to Appearance</string>
     <string name="launcher_icon_choose">Choose the icon on your home screen</string>

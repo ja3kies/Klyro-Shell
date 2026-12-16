@@ -1,0 +1,6 @@
+<resources>
+    <color name="launcher_icon_pink_background">#FF3D8B</color>
+    <color name="launcher_icon_yellow_background">#FFCC00</color>
+    <color name="launcher_icon_purple_background">#7B4DFF</color>
+    <color name="launcher_icon_green_background">#2ECC71</color>
+</resources>

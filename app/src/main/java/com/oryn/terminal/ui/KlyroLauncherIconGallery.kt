@@ -49,16 +49,31 @@ import com.oryn.terminal.R
 
 @Composable
 internal fun klyroLauncherIconLabel(choice: String): String {
-    val label = klyroLauncherIconName(KlyroBrandChoice.base(choice))
-    return if (KlyroBrandChoice.isMonochrome(choice)) stringResource(R.string.launcher_icon_mono_label, label)
-    else label
+    val base = klyroLauncherIconName(KlyroBrandChoice.base(choice))
+    return when (KlyroBrandChoice.tint(choice)) {
+        KlyroBrandChoice.TINT_PINK -> stringResource(R.string.launcher_icon_tint_pink_label, base)
+        KlyroBrandChoice.TINT_YELLOW -> stringResource(R.string.launcher_icon_tint_yellow_label, base)
+        KlyroBrandChoice.TINT_PURPLE -> stringResource(R.string.launcher_icon_tint_purple_label, base)
+        KlyroBrandChoice.TINT_GREEN -> stringResource(R.string.launcher_icon_tint_green_label, base)
+        KlyroBrandChoice.TINT_MONO -> stringResource(R.string.launcher_icon_mono_label, base)
+        else -> base
+    }
 }
 
 @Composable
 private fun klyroLauncherIconName(choice: String): String = when (choice) {
     KlyroBrandChoice.RIBBON -> stringResource(R.string.launcher_icon_ribbon)
-    KlyroBrandChoice.ALTERNATIVE -> stringResource(R.string.launcher_icon_animal)
     else -> "Neon Obsidian"
+}
+
+@Composable
+private fun klyroTintName(tint: String): String = when (tint) {
+    KlyroBrandChoice.TINT_PINK -> stringResource(R.string.launcher_icon_tint_pink)
+    KlyroBrandChoice.TINT_YELLOW -> stringResource(R.string.launcher_icon_tint_yellow)
+    KlyroBrandChoice.TINT_PURPLE -> stringResource(R.string.launcher_icon_tint_purple)
+    KlyroBrandChoice.TINT_GREEN -> stringResource(R.string.launcher_icon_tint_green)
+    KlyroBrandChoice.TINT_MONO -> stringResource(R.string.launcher_icon_tint_mono)
+    else -> tint
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -91,56 +106,69 @@ internal fun KlyroLauncherIconGallery(
     val ribbonWinks by remember(winkProgress) {
         derivedStateOf { winkProgress.value in 0.10f..0.84f }
     }
+
+    @Composable
+    fun ChoiceTile(base: String, tint: String?, subtitle: String) {
+        val choice = if (tint == null) base else KlyroBrandChoice.tinted(base, tint)
+        val label = klyroLauncherIconLabel(choice)
+        val active = brandReady && selectedBrand == choice
+        Surface(
+            modifier = Modifier.weight(1f)
+                .heightIn(min = KlyroUiMetrics.minTouch)
+                .testTag("launcher-choice-$choice")
+                .semantics { contentDescription = label }
+                .selectable(selected = active, enabled = enabled, role = Role.RadioButton) {
+                    if (!active) onChoose(choice)
+                },
+            shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+            color = Color.Transparent
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceSm),
+                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                val frame = if (active) Modifier.border(
+                    KlyroUiMetrics.selectedBorder, colors.accent,
+                    RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                ) else Modifier
+                KlyroLauncherThumbnail(
+                    choice, frame.padding(KlyroUiMetrics.spaceXs),
+                    wink = motionEnabled && ribbonWinks && active && choice == KlyroBrandChoice.RIBBON
+                )
+                Text(subtitle, color = colors.foreground,
+                    modifier = Modifier.clearAndSetSemantics { },
+                    style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                if (active) {
+                    Icon(painterResource(R.drawable.hugeicons_tick_01), contentDescription = null,
+                        tint = colors.accent, modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                } else {
+                    Spacer(Modifier.size(KlyroUiMetrics.glyphSmall))
+                }
+            }
+        }
+    }
+
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-        for (mono in listOf(false, true)) {
+        Text(
+            stringResource(R.string.launcher_icon_color),
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.foreground,
+            modifier = Modifier.semantics { heading() }
+        )
+        KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = 220.dp) {
+            KlyroBrandChoice.BASES.forEach { base -> ChoiceTile(base, null, klyroLauncherIconName(base)) }
+        }
+
+        KlyroBrandChoice.TINTS.forEach { tint ->
             Text(
-                stringResource(if (mono) R.string.launcher_icon_mono else R.string.launcher_icon_color),
+                klyroTintName(tint),
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.foreground,
                 modifier = Modifier.semantics { heading() }
             )
-            KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = 272.dp) {
-                listOf(KlyroBrandChoice.DEFAULT, KlyroBrandChoice.RIBBON, KlyroBrandChoice.ALTERNATIVE).forEach { base ->
-                    val choice = if (mono) KlyroBrandChoice.monochrome(base) else base
-                    val label = klyroLauncherIconLabel(choice)
-                    val active = brandReady && selectedBrand == choice
-                    Surface(
-                        modifier = Modifier.weight(1f)
-                            .heightIn(min = KlyroUiMetrics.minTouch)
-                            .testTag("launcher-choice-$choice")
-                            .semantics { contentDescription = label }
-                            .selectable(selected = active, enabled = enabled, role = Role.RadioButton) {
-                                if (!active) onChoose(choice)
-                            },
-                        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                        color = Color.Transparent
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceSm),
-                            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            val frame = if (active) Modifier.border(
-                                KlyroUiMetrics.selectedBorder, colors.accent,
-                                RoundedCornerShape(KlyroUiMetrics.controlCorner)
-                            ) else Modifier
-                            KlyroLauncherThumbnail(
-                                choice, frame.padding(KlyroUiMetrics.spaceXs),
-                                wink = motionEnabled && ribbonWinks && active && choice == KlyroBrandChoice.RIBBON
-                            )
-                            Text(klyroLauncherIconName(base), color = colors.foreground,
-                                modifier = Modifier.clearAndSetSemantics { },
-                                style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-                            // Visible selection does not rely on accent alone, and does not cover the artwork.
-                            if (active) {
-                                Icon(painterResource(R.drawable.hugeicons_tick_01), contentDescription = null,
-                                    tint = colors.accent, modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                            } else {
-                                Spacer(Modifier.size(KlyroUiMetrics.glyphSmall))
-                            }
-                        }
-                    }
-                }
+            KlyroSettingsChoiceGrid(columns = 2, minimumInlineWidth = 220.dp) {
+                KlyroBrandChoice.BASES.forEach { base -> ChoiceTile(base, tint, klyroLauncherIconName(base)) }
             }
         }
     }
@@ -165,21 +193,28 @@ internal fun KlyroLauncherIconGallery(
 @Composable
 private fun KlyroLauncherThumbnail(choice: String, modifier: Modifier = Modifier, wink: Boolean = false) {
     val size = 68.dp
-    val mono = KlyroBrandChoice.isMonochrome(choice)
-    val foreground = when (KlyroBrandChoice.base(choice)) {
-        KlyroBrandChoice.RIBBON -> if (mono) R.drawable.ic_klyro_ribbon_monochrome else R.drawable.ic_klyro_brand_ribbon
-        KlyroBrandChoice.ALTERNATIVE -> if (mono) R.drawable.ic_klyro_animal_monochrome else R.drawable.ic_klyro_brand_a
-        else -> if (mono) R.drawable.ic_klyro_mark_monochrome else R.drawable.ic_klyro_launcher_foreground
+    val base = KlyroBrandChoice.base(choice)
+    val tint = KlyroBrandChoice.tint(choice)
+    val foreground = when (base) {
+        KlyroBrandChoice.RIBBON -> if (tint != null) R.drawable.ic_klyro_ribbon_monochrome else R.drawable.ic_klyro_brand_ribbon
+        else -> if (tint != null) R.drawable.ic_klyro_mark_monochrome else R.drawable.ic_klyro_launcher_foreground
     }
     val shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
-    Box(modifier.size(size).clip(shape).then(if (mono)
-        Modifier.background(colorResource(R.color.launcher_icon_mono_background)) else Modifier),
-        contentAlignment = Alignment.Center) {
-        if (!mono) {
+    Box(modifier.size(size).clip(shape).then(
+        when (tint) {
+            KlyroBrandChoice.TINT_PINK -> Modifier.background(colorResource(R.color.launcher_icon_pink_background))
+            KlyroBrandChoice.TINT_YELLOW -> Modifier.background(colorResource(R.color.launcher_icon_yellow_background))
+            KlyroBrandChoice.TINT_PURPLE -> Modifier.background(colorResource(R.color.launcher_icon_purple_background))
+            KlyroBrandChoice.TINT_GREEN -> Modifier.background(colorResource(R.color.launcher_icon_green_background))
+            KlyroBrandChoice.TINT_MONO -> Modifier.background(colorResource(R.color.launcher_icon_mono_background))
+            else -> Modifier
+        }
+    ), contentAlignment = Alignment.Center) {
+        if (tint == null) {
             Icon(painterResource(R.drawable.ic_klyro_launcher_background), contentDescription = null,
                 tint = Color.Unspecified, modifier = Modifier.size(size))
         }
-        if (wink) {
+        if (wink && base == KlyroBrandChoice.RIBBON && tint == null) {
             Icon(painterResource(R.drawable.ic_klyro_ribbon_body), contentDescription = null,
                 tint = Color.Unspecified, modifier = Modifier.size(size))
             Icon(painterResource(R.drawable.ic_klyro_ribbon_hello), contentDescription = null,
