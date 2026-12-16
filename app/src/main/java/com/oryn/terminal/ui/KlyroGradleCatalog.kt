@@ -2,7 +2,13 @@ package com.oryn.terminal.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.rotate
+import com.oryn.terminal.rememberHomeMotionEnabled
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -198,8 +204,13 @@ internal fun KlyroGradleCatalog(
         }
 
         GradleHeading(R.string.gradle_catalog_curated, R.string.gradle_catalog_offline)
+        val gradleMotionEnabled = rememberHomeMotionEnabled()
         Featured.entries.forEach { entry ->
             val shown = expanded == entry.name
+            val chevronRotation by animateFloatAsState(
+                if (shown) 90f else 0f,
+                if (gradleMotionEnabled) tween(180) else snap(),
+                label = "gradle-featured-chevron")
             Surface(
                 modifier = Modifier.fillMaxWidth(), color = colors.tile,
                 shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
@@ -220,8 +231,9 @@ internal fun KlyroGradleCatalog(
                                     Featured.SPOTLESS -> R.string.gradle_catalog_spotless
                                 }), color = colors.muted, style = MaterialTheme.typography.bodySmall)
                             }
-                            Icon(painterResource(if (shown) R.drawable.hugeicons_arrow_up_02 else R.drawable.hugeicons_arrow_down_02),
-                                null, tint = colors.muted, modifier = Modifier.size(20.dp))
+                            Icon(painterResource(R.drawable.hugeicons_chevron_right),
+                                null, tint = colors.muted,
+                                modifier = Modifier.size(20.dp).rotate(chevronRotation))
                         }
                     }
                     if (shown) GradleDeclaration(entry) {

@@ -13,7 +13,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import com.oryn.terminal.rememberHomeMotionEnabled
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +44,12 @@ internal fun KlyroSettingsControl(
     onClick: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
+    val motionEnabled = rememberHomeMotionEnabled()
+    val chevronRotation by animateFloatAsState(
+        if (expanded == true) 90f else 0f,
+        if (motionEnabled) tween(180) else snap(),
+        label = "settings-control-chevron"
+    )
     val state = expanded?.let {
         stringResource(if (it) R.string.appearance_expanded else R.string.appearance_collapsed)
     }
@@ -54,17 +68,17 @@ internal fun KlyroSettingsControl(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
             Text(title, color = if (enabled) colors.foreground else colors.muted,
-                style = MaterialTheme.typography.titleSmall)
-            summary?.let { Text(it, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
+                style = MaterialTheme.typography.titleSmall.copy(
+                    lineBreak = LineBreak.Simple, hyphens = Hyphens.None))
+            summary?.let { Text(it, color = colors.muted,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    lineBreak = LineBreak.Simple, hyphens = Hyphens.None)) }
         }
-        val trailing = indicator ?: when (expanded) {
-            true -> R.drawable.hugeicons_arrow_up_02
-            false -> R.drawable.hugeicons_arrow_down_02
-            null -> null
-        }
+        val trailing = indicator ?: if (expanded != null) R.drawable.hugeicons_chevron_right else null
         trailing?.let {
             Icon(painterResource(it), null, tint = colors.muted,
-                modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                    .rotate(if (indicator == null && expanded != null) chevronRotation else 0f))
         }
     }
 }

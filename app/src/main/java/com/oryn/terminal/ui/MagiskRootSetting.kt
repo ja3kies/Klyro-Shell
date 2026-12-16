@@ -120,7 +120,8 @@ internal fun MagiskRootStatusSetting() {
     SettingsRowLink(
         "Root shell (su)",
         status,
-        R.drawable.hugeicons_terminal
+        R.drawable.hugeicons_terminal,
+        expanded = expanded
     ) {
         KopaRootBridge.refresh()
         if (!magiskVisible && !KopaRootBridge.permissionGranted.value &&

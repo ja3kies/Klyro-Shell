@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -306,52 +307,53 @@ internal fun EraseLocalDataSetting() {
 
     if (confirm) {
         val colors = LocalKlyroColors.current
-        Dialog(onDismissRequest = { if (!busy) confirm = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.sheet, RoundedCornerShape(KlyroUiMetrics.modalCorner))
-                    .padding(KlyroUiMetrics.spaceXl),
-                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
-            ) {
-                Text("Erase Kopa home data?", style = MaterialTheme.typography.titleMedium, color = colors.foreground)
+        KlyroDialog(
+            onDismissRequest = { if (!busy) confirm = false },
+            containerColor = colors.sheet,
+            title = { Text("Erase Kopa home data?") },
+            text = {
                 Text(
                     "This permanently deletes files in Kopa’s home folder (imports, projects, scripts, configs). App settings are not removed. This can’t be undone.",
                     style = MaterialTheme.typography.bodySmall, color = colors.muted
                 )
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = { if (!busy) confirm = false }) { Text("Cancel") }
-                    TextButton(onClick = {
-                        if (busy) return@TextButton
-                        busy = true
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    val home = OrynPaths(context.filesDir, File(context.applicationInfo.nativeLibraryDir)).home
-                                    if (home.exists()) {
-                                        home.listFiles()?.forEach { child -> child.deleteRecursively() }
-                                    }
+            },
+            confirmButton = {
+                KlyroModalDangerButton(enabled = !busy, onClick = {
+                    if (busy) return@KlyroModalDangerButton
+                    busy = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val home = OrynPaths(context.filesDir, File(context.applicationInfo.nativeLibraryDir)).home
+                                if (home.exists()) {
+                                    home.listFiles()?.forEach { child -> child.deleteRecursively() }
                                 }
-                                status = "Local data erased."
-                            } catch (_: Exception) {
-                                status = "Could not erase some data. Check available storage/permissions and try again."
-                            } finally {
-                                busy = false
-                                confirm = false
                             }
+                            status = "Local data erased."
+                        } catch (_: Exception) {
+                            status = "Could not erase some data. Check available storage/permissions and try again."
+                        } finally {
+                            busy = false
+                            confirm = false
                         }
-                    }) { Text(if (busy) "Erasing…" else "Erase data", color = colors.danger) }
+                    }
+                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                    Text(if (busy) "Erasing…" else "Erase data")
                 }
+            },
+            dismissButton = {
+                KlyroModalQuietButton(onClick = { if (!busy) confirm = false }, enabled = !busy,
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
-        }
+        )
     }
 
-    SettingsRowLink(
-        "Erase local data",
-        status ?: "Delete files in Kopa home.",
-        R.drawable.hugeicons_trash
-    ) { if (!busy) confirm = true }
+    KlyroActionRow(
+        label = "Erase local data",
+        subtitle = status ?: "Delete files in Kopa home.",
+        icon = R.drawable.hugeicons_trash,
+        destructive = true,
+        trailing = true,
+        onClick = { if (!busy) confirm = true }
+    )
 }

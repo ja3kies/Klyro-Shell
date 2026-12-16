@@ -6,6 +6,8 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
 import com.oryn.terminal.rememberHomeMotionEnabled
@@ -258,9 +260,16 @@ internal fun KlyroActionRow(
     destructive: Boolean = false,
     trailing: Boolean = false,
     iconWell: Boolean = false,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    expanded: Boolean? = null
 ) {
     val colors = LocalKlyroColors.current
+    val motionEnabled = rememberHomeMotionEnabled()
+    val chevronRotation by animateFloatAsState(
+        if (expanded == true) 90f else 0f,
+        if (motionEnabled) tween(180) else snap(),
+        label = "action-row-chevron"
+    )
     val ink = if (!enabled) colors.muted else if (destructive) colors.danger else colors.muted
     val pressSource = remember { MutableInteractionSource() }
     val pressed by pressSource.collectIsPressedAsState()
@@ -307,10 +316,11 @@ internal fun KlyroActionRow(
                         lineBreak = LineBreak.Simple, hyphens = Hyphens.None))
             }
         }
-        if (trailing) {
+        if (trailing || expanded != null) {
             Icon(painterResource(R.drawable.hugeicons_chevron_right),
                 contentDescription = null, tint = colors.muted,
-                modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                    .rotate(if (expanded != null) chevronRotation else 0f))
         }
     }
 }
