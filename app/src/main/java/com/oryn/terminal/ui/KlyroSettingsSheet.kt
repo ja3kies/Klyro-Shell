@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.animation.animateColorAsState
@@ -48,6 +49,8 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
+import com.oryn.terminal.root.KopaRootBridge
+import com.oryn.terminal.termux.MagiskRuntimeLocator
 import com.oryn.terminal.core.KlyroHealthReport
 import com.oryn.terminal.updates.KlyroUpdateRepository
 import com.oryn.terminal.updates.UpdateChannel
@@ -164,6 +167,16 @@ internal fun KlyroSettingsSheet(
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
     var cannotOpenPermissions by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val chooseFolder: () -> Unit = { if (onSetupStorage()) onDismiss() }
+    val chooseStorage: () -> Unit = {
+        val launched = runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:${context.packageName}"))
+            )
+        }.isSuccess
+        if (!launched) chooseFolder()
+    }
     val accentPalette = remember(context) { KlyroAccentPalettePreferences(context) }
     val accentRotation = remember(context) { KlyroAccentRotationPreferences(context) }
     fun selectManualAccent(id: String) {
@@ -265,9 +278,18 @@ internal fun KlyroSettingsSheet(
     }
     var authorizedFolderCount by remember { mutableStateOf(-1) }
     var allFilesGranted by remember { mutableStateOf(false) }
+    var magiskVisibleSheet by remember { mutableStateOf(false) }
+    var termuxImported by remember { mutableStateOf(false) }
+    var onboardingDismissed by remember {
+        mutableStateOf(
+            context.getSharedPreferences("klyro_storage", Context.MODE_PRIVATE)
+                .getBoolean("onboarding_dismissed", false)
+        )
+    }
+    val bridgeState by KopaRootBridge.state.collectAsState()
+    val bridgeServerUid by KopaRootBridge.serverUid.collectAsState()
     var folderRevision by remember { mutableStateOf(0) }
     LaunchedEffect(context, section, folderRevision) {
-        if (section == "files") {
             authorizedFolderCount = -1
             authorizedFolderCount = withContext(Dispatchers.IO) {
                 runCatching {
@@ -285,7 +307,11 @@ internal fun KlyroSettingsSheet(
                 android.os.Build.VERSION.SDK_INT >= 30 &&
                     android.os.Environment.isExternalStorageManager()
             }
-        }
+            magiskVisibleSheet = withContext(Dispatchers.IO) {
+                runCatching { MagiskRuntimeLocator.findMagiskTmp() }.getOrNull() != null
+            }
+            termuxImported = context.getSharedPreferences("klyro_storage", Context.MODE_PRIVATE)
+                .getBoolean("termux_backup_imported", false)
     }
     LaunchedEffect(context, section, brandRevision) {
         if (section != "appearance" && section != "launcher-icons") return@LaunchedEffect
@@ -486,6 +512,43 @@ internal fun KlyroSettingsSheet(
                             ) {
                 when (section) {
                     "home" -> {
+                        val rootDone = magiskVisibleSheet ||
+                            (bridgeState == KopaRootBridge.State.READY &&
+                                (bridgeServerUid == 0 || bridgeServerUid == -1))
+                        val storageDone = allFilesGranted || authorizedFolderCount > 0
+                        if (!onboardingDismissed && !(storageDone && rootDone && termuxImported)) {
+                            KlyroSectionHeading("Get started")
+                            Surface(
+                                color = colors.tile,
+                                shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+                                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                                ) {
+                                    ChecklistRow(
+                                        done = storageDone, label = "Allow storage access",
+                                        actionLabel = "Allow", onAction = chooseStorage
+                                    )
+                                    ChecklistRow(
+                                        done = rootDone, label = "Enable root shell (su)",
+                                        actionLabel = "Review", onAction = { section = "files" }
+                                    )
+                                    ChecklistRow(
+                                        done = termuxImported, label = "Import a Termux backup",
+                                        actionLabel = "Import", onAction = { section = "files" }
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            onboardingDismissed = true
+                                            context.getSharedPreferences("klyro_storage", Context.MODE_PRIVATE)
+                                                .edit().putBoolean("onboarding_dismissed", true).apply()
+                                        },
+                                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                    ) { Text("Skip for now") }
+                                }
+                            }
+                        }
                         Column {
                             KlyroSectionHeading(stringResource(R.string.settings_preferences_group))
                             SettingsRowLink(settingsSectionTitle("appearance", false),
@@ -1017,29 +1080,16 @@ internal fun KlyroSettingsSheet(
                     "files" -> {
                         val authorized = authorizedFolderCount > 0
                         KlyroSectionHeading("Storage")
-                        val chooseFolder: () -> Unit = { if (onSetupStorage()) onDismiss() }
-                        val chooseStorage: () -> Unit = {
-                            val launched = runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                        Uri.parse("package:${context.packageName}"))
-                                )
-                            }.isSuccess
-                            if (!launched) chooseFolder()
-                        }
                         val storageAccessState = when {
                             allFilesGranted -> StorageAccessState.ALL_FILES
                             authorized -> StorageAccessState.FOLDER_ONLY
                             else -> StorageAccessState.NONE
                         }
                         if (storageAccessState == StorageAccessState.ALL_FILES) {
-                            KlyroActionRow(
-                                label = "Storage access",
-                                subtitle = "All files access granted",
-                                icon = R.drawable.hugeicons_folder_01,
-                                enabled = false,
-                                onClick = {}
-                            )
+                            KlyroPrimaryButton(onClick = {}, enabled = false,
+                                modifier = Modifier.fillMaxWidth()) {
+                                Text("Allow storage access")
+                            }
                         } else if (!authorized && authorizedFolderCount != -2) {
                             KlyroPrimaryButton(onClick = chooseStorage, modifier = Modifier.fillMaxWidth()) {
                                 Text("Allow storage access")
@@ -1462,6 +1512,46 @@ private fun KlyroEnvironmentVerdict(
 }
 
 @Composable
+@Composable
+private fun ChecklistRow(
+    done: Boolean,
+    label: String,
+    actionLabel: String,
+    onAction: () -> Unit
+) {
+    val colors = LocalKlyroColors.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+    ) {
+        if (done) {
+            Icon(
+                painterResource(R.drawable.hugeicons_checkmark_circle_01),
+                contentDescription = null, tint = colors.accent,
+                modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+            )
+        } else {
+            Box(
+                Modifier.size(KlyroUiMetrics.glyphSmall)
+                    .border(1.5.dp, colors.muted, CircleShape)
+            )
+        }
+        Text(
+            label,
+            color = if (done) colors.muted else colors.foreground,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        if (!done) {
+            TextButton(
+                onClick = onAction,
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+            ) { Text(actionLabel) }
+        }
+    }
+}
+
 internal fun SettingsRowLink(title: String, subtitle: String, icon: Int, expanded: Boolean? = null, onClick: () -> Unit) {
     KlyroActionRow(label = title, subtitle = subtitle, icon = icon, onClick = onClick,
         trailing = true, iconWell = false, expanded = expanded)

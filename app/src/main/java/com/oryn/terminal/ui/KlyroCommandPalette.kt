@@ -178,9 +178,17 @@ internal fun KlyroCommandPalette(
     val userScripts = remember(homeDir) {
         discoverUserScripts(homeDir)
     }
-    val scriptMatches = remember(query, userScripts, pinnedOnly, availableOnly) {
-        if (pinnedOnly || availableOnly) emptyList() else userScripts.filter { script ->
-            KlyroCommandSearch.matches(query, script.label, script.path)
+    val scriptMatches = remember(query, userScripts, pinnedOnly, availableOnly, pinnedIds) {
+        if (availableOnly) emptyList()
+        else {
+            val base = if (pinnedOnly) {
+                userScripts.filter { script -> "script:" + script.path in pinnedIds }
+            } else {
+                userScripts
+            }
+            base.filter { script ->
+                KlyroCommandSearch.matches(query, script.label, script.path)
+            }
         }
     }
     val matches = remember(query, pinnedIds, recentIds, pinnedOnly, availableOnly, installedPrefix) {
@@ -553,8 +561,41 @@ internal fun KlyroCommandPalette(
                                             style = MaterialTheme.typography.bodySmall,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Text("Insert", color = colors.accent,
-                                        style = MaterialTheme.typography.labelSmall)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                if (onInsert(script.insert + "\n")) {
+                                                    keyboard?.hide()
+                                                    onDismiss()
+                                                } else {
+                                                    unsafeFeedback = true
+                                                    info = "Terminal unavailable. Retry at the Bash prompt."
+                                                }
+                                            },
+                                            enabled = script.executable,
+                                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                        ) { Text("Run") }
+                                        val scriptPinned = "script:" + script.path in pinnedIds
+                                        IconToggleButton(
+                                            checked = scriptPinned,
+                                            onCheckedChange = { togglePin("script:" + script.path) },
+                                            modifier = Modifier.semantics {
+                                                contentDescription = if (scriptPinned)
+                                                    "Remove ${script.label} script from quick access"
+                                                    else "Add ${script.label} script to quick access"
+                                            }
+                                        ) {
+                                            Icon(
+                                                painterResource(R.drawable.hugeicons_tick_01),
+                                                contentDescription = null,
+                                                tint = if (scriptPinned) colors.accent else colors.muted,
+                                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

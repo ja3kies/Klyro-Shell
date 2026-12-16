@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 
 @Composable
 internal fun TermuxBackupImportSetting() {
@@ -58,10 +60,10 @@ internal fun TermuxBackupImportSetting() {
     var progressNote by remember { mutableStateOf("Preparing import…") }
     var result by remember { mutableStateOf<TermuxMigration.Report?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var detectedBackup by remember { mutableStateOf<File?>(null) }
 
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        if (busy) return@rememberLauncherForActivityResult
+    fun startImport(name: String, declaredSize: Long, open: () -> InputStream?) {
+        if (busy) return
         busy = true
         error = null
         result = null
@@ -74,18 +76,6 @@ internal fun TermuxBackupImportSetting() {
                         File(context.applicationInfo.nativeLibraryDir)
                     )
                     paths.prepareLayout()
-                    var name = "termux-backup.tar.gz"
-                    var declaredSize = -1L
-                    context.contentResolver.query(
-                        uri,
-                        arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
-                        null, null, null
-                    )?.use { c ->
-                        if (c.moveToFirst()) {
-                            name = c.getString(0) ?: name
-                            declaredSize = if (c.columnCount > 1 && !c.isNull(1)) c.getLong(1) else -1L
-                        }
-                    }
                     val lowerName = name.lowercase()
                     val supportedName = lowerName.endsWith(".tar.gz") || lowerName.endsWith(".tgz") ||
                         lowerName.endsWith(".tar") || lowerName.endsWith(".zip")
@@ -101,7 +91,7 @@ internal fun TermuxBackupImportSetting() {
                                 "${declaredSize / 1_000_000} MB, only ${freeBytes / 1_000_000} MB free."
                         )
                     }
-                    context.contentResolver.openInputStream(uri)?.use { input ->
+                    open()?.use { input ->
                         TermuxMigration.importArchive(input, name, paths.home) { msg ->
                             progressNote = msg
                         }
@@ -109,6 +99,8 @@ internal fun TermuxBackupImportSetting() {
                 }
                 result = report
                 status = "Imported ${report.importedFiles} files, ${report.importedDirs} folders"
+                context.getSharedPreferences("klyro_storage", android.content.Context.MODE_PRIVATE)
+                    .edit().putBoolean("termux_backup_imported", true).apply()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -118,6 +110,49 @@ internal fun TermuxBackupImportSetting() {
                 busy = false
             }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        detectedBackup = withContext(Dispatchers.IO) {
+            val paths = runCatching {
+                OrynPaths(context.filesDir, File(context.applicationInfo.nativeLibraryDir))
+            }.getOrNull()
+            val dirs = listOfNotNull(
+                paths?.let { File(it.home, "storage/downloads") },
+                runCatching {
+                    android.os.Environment.getExternalStoragePublicDirectory(
+                        android.os.Environment.DIRECTORY_DOWNLOAD
+                    )
+                }.getOrNull()
+            ).mapNotNull { runCatching { it.canonicalFile }.getOrNull() }.distinct()
+            dirs.asSequence()
+                .flatMap { dir ->
+                    dir.listFiles()?.asSequence()?.filter { file ->
+                        val n = file.name.lowercase()
+                        file.isFile && n.contains("termux") &&
+                            (n.endsWith(".tar.gz") || n.endsWith(".tgz") ||
+                                n.endsWith(".tar") || n.endsWith(".zip"))
+                    } ?: emptySequence()
+                }
+                .maxByOrNull { it.lastModified() }
+        }
+    }
+
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null || busy) return@rememberLauncherForActivityResult
+        var name = "termux-backup.tar.gz"
+        var declaredSize = -1L
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+            null, null, null
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                name = c.getString(0) ?: name
+                declaredSize = if (c.columnCount > 1 && !c.isNull(1)) c.getLong(1) else -1L
+            }
+        }
+        startImport(name, declaredSize) { context.contentResolver.openInputStream(uri) }
     }
 
     if (busy) {
@@ -132,6 +167,17 @@ internal fun TermuxBackupImportSetting() {
     }
     error?.let { msg ->
         ImportErrorDialog(message = msg, onDismiss = { error = null })
+    }
+
+    detectedBackup?.let { backup ->
+        val backupSizeMb = backup.length() / 1_000_000
+        SettingsRowLink(
+            "Import detected backup",
+            "${backup.name} · ${backupSizeMb} MB in Download",
+            R.drawable.hugeicons_download_01
+        ) {
+            if (!busy) startImport(backup.name, backup.length()) { backup.inputStream() }
+        }
     }
 
     SettingsRowLink(
