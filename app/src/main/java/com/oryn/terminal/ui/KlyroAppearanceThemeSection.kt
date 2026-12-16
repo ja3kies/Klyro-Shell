@@ -115,6 +115,8 @@ internal fun KlyroAppearanceThemeSection(
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
     accentId: String,
+    appLanguageTag: String,
+    onOpenLanguagePicker: () -> Unit,
     motionEnabled: Boolean,
     accentPaletteState: KlyroAccentPalette,
     accentDefaults: List<KlyroAccentPalette.Swatch>,
@@ -143,8 +145,20 @@ internal fun KlyroAppearanceThemeSection(
                                         )
                                     }
                                 }
-                                    Column {
-                                        val accents = accentPaletteState.visible
+                                SettingsListDivider()
+                                SettingsRowLink(
+                                    stringResource(R.string.language_title),
+                                    when (appLanguageTag) {
+                                        "fr" -> "Français"
+                                        "en" -> "English"
+                                        else -> stringResource(R.string.language_system)
+                                    },
+                                    R.drawable.hugeicons_settings_01
+                                ) { onOpenLanguagePicker() }
+                            }
+                            KlyroAppearanceGroup(stringResource(R.string.appearance_accent_title)) {
+                                Column {
+                                    val accents = accentPaletteState.visible
                                         val railState = rememberLazyListState()
                                         val editPhase = rememberAccentEditPhase(
                                             editingAccentPalette && editingAccentId == null && !showColorPicker
@@ -159,11 +173,8 @@ internal fun KlyroAppearanceThemeSection(
                                         Row(
                                             Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                            horizontalArrangement = Arrangement.End
                                         ) {
-                                            Text(stringResource(R.string.appearance_accent_title),
-                                                modifier = Modifier.weight(1f),
-                                                color = colors.foreground, style = MaterialTheme.typography.labelLarge)
                                             TextButton(
                                                 onClick = { onEditingAccentPaletteChange(!editingAccentPalette) },
                                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)

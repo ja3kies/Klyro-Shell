@@ -587,6 +587,8 @@ internal fun KlyroSettingsSheet(
                                 themeMode = themeMode,
                                 onThemeModeChange = onThemeModeChange,
                                 accentId = accentId,
+                                appLanguageTag = appLanguageTag,
+                                onOpenLanguagePicker = { showLanguagePicker = true },
                                 motionEnabled = motionEnabled,
                                 accentPaletteState = accentPalette.state,
                                 accentDefaults = accentPalette.defaults,
@@ -600,15 +602,6 @@ internal fun KlyroSettingsSheet(
                                 onUpdateAccentPalette = { next, preferred -> updateAccentPalette(next, preferred) },
                                 rotationContent = { KlyroAccentRotationSetting(accentRotation) }
                             )
-                                SettingsRowLink(
-                                    stringResource(R.string.language_title),
-                                    when (appLanguageTag) {
-                                        "fr" -> "Français"
-                                        "en" -> "English"
-                                        else -> stringResource(R.string.language_system)
-                                    },
-                                    R.drawable.hugeicons_settings_01
-                                ) { showLanguagePicker = true }
                                 if (showLanguagePicker) {
                                     KlyroDialog(
                                         onDismissRequest = { showLanguagePicker = false },
@@ -725,6 +718,25 @@ internal fun KlyroSettingsSheet(
 
                                     }
                                 }
+                                KlyroAppearanceDisclosure(
+                                    expanded = advancedAppearance,
+                                    motionEnabled = motionEnabled,
+                                    onClick = { advancedAppearance = !advancedAppearance }
+                                )
+                                if (advancedAppearance) {
+                                    KlyroAppearanceGroup("Terminal controls") {
+                                        val glassEnabled = rememberTerminalDockGlass()
+                                        val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
+                                        KlyroAnimatedSwitchRow("Compact key bar", "Make the touch keys narrower and flatter.",
+                                            checked = rememberTerminalDockCompact(), motionEnabled = motionEnabled,
+                                            onCheckedChange = dockPreferences::setCompactEnabled)
+                                        KlyroAnimatedSwitchRow(stringResource(R.string.terminal_frosted_dock),
+                                            stringResource(R.string.terminal_frosted_dock_description),
+                                            checked = glassEnabled, motionEnabled = motionEnabled,
+                                            onCheckedChange = dockPreferences::setGlassEnabled)
+                                        TerminalFrameMotifPicker()
+                                    }
+                                }
                                 KlyroSectionHeading(stringResource(R.string.appearance_home_section))
                                 KlyroAppearanceGroup(stringResource(R.string.appearance_home_illustration_heading)) {
                                     val mascotEnabled = com.oryn.terminal.rememberHomeMascotEnabled()
@@ -809,34 +821,18 @@ internal fun KlyroSettingsSheet(
                                         )
                                     }
                                 }
-                            SettingsRowLink(
-                                stringResource(R.string.launcher_icon_page),
-                                if (brandReady) klyroLauncherIconLabel(selectedBrand)
-                                else stringResource(R.string.launcher_icon_choose),
-                                R.drawable.hugeicons_grid2x2
-                            ) {
-                                ribbonWinkEvent = 0
-                                section = "launcher-icons"
-                            }
-                                KlyroAppearanceDisclosure(
-                                    expanded = advancedAppearance,
-                                    motionEnabled = motionEnabled,
-                                    onClick = { advancedAppearance = !advancedAppearance }
-                                )
-                                if (advancedAppearance) {
-                                    KlyroAppearanceGroup("Terminal controls") {
-                                        val glassEnabled = rememberTerminalDockGlass()
-                                        val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
-                                        KlyroAnimatedSwitchRow("Compact key bar", "Make the touch keys narrower and flatter.",
-                                            checked = rememberTerminalDockCompact(), motionEnabled = motionEnabled,
-                                            onCheckedChange = dockPreferences::setCompactEnabled)
-                                        KlyroAnimatedSwitchRow(stringResource(R.string.terminal_frosted_dock),
-                                            stringResource(R.string.terminal_frosted_dock_description),
-                                            checked = glassEnabled, motionEnabled = motionEnabled,
-                                            onCheckedChange = dockPreferences::setGlassEnabled)
-                                        TerminalFrameMotifPicker()
-                                    }
+                            KlyroAppearanceGroup(stringResource(R.string.launcher_icon_page)) {
+                                SettingsRowLink(
+                                    if (brandReady) klyroLauncherIconLabel(selectedBrand)
+                                    else stringResource(R.string.launcher_icon_choose),
+                                    "",
+                                    R.drawable.hugeicons_grid2x2
+                                ) {
+                                    ribbonWinkEvent = 0
+                                    section = "launcher-icons"
                                 }
+                            }
+
                             }
                     }
                     "launcher-icons" -> {
