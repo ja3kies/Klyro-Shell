@@ -29,7 +29,9 @@ class KlyroTerminalThemePaletteTest {
             val namedColors = listOf(theme.background, theme.foreground, theme.cursor)
             assertTrue(entry.id, (namedColors + theme.ansi).all(hexColor::matches))
             assertEquals(entry.id, 16, theme.ansi.size)
-            assertEquals(entry.id, 16, theme.ansi.toSet().size)
+            // Monochrome packs are intentionally grayscale: bg/fg/secondary only.
+            val expectedDistinct = if (entry.id.startsWith("mono-")) 3 else 16
+            assertEquals(entry.id, expectedDistinct, theme.ansi.toSet().size)
             requireContrast(entry.id, theme.background, theme.foreground, 7.0)
             requireContrast(entry.id, theme.background, theme.cursor, 4.5)
             theme.ansi.forEachIndexed { index, color ->
