@@ -113,7 +113,7 @@ import androidx.compose.ui.platform.LocalDensity
  * A settings sheet deliberately isolated from TerminalView: it never restarts
  * the shell and all file actions remain delegated to Android's SAF handlers.
  */
-private enum class StorageAccessState { NONE, FOLDER_ONLY, ALL_FILES }
+internal enum class StorageAccessState { NONE, FOLDER_ONLY, ALL_FILES }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -577,117 +577,23 @@ internal fun KlyroSettingsSheet(
                         var advancedAppearance by rememberSaveable { mutableStateOf(false) }
                         Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)) {
                             KlyroSectionHeading(stringResource(R.string.appearance_application_section))
-                            KlyroAppearanceGroup("App theme") {
-                                KlyroSettingsChoiceGrid(columns = 3, minimumInlineWidth = appearanceInlineWidth) {
-                                    listOf("system" to "System", "light" to "Light",
-                                        "dark" to "Dark").forEach { (mode, label) ->
-                                        KlyroThemePreviewCard(
-                                            mode = mode, label = label, active = themeMode == mode,
-                                            accentId = accentId,
-                                            modifier = Modifier.weight(1f),
-                                            onClick = { onThemeModeChange(mode) }
-                                        )
-                                    }
-                                }
-                                    Column {
-                                        val accents = accentPalette.state.visible
-                                        val railState = rememberLazyListState()
-                                        val editPhase = rememberAccentEditPhase(
-                                            editingAccentPalette && editingAccentId == null && !showColorPicker
-                                        )
-                                        var previousSwatches by remember { mutableStateOf(accents.map { it.id }) }
-                                        val currentSwatches = accents.map { it.id }
-                                        LaunchedEffect(currentSwatches, showColorPicker) {
-                                            val newSlot = currentSwatches.indexOfFirst { it !in previousSwatches }
-                                            if (newSlot >= 0) railState.scrollToItem(newSlot)
-                                            previousSwatches = currentSwatches
-                                        }
-                                        Row(
-                                            Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(stringResource(R.string.appearance_accent_title),
-                                                modifier = Modifier.weight(1f),
-                                                color = colors.foreground, style = MaterialTheme.typography.labelLarge)
-                                            TextButton(
-                                                onClick = { editingAccentPalette = !editingAccentPalette },
-                                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                            ) {
-                                                Text(stringResource(if (editingAccentPalette) R.string.accent_done
-                                                    else R.string.accent_edit_palette))
-                                            }
-                                        }
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            LazyRow(
-                                                state = railState,
-                                                modifier = (if (editingAccentPalette) Modifier else Modifier.selectableGroup())
-                                                    .weight(1f).testTag("appearance-accent-rail"),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                itemsIndexed(accents, key = { _, swatch -> swatch.id }) { index, swatch ->
-                                                    val argb = AndroidColor.parseColor(swatch.hex)
-                                                    val custom = swatch.id.startsWith("custom:")
-                                                    val hexLabel = KlyroColorNames.hexLabel(argb)
-                                                    val accessible = when {
-                                                        editingAccentPalette -> stringResource(R.string.accent_edit_named, swatch.label)
-                                                        !custom -> stringResource(R.string.appearance_named_accent, swatch.label)
-                                                        swatch.label == hexLabel -> hexLabel
-                                                        else -> "${swatch.label}, $hexLabel"
-                                                    }
-                                                    KlyroAccentSwatch(
-                                                        accent = if (custom) androidx.compose.ui.graphics.lerp(
-                                                            colors.tile, Color(argb or (0xFF shl 24)), (argb ushr 24) / 255f
-                                                        ) else KlyroColors.create(true, swatch.id).accent,
-                                                        active = accentId == swatch.id,
-                                                        description = accessible,
-                                                        editing = editingAccentPalette,
-                                                        editPhase = editPhase,
-                                                        alternateEditPhase = index % 2 == 1,
-                                                        onClick = {
-                                                            if (editingAccentPalette) editingAccentId = swatch.id
-                                                            else selectManualAccent(swatch.id)
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                            IconButton(
-                                                onClick = { showColorPicker = true },
-                                                modifier = Modifier.size(KlyroUiMetrics.minTouch),
-                                                colors = IconButtonDefaults.iconButtonColors(
-                                                    contentColor = colors.foreground
-                                                )
-                                            ) {
-                                                Icon(
-                                                    painterResource(R.drawable.hugeicons_plus_sign),
-                                                    contentDescription = stringResource(R.string.appearance_custom_accent),
-                                                    modifier = Modifier.size(KlyroUiMetrics.glyphSmall).graphicsLayer {
-                                                        val tilt = accentEditTilt(editPhase?.value, accents.size % 2 == 1)
-                                                        rotationZ = tilt
-                                                        translationY = .8.dp.toPx() * (tilt / 4.5f)
-                                                    }
-                                                )
-                                            }
-                                        }
-                                        if (!editingAccentPalette) {
-                                            KlyroAccentRotationSetting(accentRotation)
-                                        }
-                                        if (editingAccentPalette) {
-                                            TextButton(
-                                                onClick = {
-                                                    updateAccentPalette(accentPalette.state.resetVisible(accentPalette.defaults))
-                                                    editingAccentPalette = false
-                                                    android.widget.Toast.makeText(
-                                                        context, R.string.accent_restore_completed,
-                                                        android.widget.Toast.LENGTH_SHORT
-                                                    ).show()
-                                                },
-                                                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                            ) { Text(stringResource(R.string.accent_restore)) }
-                                        }
-                                    }
-                                }
-                            }
+                            KlyroAppearanceThemeSection(
+                                themeMode = themeMode,
+                                onThemeModeChange = onThemeModeChange,
+                                accentId = accentId,
+                                motionEnabled = motionEnabled,
+                                accentPaletteState = accentPalette.state,
+                                accentDefaults = accentPalette.defaults,
+                                editingAccentPalette = editingAccentPalette,
+                                editingAccentId = editingAccentId,
+                                onEditingAccentPaletteChange = { editingAccentPalette = it },
+                                onEditingAccentIdChange = { editingAccentId = it },
+                                showColorPicker = showColorPicker,
+                                onShowColorPickerChange = { showColorPicker = it },
+                                onSelectManualAccent = ::selectManualAccent,
+                                onUpdateAccentPalette = { next, preferred -> updateAccentPalette(next, preferred) },
+                                rotationContent = { KlyroAccentRotationSetting(accentRotation) }
+                            )
                                 KlyroSectionHeading(stringResource(R.string.appearance_terminal_section))
                                 KlyroAppearanceGroup("Terminal text") {
                                     KlyroTerminalThemeSettings()
@@ -769,7 +675,6 @@ internal fun KlyroSettingsSheet(
                                         )
 
                                     }
-                                }
                                 KlyroSectionHeading(stringResource(R.string.appearance_home_section))
                                 KlyroAppearanceGroup(stringResource(R.string.appearance_home_illustration_heading)) {
                                     val mascotEnabled = com.oryn.terminal.rememberHomeMascotEnabled()
@@ -923,272 +828,40 @@ internal fun KlyroSettingsSheet(
                             }
                         )
                     }
-                    "keyboard" -> {
-                        val kbdPrefs = remember(context) { context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, android.content.Context.MODE_PRIVATE) }
-                        var hapticFeedback by remember { mutableStateOf(kbdPrefs.getBoolean("haptic_feedback", true)) }
-                        KlyroSectionHeading("Feedback")
-                        Surface(
-                            color = colors.tile,
-                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                            ) {
-                        KlyroAnimatedSwitchRow(
-                            "Haptic feedback",
-                            "Light vibration on key touches.",
-                            checked = hapticFeedback,
-                            motionEnabled = motionEnabled,
-                            onCheckedChange = { enabled ->
-                                hapticFeedback = enabled
-                                kbdPrefs.edit().putBoolean("haptic_feedback", enabled).apply()
-                            }
-                        )
-                            }
-                        }
-                        KlyroSectionHeading(stringResource(R.string.settings_modifiers_heading))
-                        Surface(
-                            color = colors.tile,
-                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                            ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                        ) {
-                            listOf("Ctrl", "Alt", "Shift", "Fn").forEach { label ->
-                                val active = label in activeModifiers
-                                Surface(
-                                    modifier = Modifier.weight(1f).heightIn(
-                                        min = KlyroUiMetrics.minTouch
-                                    ).semantics {
-                                        contentDescription = "$label modifier"
-                                        stateDescription = if (active) "Active" else "Inactive"
-                                    },
-                                    color = if (active) colors.accent.copy(alpha = .17f) else colors.key,
-                                    shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
-                                    border = if (active) BorderStroke(
-                                        KlyroUiMetrics.selectedBorder, colors.accent
-                                    ) else null
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(label,
-                                            color = if (active) colors.accent else colors.muted,
-                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                            style = MaterialTheme.typography.labelMedium)
-                                    }
-                                }
-                            }
-                        }
-                        KlyroSecondaryButton(
-                            onClick = onResetModifiers,
-                            enabled = activeModifiers.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth().heightIn(
-                                min = KlyroUiMetrics.minTouch
-                            ),
-                            accentAction = false
-                        ) {
-                            Text(if (activeModifiers.isEmpty()) "All modifiers released"
-                                else "Release active modifiers")
-                        }
-                        Text("Hold a direction key for its extended action.",
-                            style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                            }
-                        }
-                        KlyroSectionHeading(stringResource(R.string.settings_layout_heading),
-                            stringResource(R.string.settings_layout_help))
-                        Surface(
-                            color = colors.tile,
-                            shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
-                            ) {
-
-                        val terminalPrefs = remember(context) {
-                            context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, Context.MODE_PRIVATE)
-                        }
-                        var adaptiveHeader by remember { mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_HEADER, false)) }
-                        var adaptiveToolbar by remember { mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, false)) }
-                        var sessionDrawer by remember { mutableStateOf(terminalPrefs.getBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, false)) }
-                        fun setBoolean(key: String, enabled: Boolean, assign: (Boolean) -> Unit) {
-                            assign(enabled); terminalPrefs.edit().putBoolean(key, enabled).apply()
-                        }
-                        KlyroAnimatedSwitchRow(
-                            "Adaptive header",
-                            "Compact header when keyboard is open or text is large.",
-                            checked = adaptiveHeader,
-                            motionEnabled = motionEnabled,
-                            onCheckedChange = { setBoolean(KlyroTerminalUiPreferences.ADAPTIVE_HEADER, it) { value -> adaptiveHeader = value } }
-                        )
-                        KlyroAnimatedSwitchRow(
-                            "Adaptive toolbar",
-                            "Use one row when the keyboard is open or text is large.",
-                            checked = adaptiveToolbar,
-                            motionEnabled = motionEnabled,
-                            onCheckedChange = { setBoolean(KlyroTerminalUiPreferences.ADAPTIVE_TOOLBAR, it) { value -> adaptiveToolbar = value } }
-                        )
-                        KlyroAnimatedSwitchRow(
-                            "Session drawer",
-                            "Optional session switcher.",
-                            checked = sessionDrawer,
-                            motionEnabled = motionEnabled,
-                            onCheckedChange = { setBoolean(KlyroTerminalUiPreferences.SESSION_DRAWER, it) { value -> sessionDrawer = value } }
-                        )
-                        KlyroPromptPreference(motionEnabled)
-                            }
-                        }
-                    }
-                    "files" -> {
-                        val authorized = authorizedFolderCount > 0
-                        KlyroSectionHeading("Storage")
-                        val storageAccessState = when {
-                            allFilesGranted -> StorageAccessState.ALL_FILES
-                            authorized -> StorageAccessState.FOLDER_ONLY
-                            else -> StorageAccessState.NONE
-                        }
-                        if (storageAccessState == StorageAccessState.ALL_FILES) {
-                            KlyroPrimaryButton(onClick = {}, enabled = false,
-                                modifier = Modifier.fillMaxWidth()) {
-                                Text("Allow storage access")
-                            }
-                        } else if (!authorized && authorizedFolderCount != -2) {
-                            KlyroPrimaryButton(onClick = chooseStorage, modifier = Modifier.fillMaxWidth()) {
-                                Text("Allow storage access")
-                            }
-                        } else {
-                            SettingsRowLink(
-                                "Folder access",
-                                if (authorizedFolderCount > 0) "${authorizedFolderCount} folder(s) allowed" else "Could not check access. Tap to retry.",
-                                R.drawable.hugeicons_folder_01
-                            ) {
-                                if (authorizedFolderCount == -2) folderRevision += 1 else chooseFolder()
-                            }
-                        }
-                        MagiskRootStatusSetting()
-
-                        KlyroSectionHeading("Import / export")
-                        if (authorized || authorizedFolderCount == -2) {
-                            SettingsRowLink("Copy from folder", "Copy files into ~/storage-imports.",
-                                R.drawable.hugeicons_folder_01) {
-                                if (onImportStorageFolder()) onDismiss()
-                            }
-                        }
-                        TermuxBackupImportSetting()
-                        EraseLocalDataSetting()
-                    }
+                    "keyboard" -> KlyroKeyboardSettingsSection(
+                        activeModifiers = activeModifiers,
+                        onResetModifiers = onResetModifiers,
+                        motionEnabled = motionEnabled
+                    )
+                    "files" -> KlyroFilesSettingsSection(
+                        authorizedFolderCount = authorizedFolderCount,
+                        onSetupStorage = onSetupStorage,
+                        onImportStorageFolder = onImportStorageFolder,
+                        onDismiss = onDismiss,
+                        onRetryFolderCheck = { folderRevision += 1 },
+                        allFilesGranted = allFilesGranted,
+                        onAllowStorageAccess = chooseStorage
+                    )
+                            }.isSuccess
+                        },
+                        onDismissPermissionsNotice = { cannotOpenPermissions = false }
+                    )
                     "freeze" -> FreezeReportsPane(onStabilityTestStarted = onDismiss, showHeading = false)
-                    "diagnostics" -> {
-                        var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
-                        KlyroSectionHeading(stringResource(R.string.settings_environment_heading))
-                        KlyroEnvironmentVerdict(healthPhase, lastEnvironmentCheck)
-                        val canRecheck = healthPhase.canRecheck()
-                        KlyroSecondaryButton(onClick = onRecheckEnvironment, enabled = canRecheck,
-                            modifier = Modifier.testTag("diagnostics-recheck")) {
-                            Text(stringResource(if (healthPhase == KlyroHealthReport.Phase.CHECKING)
-                                R.string.health_checking else R.string.health_recheck))
-                        }
-                        KlyroSectionHeading(stringResource(R.string.settings_reports_heading))
-                        SettingsRowLink("Freeze reports", "Inspect saved reports and stability checks",
-                            R.drawable.hugeicons_pulse_rectangle_01) { section = "freeze" }
-                        Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = KlyroUiMetrics.spaceSm)) {
-                                KlyroSettingsControl(
-                                    "Diagnostic report",
-                                    summary = "Environment details, copy and share",
-                                    icon = R.drawable.hugeicons_clipboard_list,
-                                    expanded = showDiagnosticReport
-                                ) { showDiagnosticReport = !showDiagnosticReport }
-                                if (showDiagnosticReport) {
-                                    Column(Modifier.fillMaxWidth().heightIn(max = 260.dp)
-                                        .verticalScroll(rememberScrollState())) {
-                                        Text(
-                                            diagnosticReport,
-                                            modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                            color = colors.foreground,
-                                            fontFamily = FontFamily.Monospace,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
-                                    KlyroSettingsChoiceGrid(columns = 2, selectionGroup = false) {
-                                        KlyroSecondaryButton(
-                                            onClick = onCopyDiagnostic,
-                                            modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                                            accentAction = false
-                                        ) {
-                                            Icon(painterResource(R.drawable.hugeicons_clipboard_list),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                                            Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
-                                            Text("Copy")
-                                        }
-                                        KlyroSecondaryButton(
-                                            onClick = onShareDiagnostic,
-                                            modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch),
-                                            accentAction = false
-                                        ) {
-                                            Icon(painterResource(R.drawable.hugeicons_upload_01),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                                            Spacer(Modifier.width(KlyroUiMetrics.spaceSm))
-                                            Text("Share")
-                                        }
-                                    }
-                                    Text("Review before sharing. Raw errors and terminal transcripts are excluded.",
-                                        color = colors.muted, style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(KlyroUiMetrics.spaceSm))
-                                }
-                            }
-                        }
-                    }
-                    "about" -> {
-                        KlyroSectionHeading(stringResource(R.string.settings_build_heading))
-                        Surface(shape = RoundedCornerShape(KlyroUiMetrics.cardCorner), color = colors.tile) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
-                                verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
-                            ) {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
-                                ) {
-                                    Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold,
-                                        color = colors.foreground)
-                                    Text("Version $version · ARM64", color = colors.muted,
-                                        style = MaterialTheme.typography.labelMedium)
-                                }
-                                Text("Termux TerminalView / TerminalSession",
-                                    color = colors.foreground,
-                                    style = MaterialTheme.typography.bodyMedium)
-                                Text("Private ARM64 Linux runtime · stored in the app sandbox",
-                                    color = colors.muted,
-                                    style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        KlyroSectionHeading(stringResource(R.string.settings_credits_heading))
-                        SettingsRowLink(
-                            "JetBrains Mono licence",
-                            "SIL Open Font License 1.1 · included in this APK",
-                            R.drawable.hugeicons_information_square
-                        ) { sourceCodeProLicense = false; showFontLicense = true }
-                        SettingsRowLink(
-                            "Source Code Pro licence",
-                            "SIL Open Font License 1.1 · Adobe",
-                            R.drawable.hugeicons_information_square
-                        ) { sourceCodeProLicense = true; showFontLicense = true }
-                        SettingsRowLink(
-                            "Hugeicons licence", "MIT · vector icon set",
-                            R.drawable.hugeicons_information_square
-                        ) { showHugeiconsLicense = true }
-                        SettingsRowLink(
-                            "Home illustration credits", "Uiverse · MIT",
-                            R.drawable.hugeicons_information_square
-                        ) { showIllustrationLicense = true }
-                    }
+                    "diagnostics" -> KlyroDiagnosticsSettingsSection(
+                        healthPhase = healthPhase,
+                        lastEnvironmentCheck = lastEnvironmentCheck,
+                        diagnosticReport = diagnosticReport,
+                        onRecheckEnvironment = onRecheckEnvironment,
+                        onCopyDiagnostic = onCopyDiagnostic,
+                        onShareDiagnostic = onShareDiagnostic,
+                        onOpenFreezeReports = { section = "freeze" }
+                    )
+                    "about" -> KlyroAboutSettingsSection(
+                        version = version,
+                        onShowFontLicense = { sourceCodeProLicense = it; showFontLicense = true },
+                        onShowHugeiconsLicense = { showHugeiconsLicense = true },
+                        onShowIllustrationLicense = { showIllustrationLicense = true }
+                    )
                     "updates" -> {
                         KlyroUpdateCenter(
                             installedVersion = version,
@@ -1394,90 +1067,6 @@ internal fun KlyroSettingsSheet(
         }
     }
 }
-
-@Composable
-internal fun KlyroFolderAccessSummary(count: Int) {
-    val colors = LocalKlyroColors.current
-    val connected = count > 0
-    val failed = count < -1
-    val label = when {
-        count == -1 -> "Checking connected folders…"
-        failed -> "Folders unavailable; reconnect and retry"
-        count == 0 -> "No folder connected"
-        count == 1 -> "1 folder connected"
-        else -> "$count folders connected"
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.spaceXs),
-        horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(painterResource(R.drawable.hugeicons_folder_01), contentDescription = null,
-            tint = if (failed) colors.danger else if (connected) colors.readyInk else colors.muted,
-            modifier = Modifier.size(KlyroUiMetrics.glyphMedium))
-        Text(label, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-            fontWeight = FontWeight.SemiBold, color = colors.foreground)
-    }
-}
-
-@Composable
-private fun settingsSectionTitle(section: String, updateHistory: Boolean): String = stringResource(when (section) {
-    "appearance" -> R.string.settings_route_appearance
-    "launcher-icons" -> R.string.launcher_icon_page
-    "keyboard" -> R.string.settings_route_keyboard
-    "files" -> R.string.settings_route_files
-    "diagnostics" -> R.string.settings_route_diagnostics
-    "freeze" -> R.string.settings_route_freeze
-    "about" -> R.string.settings_route_about
-    "updates" -> if (updateHistory) R.string.updates_history else R.string.updates_title
-    else -> R.string.settings_route_home
-})
-
-@Composable
-private fun KlyroEnvironmentVerdict(
-    phase: KlyroHealthReport.Phase,
-    lastCheck: KlyroHealthReport.Check?
-) {
-    val colors = LocalKlyroColors.current
-    val title = when (phase) {
-        KlyroHealthReport.Phase.MISSING -> R.string.health_setup_missing
-        KlyroHealthReport.Phase.INSPECTION_FAILED -> R.string.health_inspection_failed
-        KlyroHealthReport.Phase.INSTALLING -> R.string.health_installing
-        KlyroHealthReport.Phase.CHECKING -> R.string.health_checking
-        KlyroHealthReport.Phase.UNCHECKED -> R.string.health_unchecked
-        KlyroHealthReport.Phase.PROBE_FAILED -> R.string.health_probe_failed
-        KlyroHealthReport.Phase.READY_WITH_WARNINGS -> R.string.health_warning
-        KlyroHealthReport.Phase.READY -> R.string.health_ready
-    }
-    val details = when (phase) {
-        KlyroHealthReport.Phase.MISSING -> R.string.health_setup_missing_help
-        KlyroHealthReport.Phase.INSPECTION_FAILED -> R.string.health_inspection_failed_help
-        KlyroHealthReport.Phase.INSTALLING -> R.string.health_installing_help
-        KlyroHealthReport.Phase.CHECKING -> R.string.health_checking_help
-        else -> R.string.health_scope
-    }
-    val locale = LocalConfiguration.current.locales[0]
-    val checkedAt = remember(lastCheck, locale) {
-        lastCheck?.let {
-            java.text.DateFormat.getDateTimeInstance(
-                java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, locale
-            ).format(java.util.Date(it.completedAtMillis))
-        }
-    }
-    Column(
-        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
-    ) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleMedium,
-            color = if (phase == KlyroHealthReport.Phase.READY) colors.readyInk else colors.foreground)
-        Text(stringResource(details), style = MaterialTheme.typography.bodySmall, color = colors.muted)
-        if (checkedAt != null) {
-            Text(stringResource(R.string.health_last_check, checkedAt),
-                style = MaterialTheme.typography.bodySmall, color = colors.muted)
-        }
-    }
-}
-
 @Composable
 private fun ChecklistRow(
     done: Boolean,
@@ -1518,26 +1107,3 @@ private fun ChecklistRow(
     }
 }
 
-@Composable
-internal fun SettingsRowLink(title: String, subtitle: String, icon: Int, expanded: Boolean? = null, onClick: () -> Unit) {
-    KlyroActionRow(label = title, subtitle = subtitle, icon = icon, onClick = onClick,
-        trailing = true, iconWell = false, expanded = expanded)
-}
-
-@Composable
-private fun SettingsListDivider() {
-    androidx.compose.material3.HorizontalDivider(
-        modifier = Modifier.padding(start = 48.dp),
-        color = LocalKlyroColors.current.muted.copy(alpha = .16f)
-    )
-}
-
-@Composable
-private fun klyroSegmentColors() = SegmentedButtonDefaults.colors(
-    activeContainerColor = LocalKlyroColors.current.sheet,
-    activeContentColor = LocalKlyroColors.current.foreground,
-    activeBorderColor = LocalKlyroColors.current.accent,
-    inactiveContainerColor = LocalKlyroColors.current.tile,
-    inactiveContentColor = LocalKlyroColors.current.muted,
-    inactiveBorderColor = LocalKlyroColors.current.muted.copy(alpha = .35f)
-)

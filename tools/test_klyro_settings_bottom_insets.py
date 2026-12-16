@@ -1,9 +1,10 @@
 """Regression for bottom-sheet accessibility found in Pixel QA archive."""
 from pathlib import Path
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SETTINGS = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroSettingsSheet.kt").read_text()
+SETTINGS = read_settings_sources(ROOT / "app/src/main/java/com/oryn/terminal/ui")
 SHARED_SHEETS = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroUiComponents.kt").read_text()
 
 class SettingsBottomInsets(unittest.TestCase):
@@ -31,7 +32,7 @@ class SettingsBottomInsets(unittest.TestCase):
                          "A caller border wraps the swipe offset and crosses the panel.")
 
     def test_bottom_action_has_minimum_touch_height(self):
-        section = SETTINGS.split('"diagnostics" -> {', 1)[1].split('"about" -> {', 1)[0]
+        section = SETTINGS.split('internal fun KlyroDiagnosticsSettingsSection(', 1)[1].split('internal fun KlyroAboutSettingsSection(', 1)[0]
         self.assertIn('onClick = onRecheckEnvironment', section)
         self.assertIn('.heightIn(min = KlyroUiMetrics.minTouch)', section)
 

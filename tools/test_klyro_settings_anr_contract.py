@@ -5,12 +5,13 @@ individual Pixel freeze or prove runtime freedom from deadlocks; capture an
 Android ANR thread dump for that.
 """
 from pathlib import Path
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT / "app/src/main/java/com/oryn/terminal/MainActivity.kt").read_text()
 PANE = (ROOT / "app/src/main/java/com/oryn/terminal/ui/TerminalPane.kt").read_text()
-SETTINGS = (ROOT / "app/src/main/java/com/oryn/terminal/ui/KlyroSettingsSheet.kt").read_text()
+SETTINGS = read_settings_sources(ROOT / "app/src/main/java/com/oryn/terminal/ui")
 
 
 class SettingsAnrContracts(unittest.TestCase):
@@ -67,7 +68,7 @@ class SettingsAnrContracts(unittest.TestCase):
         self.assertIn('LaunchedEffect(context, section, folderRevision)', prefix)
         self.assertIn('withContext(Dispatchers.IO)', prefix)
         self.assertIn('persistedUriPermissions.count {', prefix)
-        block = SETTINGS.split('"files" -> {', 1)[1].split('"privacy" -> {', 1)[0]
+        block = SETTINGS.split('internal fun KlyroFilesSettingsSection(', 1)[1].split('internal fun KlyroPrivacySettingsSection(', 1)[0]
         self.assertNotIn('persistedUriPermissions', block)
         self.assertIn('KlyroFolderAccessSummary(authorizedFolderCount)', block)
 

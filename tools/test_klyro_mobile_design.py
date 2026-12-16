@@ -1,5 +1,6 @@
 """Adversarial Compose UI architecture checks (not a substitute for device screenshots)."""
 from pathlib import Path
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -14,18 +15,20 @@ def src(path):
 
 class KlyroMobileDesignAudit(unittest.TestCase):
     def test_one_settings_information_architecture_across_build_types(self):
-        settings = src(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         gradle = src(ROOT / "app/build.gradle.kts")
         self.assertNotIn("KlyroExperimentalBento(", settings)
         self.assertNotIn("klyro_experimental_bento", gradle)
         self.assertFalse((UI / "KlyroExperimentalBento.kt").exists())
-        for section in ("appearance", "keyboard", "files", "privacy",
-                        "diagnostics", "about"):
-            self.assertIn('"' + section + '" -> {', settings)
+        self.assertIn('"appearance" -> {', settings)
+        for section in ("keyboard", "files", "privacy"):
+            self.assertIn('"' + section + '" -> Klyro' + section.title() + 'SettingsSection(', settings)
+        self.assertIn('"diagnostics" -> KlyroDiagnosticsSettingsSection(', settings)
+        self.assertIn('"about" -> KlyroAboutSettingsSection(', settings)
         self.assertNotIn("SettingsTile(", settings)
 
     def test_terminal_font_switcher_shows_one_live_specimen(self):
-        settings = src(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         typography = settings.split('KlyroAppearanceGroup("Terminal text")', 1)[1].split(
             'KlyroAppearanceGroup("Launcher icon")', 1)[0]
         self.assertIn("SingleChoiceSegmentedButtonRow(", typography)
@@ -50,7 +53,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn("scaleX = thumbScale", thumb)
 
     def test_typography_controls_use_slider_not_oversized_steppers(self):
-        settings = src(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         self.assertIn("KlyroThinSlider(", settings)
         self.assertIn("valueRange = KlyroTerminalFonts.MIN_SIZE.toFloat()..KlyroTerminalFonts.MAX_SIZE.toFloat()", settings)
         self.assertIn("steps = KlyroTerminalFonts.MAX_SIZE - KlyroTerminalFonts.MIN_SIZE - 1", settings)
@@ -120,7 +123,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
 
     def test_legacy_actions_not_duplicated_in_palette_or_settings(self):
         palette = src(UI / "KlyroCommandPalette.kt")
-        settings = src(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         self.assertNotIn('"Copy output"', palette)
         self.assertNotIn('"Clear display"', palette)
         self.assertNotIn('"sessions" -> {', settings)
@@ -157,7 +160,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn('onClickLabel = "Open workspaces"', destinations)
         self.assertIn('title = "Workspaces"', destinations)
 
-        settings = src(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         # System Back must walk the same one-level-up path as the visible
         # Back control instead of dismissing the whole sheet.
         self.assertIn("BackHandler(enabled = canDismissSheet) { navigateBack() }",
@@ -239,7 +242,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
             with self.subTest(page=name):
                 self.assertEqual(page.count("KlyroSheet("), count)
                 self.assertNotIn("ModalBottomSheet(", page)
-        settings = src(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         self.assertEqual(settings.count("KlyroLicenseDialog("), 3)
         self.assertIn('"licenses/home-illustrations-MIT.txt"', settings)
         self.assertNotIn("private fun SectionHeading(", settings)
@@ -275,7 +278,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
     def test_operational_release_gates_for_storage_clipboard_and_workspace_accessibility(self):
         activity = src(APP / "MainActivity.kt")
         terminal = src(UI / "TerminalPane.kt")
-        settings = src(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
 
         # One inaccessible provider may not abort remaining SAF grants.
@@ -305,7 +308,7 @@ class KlyroMobileDesignAudit(unittest.TestCase):
         self.assertIn('if (!themeMode.startsWith("mono-"))', settings)
 
     def test_adversarial_visual_semantics_and_screen_readability(self):
-        settings = src(UI / "KlyroSettingsSheet.kt")
+        settings = read_settings_sources(UI)
         workspace = src(UI / "KlyroWorkspaceSheet.kt")
         terminal = src(UI / "TerminalPane.kt")
         drawable = ROOT / "app/src/main/res/drawable"
@@ -384,8 +387,8 @@ class KlyroMobileDesignAudit(unittest.TestCase):
                 self.assertGreaterEqual(len(paths), 1)
                 self.assertTrue(all(p.get(ns + "pathData") for p in paths))
 
-        settings = src(UI / "KlyroSettingsSheet.kt")
-        self.assertIn("private fun SettingsRowLink(", settings)
+        settings = read_settings_sources(UI)
+        self.assertIn("internal fun SettingsRowLink(", settings)
         self.assertIn("icon: Int,", settings)
         self.assertIn("Icon(painterResource(icon)", src(UI / "KlyroUiComponents.kt"))
         for token in ('"⌨"', '"▣"', '"◇"', 'glyph = "↓"', 'glyph = "↑"'):

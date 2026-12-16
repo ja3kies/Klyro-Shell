@@ -13,7 +13,7 @@ arrow_left_01 arrow_left_02 arrow_right_02 arrow_up_02 arrow_down_02 arrow_up_ri
 cancel_circle checkmark_circle_01 chevron_right clipboard_list clipboard_paste colors color_picker copy_01
 contrast download_01 drag_drop_vertical eraser file_01 folder_01 grid2x2 home_03 information_square
 keyboard moon_01 more_vertical palette pen_01 plus_sign pulse_rectangle_01
-search_01 settings_01 shield_01 terminal trash upload_01 puzzle tick_01
+search_01 settings_01 shield_01 sidebar_left_01 terminal trash upload_01 puzzle tick_01
 """.split())
 BRAND = {"klyro_home_fox", "ic_klyro_brand_a", "ic_klyro_brand_ribbon", "ic_klyro_ribbon_hello", "ic_klyro_ribbon_error", "ic_klyro_ribbon_body", "ic_klyro_ribbon_tint_mask", "ic_klyro_ribbon_rest", "ic_klyro_launcher_foreground", "ic_klyro_launcher_background", "ic_klyro_mark_monochrome", "ic_klyro_ribbon_monochrome", "ic_klyro_animal_monochrome"}
 
