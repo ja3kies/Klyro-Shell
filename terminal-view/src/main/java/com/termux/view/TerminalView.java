@@ -1267,6 +1267,13 @@ public final class TerminalView extends View {
         invalidate();
     }
 
+    /** Expand the active selection to the full URL under the initial press. */
+    public boolean expandSelectionToUrl() {
+        if (mTextSelectionCursorController == null || !isSelectingText()) return false;
+        mTextSelectionCursorController.expandSelectionToUrl();
+        return true;
+    }
+
     public void stopTextSelectionMode() {
         if (hideTextSelectionCursors()) {
             mClient.copyModeChanged(isSelectingText());

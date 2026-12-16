@@ -115,22 +115,27 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
     }
 
     private boolean openTappedWebLink(TerminalView view, MotionEvent event) {
-        // Preserve mouse buttons and alternate-screen apps; only handle normal screen touch taps.
+        String url = urlAt(view, event);
+        return url != null && launchWebLink(url);
+    }
+
+    /**
+     * Visible URL under a point, or null. Preserve mouse buttons and
+     * alternate-screen apps; hidden cell contents are never exposed.
+     */
+    private String urlAt(TerminalView view, MotionEvent event) {
         if (!view.isAttachedToWindow() || !view.isShown() || view.isSelectingText()
                 || event.isFromSource(InputDevice.SOURCE_MOUSE)
                 || event.getX() < 0 || event.getX() >= view.getWidth()
-                || event.getY() < 0 || event.getY() >= view.getHeight()) return false;
+                || event.getY() < 0 || event.getY() >= view.getHeight()) return null;
         TerminalSession session = view.getCurrentSession();
         TerminalEmulator emulator = session == null ? null : session.getEmulator();
-        if (emulator == null || emulator.isMouseTrackingActive() || emulator.isAlternateBufferActive()) return false;
+        if (emulator == null || emulator.isMouseTrackingActive() || emulator.isAlternateBufferActive()) return null;
 
         int[] cell = view.getLinkCellAt(event);
-        if (cell == null) return false;
+        if (cell == null) return null;
         TerminalBuffer.LogicalLineHit hit = emulator.getScreen().getLogicalLineLinkHit(cell[0], cell[1]);
-        String url = hit == null ? null : KlyroTerminalLinks.at(hit.text, hit.offset);
-        if (url == null) return false;
-
-        return launchWebLink(url);
+        return hit == null ? null : KlyroTerminalLinks.at(hit.text, hit.offset);
     }
 
     public List<String> visibleWebLinks(TerminalSession expected) {
@@ -211,7 +216,17 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
         return false;
     }
     @Override public boolean onKeyUp(int keyCode, KeyEvent event) { return false; }
-    @Override public boolean onLongPress(MotionEvent event) { return false; }
+    @Override public boolean onLongPress(MotionEvent event) {
+        // Long-pressing a URL selects the whole URL (wrap-aware) instead of
+        // the single word, so it can be copied or actioned from the
+        // selection toolbar. Non-URL presses fall through to word selection.
+        if (!(terminalView instanceof TerminalView)) return false;
+        TerminalView view = (TerminalView) terminalView;
+        if (urlAt(view, event) == null) return false;
+        view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        view.startTextSelectionMode(event);
+        return view.expandSelectionToUrl();
+    }
     @Override public boolean readControlKey() { return isControlDown(); }
     @Override public boolean readAltKey() { return isAltDown(); }
     @Override public boolean readShiftKey() { return isShiftDown(); }

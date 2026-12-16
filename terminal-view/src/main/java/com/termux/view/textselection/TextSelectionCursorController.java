@@ -105,6 +105,58 @@ public class TextSelectionCursorController implements CursorController {
         }
     }
 
+    /**
+     * Expand the initial word selection to the full URL under the press,
+     * following soft-wrapped rows. Cells are tested one by one through the
+     * screen buffer, so hidden/link-hostile cells simply stop expansion.
+     */
+    public void expandSelectionToUrl() {
+        if (!isActive()) return;
+        TerminalBuffer screen = terminalView.mEmulator.getScreen();
+        while (true) {
+            int nx = mSelX1;
+            int ny = mSelY1;
+            if (nx > 0) {
+                nx--;
+            } else if (ny > -screen.getActiveTranscriptRows() && screen.getLineWrap(ny - 1)) {
+                ny--;
+                nx = screen.mColumns - 1;
+            } else {
+                break;
+            }
+            if (!isUrlCell(screen.getSelectedText(nx, ny, nx, ny))) break;
+            mSelX1 = nx;
+            mSelY1 = ny;
+        }
+        while (true) {
+            int nx = mSelX2;
+            int ny = mSelY2;
+            if (nx < screen.mColumns - 1) {
+                nx++;
+            } else if (ny < terminalView.mEmulator.mRows - 1 && screen.getLineWrap(ny)) {
+                ny++;
+                nx = 0;
+            } else {
+                break;
+            }
+            if (!isUrlCell(screen.getSelectedText(nx, ny, nx, ny))) break;
+            mSelX2 = nx;
+            mSelY2 = ny;
+        }
+        render();
+    }
+
+    private static boolean isUrlCell(String cell) {
+        if (cell == null || cell.isEmpty() || cell.length() > 2) return false;
+        for (int i = 0; i < cell.length(); i++) {
+            char ch = cell.charAt(i);
+            boolean allowed = Character.isLetterOrDigit(ch)
+                    || "-._~:/?#[]@!$&'()*+,;=%".indexOf(ch) >= 0;
+            if (!allowed) return false;
+        }
+        return true;
+    }
+
     public void setActionModeCallBacks() {
         final ActionMode.Callback callback = new ActionMode.Callback() {
             @Override
