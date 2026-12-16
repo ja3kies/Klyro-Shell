@@ -120,7 +120,7 @@ public class TextSelectionCursorController implements CursorController {
                 nx--;
             } else if (ny > -screen.getActiveTranscriptRows() && screen.getLineWrap(ny - 1)) {
                 ny--;
-                nx = screen.mColumns - 1;
+                nx = terminalView.mEmulator.mColumns - 1;
             } else {
                 break;
             }
@@ -131,7 +131,7 @@ public class TextSelectionCursorController implements CursorController {
         while (true) {
             int nx = mSelX2;
             int ny = mSelY2;
-            if (nx < screen.mColumns - 1) {
+            if (nx < terminalView.mEmulator.mColumns - 1) {
                 nx++;
             } else if (ny < terminalView.mEmulator.mRows - 1 && screen.getLineWrap(ny)) {
                 ny++;
