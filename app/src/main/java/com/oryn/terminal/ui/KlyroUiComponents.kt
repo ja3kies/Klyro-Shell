@@ -243,11 +243,11 @@ internal fun KlyroSectionHeading(title: String, subtitle: String? = null) {
     }
 }
 
-@Composable
 /** Display-only: offer line-break opportunities at path separators so a long
  * token (path, identifier) wraps between segments instead of mid-word. */
 internal fun String.allowBreaksAtSeparators(): String = replace("/", "/\u200B")
 
+@Composable
 internal fun KlyroActionRow(
     label: String,
     icon: Int,
