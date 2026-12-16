@@ -138,4 +138,21 @@
     <string name="pinned_run_title">Run %1$s?</string>
     <string name="pinned_run_body">Klyro cannot detect text already entered at the Bash prompt. The command may join it and run.</string>
     <string name="pinned_run_command">Run command</string>
+
+    <string name="workspace_unavailable_title">Workspaces unavailable</string>
+    <string name="workspace_unavailable_body">The workspace list is empty. Reopen this page after the workspace catalog loads.</string>
+    <string name="action_new">New</string>
+    <string name="workspace_name_label">Workspace name</string>
+    <string name="workspace_name_placeholder">projects/Oryn</string>
+    <string name="workspace_missing">Workspace no longer exists. Cancel this edit.</string>
+    <string name="workspace_sessions">Sessions</string>
+    <string name="workspace_reorder_hint">Hold a handle, then drag to reorder. Done saves the order.</string>
+    <string name="workspace_selected_count">%1$d selected</string>
+    <string name="workspace_no_sessions">No sessions yet.</string>
+    <string name="workspace_current">Current</string>
+    <string name="workspace_close_selected">Close selected</string>
+    <string name="workspace_move_here">Move current session here</string>
+    <string name="workspace_confirm_close">Confirm close</string>
+    <string name="workspace_keep_sessions">Keep sessions</string>
+    <string name="workspace_delete_title">Delete %1$s?</string>
 </resources>

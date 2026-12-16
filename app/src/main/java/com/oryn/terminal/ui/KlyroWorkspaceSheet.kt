@@ -135,10 +135,10 @@ internal fun KlyroWorkspaceSheet(
             KlyroDialog(
                 onDismissRequest = onDismiss,
                 containerColor = c.sheet,
-                title = { Text("Workspaces unavailable") },
-                text = { Text("The workspace list is empty. Reopen this page after the workspace catalog loads.") },
+                title = { Text(stringResource(R.string.workspace_unavailable_title)) },
+                text = { Text(stringResource(R.string.workspace_unavailable_body)) },
                 confirmButton = {
-                    KlyroModalQuietButton(onClick = onDismiss) { Text("Close") }
+                    KlyroModalQuietButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
                 }
             )
         }
@@ -304,7 +304,7 @@ internal fun KlyroWorkspaceSheet(
                             horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
                             Icon(painterResource(R.drawable.hugeicons_plus_sign),
                                 contentDescription = null, modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
-                            Text("New")
+                            Text(stringResource(R.string.action_new))
                         }
                     }
                 }
@@ -464,8 +464,8 @@ internal fun KlyroWorkspaceSheet(
                                     editorText = KlyroWorkspaceCatalog.limitDraftName(it)
                                     editorError = null
                                 },
-                                label = { Text("Workspace name") },
-                                placeholder = { Text("projects/Oryn") },
+                                label = { Text(stringResource(R.string.workspace_name_label)) },
+                                placeholder = { Text(stringResource(R.string.workspace_name_placeholder)) },
                                 singleLine = true,
                                 isError = editorError != null,
                                 supportingText = {
@@ -482,7 +482,7 @@ internal fun KlyroWorkspaceSheet(
                                 keyboardActions = KeyboardActions(onDone = { if (canSave) saveWorkspaceEdit() }),
                             )
                             if (editing && editTarget == null) {
-                                Text("Workspace no longer exists. Cancel this edit.",
+                                Text(stringResource(R.string.workspace_missing),
                                     color = c.danger,
                                     style = MaterialTheme.typography.bodySmall)
                             }
@@ -497,9 +497,9 @@ internal fun KlyroWorkspaceSheet(
                                     keyboard?.hide()
                                     editorId = null
                                     editorError = null
-                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
+                                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_cancel)) }
                                 KlyroPrimaryButton(enabled = canSave, onClick = { saveWorkspaceEdit() }) {
-                                    Text("Save")
+                                    Text(stringResource(R.string.action_save))
                                 }
                             }
                         }
@@ -507,7 +507,7 @@ internal fun KlyroWorkspaceSheet(
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Sessions", fontWeight = FontWeight.SemiBold,
+                    Text(stringResource(R.string.workspace_sessions), fontWeight = FontWeight.SemiBold,
                         color = c.foreground, style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.weight(1f).semantics { heading() })
                     if (!sessionModeActive) {
@@ -530,7 +530,7 @@ internal fun KlyroWorkspaceSheet(
                             },
                             enabled = projectTabIds.isNotEmpty() && canChangeSessionMode,
                             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                        ) { Text("Close") }
+                        ) { Text(stringResource(R.string.action_close)) }
                     } else {
                         TextButton(
                             onClick = { clearSessionMode() },
@@ -547,13 +547,13 @@ internal fun KlyroWorkspaceSheet(
                 if (isEditingSessions && orderChangedExternally) {
                     KlyroInlineNotice("The session list changed. Cancel and reopen Edit to start again.", isError = true)
                 } else if (isEditingSessions) {
-                    Text("Hold a handle, then drag to reorder. Done saves the order.", color = c.muted,
+                    Text(stringResource(R.string.workspace_reorder_hint), color = c.muted,
                         style = MaterialTheme.typography.bodySmall)
                 }
                 if (isSelectingToClose && projectTabIds.isNotEmpty()) {
                     val allSelected = selectedToClose.size == projectTabIds.size
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${selectedToClose.size} selected", color = c.muted,
+                        Text(stringResource(R.string.workspace_selected_count, selectedToClose.size), color = c.muted,
                             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
                         val selectionState = when {
                             allSelected -> ToggleableState.On
@@ -576,7 +576,7 @@ internal fun KlyroWorkspaceSheet(
                     }
                 }
                 if (orderedTabs.isEmpty()) {
-                    Text("No sessions yet.",
+                    Text(stringResource(R.string.workspace_no_sessions),
                         modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceSm),
                         color = c.muted, style = MaterialTheme.typography.bodySmall)
                 } else {
@@ -645,7 +645,7 @@ internal fun KlyroWorkspaceSheet(
                                         color = c.foreground,
                                         modifier = Modifier.weight(1f).padding(horizontal = KlyroUiMetrics.spaceSm))
                                     if (current && !isEditingSessions) {
-                                        Text("Current", color = c.accent,
+                                        Text(stringResource(R.string.workspace_current), color = c.accent,
                                             style = MaterialTheme.typography.labelMedium, maxLines = 1)
                                     }
                                     if (isEditingSessions) {
@@ -729,7 +729,7 @@ internal fun KlyroWorkspaceSheet(
                             reviewHadFinishedSessions = selectedToClose.any { it in finishedTabIds }
                         },
                         enabled = selectedToClose.isNotEmpty()
-                    ) { Text("Close selected") }
+                    ) { Text(stringResource(R.string.workspace_close_selected)) }
                 }
                 assignmentSucceeded?.let { succeeded ->
                     if (succeeded) {
@@ -744,7 +744,7 @@ internal fun KlyroWorkspaceSheet(
                 ) {
                     KlyroSecondaryButton(onClick = {
                         assignmentSucceeded = onAssignCurrentTab(expectedTabId, selected.id)
-                    }) { Text("Move current session here") }
+                    }) { Text(stringResource(R.string.workspace_move_here)) }
                 }
                 }
             }
@@ -791,11 +791,11 @@ internal fun KlyroWorkspaceSheet(
                                 sessionError = "Could not close the selection. Review the sessions and try again."
                             }
                         }
-                    ) { Text("Confirm close") }
+                    ) { Text(stringResource(R.string.workspace_confirm_close)) }
                 },
                 dismissButton = {
                     KlyroModalQuietButton(onClick = { closeReview = null },
-                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Keep sessions") }
+                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.workspace_keep_sessions)) }
                 }
             )
         }
@@ -809,7 +809,7 @@ internal fun KlyroWorkspaceSheet(
             KlyroDialog(
                 onDismissRequest = { deletingId = null },
                 containerColor = c.sheet,
-                title = { Text("Delete " + name + "?") },
+                title = { Text(stringResource(R.string.workspace_delete_title, name)) },
                 text = {
                     Text(if (target == null) "Workspace no longer available. Cancel this action."
                         else if (deleteFailed) "Workspace update failed. Check it is still listed before retrying."
@@ -825,7 +825,7 @@ internal fun KlyroWorkspaceSheet(
                                 if (onDeleteProject(id)) deletingId = null else deleteFailed = true
                             }
                         }
-                    ) { Text("Delete") }
+                    ) { Text(stringResource(R.string.action_delete)) }
                 },
                 dismissButton = {
                     KlyroModalQuietButton(onClick = { deletingId = null },

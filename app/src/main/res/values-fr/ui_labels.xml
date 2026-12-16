@@ -138,4 +138,21 @@
     <string name="pinned_run_title">Exécuter %1$s ?</string>
     <string name="pinned_run_body">Klyro ne peut pas détecter le texte déjà saisi à l’invite Bash. La commande peut s’y coller et s’exécuter.</string>
     <string name="pinned_run_command">Exécuter la commande</string>
+
+    <string name="workspace_unavailable_title">Espaces de travail indisponibles</string>
+    <string name="workspace_unavailable_body">La liste des espaces de travail est vide. Rouvre cette page après le chargement du catalogue.</string>
+    <string name="action_new">Nouveau</string>
+    <string name="workspace_name_label">Nom de l’espace de travail</string>
+    <string name="workspace_name_placeholder">projects/Oryn</string>
+    <string name="workspace_missing">L’espace de travail n’existe plus. Annule cette modification.</string>
+    <string name="workspace_sessions">Sessions</string>
+    <string name="workspace_reorder_hint">Maintiens une poignée puis fais glisser pour réordonner. Terminé enregistre l’ordre.</string>
+    <string name="workspace_selected_count">%1$d sélectionné(s)</string>
+    <string name="workspace_no_sessions">Aucune session pour l’instant.</string>
+    <string name="workspace_current">Actuelle</string>
+    <string name="workspace_close_selected">Fermer la sélection</string>
+    <string name="workspace_move_here">Déplacer la session actuelle ici</string>
+    <string name="workspace_confirm_close">Confirmer la fermeture</string>
+    <string name="workspace_keep_sessions">Garder les sessions</string>
+    <string name="workspace_delete_title">Supprimer %1$s ?</string>
 </resources>
