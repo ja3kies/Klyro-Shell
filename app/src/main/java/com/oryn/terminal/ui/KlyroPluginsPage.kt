@@ -6,7 +6,9 @@ import com.oryn.terminal.ui.motion.klyroPressScale
 import com.oryn.terminal.ui.motion.klyroStaggeredEntrance
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import com.oryn.terminal.rememberHomeMotionEnabled
@@ -454,11 +456,20 @@ internal fun KlyroPluginsPage(onBack: () -> Unit, title: String = "Plugins", bac
                             val expanded = expandedId == plugin.id
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween) {
+                            val commandsRotation by animateFloatAsState(
+                                if (expanded) 90f else 0f,
+                                if (motionEnabled) tween(180) else androidx.compose.animation.core.snap(),
+                                label = "plugin-commands-chevron"
+                            )
                             TextButton(onClick = { expandedId = if (expanded) null else plugin.id },
                                 modifier = Modifier.weight(1f).heightIn(min = KlyroUiMetrics.minTouch)
                                     .semantics {
                                         stateDescription = if (expanded) "Expanded" else "Collapsed"
-                                    }) { Text(if (expanded) "Hide commands" else "View commands") }
+                                    }) {
+                                Icon(painterResource(R.drawable.hugeicons_chevron_right), null,
+                                    Modifier.size(KlyroUiMetrics.glyphSmall).rotate(commandsRotation))
+                                Text(if (expanded) "Hide commands" else "View commands")
+                            }
                             TextButton(
                                 onClick = { error = null; removeId = plugin.id },
                                 enabled = !registryLoading && !mutationBusy && !confirmedMutationPending && !registryReadFailed,
