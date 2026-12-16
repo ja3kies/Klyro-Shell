@@ -62,4 +62,21 @@
     <string name="palette_no_match">No match.</string>
     <string name="palette_my_scripts">My scripts</string>
     <string name="palette_no_saved_scripts">No saved scripts yet.</string>
+
+    <string name="onboarding_storage_label">Allow storage access</string>
+    <string name="onboarding_storage_action">Allow</string>
+    <string name="onboarding_root_label">Enable root shell (su)</string>
+    <string name="onboarding_root_action">Review</string>
+    <string name="onboarding_import_label">Import a Termux backup</string>
+    <string name="onboarding_import_action">Import</string>
+    <string name="onboarding_intro">Set up Kopa for your workflow. You can skip this and do it later.</string>
+
+    <string name="repair_bootstrap_body_short">Installs a clean environment. Your current packages and files move to /usr.previous; HOME stays unchanged. Check the backup before repairing again.</string>
+    <string name="repair_bootstrap_close_sessions_danger">Close all running sessions before repairing.</string>
+
+    <string name="terminal_session_label">TERMINAL SESSION</string>
+    <string name="diagnostic_clipboard_label">Klyro technical details</string>
+
+    <string name="toast_technical_details_copied">Technical details copied</string>
+    <string name="toast_clipboard_unavailable">Clipboard unavailable</string>
 </resources>

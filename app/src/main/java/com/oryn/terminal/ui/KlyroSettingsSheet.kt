@@ -521,8 +521,10 @@ internal fun KlyroSettingsSheet(
                         val rootDone = magiskVisibleSheet ||
                             (bridgeState == KopaRootBridge.State.READY &&
                                 (bridgeServerUid == 0 || bridgeServerUid == -1))
+                        val rootRelevant = magiskVisibleSheet || bridgeState == KopaRootBridge.State.READY || bridgeServerUid == 0 || bridgeServerUid == -1
                         val storageDone = allFilesGranted || authorizedFolderCount > 0
-                        if (!onboardingDismissed && !(storageDone && rootDone && termuxImported)) {
+                        val onboardingDone = storageDone && termuxImported && (!rootRelevant || rootDone)
+                        if (!onboardingDismissed && !onboardingDone) {
                             KlyroSectionHeading(stringResource(R.string.settings_get_started))
                             Surface(
                                 color = colors.tile,
@@ -532,17 +534,24 @@ internal fun KlyroSettingsSheet(
                                     Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
                                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
                                 ) {
-                                    ChecklistRow(
-                                        done = storageDone, label = "Allow storage access",
-                                        actionLabel = "Allow", onAction = chooseStorage
+                                    Text(
+                                        stringResource(R.string.onboarding_intro),
+                                        color = colors.muted,
+                                        style = MaterialTheme.typography.bodySmall
                                     )
                                     ChecklistRow(
-                                        done = rootDone, label = "Enable root shell (su)",
-                                        actionLabel = "Review", onAction = { section = "files" }
+                                        done = storageDone, label = stringResource(R.string.onboarding_storage_label),
+                                        actionLabel = stringResource(R.string.onboarding_storage_action), onAction = chooseStorage
                                     )
+                                    if (rootRelevant) {
+                                        ChecklistRow(
+                                            done = rootDone, label = stringResource(R.string.onboarding_root_label),
+                                            actionLabel = stringResource(R.string.onboarding_root_action), onAction = { section = "files" }
+                                        )
+                                    }
                                     ChecklistRow(
-                                        done = termuxImported, label = "Import a Termux backup",
-                                        actionLabel = "Import", onAction = { section = "files" }
+                                        done = termuxImported, label = stringResource(R.string.onboarding_import_label),
+                                        actionLabel = stringResource(R.string.onboarding_import_action), onAction = { section = "files" }
                                     )
                                     TextButton(
                                         onClick = {

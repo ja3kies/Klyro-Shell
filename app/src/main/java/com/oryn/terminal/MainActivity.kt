@@ -810,12 +810,12 @@ class MainActivity : ComponentActivity() {
                             val copied = runCatching {
                                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
                                     ?: error("Clipboard service unavailable")
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Klyro technical details", details))
+                                clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.diagnostic_clipboard_label), details))
                                 true
                             }.getOrDefault(false)
                             Toast.makeText(
                                 this,
-                                if (copied) "Technical details copied" else "Clipboard unavailable",
+                                if (copied) getString(R.string.toast_technical_details_copied) else getString(R.string.toast_clipboard_unavailable),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -2050,7 +2050,7 @@ private fun OrynTerminalApp(
                                         modifier = Modifier.padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Text("TERMINAL SESSION",
+                                        Text(stringResource(R.string.terminal_session_label),
                                             color = ui.danger,
                                             style = MaterialTheme.typography.labelSmall)
                                         Text(failure,
@@ -2249,12 +2249,9 @@ private fun OrynTerminalApp(
                 title = { Text(stringResource(R.string.repair_bootstrap_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                        Text(
-                            "Installs a clean environment. Your current packages and files move to /usr.previous; " +
-                                "HOME stays unchanged. Check the backup before repairing again."
-                        )
+                        Text(stringResource(R.string.repair_bootstrap_body_short))
                         if (hasLiveSessions) {
-                            Text("Close all running sessions before repairing.",
+                            Text(stringResource(R.string.repair_bootstrap_close_sessions_danger),
                                 color = ui.danger, fontWeight = FontWeight.SemiBold)
                         }
                     }

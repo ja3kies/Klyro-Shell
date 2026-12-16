@@ -62,4 +62,21 @@
     <string name="palette_no_match">Aucun résultat.</string>
     <string name="palette_my_scripts">Mes scripts</string>
     <string name="palette_no_saved_scripts">Aucun script enregistré pour l’instant.</string>
+
+    <string name="onboarding_storage_label">Autoriser l’accès au stockage</string>
+    <string name="onboarding_storage_action">Autoriser</string>
+    <string name="onboarding_root_label">Activer le shell root (su)</string>
+    <string name="onboarding_root_action">Vérifier</string>
+    <string name="onboarding_import_label">Importer une sauvegarde Termux</string>
+    <string name="onboarding_import_action">Importer</string>
+    <string name="onboarding_intro">Configure Kopa pour ton usage. Tu peux passer cette étape et la faire plus tard.</string>
+
+    <string name="repair_bootstrap_body_short">Installe un environnement propre. Tes paquets et fichiers actuels sont déplacés vers /usr.previous ; le HOME reste inchangé. Vérifie la sauvegarde avant de réparer à nouveau.</string>
+    <string name="repair_bootstrap_close_sessions_danger">Ferme toutes les sessions en cours avant de réparer.</string>
+
+    <string name="terminal_session_label">SESSION TERMINAL</string>
+    <string name="diagnostic_clipboard_label">Détails techniques Klyro</string>
+
+    <string name="toast_technical_details_copied">Détails techniques copiés</string>
+    <string name="toast_clipboard_unavailable">Presse-papiers indisponible</string>
 </resources>
