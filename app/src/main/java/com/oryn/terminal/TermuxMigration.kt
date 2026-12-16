@@ -60,13 +60,14 @@ internal object TermuxMigration {
         fileName: String,
         targetHome: File,
         includeCategories: Set<Category>? = null,
+        isCancelled: () -> Boolean = { false },
         onProgress: (String) -> Unit = {}
     ): Report {
         val root = targetHome.canonicalFile
         if (!root.isDirectory && !root.mkdirs()) throw IOException("Cannot access Klyro HOME")
         return dispatch(input, fileName, onProgress,
-            onTar = { importTar(it, root, includeCategories, onProgress) },
-            onZip = { importZip(it, root, includeCategories, onProgress) })
+            onTar = { importTar(it, root, includeCategories, isCancelled, onProgress) },
+            onZip = { importZip(it, root, includeCategories, isCancelled, onProgress) })
     }
 
     /** Counts files/bytes per category without writing (pre-import selection). */
@@ -160,6 +161,7 @@ internal object TermuxMigration {
         input: InputStream,
         root: File,
         includeCategories: Set<Category>?,
+        isCancelled: () -> Boolean,
         onProgress: (String) -> Unit
     ): Report {
         var files = 0; var dirs = 0; var skipped = 0; var bytes = 0L; val warnings = mutableListOf<String>()
@@ -167,6 +169,7 @@ internal object TermuxMigration {
         ZipInputStream(input).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
+                if (isCancelled()) throw kotlin.coroutines.cancellation.CancellationException("Import cancelled")
                 if (files + dirs + skipped >= MAX_ENTRIES) { warnings += "Stopped at entry limit ($MAX_ENTRIES)."; break }
                 val mapped = mapPath(entry.name)
                 if (mapped == null) { skipped++; entry = zip.nextEntry; continue }
@@ -196,6 +199,7 @@ internal object TermuxMigration {
         input: InputStream,
         root: File,
         includeCategories: Set<Category>?,
+        isCancelled: () -> Boolean,
         onProgress: (String) -> Unit
     ): Report {
         var files = 0; var dirs = 0; var skipped = 0; var bytes = 0L; val warnings = mutableListOf<String>()
@@ -203,6 +207,7 @@ internal object TermuxMigration {
         val header = ByteArray(512)
         var pendingLongName: String? = null
         while (true) {
+            if (isCancelled()) throw kotlin.coroutines.cancellation.CancellationException("Import cancelled")
             if (files + dirs + skipped >= MAX_ENTRIES) { warnings += "Stopped at entry limit ($MAX_ENTRIES)."; break }
             readFully(input, header) ?: break
             if (header.all { it == 0.toByte() }) break // end-of-archive

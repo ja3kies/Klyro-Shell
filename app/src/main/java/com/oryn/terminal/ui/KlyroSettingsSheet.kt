@@ -601,11 +601,11 @@ internal fun KlyroSettingsSheet(
                                 rotationContent = { KlyroAccentRotationSetting(accentRotation) }
                             )
                                 SettingsRowLink(
-                                    "Language",
+                                    stringResource(R.string.language_title),
                                     when (appLanguageTag) {
                                         "fr" -> "Français"
                                         "en" -> "English"
-                                        else -> "System default"
+                                        else -> stringResource(R.string.language_system)
                                     },
                                     R.drawable.hugeicons_settings_01
                                 ) { showLanguagePicker = true }
@@ -613,11 +613,11 @@ internal fun KlyroSettingsSheet(
                                     KlyroDialog(
                                         onDismissRequest = { showLanguagePicker = false },
                                         containerColor = colors.sheet,
-                                        title = { Text("Language") },
+                                        title = { Text(stringResource(R.string.language_title)) },
                                         text = {
                                             Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
                                                 listOf(
-                                                    "" to "System default",
+                                                    "" to stringResource(R.string.language_system),
                                                     "en" to "English",
                                                     "fr" to "Français"
                                                 ).forEach { (tag, label) ->
@@ -639,7 +639,7 @@ internal fun KlyroSettingsSheet(
                                             KlyroModalQuietButton(
                                                 onClick = { showLanguagePicker = false },
                                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                            ) { Text("Close") }
+                                            ) { Text(stringResource(R.string.language_close)) }
                                         }
                                     )
                                 }

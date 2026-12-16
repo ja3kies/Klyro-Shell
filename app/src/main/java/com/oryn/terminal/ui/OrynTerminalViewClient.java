@@ -88,7 +88,7 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
             float delta = scale;
             if (Float.isFinite(delta) && delta > 0) {
                 int next = Math.round(textSizePx * delta);
-                int minimum = Math.round(9 * context.getResources().getDisplayMetrics().scaledDensity);
+                int minimum = Math.round(10 * context.getResources().getDisplayMetrics().scaledDensity);
                 int maximum = Math.round(24 * context.getResources().getDisplayMetrics().scaledDensity);
                 next = Math.max(minimum, Math.min(maximum, next));
                 if (next != textSizePx) {
@@ -185,7 +185,31 @@ public final class OrynTerminalViewClient implements TerminalViewClient {
     @Override public boolean shouldUseCtrlSpaceWorkaround() { return false; }
     @Override public boolean isTerminalViewSelected() { return true; }
     @Override public void copyModeChanged(boolean copyMode) { }
-    @Override public boolean onKeyDown(int keyCode, KeyEvent event, TerminalSession session) { return false; }
+    @Override public boolean onKeyDown(int keyCode, KeyEvent event, TerminalSession session) {
+        // Physical-keyboard font shortcuts (Termux convention): Ctrl+Alt+-/=.
+        if (event.isCtrlPressed() && event.isAltPressed()) {
+            int step = 0;
+            if (keyCode == KeyEvent.KEYCODE_MINUS || keyCode == KeyEvent.KEYCODE_NUMPAD_SUBTRACT) step = -1;
+            if (keyCode == KeyEvent.KEYCODE_EQUALS || keyCode == KeyEvent.KEYCODE_PLUS
+                    || keyCode == KeyEvent.KEYCODE_NUMPAD_ADD) step = 1;
+            if (step != 0) {
+                float density = context.getResources().getDisplayMetrics().scaledDensity;
+                if (textSizePx == 0) {
+                    textSizePx = Math.max(Math.round(10 * density), Math.round(14 * density));
+                }
+                int next = Math.round(textSizePx + step * density);
+                next = Math.max(Math.round(10 * density), Math.min(Math.round(24 * density), next));
+                if (next != textSizePx) {
+                    textSizePx = next;
+                    if (terminalView instanceof com.termux.view.TerminalView) {
+                        ((com.termux.view.TerminalView) terminalView).setTextSize(next);
+                    }
+                }
+                return true;
+            }
+        }
+        return false;
+    }
     @Override public boolean onKeyUp(int keyCode, KeyEvent event) { return false; }
     @Override public boolean onLongPress(MotionEvent event) { return false; }
     @Override public boolean readControlKey() { return isControlDown(); }

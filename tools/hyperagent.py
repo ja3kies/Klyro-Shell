@@ -311,6 +311,8 @@ def main() -> int:
                         help="Append the experiment log and tune weights (docs/rules only)")
     parser.add_argument("--ci-readonly", action="store_true",
                         help="Also read latest CI status via gh (read-only network)")
+    parser.add_argument("--strict", action="store_true",
+                        help="Exit 1 when font-floor or removed-symbol hits exist (CI gate)")
     args = parser.parse_args()
 
     started = time.time()
@@ -378,6 +380,8 @@ def main() -> int:
         report["applied"] = f"appended {LOG_PATH.relative_to(ROOT)}; tuned {RULES_PATH.relative_to(ROOT)}"
 
     print(json.dumps(report, indent=2, ensure_ascii=False))
+    if args.strict and (signals["font_floor_hits"] or signals["removed_symbol_hits"]):
+        return 1
     return 0 if all(c["ok"] for c in checks) else 1
 
 

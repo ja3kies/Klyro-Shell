@@ -62,6 +62,8 @@ internal fun TermuxBackupImportSetting() {
     var error by remember { mutableStateOf<String?>(null) }
     var detectedBackup by remember { mutableStateOf<File?>(null) }
 
+    var importJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
     fun startImport(
         name: String,
         declaredSize: Long,
@@ -73,7 +75,7 @@ internal fun TermuxBackupImportSetting() {
         error = null
         result = null
         progressNote = "Reading archive…"
-        scope.launch {
+        importJob = scope.launch {
             try {
                 val report = withContext(Dispatchers.IO) {
                     val paths = OrynPaths(
@@ -97,7 +99,10 @@ internal fun TermuxBackupImportSetting() {
                         )
                     }
                     open()?.use { input ->
-                        TermuxMigration.importArchive(input, name, paths.home, categories) { msg ->
+                        TermuxMigration.importArchive(
+                            input, name, paths.home, categories,
+                            isCancelled = { importJob?.isCancelled == true }
+                        ) { msg ->
                             progressNote = msg
                         }
                     } ?: throw IOException("Cannot open selected archive")
@@ -198,7 +203,11 @@ internal fun TermuxBackupImportSetting() {
     if (busy) {
         ImportLoadingDialog(
             title = "Importing Termux backup",
-            message = progressNote
+            message = progressNote,
+            onCancel = {
+                status = "Import cancelled"
+                importJob?.cancel()
+            }
         )
     }
 
@@ -317,7 +326,7 @@ private fun ImportCategoriesDialog(
 }
 
 @Composable
-private fun ImportLoadingDialog(title: String, message: String) {
+private fun ImportLoadingDialog(title: String, message: String, onCancel: () -> Unit = {}) {
     val colors = LocalKlyroColors.current
     Dialog(
         onDismissRequest = { /* block dismiss while importing */ },
@@ -344,6 +353,9 @@ private fun ImportLoadingDialog(title: String, message: String) {
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.muted
             )
+            TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
+                Text("Cancel import")
+            }
         }
     }
 }
