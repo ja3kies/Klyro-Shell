@@ -670,8 +670,9 @@ class MainActivity : ComponentActivity() {
             val darkTheme = themeMode == "dark" || themeMode == "mono-black" ||
                 themeMode == "mono-contrast" ||
                 (themeMode == "system" && isSystemInDarkTheme())
+            val systemDark = isSystemInDarkTheme()
             val palette = remember(darkTheme, accentId, themeMode) {
-                KlyroColors.resolve(themeMode, accentId, isSystemInDarkTheme())
+                KlyroColors.resolve(themeMode, accentId, systemDark)
             }
             // SideEffect runs after EVERY recomposition, including every
             // output-revision tick emitted by pkg/apt. Binder/window insets
