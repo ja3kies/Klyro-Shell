@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 
 /** One consistent, honest session-close confirmation across every session surface. */
@@ -22,7 +23,7 @@ internal fun KlyroCloseSessionDialog(
         KlyroDialog(
             onDismissRequest = onDismiss,
             containerColor = colors.sheet,
-            title = { Text("Close ${sessionName.ifBlank { "session" }}?") },
+            title = { Text(stringResource(R.string.session_close_title, sessionName.ifBlank { stringResource(R.string.session_default_name) })) },
             text = {
                 Text(
                     consequence,
@@ -31,14 +32,14 @@ internal fun KlyroCloseSessionDialog(
             },
             confirmButton = {
                 KlyroDestructiveConfirmation(onClick = onConfirm) {
-                    Text("Close session", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.session_close_action), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 KlyroModalQuietButton(
                     onClick = onDismiss,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                ) { Text("Keep session") }
+                ) { Text(stringResource(R.string.session_keep)) }
             }
         )
     }

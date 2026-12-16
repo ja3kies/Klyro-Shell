@@ -39,6 +39,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -265,7 +266,7 @@ internal fun KlyroCommandPalette(
                     // One in-sheet help page; scroll independently on small phones.
                     Column(Modifier.fillMaxWidth().heightIn(max = KlyroUiMetrics.paletteListMax)
                         .verticalScroll(rememberScrollState())) {
-                        Text("Built-ins insert without Enter; press Enter to run. Developer Tools can run after explicit confirmation. Recent items are not Bash history.",
+                        Text(stringResource(R.string.palette_tip),
                             color = colors.muted, style = MaterialTheme.typography.bodySmall)
                         KlyroInlineNotice(KlyroFirstCommandPolicy.SAFE_STARTER_HINT)
                         Text(KlyroWelcomeGuide.MESSAGE,
@@ -279,7 +280,7 @@ internal fun KlyroCommandPalette(
                         keyboard?.hide()
                         managingCommandPacks = true
                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text("Manage command packs")
+                        Text(stringResource(R.string.palette_manage_packs))
                     }
                     OutlinedTextField(
                         shape = KlyroUiMetrics.inputFieldShape,
@@ -292,9 +293,9 @@ internal fun KlyroCommandPalette(
                         modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                        label = { Text("Find a shell command") },
+                        label = { Text(stringResource(R.string.palette_find_command)) },
                         leadingIcon = { Icon(painterResource(R.drawable.hugeicons_search_01), null) },
-                        placeholder = { Text("pwd, pkg search, exit…") },
+                        placeholder = { Text(stringResource(R.string.palette_search_placeholder)) },
                         singleLine = true,
                         trailingIcon = {
                             if (query.isNotEmpty()) {
@@ -333,7 +334,7 @@ internal fun KlyroCommandPalette(
                             modifier = Modifier.weight(1f)
                                 .heightIn(min = KlyroUiMetrics.minTouch),
                             label = {
-                                Text("Quick access ${pinnedIds.size}/8")
+                                Text(stringResource(R.string.palette_quick_access, pinnedIds.size))
                             },
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                             colors = FilterChipDefaults.filterChipColors(
@@ -353,7 +354,7 @@ internal fun KlyroCommandPalette(
                             modifier = Modifier.weight(1f)
                                 .heightIn(min = KlyroUiMetrics.minTouch),
                             label = {
-                                Text("Available only")
+                                Text(stringResource(R.string.palette_available_only))
                             },
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                             colors = FilterChipDefaults.filterChipColors(
@@ -383,7 +384,7 @@ internal fun KlyroCommandPalette(
                         Row(modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically) {
-                            Text("Recently inserted · ${recentIds.size}",
+                            Text(stringResource(R.string.palette_recently_inserted, recentIds.size),
                                 color = colors.muted, style = MaterialTheme.typography.labelSmall)
                             TextButton(onClick = {
                                 val cleared = prefs.edit().remove("recent_inserts").commit()
@@ -395,13 +396,13 @@ internal fun KlyroCommandPalette(
                                 colors = ButtonDefaults.textButtonColors(
                                     contentColor = colors.foreground
                                 ), modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                Text("Clear recent")
+                                Text(stringResource(R.string.palette_clear_recent))
                             }
                         }
                     }
                     if (!pinnedOnly && !availableOnly && pluginRegistryNotice != null) {
                         KlyroInlineNotice(pluginRegistryNotice, isError = pluginRegistryFailed)
-                        if (pluginRegistryFailed) TextButton(onClick = onRetryPlugins) { Text("Retry plugins") }
+                        if (pluginRegistryFailed) TextButton(onClick = onRetryPlugins) { Text(stringResource(R.string.palette_retry_plugins)) }
                     }
                     info?.let { KlyroInlineNotice(it, isError = unsafeFeedback) }
                     KlyroDevToolsSection(
@@ -447,20 +448,20 @@ internal fun KlyroCommandPalette(
                                         color = colors.muted
                                     )
                                     if (pinnedOnly && pinnedIds.isEmpty()) {
-                                        Text("Use the pin on any command to add it here.",
+                                        Text(stringResource(R.string.palette_pin_hint),
                                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
                                     }
                                     if (query.isNotBlank() && (pinnedOnly || availableOnly)) {
                                         TextButton(onClick = ::clearSearch,
                                             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                            Text("Clear search only")
+                                            Text(stringResource(R.string.palette_clear_search_only))
                                         }
                                     }
                                     TextButton(onClick = {
                                         pinnedOnly = false; availableOnly = false
                                         clearSearch()
                                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                        Text("Show all commands")
+                                        Text(stringResource(R.string.palette_show_all))
                                     }
                                 }
                             }
