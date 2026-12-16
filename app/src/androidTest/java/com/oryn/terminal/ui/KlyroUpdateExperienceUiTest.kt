@@ -106,7 +106,7 @@ class KlyroUpdateExperienceUiTest {
         }
         val retry = text(R.string.updates_retry)
         compose.onNodeWithTag("klyro-update-overview").assertExists()
-        compose.onNodeWithText(text(R.string.updates_partial_preview)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.updates_partial_beta)).performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText(text(R.string.updates_download)).assertCountEquals(0)
         compose.onAllNodesWithText(retry).assertCountEquals(1)
         compose.onNodeWithText(retry).performScrollTo().assertIsDisplayed().performClick()
@@ -167,7 +167,7 @@ class KlyroUpdateExperienceUiTest {
                             progress = null, lastChecked = null, downloaded = true, error = null,
                             installMessage = null, stale = false, onChannel = {}, onRefresh = {},
                             onCancel = {}, onAction = {}, betaOptedIn = enabled.value,
-                            onPreviewOptIn = {
+                            onBetaOptIn = {
                                 preferences.setBetaOptIn(it)
                                 enabled.value = it
                             })
