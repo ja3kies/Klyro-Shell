@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,7 +110,7 @@ internal fun KlyroPinnedCommandBar(
         Column(Modifier.fillMaxWidth().padding(8.dp)) {
             KlyroInlineNotice("Saved commands could not be read. They have not been overwritten.", isError = true)
             TextButton(onClick = store::reload,
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Retry") }
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_retry)) }
         }
         return
     }
@@ -208,7 +209,7 @@ internal fun KlyroPinnedCommandBar(
                                 Icon(painterResource(R.drawable.hugeicons_plus_sign), contentDescription = null,
                                     modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(3.dp))
-                                Text("Add", style = MaterialTheme.typography.labelMedium,
+                                Text(stringResource(R.string.action_add), style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             else -> Unit
@@ -235,14 +236,14 @@ internal fun KlyroPinnedCommandBar(
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(label, { label = KlyroTextLimit.takeCodePoints(it, 40); error = null },
                         shape = KlyroUiMetrics.inputFieldShape,
-                        modifier = Modifier.fillMaxWidth(), label = { Text("Short label") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.pinned_short_label)) }, singleLine = true,
                         supportingText = { Text("${KlyroTextLimit.codePointCount(label)}/40") })
                     OutlinedTextField(command, { if (it.toByteArray(Charsets.UTF_8).size <= 8192) { command = it; error = null; inputRejected = false } else { inputRejected = true; error = "Command exceeds 8192 UTF-8 bytes." } },
                         shape = KlyroUiMetrics.inputFieldShape,
-                        modifier = Modifier.fillMaxWidth(), label = { Text("Shell command") },
+                        modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.pinned_shell_command)) },
                         isError = inputRejected, minLines = 2, maxLines = 5,
                         supportingText = { Text("${command.toByteArray(Charsets.UTF_8).size}/8192 bytes") })
-                    Text("On tap", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.pinned_on_tap), style = MaterialTheme.typography.titleSmall)
                     Column(Modifier.selectableGroup()) {
                         listOf(false to "Insert only", true to "Run immediately").forEach { (run, name) ->
                             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -259,7 +260,7 @@ internal fun KlyroPinnedCommandBar(
                         else "Inserts the command without Enter. Review it before running.",
                         color = if (runImmediately) colors.warningInk else colors.muted,
                         style = MaterialTheme.typography.bodySmall)
-                    Text("Scope", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.pinned_scope), style = MaterialTheme.typography.titleSmall)
                     Column(Modifier.selectableGroup()) {
                         listOf(true to "Global", false to workspaceName).forEach { (scope, name) ->
                             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -274,7 +275,7 @@ internal fun KlyroPinnedCommandBar(
                     }
                     if (dirty) KlyroInlineNotice("Save or Cancel this edit before closing. Changed fields are kept until you choose.")
                     error?.let { Text(it, color = colors.danger, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-                    if (inputRejected && error == null) Text("Edit the command to resolve the size limit.", color = colors.danger)
+                    if (inputRejected && error == null) Text(stringResource(R.string.pinned_size_error), color = colors.danger)
                 }
             },
             confirmButton = {
@@ -288,14 +289,14 @@ internal fun KlyroPinnedCommandBar(
                     else if (next != null && store.save(next)) editorOpen = false
                     else if (next == null) error = "Each workspace can show four commands, including global commands. Remove one or change its scope."
                     else error = "Saved commands changed. Review the current list and try again."
-                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Save") }
+                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_save)) }
             }, dismissButton = { KlyroModalQuietButton(onClick = { editorOpen = false },
-                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") } })
+                modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_cancel)) } })
     }
     remove?.let { item ->
         var deleteFailed by remember(item.id) { mutableStateOf(false) }
         KlyroDialog(onDismissRequest = { remove = null }, containerColor = colors.sheet,
-            title = { Text("Delete pinned command?") }, text = {
+            title = { Text(stringResource(R.string.pinned_delete_title)) }, text = {
                 Column {
                     Text(item.label)
                     if (deleteFailed) KlyroInlineNotice("Delete did not save; the command is still here. Try again, or Cancel and check the command list.", isError = true)
@@ -305,7 +306,7 @@ internal fun KlyroPinnedCommandBar(
                 if (item in store.commands && store.save(store.commands.filterNot { it.id == item.id })) remove = null
                 else deleteFailed = true
             }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                Text("Delete")
+                Text(stringResource(R.string.action_delete))
             } }, dismissButton = { KlyroModalQuietButton(onClick = { remove = null },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") } })
     }
@@ -320,16 +321,18 @@ internal fun KlyroPinnedCommandBar(
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     if (reorderFailed) KlyroInlineNotice("Commands changed. Review their new order before trying again.", isError = true)
                     shown.forEachIndexed { index, item ->
+                        val moveUp = stringResource(R.string.pinned_move_up, item.label)
+                        val moveDown = stringResource(R.string.pinned_move_down, item.label)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(item.label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             TextButton(onClick = {
                                 reorderFailed = !store.save(KlyroPinnedCommandPolicy.move(store.commands, workspaceId, item.id, -1))
                             }, enabled = index > 0, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                .semantics { contentDescription = "Move ${item.label} up" }) { Text("Up") }
+                                .semantics { contentDescription = moveUp }) { Text(stringResource(R.string.action_up)) }
                             TextButton(onClick = {
                                 reorderFailed = !store.save(KlyroPinnedCommandPolicy.move(store.commands, workspaceId, item.id, 1))
                             }, enabled = index < shown.lastIndex, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                .semantics { contentDescription = "Move ${item.label} down" }) { Text("Down") }
+                                .semantics { contentDescription = moveDown }) { Text(stringResource(R.string.action_down)) }
                         }
                     }
                 }
@@ -344,10 +347,10 @@ internal fun KlyroPinnedCommandBar(
         KlyroDialog(
             onDismissRequest = { pendingRunId = null },
             containerColor = colors.sheet,
-            title = { Text("Run ${command.label}?") },
+            title = { Text(stringResource(R.string.pinned_run_title, command.label)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                    Text("Klyro cannot detect text already entered at the Bash prompt. The command may join it and run.")
+                    Text(stringResource(R.string.pinned_run_body))
                     Surface(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 120.dp)
                             .verticalScroll(rememberScrollState()),
@@ -377,12 +380,12 @@ internal fun KlyroPinnedCommandBar(
                         }
                     },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                ) { Text("Run command") }
+                ) { Text(stringResource(R.string.pinned_run_command)) }
             },
             dismissButton = {
                 KlyroModalQuietButton(onClick = { pendingRunId = null },
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )

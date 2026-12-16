@@ -121,4 +121,21 @@
     <string name="about_runtime">Private ARM64 Linux runtime · stored in the app sandbox</string>
     <string name="drawer_switch_session">Switch session</string>
     <string name="drawer_new_terminal">New terminal</string>
+
+    <string name="action_retry">Retry</string>
+    <string name="action_add">Add</string>
+    <string name="pinned_short_label">Short label</string>
+    <string name="pinned_shell_command">Shell command</string>
+    <string name="pinned_on_tap">On tap</string>
+    <string name="pinned_scope">Scope</string>
+    <string name="pinned_size_error">Edit the command to resolve the size limit.</string>
+    <string name="pinned_delete_title">Delete pinned command?</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_up">Up</string>
+    <string name="action_down">Down</string>
+    <string name="pinned_move_up">Move %1$s up</string>
+    <string name="pinned_move_down">Move %1$s down</string>
+    <string name="pinned_run_title">Run %1$s?</string>
+    <string name="pinned_run_body">Klyro cannot detect text already entered at the Bash prompt. The command may join it and run.</string>
+    <string name="pinned_run_command">Run command</string>
 </resources>

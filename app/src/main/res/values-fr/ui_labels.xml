@@ -121,4 +121,21 @@
     <string name="about_runtime">Runtime Linux ARM64 privé · stocké dans le bac à sable de l’app</string>
     <string name="drawer_switch_session">Changer de session</string>
     <string name="drawer_new_terminal">Nouveau terminal</string>
+
+    <string name="action_retry">Réessayer</string>
+    <string name="action_add">Ajouter</string>
+    <string name="pinned_short_label">Libellé court</string>
+    <string name="pinned_shell_command">Commande shell</string>
+    <string name="pinned_on_tap">Au toucher</string>
+    <string name="pinned_scope">Portée</string>
+    <string name="pinned_size_error">Modifie la commande pour respecter la limite de taille.</string>
+    <string name="pinned_delete_title">Supprimer la commande épinglée ?</string>
+    <string name="action_delete">Supprimer</string>
+    <string name="action_up">Monter</string>
+    <string name="action_down">Descendre</string>
+    <string name="pinned_move_up">Monter %1$s</string>
+    <string name="pinned_move_down">Descendre %1$s</string>
+    <string name="pinned_run_title">Exécuter %1$s ?</string>
+    <string name="pinned_run_body">Klyro ne peut pas détecter le texte déjà saisi à l’invite Bash. La commande peut s’y coller et s’exécuter.</string>
+    <string name="pinned_run_command">Exécuter la commande</string>
 </resources>
