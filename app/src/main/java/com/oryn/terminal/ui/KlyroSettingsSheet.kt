@@ -110,9 +110,9 @@ import androidx.compose.ui.platform.LocalDensity
  * A settings sheet deliberately isolated from TerminalView: it never restarts
  * the shell and all file actions remain delegated to Android's SAF handlers.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 private enum class StorageAccessState { NONE, FOLDER_ONLY, ALL_FILES }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun KlyroSettingsSheet(
     initialSection: String,

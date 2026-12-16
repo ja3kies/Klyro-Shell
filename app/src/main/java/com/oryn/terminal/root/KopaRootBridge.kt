@@ -97,7 +97,7 @@ object KopaRootBridge {
     fun init(context: Context) {
         if (!initialized.compareAndSet(false, true)) return
         appContext = context.applicationContext
-        RootEnvironment.detect(appContext)
+        RootEnvironment.detect(context.applicationContext)
         Log.i(TAG, "init: manager=${RootEnvironment.managerKind}")
         runCatching { Shizuku.addBinderReceivedListener { refresh() } }
             .onFailure { Log.w(TAG, "addBinderReceivedListener failed.", it) }
