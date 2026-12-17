@@ -194,22 +194,28 @@ internal fun KlyroTerminalThemeCard(
     onClick: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
+    val applied = status != null && status == stringResource(R.string.terminal_theme_applied)
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
         color = colors.tile,
-        contentColor = colors.foreground
+        contentColor = colors.foreground,
+        border = if (applied) androidx.compose.foundation.BorderStroke(1.dp, colors.accent) else null
     ) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .padding(KlyroUiMetrics.spaceSm),
-            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+            verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
         ) {
             TerminalThemePreview(id, compact = true)
-            Text(name, style = MaterialTheme.typography.titleSmall)
+            Text(name, style = MaterialTheme.typography.titleSmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
             if (status != null) {
-                Text(status, style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                Surface(color = colors.key, shape = RoundedCornerShape(999.dp)) {
+                    Text(status, style = MaterialTheme.typography.labelSmall, color = colors.accent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                }
             }
         }
     }
@@ -227,22 +233,22 @@ private fun TerminalThemePreview(id: String, compact: Boolean) {
         previewSemantics.fillMaxWidth()
             .background(color(theme.background), RoundedCornerShape(KlyroUiMetrics.controlCorner))
             .padding(horizontal = if (compact) KlyroUiMetrics.spaceSm else KlyroUiMetrics.spaceMd,
-                vertical = if (compact) KlyroUiMetrics.spaceXs else KlyroUiMetrics.spaceMd),
-        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)
+                vertical = if (compact) KlyroUiMetrics.spaceSm else KlyroUiMetrics.spaceMd),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else KlyroUiMetrics.spaceXs)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
             verticalAlignment = Alignment.CenterVertically) {
             Text("❯ ls", color = color(theme.foreground), fontFamily = FontFamily.Monospace,
                 style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge)
-            Box(Modifier.size(width = 4.dp, height = 14.dp).background(color(theme.cursor)))
+            Box(Modifier.size(width = 4.dp, height = if (compact) 12.dp else 14.dp).background(color(theme.cursor)))
         }
         if (!compact) {
             Text("documents  projects", color = color(theme.ansi[4]), fontFamily = FontFamily.Monospace)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                for (slot in 1..6) {
-                    Box(Modifier.weight(1f).heightIn(min = 5.dp).background(color(theme.ansi[slot]),
-                        RoundedCornerShape(3.dp)))
-                }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (slot in 1..6) {
+                Box(Modifier.weight(1f).heightIn(min = if (compact) 6.dp else 5.dp).background(color(theme.ansi[slot]),
+                    RoundedCornerShape(3.dp)))
             }
         }
     }
