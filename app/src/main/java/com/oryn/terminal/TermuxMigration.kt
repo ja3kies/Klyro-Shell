@@ -294,8 +294,9 @@ internal object TermuxMigration {
     private fun mapPath(raw: String): String? {
         var p = raw.replace('\\', '/').trim()
         if (p.isEmpty() || p.contains('\u0000')) return null
+        if (p.startsWith('/')) return null // absolute path
         while (p.startsWith("./")) p = p.substring(2)
-        p = p.trimStart('/')
+        if (p.startsWith('/')) return null
         // Accept common Termux backup layouts: "home/..." or "./home/..." or direct home content.
         p = when {
             p == "home" || p == "home/" -> return null
