@@ -417,13 +417,23 @@ internal fun KlyroInstallablePluginsPage(
             }
         }
         item("catalog-hero") {
-            Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
+            Surface(
+                color = colors.tile,
+                shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
+                border = androidx.compose.foundation.BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f))
+            ) {
                 Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                    Text(
+                        stringResource(R.string.plugins_title).uppercase(),
+                        color = colors.accent,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                    )
                     Text(stringResource(R.string.plugins_hero_title), color = colors.foreground,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.plugins_hero_body), color = colors.muted,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.plugin_catalog_hero_hint), color = colors.muted,
                         style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
                         KlyroPluginStatChip(stringResource(R.string.plugins_stat_available, (indexResults ?: KlyroInstallableCatalog.featured).size))
@@ -672,7 +682,7 @@ internal fun KlyroInstallablePluginsPage(
                         ) { expandedCliSection = if (expanded) null else section.name }
                     }
                     if (expanded) items(tools, key = { "cli-tool-${it.id}" }) { entry ->
-                        val status = trustedInstalled[entry.id]?.let { "Installed · $it" }
+                        val status = trustedInstalled[entry.id]?.let { stringResource(R.string.plugins_status_installed_version, it) }
                         CatalogRow(entry, status, !busy) { showEntry(entry) }
                     }
                 }
@@ -684,7 +694,7 @@ internal fun KlyroInstallablePluginsPage(
                         color = colors.foreground)
                 }
                 items(aiPackages, key = { "${it.kind}:${it.id}" }) { entry ->
-                    val status = trustedInstalled[entry.id]?.let { "Installed · $it" }
+                    val status = trustedInstalled[entry.id]?.let { stringResource(R.string.plugins_status_installed_version, it) }
                     val display = entry.copy(description = when (entry.id) {
                         "codex" -> stringResource(R.string.plugin_package_codex_description)
                         "aichat" -> stringResource(R.string.plugin_package_aichat_description)
@@ -727,7 +737,7 @@ internal fun KlyroInstallablePluginsPage(
                     modifier = Modifier.semantics { heading() })
             }
             items(ungroupedPackages, key = { "${it.kind}:${it.id}" }) { entry ->
-                val status = trustedInstalled[entry.id]?.let { "Installed · $it" }
+                val status = trustedInstalled[entry.id]?.let { stringResource(R.string.plugins_status_installed_version, it) }
                 CatalogRow(entry, status, !busy) { showEntry(entry) }
             }
         } else {
@@ -750,9 +760,9 @@ internal fun KlyroInstallablePluginsPage(
                 } else {
                     items(group, key = { "${it.kind}:${it.id}" }) { entry ->
                         val status = when {
-                            entry.id == "workspace-report" -> if (reportEnabled) "Enabled" else null
-                            entry.id == packs.keys -> "Applied"
-                            entry.id in packs.installed -> "Installed"
+                            entry.id == "workspace-report" -> if (reportEnabled) stringResource(R.string.plugins_status_enabled) else null
+                            entry.id == packs.keys -> stringResource(R.string.plugins_status_applied)
+                            entry.id in packs.installed -> stringResource(R.string.plugins_status_installed)
                             else -> null
                         }
                         CatalogRow(entry, status, !busy) { showEntry(entry) }
@@ -916,8 +926,8 @@ internal fun KlyroInstallablePluginsPage(
                             Text(stringResource(R.string.plugin_package_private_scope),
                                 color = colors.muted, style = MaterialTheme.typography.bodySmall)
                             val packageDetails = readyCandidate?.let { "Available v${it.version} · ${it.source}" }
-                                ?: if (checkingSnapshot || (canSearchIndex && !candidateReady)) "Checking the available version…"
-                                else "Not verified in the active package index."
+                                ?: if (checkingSnapshot || (canSearchIndex && !candidateReady)) stringResource(R.string.plugin_package_checking_version)
+                                else stringResource(R.string.plugin_package_not_verified)
                             Text(packageDetails,
                                 color = if (readyCandidate == null && candidateReady) colors.warningInk else colors.foreground,
                                 style = MaterialTheme.typography.bodyMedium)
@@ -941,8 +951,8 @@ internal fun KlyroInstallablePluginsPage(
                             KlyroTerminalPacks.keyRows(entry.id).forEach { row ->
                                 Text(row.joinToString("   ") { it.text }, color = colors.foreground, fontFamily = FontFamily.Monospace)
                             }
-                            Text(if (active) "Applied to the terminal. Restore the previous selection at any time."
-                                else "Preview only. Installing does not change your terminal.", color = colors.muted)
+                            Text(if (active) stringResource(R.string.plugins_keys_applied_hint)
+                                else stringResource(R.string.plugins_keys_preview_hint), color = colors.muted)
                         }
                         else -> {
                             Text(stringResource(R.string.plugins_builtin_report_desc), color = colors.muted)
@@ -963,7 +973,7 @@ internal fun KlyroInstallablePluginsPage(
             },
             confirmButton = {
                 when {
-                    packageCanInstall && readyCandidate != null -> ModalCatalogButton("Install") {
+                    packageCanInstall && readyCandidate != null -> ModalCatalogButton(stringResource(R.string.action_install)) {
                         perform(packageWrite = true, installing = entry) { runtime.installPackage(readyCandidate) }
                     }
                     packKind == TerminalPackKind.THEME && entry.id !in packs.installed -> {
@@ -972,11 +982,11 @@ internal fun KlyroInstallablePluginsPage(
                             perform { packPreferences.update { it.install(entry.id) }; installedNotice }
                         }
                     }
-                    packKind == TerminalPackKind.THEME && active -> ModalCatalogButton("Restore previous") {
-                        perform { packPreferences.update { it.restore(packKind) }; "Previous terminal selection restored." }
+                    packKind == TerminalPackKind.THEME && active -> ModalCatalogButton(stringResource(R.string.plugins_restore_previous)) {
+                        perform { packPreferences.update { it.restore(packKind) }; context.getString(R.string.plugins_restore_done) }
                     }
-                    packKind == TerminalPackKind.THEME && entry.id in packs.installed -> ModalCatalogButton("Apply") {
-                        perform { packPreferences.update { it.apply(entry.id) }; "${entry.name} applied to the terminal." }
+                    packKind == TerminalPackKind.THEME && entry.id in packs.installed -> ModalCatalogButton(stringResource(R.string.plugins_apply)) {
+                        perform { packPreferences.update { it.apply(entry.id) }; context.getString(R.string.plugins_applied_name, entry.name) }
                     }
                     active && packKind == TerminalPackKind.KEYS -> ModalCatalogButton("Restore previous") {
                         perform { packPreferences.update { it.restore(packKind) }; "Previous terminal selection restored." }
@@ -1079,17 +1089,26 @@ private fun CatalogRow(entry: KlyroInstallable, status: String?, enabled: Boolea
 private fun CatalogRow(name: String, description: String, icon: Int, status: String?, enabled: Boolean, onClick: () -> Unit) {
     val colors = LocalKlyroColors.current
     Surface(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(KlyroUiMetrics.controlCorner), color = colors.sheet, contentColor = colors.foreground) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(icon), null, tint = colors.accent, modifier = Modifier.size(20.dp))
-            Column(Modifier.weight(1f)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, color = colors.foreground)
+        shape = RoundedCornerShape(KlyroUiMetrics.cardCorner), color = colors.tile, contentColor = colors.foreground) {
+        Row(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd), verticalAlignment = Alignment.CenterVertically) {
+            Surface(color = colors.key, shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)) {
+                Icon(painterResource(icon), null, tint = colors.accent,
+                    modifier = Modifier.padding(10.dp).size(20.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(name, style = MaterialTheme.typography.titleMedium, color = colors.foreground,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 if (description.isNotBlank()) Text(description, color = colors.muted,
                     style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                status?.let { Text(it, color = colors.accent, style = MaterialTheme.typography.labelMedium) }
+                status?.let {
+                    Surface(color = colors.key, shape = RoundedCornerShape(999.dp)) {
+                        Text(it, color = colors.accent, style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                }
             }
-            Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = colors.muted, modifier = Modifier.size(16.dp))
+            Icon(painterResource(R.drawable.hugeicons_chevron_right), null, tint = colors.muted, modifier = Modifier.size(18.dp))
         }
     }
 }

@@ -251,4 +251,21 @@
     <string name="plugins_error_load">Unable to load local plugins</string>
     <string name="plugins_error_load_retry">Unable to load local plugins. Retry to refresh the list.</string>
     <string name="plugins_error_confirm">Unable to confirm the previous operation. Reload the list before retrying.</string>
+
+    <string name="plugins_status_installed_version">Installed · %1$s</string>
+    <string name="plugins_status_enabled">Enabled</string>
+    <string name="plugins_status_applied">Applied</string>
+    <string name="plugins_status_installed">Installed</string>
+    <string name="plugin_catalog_subtitle">Packages, extensions and themes for your terminal.</string>
+    <string name="plugin_catalog_hero_hint">Trusted tools only. Package installs use the verified index; nothing runs without you.</string>
+    <string name="plugins_collection">Collection</string>
+
+    <string name="plugin_package_checking_version">Checking the available version…</string>
+    <string name="plugin_package_not_verified">Not verified in the active package index.</string>
+    <string name="plugins_keys_applied_hint">Applied to the terminal. Restore the previous selection at any time.</string>
+    <string name="plugins_keys_preview_hint">Preview only. Installing does not change your terminal.</string>
+    <string name="plugins_restore_previous">Restore previous</string>
+    <string name="plugins_restore_done">Previous terminal selection restored.</string>
+    <string name="plugins_apply">Apply</string>
+    <string name="plugins_applied_name">%1$s applied to the terminal.</string>
 </resources>

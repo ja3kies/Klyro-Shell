@@ -251,4 +251,21 @@
     <string name="plugins_error_load">Impossible de charger les plugins locaux</string>
     <string name="plugins_error_load_retry">Impossible de charger les plugins locaux. Réessaie pour actualiser la liste.</string>
     <string name="plugins_error_confirm">Impossible de confirmer l’opération précédente. Recharge la liste avant de réessayer.</string>
+
+    <string name="plugins_status_installed_version">Installé · %1$s</string>
+    <string name="plugins_status_enabled">Activé</string>
+    <string name="plugins_status_applied">Appliqué</string>
+    <string name="plugins_status_installed">Installé</string>
+    <string name="plugin_catalog_subtitle">Paquets, extensions et thèmes pour ton terminal.</string>
+    <string name="plugin_catalog_hero_hint">Outils de confiance uniquement. Les paquets utilisent l’index vérifié ; rien ne s’exécute sans toi.</string>
+    <string name="plugins_collection">Collection</string>
+
+    <string name="plugin_package_checking_version">Vérification de la version disponible…</string>
+    <string name="plugin_package_not_verified">Non vérifié dans l’index de paquets actif.</string>
+    <string name="plugins_keys_applied_hint">Appliqué au terminal. Tu peux restaurer la sélection précédente à tout moment.</string>
+    <string name="plugins_keys_preview_hint">Aperçu uniquement. L’installation ne modifie pas ton terminal.</string>
+    <string name="plugins_restore_previous">Restaurer le précédent</string>
+    <string name="plugins_restore_done">Sélection précédente du terminal restaurée.</string>
+    <string name="plugins_apply">Appliquer</string>
+    <string name="plugins_applied_name">%1$s appliqué au terminal.</string>
 </resources>
