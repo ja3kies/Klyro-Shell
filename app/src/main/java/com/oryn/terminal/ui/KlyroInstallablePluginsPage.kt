@@ -777,7 +777,7 @@ internal fun KlyroInstallablePluginsPage(
     if (confirmUpdateAll) {
         val installedCount = snapshot?.installed?.size ?: 0
         val indexLabel = when (index) {
-            PackageIndexStatus.CURRENT -> stringResource(R.string.plugin_index_ok)
+            PackageIndexStatus.CURRENT -> stringResource(R.string.plugin_index_current)
             PackageIndexStatus.STALE -> stringResource(R.string.plugin_index_stale)
             PackageIndexStatus.MISSING -> stringResource(R.string.plugin_index_missing)
             else -> stringResource(R.string.plugin_index_untrusted)

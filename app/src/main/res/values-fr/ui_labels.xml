@@ -287,4 +287,5 @@
     <string name="root_shizuku_authorized_tap">Shizuku autorisé — appuie pour le statut</string>
     <string name="root_not_detected">Non détecté — démarre Shizuku pour l’accès root</string>
     <string name="root_guardrail">Le root est puissant. Les commandes s’exécutent avec le vrai root de l’appareil et peuvent modifier ton système. Kopa n’exécute jamais de commande root automatiquement.</string>
+    <string name="plugin_index_current">À jour</string>
 </resources>

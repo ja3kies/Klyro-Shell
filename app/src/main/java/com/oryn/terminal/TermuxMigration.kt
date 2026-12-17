@@ -396,9 +396,13 @@ internal object TermuxMigration {
     }
 
     private fun isZipSymlink(entry: java.util.zip.ZipEntry): Boolean {
-        val attr = (entry.externalAttributes shr 16) and 0xFFFF
+        val attr = runCatching {
+            val m = entry.javaClass.getMethod("getExternalAttributes")
+            (m.invoke(entry) as? Number)?.toLong() ?: 0L
+        }.getOrDefault(0L)
+        val mode = (attr shr 16) and 0xFFFF
         // Unix symlink: S_IFLNK (0120000 octal)
-        return attr != 0L && (attr and 0xF000L) == 0xA000L
+        return mode != 0L && (mode and 0xF000L) == 0xA000L
     }
 
     private fun copyLimited(input: InputStream, output: java.io.OutputStream, totalBefore: Long): Long {
