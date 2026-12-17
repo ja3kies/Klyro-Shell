@@ -461,39 +461,40 @@ internal fun KlyroInstallablePluginsPage(
             return@LazyColumn
         }
         item("legacy-catalog-search") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                CatalogFilter(stringResource(R.string.plugin_catalog_explore), !installedOnly, !busy) {
-                    installedOnly = false
-                }
-                CatalogFilter(
-                    stringResource(R.string.plugin_catalog_installed), installedOnly, !busy,
-                    Modifier.testTag("plugin-catalog-installed")
-                ) { installedOnly = true }
-            }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it.take(64) },
-                modifier = Modifier.fillMaxWidth().testTag("plugin-catalog-search"),
-                enabled = !busy,
-                shape = KlyroUiMetrics.inputFieldShape,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.foreground, unfocusedTextColor = colors.foreground,
-                    focusedBorderColor = colors.accent, unfocusedBorderColor = colors.muted,
-                    focusedLabelColor = colors.accent, unfocusedLabelColor = colors.muted
-                ),
-                label = { Text(stringResource(if (packages) R.string.plugin_catalog_find_packages
-                    else R.string.plugin_catalog_find_extensions)) },
-                leadingIcon = { Icon(painterResource(R.drawable.hugeicons_search_01), null, tint = colors.muted) },
-                singleLine = true
-            )
-            if (!packages) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
-                    CatalogFilter(stringResource(R.string.plugin_extensions_filter_all), extensionFilter == null, !busy) {
-                        extensionFilter = null
-                    }
-                    ExtensionSection.entries.forEach { section ->
-                        CatalogFilter(stringResource(section.filterLabel), extensionFilter == section, !busy) {
-                            extensionFilter = section
+            Surface(color = colors.tile, shape = RoundedCornerShape(KlyroUiMetrics.cardCorner)) {
+                Column(Modifier.fillMaxWidth().padding(KlyroUiMetrics.cardPadding),
+                    verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it.take(64) },
+                        modifier = Modifier.fillMaxWidth().testTag("plugin-catalog-search"),
+                        enabled = !busy,
+                        shape = KlyroUiMetrics.inputFieldShape,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = colors.foreground, unfocusedTextColor = colors.foreground,
+                            focusedBorderColor = colors.accent, unfocusedBorderColor = colors.muted,
+                            focusedLabelColor = colors.accent, unfocusedLabelColor = colors.muted
+                        ),
+                        label = { Text(stringResource(if (packages) R.string.plugin_catalog_find_packages
+                            else R.string.plugin_catalog_find_extensions)) },
+                        leadingIcon = { Icon(painterResource(R.drawable.hugeicons_search_01), null, tint = colors.muted) },
+                        singleLine = true
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs),
+                        verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
+                        CatalogFilter(stringResource(R.string.plugin_catalog_explore), !installedOnly, !busy) {
+                            installedOnly = false
+                        }
+                        CatalogFilter(
+                            stringResource(R.string.plugin_catalog_installed), installedOnly, !busy,
+                            Modifier.testTag("plugin-catalog-installed")
+                        ) { installedOnly = true }
+                        if (!packages) {
+                            ExtensionSection.entries.forEach { section ->
+                                CatalogFilter(stringResource(section.filterLabel), extensionFilter == section, !busy) {
+                                    extensionFilter = if (extensionFilter == section) null else section
+                                }
+                            }
                         }
                     }
                 }
