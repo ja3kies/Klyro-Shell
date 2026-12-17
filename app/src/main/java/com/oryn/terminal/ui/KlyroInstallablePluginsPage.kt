@@ -410,11 +410,6 @@ internal fun KlyroInstallablePluginsPage(
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
                 Text(stringResource(R.string.plugin_catalog_back), color = colors.foreground)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceXs)) {
-                Text(stringResource(R.string.plugin_catalog_title), style = MaterialTheme.typography.headlineMedium, color = colors.foreground,
-                    modifier = Modifier.semantics { heading() })
-                Text(stringResource(R.string.plugins_insert_hint), color = colors.muted, style = MaterialTheme.typography.bodySmall)
-            }
         }
         item("catalog-hero") {
             Surface(
