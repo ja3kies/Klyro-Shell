@@ -59,16 +59,41 @@ class TermuxMigrationTest {
     fun import_zip_skipsTraversalAndSymlink() {
         val root = Files.createTempDirectory("klyro-mig").toFile()
         try {
-            val zip = zip(
-                zipEntry("home/ok.sh", "#!/bin/sh\necho hi\n".toByteArray()),
-                zipEntry("../evil.txt", "bad".toByteArray()),
-                zipSymlink("home/link", "/etc/passwd"),
-            )
-            val report = TermuxMigration.importArchive(ByteArrayInputStream(zip), "backup.zip", root)
+            val archive = zipBytes { zos ->
+                addZipEntry(zos, "home/ok.sh", "#!/bin/sh\necho hi\n".toByteArray())
+                addZipEntry(zos, "../evil.txt", "bad".toByteArray())
+                addZipSymlink(zos, "home/link", "/etc/passwd")
+            }
+            val report = TermuxMigration.importArchive(ByteArrayInputStream(archive), "backup.zip", root)
             assertTrue(File(root, "ok.sh").isFile)
             assertFalse(File(root, "link").exists())
             assertFalse(File(root.parentFile, "evil.txt").exists())
             assertEquals(1, report.importedFiles)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test(expected = java.io.IOException::class)
+    fun import_tar_rejectsMalformedSize() {
+        val root = Files.createTempDirectory("klyro-mig").toFile()
+        try {
+            val block = ByteArray(512)
+            writeString(block, 0, 100, "home/bad.txt")
+            writeString(block, 100, 8, "0000644")
+            writeString(block, 124, 12, "999999999999") // malformed/overflow octal
+            block[156] = '0'.code.toByte()
+            writeString(block, 257, 6, "ustar\u0000")
+            writeString(block, 263, 2, "00")
+            for (i in 148 until 156) block[i] = ' '.code.toByte()
+            var sum = 0; for (b in block) sum += (b.toInt() and 0xff)
+            val chk = sum.toString(8).padStart(6, '0') + "\u0000 "
+            writeString(block, 148, 8, chk)
+            val out = ByteArrayOutputStream()
+            out.write(block)
+            out.write(ByteArray(512))
+            out.write(ByteArray(1024))
+            TermuxMigration.importArchive(ByteArrayInputStream(out.toByteArray()), "bad.tar", root)
         } finally {
             root.deleteRecursively()
         }
@@ -106,59 +131,32 @@ class TermuxMigrationTest {
         return out.toByteArray()
     }
 
-    private fun zipEntry(name: String, data: ByteArray): ByteArray {
+    private fun zipBytes(build: (ZipOutputStream) -> Unit): ByteArray {
         val bos = ByteArrayOutputStream()
-        ZipOutputStream(bos).use { zos ->
-            val e = ZipEntry(name)
-            zos.putNextEntry(e)
-            zos.write(data)
-            zos.closeEntry()
-        }
+        ZipOutputStream(bos).use { zos -> build(zos) }
         return bos.toByteArray()
     }
 
-    private fun zipSymlink(name: String, target: String): ByteArray {
-        val bos = ByteArrayOutputStream()
-        ZipOutputStream(bos).use { zos ->
-            val e = ZipEntry(name)
-            // unix symlink mode 0120777 in high 16 bits
-            e.externalAttributes = (0xA1FFL shl 16)
-            zos.putNextEntry(e)
-            zos.write(target.toByteArray())
-            zos.closeEntry()
+    private fun addZipEntry(zos: ZipOutputStream, name: String, data: ByteArray) {
+        val e = ZipEntry(name)
+        zos.putNextEntry(e)
+        zos.write(data)
+        zos.closeEntry()
+    }
+
+    private fun addZipSymlink(zos: ZipOutputStream, name: String, target: String) {
+        val e = ZipEntry(name)
+        runCatching {
+            e.javaClass.getMethod("setExternalAttributes", Long::class.javaPrimitiveType).invoke(e, (0xA1FFL shl 16))
         }
-        return bos.toByteArray()
+        zos.putNextEntry(e)
+        zos.write(target.toByteArray())
+        zos.closeEntry()
     }
 
     private fun writeString(buf: ByteArray, off: Int, len: Int, value: String) {
         val bytes = value.toByteArray(Charsets.UTF_8)
         for (i in 0 until minOf(bytes.size, len)) buf[off + i] = bytes[i]
-    }
-
-    @Test(expected = java.io.IOException::class)
-    fun import_tar_rejectsMalformedSize() {
-        val root = Files.createTempDirectory("klyro-mig").toFile()
-        try {
-            val block = ByteArray(512)
-            writeString(block, 0, 100, "home/bad.txt")
-            writeString(block, 100, 8, "0000644")
-            writeString(block, 124, 12, "999999999999") // malformed/overflow octal
-            block[156] = '0'.code.toByte()
-            writeString(block, 257, 6, "ustar\u0000")
-            writeString(block, 263, 2, "00")
-            // checksum (not validated by importer, but keep sane)
-            for (i in 148 until 156) block[i] = ' '.code.toByte()
-            var sum = 0; for (b in block) sum += (b.toInt() and 0xff)
-            val chk = sum.toString(8).padStart(6, '0') + "\u0000 "
-            writeString(block, 148, 8, chk)
-            val out = ByteArrayOutputStream()
-            out.write(block)
-            out.write(ByteArray(512))
-            out.write(ByteArray(1024))
-            TermuxMigration.importArchive(ByteArrayInputStream(out.toByteArray()), "bad.tar", root)
-        } finally {
-            root.deleteRecursively()
-        }
     }
 
     private fun writeOctal(buf: ByteArray, off: Int, len: Int, value: Long) {
