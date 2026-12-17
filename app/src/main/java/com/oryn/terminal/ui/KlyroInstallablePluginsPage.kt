@@ -3,11 +3,8 @@ package com.oryn.terminal.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.gestures.snapping.SnapPosition
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,9 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -748,9 +743,23 @@ internal fun KlyroInstallablePluginsPage(
                     )
                 }
                 if (section == ExtensionSection.THEMES) {
-                    if (group.isNotEmpty()) item("terminal-theme-carousel") {
-                        key(activeQuery, installedOnly, extensionFilter) {
-                            KlyroTerminalThemeCarousel(group, packs, !busy, ::showEntry)
+                    val themeRows = group.chunked(2)
+                    items(themeRows.size, key = { "theme-row-${themeRows[it].first().id}" }) { rowIndex ->
+                        val row = themeRows[rowIndex]
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)
+                        ) {
+                            row.forEach { theme ->
+                                KlyroTerminalThemeCard(
+                                    theme.id, theme.name, themeInstallStatus(theme.id, packs),
+                                    modifier = Modifier.weight(1f).testTag("terminal-theme-extension-${theme.id}"),
+                                    enabled = !busy
+                                ) { showEntry(theme) }
+                            }
+                            if (row.size == 1) {
+                                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 } else {
@@ -1043,37 +1052,6 @@ internal fun CatalogFilter(
     )
 }
 
-@Composable
-private fun KlyroTerminalThemeCarousel(
-    themes: List<KlyroInstallable>,
-    packs: KlyroTerminalPackState,
-    enabled: Boolean,
-    onOpen: (KlyroInstallable) -> Unit
-) {
-    val state = rememberLazyListState()
-    val gap = KlyroUiMetrics.spaceSm
-    val scaled = LocalDensity.current.fontScale
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = maxWidth
-        val half = (width - gap) / 2
-        // At large font sizes a single wide card is more readable than two clipped titles.
-        val cardWidth = if (half >= 120.dp * scaled) half.coerceAtMost(192.dp) else width
-        LazyRow(
-            modifier = Modifier.fillMaxWidth().testTag("terminal-theme-carousel"),
-            state = state,
-            flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Start),
-            horizontalArrangement = Arrangement.spacedBy(gap)
-        ) {
-            items(themes, key = { it.id }) { theme ->
-                KlyroTerminalThemeCard(
-                    theme.id, theme.name, themeInstallStatus(theme.id, packs),
-                    modifier = Modifier.width(cardWidth).testTag("terminal-theme-extension-${theme.id}"),
-                    enabled = enabled
-                ) { onOpen(theme) }
-            }
-        }
-    }
-}
 
 @Composable
 private fun CatalogRow(entry: KlyroInstallable, status: String?, enabled: Boolean, onClick: () -> Unit) =
