@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -53,7 +54,7 @@ internal fun MagiskRootStatusSetting() {
     val shizukuGranted by KopaRootBridge.permissionGranted.collectAsState()
     val serverUid by KopaRootBridge.serverUid.collectAsState()
     var managerKind by remember { mutableStateOf(RootEnvironment.Kind.UNKNOWN) }
-    var magiskStatus by remember { mutableStateOf("Checking Magisk…") }
+    var magiskStatus by remember { mutableStateOf("") }
     var magiskVisible by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<String?>(null) }
     var expanded by remember { mutableStateOf(false) }
@@ -107,23 +108,23 @@ internal fun MagiskRootStatusSetting() {
         managerKind = computed.kind
         magiskStatus = when {
             computed.magiskTmp == null -> null
-            !computed.bridgeReady -> "Magisk found — open a terminal once to finish setup"
-            else -> "Ready — type su in a terminal"
+            !computed.bridgeReady -> context.getString(R.string.root_magisk_needs_setup)
+            else -> context.getString(R.string.root_ready)
         } ?: magiskStatus
         detail = computed.detail
     }
 
     val status = when {
-        magiskVisible -> magiskStatus
+        magiskVisible -> magiskStatus.ifEmpty { stringResource(R.string.root_checking) }
         bridgeState == KopaRootBridge.State.READY && serverUid != 0 && serverUid != -1 ->
-            "Shizuku connected without root — start it as root for su"
-        bridgeState == KopaRootBridge.State.READY -> "Root via Shizuku ready — su works in terminal"
-        bridgeState == KopaRootBridge.State.ERROR -> "Shizuku authorized — root service failed to start (tap)"
+            stringResource(R.string.root_shizuku_not_root)
+        bridgeState == KopaRootBridge.State.READY -> stringResource(R.string.root_shizuku_ready)
+        bridgeState == KopaRootBridge.State.ERROR -> stringResource(R.string.root_shizuku_error)
         bridgeState == KopaRootBridge.State.BINDING ->
-            if (shizukuGranted) "Shizuku authorized — connecting root service…" else "Connecting Shizuku…"
-        bridgeState == KopaRootBridge.State.NO_PERMISSION -> "Tap to allow Shizuku root access"
-        shizukuGranted -> "Shizuku authorized — tap for status"
-        else -> "Not detected — start Shizuku for root access"
+            if (shizukuGranted) stringResource(R.string.root_shizuku_connecting_auth) else stringResource(R.string.root_shizuku_connecting)
+        bridgeState == KopaRootBridge.State.NO_PERMISSION -> stringResource(R.string.root_shizuku_tap_allow)
+        shizukuGranted -> stringResource(R.string.root_shizuku_authorized_tap)
+        else -> stringResource(R.string.root_not_detected)
     }
 
     // Environment state for every user profile. Guidance branches only on
@@ -169,7 +170,7 @@ internal fun MagiskRootStatusSetting() {
     }
 
     SettingsRowLink(
-        "Root shell (su)",
+        stringResource(R.string.root_title),
         status,
         R.drawable.hugeicons_terminal,
         expanded = expanded
@@ -192,6 +193,7 @@ internal fun MagiskRootStatusSetting() {
                 .animateContentSize()
         ) {
             Text(
+                stringResource(R.string.root_guardrail) + "\n\n" +
                 (detail ?: "") + (namespaceAdvice?.let { "\n\n" + it } ?: "") + (stepNote?.let { "\n\n" + it } ?: "") +
                     "\n\nIn a terminal:\n" +
                     "• su — interactive root shell\n" +

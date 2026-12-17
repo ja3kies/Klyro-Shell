@@ -174,6 +174,7 @@ internal fun KlyroInstallablePluginsPage(
     var packageFailure by remember { mutableStateOf<KlyroPackageFailure?>(null) }
     var failedPackage by remember { mutableStateOf<KlyroInstallable?>(null) }
     var showReport by rememberSaveable { mutableStateOf(false) }
+    var confirmUpdateAll by remember { mutableStateOf(false) }
     val gradle = category == GRADLE_CATALOG_TAB
     val packages = category == InstallableKind.PACKAGE.name
     val activeQuery = query.trim()
@@ -553,11 +554,7 @@ internal fun KlyroInstallablePluginsPage(
                         enabled = canUpgrade,
                         modifier = Modifier.testTag("plugin-update-all-installed")
                     ) {
-                        perform(packageWrite = true, updatingInstalled = true) {
-                            val count = updateInstalledPackages(runtime)
-                            if (count == 0) context.getString(R.string.plugin_package_update_none)
-                            else context.resources.getQuantityString(R.plurals.plugin_package_updated_count, count, count)
-                        }
+                        confirmUpdateAll = true
                     }
                     Text(stringResource(R.string.plugin_package_update_scope),
                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
@@ -775,6 +772,43 @@ internal fun KlyroInstallablePluginsPage(
                 }
             }
         }
+    }
+
+    if (confirmUpdateAll) {
+        val installedCount = snapshot?.installed?.size ?: 0
+        val indexLabel = when (index) {
+            PackageIndexStatus.CURRENT -> stringResource(R.string.plugin_index_ok)
+            PackageIndexStatus.STALE -> stringResource(R.string.plugin_index_stale)
+            PackageIndexStatus.MISSING -> stringResource(R.string.plugin_index_missing)
+            else -> stringResource(R.string.plugin_index_untrusted)
+        }
+        KlyroDialog(
+            onDismissRequest = { if (!busy) confirmUpdateAll = false },
+            containerColor = colors.sheet,
+            titleContentColor = colors.foreground,
+            title = { Text(stringResource(R.string.plugin_update_all_confirm_title), modifier = Modifier.semantics { heading() }) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
+                    Text(stringResource(R.string.plugin_update_all_confirm_body, installedCount), color = colors.foreground)
+                    Text(stringResource(R.string.plugin_update_all_confirm_index, indexLabel), color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.plugin_package_update_scope), color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            dismissButton = {
+                KlyroModalQuietButton(onClick = { confirmUpdateAll = false }, enabled = !busy,
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_cancel)) }
+            },
+            confirmButton = {
+                ModalCatalogButton(stringResource(R.string.plugin_update_all_confirm_action)) {
+                    confirmUpdateAll = false
+                    perform(packageWrite = true, updatingInstalled = true) {
+                        val count = updateInstalledPackages(runtime)
+                        if (count == 0) context.getString(R.string.plugin_package_update_none)
+                        else context.resources.getQuantityString(R.plurals.plugin_package_updated_count, count, count)
+                    }
+                }
+            }
+        )
     }
 
     packageWork?.takeUnless { progressMinimized }?.let { work ->

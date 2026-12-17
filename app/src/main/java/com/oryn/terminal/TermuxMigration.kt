@@ -112,27 +112,37 @@ internal object TermuxMigration {
         val counts = mutableMapOf<Category, Pair<Int, Long>>()
         val header = ByteArray(512)
         var pendingLongName: String? = null
+        var pendingPaxPath: String? = null
+        var pendingPaxSize: Long? = null
         var entries = 0
         while (entries < MAX_ENTRIES) {
             readFully(input, header) ?: break
             if (header.all { it == 0.toByte() }) break
-            val nameRaw = pendingLongName ?: headerString(header, 0, 100)
-            pendingLongName = null
+            val fromOverride = pendingLongName != null || pendingPaxPath != null
+            val nameRaw = pendingLongName ?: pendingPaxPath ?: headerString(header, 0, 100)
+            val size = pendingPaxSize ?: parseOctal(header, 124, 12)
+            pendingLongName = null; pendingPaxPath = null; pendingPaxSize = null
+            if (size < 0 || size > MAX_TOTAL_BYTES) throw IOException("Invalid archive entry size")
             val prefix = headerString(header, 345, 155)
-            val name = if (prefix.isNotEmpty() && !nameRaw.contains('/')) "$prefix/$nameRaw" else nameRaw
-            val size = parseOctal(header, 124, 12)
+            val name = if (!fromOverride && prefix.isNotEmpty() && !nameRaw.contains('/')) "$prefix/$nameRaw" else nameRaw
             val type = header[156].toInt().toChar()
             if (type == 'L') { pendingLongName = readStringPayload(input, size); skipPadding(input, size); continue }
-            if (type == 'K' || type == 'x' || type == 'g' || type == 'X') { skipPayload(input, size); skipPadding(input, size); continue }
+            if (type == 'K') { drainPayload(input, size); skipPadding(input, size); continue }
+            if (type == 'x' || type == 'g' || type == 'X') {
+                val pax = readPaxPayload(input, size)
+                pendingPaxPath = pax["path"] ?: pendingPaxPath
+                pax["size"]?.toLongOrNull()?.let { if (it >= 0) pendingPaxSize = it }
+                skipPadding(input, size); continue
+            }
             entries++
             val mapped = mapPath(name)
-            val isRegular = type == '\u0000' || type == '0' || type == ' '
+            val isRegular = type == '\u0000' || type == '0' || type == '7' || type == ' '
             if (mapped != null && isRegular && !name.endsWith("/")) {
                 val category = categoryOf(mapped)
                 val (count, bytes) = counts.getOrDefault(category, 0 to 0L)
-                counts[category] = (count + 1) to (bytes + size)
+                counts[category] = (count + 1) to (bytes + size.coerceAtLeast(0))
             }
-            skipPayload(input, size); skipPadding(input, size)
+            drainPayload(input, size); skipPadding(input, size)
         }
         return counts
     }
@@ -172,20 +182,27 @@ internal object TermuxMigration {
                 if (isCancelled()) throw kotlin.coroutines.cancellation.CancellationException("Import cancelled")
                 if (files + dirs + skipped >= MAX_ENTRIES) { warnings += "Stopped at entry limit ($MAX_ENTRIES)."; break }
                 val mapped = mapPath(entry.name)
-                if (mapped == null) { skipped++; entry = zip.nextEntry; continue }
+                if (mapped == null) { skipped++; zip.closeEntry(); entry = zip.nextEntry; continue }
                 val category = categoryOf(mapped)
                 if (includeCategories != null && category !in includeCategories) {
                     skipped++; zip.closeEntry(); entry = zip.nextEntry; continue
                 }
                 val target = safeTarget(root, mapped) ?: run { skipped++; zip.closeEntry(); entry = zip.nextEntry; continue }
-                if (entry.isDirectory) {
-                    ensureDir(root, target); dirs++
-                } else {
-                    val size = copyEntry(zip, root, target, bytes)
-                    if (size < 0) skipped++ else {
-                        files++; bytes += size
-                        byCategory[category] = (byCategory[category] ?: 0) + 1
-                        if (files % 25 == 0) onProgress("Imported $files files…")
+                when {
+                    isZipSymlink(entry) -> { skipped++ /* never recreate symlinks */ }
+                    entry.isDirectory -> { ensureDir(root, target); dirs++ }
+                    else -> {
+                        val declared = entry.size
+                        if (declared > MAX_FILE_BYTES || (declared >= 0 && declared > MAX_TOTAL_BYTES - bytes)) {
+                            skipped++
+                        } else {
+                            val size = copyEntry(zip, root, target, bytes)
+                            if (size < 0) skipped++ else {
+                                files++; bytes += size
+                                byCategory[category] = (byCategory[category] ?: 0) + 1
+                                if (files % 25 == 0) onProgress("Imported $files files…")
+                            }
+                        }
                     }
                 }
                 zip.closeEntry()
@@ -206,46 +223,56 @@ internal object TermuxMigration {
         val byCategory = mutableMapOf<Category, Int>()
         val header = ByteArray(512)
         var pendingLongName: String? = null
+        var pendingPaxPath: String? = null
+        var pendingPaxSize: Long? = null
         while (true) {
             if (isCancelled()) throw kotlin.coroutines.cancellation.CancellationException("Import cancelled")
             if (files + dirs + skipped >= MAX_ENTRIES) { warnings += "Stopped at entry limit ($MAX_ENTRIES)."; break }
             readFully(input, header) ?: break
             if (header.all { it == 0.toByte() }) break // end-of-archive
-            val nameRaw = pendingLongName ?: headerString(header, 0, 100)
+            val fromOverride = pendingLongName != null || pendingPaxPath != null
+            val nameRaw = pendingLongName ?: pendingPaxPath ?: headerString(header, 0, 100)
+            val size = pendingPaxSize ?: parseOctal(header, 124, 12)
             pendingLongName = null
+            pendingPaxPath = null
+            pendingPaxSize = null
+            if (size < 0 || size > MAX_TOTAL_BYTES) throw IOException("Invalid archive entry size")
             val prefix = headerString(header, 345, 155)
-            val name = if (prefix.isNotEmpty() && !nameRaw.contains('/')) "$prefix/$nameRaw" else nameRaw
-            val size = parseOctal(header, 124, 12)
+            val name = if (!fromOverride && prefix.isNotEmpty() && !nameRaw.contains('/')) "$prefix/$nameRaw" else nameRaw
             val mode = parseOctal(header, 100, 8)
             val type = header[156].toInt().toChar()
-            val linkName = headerString(header, 157, 100)
 
             // GNU long name / pax extended records
             if (type == 'L') { pendingLongName = readStringPayload(input, size); skipPadding(input, size); continue }
-            if (type == 'K') { skipPayload(input, size); skipPadding(input, size); continue } // long link
-            if (type == 'x' || type == 'g' || type == 'X') { skipPayload(input, size); skipPadding(input, size); continue }
+            if (type == 'K') { drainPayload(input, size); skipPadding(input, size); continue } // long link name
+            if (type == 'x' || type == 'g' || type == 'X') {
+                val pax = readPaxPayload(input, size)
+                pendingPaxPath = pax["path"] ?: pendingPaxPath
+                pax["size"]?.toLongOrNull()?.let { if (it >= 0) pendingPaxSize = it }
+                skipPadding(input, size); continue
+            }
 
             val mapped = mapPath(name)
             if (mapped != null && includeCategories != null && categoryOf(mapped) !in includeCategories) {
-                skipPayload(input, size); skipPadding(input, size); skipped++; continue
+                drainPayload(input, size); skipPadding(input, size); skipped++; continue
             }
             val isDir = type == '5' || name.endsWith("/")
-            val isRegular = type == '\u0000' || type == '0' || (type == ' ' && !isDir)
+            val isRegular = type == '\u0000' || type == '0' || type == '7' || (type == ' ' && !isDir)
             val isLink = type == '2' || type == '1' // symlink or hardlink
 
             if (mapped == null) {
-                skipPayload(input, size); skipPadding(input, size); skipped++; continue
+                drainPayload(input, size); skipPadding(input, size); skipped++; continue
             }
             val target = safeTarget(root, mapped)
             if (target == null) {
-                skipPayload(input, size); skipPadding(input, size); skipped++; continue
+                drainPayload(input, size); skipPadding(input, size); skipped++; continue
             }
 
             when {
-                isDir -> { ensureDir(root, target); skipPayload(input, size); skipPadding(input, size); dirs++ }
+                isDir -> { ensureDir(root, target); drainPayload(input, size); skipPadding(input, size); dirs++ }
                 isLink -> {
                     // Do not recreate symlinks/hardlinks from backup (can escape sandbox). Skip safely.
-                    skipPayload(input, size); skipPadding(input, size); skipped++
+                    drainPayload(input, size); skipPadding(input, size); skipped++
                 }
                 isRegular -> {
                     val n = copyTarFile(input, size, root, target, bytes)
@@ -258,7 +285,7 @@ internal object TermuxMigration {
                         if (files % 25 == 0) onProgress("Imported $files files…")
                     }
                 }
-                else -> { skipPayload(input, size); skipPadding(input, size); skipped++ } // devices, fifos, etc.
+                else -> { drainPayload(input, size); skipPadding(input, size); skipped++ } // devices, fifos, etc.
             }
         }
         return Report(files, dirs, skipped, bytes, warnings, byCategory)
@@ -336,13 +363,13 @@ internal object TermuxMigration {
     }
 
     private fun copyTarFile(input: InputStream, size: Long, root: File, target: File, totalBefore: Long): Long {
-        if (size < 0 || size > MAX_FILE_BYTES) { skipPayload(input, size); return -1L }
-        if (totalBefore + size > MAX_TOTAL_BYTES) { skipPayload(input, size); return -1L }
-        val parent = target.parentFile ?: run { skipPayload(input, size); return -1L }
+        if (size < 0 || size > MAX_FILE_BYTES) { drainPayload(input, size.coerceAtLeast(0)); return -1L }
+        if (totalBefore > MAX_TOTAL_BYTES - size) { drainPayload(input, size); return -1L }
+        val parent = target.parentFile ?: run { drainPayload(input, size); return -1L }
         ensureDir(root, parent)
         if (Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) {
-            // Don't overwrite existing files.
-            skipPayload(input, size); return -1L
+            // Don't overwrite existing files or non-regular targets.
+            drainPayload(input, size); return -1L
         }
         val tmp = File(parent, ".klyro-migrate-${System.nanoTime()}.tmp")
         var remaining = size
@@ -368,6 +395,12 @@ internal object TermuxMigration {
         }
     }
 
+    private fun isZipSymlink(entry: java.util.zip.ZipEntry): Boolean {
+        val attr = (entry.externalAttributes shr 16) and 0xFFFF
+        // Unix symlink: S_IFLNK (0120000 octal)
+        return attr != 0L && (attr and 0xF000L) == 0xA000L
+    }
+
     private fun copyLimited(input: InputStream, output: java.io.OutputStream, totalBefore: Long): Long {
         val buf = ByteArray(8192)
         var bytes = 0L
@@ -376,7 +409,7 @@ internal object TermuxMigration {
             if (r < 0) break
             bytes += r
             if (bytes > MAX_FILE_BYTES) throw IOException("Archive entry exceeds size limit")
-            if (totalBefore + bytes > MAX_TOTAL_BYTES) throw IOException("Migration exceeds total size limit")
+            if (bytes > MAX_TOTAL_BYTES - totalBefore) throw IOException("Migration exceeds total size limit")
             output.write(buf, 0, r)
         }
         return bytes
@@ -400,22 +433,74 @@ internal object TermuxMigration {
     }
 
     private fun parseOctal(buf: ByteArray, off: Int, len: Int): Long {
+        // GNU tar base-256: high bit set means binary big-endian value.
+        val first = buf[off].toInt() and 0xff
+        if (first and 0x80 != 0) {
+            var value = 0L
+            for (i in off until off + len) {
+                value = (value shl 8) or ((buf[i].toInt() and 0xff).toLong())
+            }
+            // Clear the marker bit.
+            value = value and ((1L shl ((len * 8) - 1)) - 1)
+            return if (value < 0) Long.MAX_VALUE else value
+        }
         var i = off
         val limit = off + len
         while (i < limit && (buf[i] == 0.toByte() || buf[i] == 32.toByte())) i++
         var value = 0L
+        var digits = 0
         while (i < limit) {
             val c = buf[i].toInt().toChar()
             if (c == '\u0000' || c == ' ') break
-            if (c < '0' || c > '7') break
+            if (c < '0' || c > '7') return -1L // malformed
+            if (digits > 18 || value > (Long.MAX_VALUE shr 3)) return Long.MAX_VALUE
             value = (value shl 3) + (c - '0')
+            if (value < 0) return Long.MAX_VALUE
+            digits++
             i++
         }
         return value
     }
 
+    private fun readPaxPayload(input: InputStream, size: Long): Map<String, String> {
+        if (size < 0 || size > 64 * 1024) {
+            drainPayload(input, size.coerceAtLeast(0))
+            return emptyMap()
+        }
+        val bytes = ByteArray(size.toInt())
+        var off = 0
+        while (off < bytes.size) {
+            val r = input.read(bytes, off, bytes.size - off)
+            if (r < 0) throw IOException("Unexpected end of archive")
+            off += r
+        }
+        val out = mutableMapOf<String, String>()
+        var i = 0
+        while (i < bytes.size) {
+            // format: "<len> <key>=<value>\n"
+            var j = i
+            while (j < bytes.size && bytes[j].toInt().toChar() in '0'..'9') j++
+            if (j == i || j >= bytes.size || bytes[j].toInt().toChar() != ' ') break
+            val len = String(bytes, i, j - i, Charsets.US_ASCII).toIntOrNull() ?: break
+            if (len <= 0 || i + len > bytes.size + 1) break
+            val recEnd = (i + len - 1).coerceAtMost(bytes.size) // exclude trailing newline
+            val kvStart = j + 1
+            val eq = (kvStart until recEnd).firstOrNull { bytes[it].toInt().toChar() == '=' } ?: run { i += len; continue }
+            val key = String(bytes, kvStart, eq - kvStart, Charsets.UTF_8)
+            val value = String(bytes, eq + 1, recEnd - (eq + 1), Charsets.UTF_8)
+            if (key == "path" || key == "size") out[key] = value
+            i += len
+        }
+        return out
+    }
+
     private fun readStringPayload(input: InputStream, size: Long): String {
-        if (size < 0 || size > 4096) { skipPayload(input, size); return "" }
+        if (size < 0 || size > MAX_TOTAL_BYTES) throw IOException("Invalid archive entry size")
+        if (size > 4096) {
+            // Too large for a name payload; drain and ignore.
+            drainPayload(input, size)
+            return ""
+        }
         val bytes = ByteArray(size.toInt())
         var off = 0
         while (off < bytes.size) {
@@ -426,7 +511,8 @@ internal object TermuxMigration {
         return String(bytes, 0, bytes.size, Charsets.UTF_8).trimEnd('\u0000', '\n')
     }
 
-    private fun skipPayload(input: InputStream, size: Long) {
+    private fun drainPayload(input: InputStream, size: Long) {
+        if (size < 0 || size > MAX_TOTAL_BYTES) throw IOException("Invalid archive entry size")
         var remaining = size
         val buf = ByteArray(8192)
         while (remaining > 0) {
@@ -436,6 +522,9 @@ internal object TermuxMigration {
             remaining -= r
         }
     }
+
+    // Backward name kept for call sites; drains exactly [size] bytes.
+    private fun skipPayload(input: InputStream, size: Long) = drainPayload(input, size)
 
     private fun skipPadding(input: InputStream, size: Long) {
         val rem = (size % 512L).let { if (it == 0L) 0L else 512L - it }

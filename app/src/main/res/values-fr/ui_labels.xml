@@ -268,4 +268,23 @@
     <string name="plugins_restore_done">Sélection précédente du terminal restaurée.</string>
     <string name="plugins_apply">Appliquer</string>
     <string name="plugins_applied_name">%1$s appliqué au terminal.</string>
+
+    <string name="plugin_update_all_confirm_title">Mettre à jour les paquets installés ?</string>
+    <string name="plugin_update_all_confirm_body">%1$d paquet(s) installé(s) seront vérifiés avec l’index vérifié. Des mises à jour peuvent être téléchargées et installées. Les paquets existants ne seront pas supprimés.</string>
+    <string name="plugin_update_all_confirm_index">Index : %1$s</string>
+    <string name="plugin_update_all_confirm_action">Tout mettre à jour</string>
+
+    <string name="root_title">Shell root (su)</string>
+    <string name="root_checking">Vérification de Magisk…</string>
+    <string name="root_ready">Prêt — tape su dans un terminal</string>
+    <string name="root_magisk_needs_setup">Magisk détecté — ouvre un terminal une fois pour terminer la configuration</string>
+    <string name="root_shizuku_not_root">Shizuku connecté sans root — démarre-le en root pour su</string>
+    <string name="root_shizuku_ready">Root via Shizuku prêt — su fonctionne dans le terminal</string>
+    <string name="root_shizuku_error">Shizuku autorisé — le service root n’a pas démarré (appuie)</string>
+    <string name="root_shizuku_connecting">Connexion à Shizuku…</string>
+    <string name="root_shizuku_connecting_auth">Shizuku autorisé — connexion du service root…</string>
+    <string name="root_shizuku_tap_allow">Appuie pour autoriser l’accès root Shizuku</string>
+    <string name="root_shizuku_authorized_tap">Shizuku autorisé — appuie pour le statut</string>
+    <string name="root_not_detected">Non détecté — démarre Shizuku pour l’accès root</string>
+    <string name="root_guardrail">Le root est puissant. Les commandes s’exécutent avec le vrai root de l’appareil et peuvent modifier ton système. Kopa n’exécute jamais de commande root automatiquement.</string>
 </resources>
