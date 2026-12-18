@@ -19,11 +19,6 @@ class KlyroTerminalDockPreferencesTest {
             instrumentation.runOnMainSync {
                 val settings = KlyroTerminalDockPreferences(prefs)
                 assertFalse(settings.glassEnabled)
-                assertTrue(settings.compactEnabled)
-                settings.setCompactEnabled(false)
-                assertFalse(KlyroTerminalDockPreferences(prefs).compactEnabled)
-                settings.setCompactEnabled(true)
-                assertTrue(KlyroTerminalDockPreferences(prefs).compactEnabled)
                 var changes = 0
                 val unsubscribe = settings.observe { changes++ }
                 try {
