@@ -833,6 +833,9 @@ internal fun KlyroSettingsSheet(
                                     KlyroAppearanceGroup(stringResource(R.string.appearance_terminal_controls)) {
                                         val glassEnabled = rememberTerminalDockGlass()
                                         val dockPreferences = remember(context) { KlyroTerminalDockPreferences(context) }
+                                        KlyroAnimatedSwitchRow("Compact key bar", "Make the touch keys narrower and flatter.",
+                                            checked = rememberTerminalDockCompact(), motionEnabled = motionEnabled,
+                                            onCheckedChange = dockPreferences::setCompactEnabled)
                                         KlyroAnimatedSwitchRow(stringResource(R.string.terminal_frosted_dock),
                                             stringResource(R.string.terminal_frosted_dock_description),
                                             checked = glassEnabled, motionEnabled = motionEnabled,
