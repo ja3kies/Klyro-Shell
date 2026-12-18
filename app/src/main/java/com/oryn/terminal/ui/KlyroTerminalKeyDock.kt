@@ -102,7 +102,7 @@ internal fun KlyroTerminalKeyDock(
             (if (compact) 0 else if (wideRow) 39 else 18)).dp
         val requiredWithRail = requiredKeys + KlyroUiMetrics.minTouch + 4.dp
         // Use the available width before spending a whole row on chrome.
-        val preferred = (maxWidth - 8.dp).coerceAtLeast(0.dp)
+        val preferred = (maxWidth - 2.dp).coerceAtLeast(0.dp)
         val dockWidth = maxOf(preferred, requiredWithRail).coerceAtMost(maxWidth)
         val sideRail = dockWidth >= requiredWithRail
         Surface(
@@ -159,7 +159,7 @@ internal fun KlyroTerminalKeyDock(
                     Box(Modifier.matchParentSize().klyroDockFrost(colors))
                 }
                 if (pagesMounted && sideRail) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 0.dp)
                         .testTag("terminal-dock-side-rail"),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(verticalArrangement = Arrangement.Center) {
@@ -170,7 +170,7 @@ internal fun KlyroTerminalKeyDock(
                     }
                 } else {
                     // Narrow screens and large fonts retain full-sized controls.
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 0.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             collapseControl()
                             Spacer(Modifier.weight(1f))
