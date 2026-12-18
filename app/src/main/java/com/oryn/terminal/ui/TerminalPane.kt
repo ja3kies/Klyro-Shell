@@ -2372,16 +2372,16 @@ internal fun TerminalExtraKey(
                     contentDescription = description ?: label
                     stateDescription = spokenState
                 }
-                .padding(vertical = if (flat) 1.dp else 4.dp),
+                .padding(vertical = if (flat) 0.dp else 4.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().heightIn(min = if (flat) 30.dp else 40.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (flat) 24.dp else 40.dp)
                     .graphicsLayer { scaleX = keyScale; scaleY = keyScale },
                 shape = shape, color = stateBackground,
                 contentColor = stateInk, border = stateBorder
             ) {
-                Box(Modifier.padding(horizontal = 0.dp, vertical = 2.dp),
+                Box(Modifier.padding(horizontal = 0.dp, vertical = 0.dp),
                     contentAlignment = Alignment.Center) {
                     keyContents()
                     if (active && enabled) {
