@@ -1321,17 +1321,17 @@ fun TerminalPane(
                             androidx.compose.ui.geometry.Offset(x, 6.dp.toPx()),
                             androidx.compose.ui.geometry.Offset(x, size.height - 6.dp.toPx()),
                             strokeWidth = 1.dp.toPx())
-                    }.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 4.dp)) {
+                    }.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 2.dp)) {
                     // Measure both headings on one row so the actions align even when text wraps.
-                    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.Top) {
                         Text(stringResource(R.string.terminal_extra_keys), color = ui.muted, style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
+                            modifier = Modifier.weight(1f).padding(horizontal = 0.dp))
                         Text(stringResource(R.string.terminal_pinned_commands), color = ui.muted, style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
+                            modifier = Modifier.weight(1f).padding(horizontal = 0.dp))
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
                         KlyroTerminalKeyRow(keyCount = 2) { pageUpKey(); pageDownKey() }
@@ -2372,16 +2372,16 @@ internal fun TerminalExtraKey(
                     contentDescription = description ?: label
                     stateDescription = spokenState
                 }
-                .padding(vertical = if (flat) 2.dp else 4.dp),
+                .padding(vertical = if (flat) 1.dp else 4.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth().heightIn(min = if (flat) 32.dp else 40.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (flat) 30.dp else 40.dp)
                     .graphicsLayer { scaleX = keyScale; scaleY = keyScale },
                 shape = shape, color = stateBackground,
                 contentColor = stateInk, border = stateBorder
             ) {
-                Box(Modifier.padding(horizontal = 1.dp, vertical = 4.dp),
+                Box(Modifier.padding(horizontal = 0.dp, vertical = 2.dp),
                     contentAlignment = Alignment.Center) {
                     keyContents()
                     if (active && enabled) {
