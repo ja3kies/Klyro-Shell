@@ -107,7 +107,7 @@ internal fun KlyroTerminalKeyDock(
         val sideRail = dockWidth >= requiredWithRail
         Surface(
             modifier = Modifier.width(dockWidth)
-                .padding(vertical = 2.dp)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
                 .testTag("terminal-key-dock"),
             shape = shape,
             color = if (glassEnabled) Color.Transparent else colors.chrome,
