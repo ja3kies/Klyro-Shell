@@ -87,6 +87,8 @@ Dernière mise à jour : 2026-12-16
 
 | R69 | 2026-11-30 | En-tête de session : supprimer la surcharge Home/retour/menu/recherche et conserver des sessions en pilules arrondies | ✅ | Demande à dot : ne pas accumuler les actions Home, back, menu et search dans l’en-tête ; conserver les sessions sous forme de pilules/rectangles arrondis. | Fait : Home est un item de menu (pas l’en-tête), sessions en pilules sur main, FIND en extra key. |
 
+| R86 | 2026-12-20 | Widget de suivi du terminal (Kopa) | ✅ | Widget in-app "Suivi du terminal" sur l’écran d’accueil : carte dashboard (état live/idle, compteur sessions actives/terminées, espace actif) + liste des sessions (titre, espace, état en cours/sauvegardée, point d’activité animé) avec reprise au tap. Données branchées sur l’état session réel (tabs/finished/active/workspace). Chaînes localisées en+fr. Aucun doublon avec la carte de reprise existante (vue suivi globale vs CTA reprise). | Étendre plus tard si besoin (ex. aperçu dernière ligne sortie / widget Android home-screen) sans dupliquer la source d’état. |
+
 
 ---
 

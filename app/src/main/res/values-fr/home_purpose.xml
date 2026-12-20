@@ -21,4 +21,15 @@
         <item quantity="one">%d sortie conservée</item>
         <item quantity="other">%d sorties conservées</item>
     </plurals>
+    <string name="home_terminal_tracker_title">Suivi du terminal</string>
+    <string name="home_terminal_tracker_live">Activité des sessions en direct</string>
+    <string name="home_terminal_tracker_idle">Aucune session active pour l’instant</string>
+    <string name="home_terminal_tracker_running_count">%1$d active(s)</string>
+    <string name="home_terminal_tracker_total_count">%1$d suivie(s)</string>
+    <string name="home_terminal_tracker_metric_running">Actives</string>
+    <string name="home_terminal_tracker_metric_ended">Terminées</string>
+    <string name="home_terminal_tracker_metric_workspace">Espace</string>
+    <string name="home_terminal_tracker_empty">Aucun terminal à suivre pour l’instant. Lance une session et son état apparaîtra ici.</string>
+    <string name="home_terminal_tracker_state_live">En cours</string>
+    <string name="home_terminal_tracker_state_ended">Sauvegardée</string>
 </resources>

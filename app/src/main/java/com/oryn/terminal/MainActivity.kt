@@ -99,6 +99,8 @@ import com.oryn.terminal.ui.KlyroWorkspaceSheet
 import com.oryn.terminal.ui.KlyroTerminalFonts
 import com.oryn.terminal.ui.KlyroHomeLayoutPolicy
 import com.oryn.terminal.ui.KlyroHomeRecentSessionCard
+import com.oryn.terminal.ui.KlyroTerminalTrackerWidget
+import com.oryn.terminal.ui.TerminalTrackerItem
 import com.oryn.terminal.ui.KlyroHomeDestinations
 import com.oryn.terminal.ui.KlyroLearningPage
 import com.oryn.terminal.ui.LocalKlyroColors
@@ -1934,6 +1936,23 @@ private fun OrynTerminalApp(
                             KlyroWorkProgress(stringResource(stage))
                         }
                     }
+
+                    KlyroTerminalTrackerWidget(
+                        items = tabs.map { (id, title) ->
+                            val wsId = tabWorkspaces[id] ?: KlyroWorkspaceCatalog.GENERAL
+                            TerminalTrackerItem(
+                                id = id,
+                                title = title,
+                                workspace = workspaces.firstOrNull { it.id == wsId }?.displayName ?: "General",
+                                running = id !in finishedTabIds,
+                                active = id == activeTabId
+                            )
+                        },
+                        runningCount = tabs.count { (id, _) -> id !in finishedTabIds },
+                        endedCount = tabs.count { (id, _) -> id in finishedTabIds },
+                        workspaceName = homeWorkspaceName,
+                        onOpenSession = { resumeHomeTab(it) }
+                    )
 
                     KlyroHomeDestinations(
                         workspaceName = homeWorkspaceName,
