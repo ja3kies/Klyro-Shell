@@ -33,7 +33,7 @@ internal class UpdateChannelPreferences(context: Context) {
     }
 
     fun setPreviewOptIn(enabled: Boolean) {
-        val selected = if (enabled) UpdateChannel.PREVIEW else UpdateChannel.STABLE
+        val selected = if (enabled) UpdateChannel.BETA else UpdateChannel.STABLE
         store.edit().putBoolean("preview_opt_in", enabled).putString("channel", selected.storageValue).apply()
     }
 

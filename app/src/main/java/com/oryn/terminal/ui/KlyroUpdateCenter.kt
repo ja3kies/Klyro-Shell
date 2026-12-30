@@ -108,7 +108,7 @@ internal fun KlyroUpdateCenter(
         val shouldDownload = KlyroUpdateAutomationPolicy.shouldDownload(
             automaticDownload = automaticDownload,
             candidatePresent = candidate != null,
-            candidateChannelPermitted = candidate?.channel != UpdateChannel.PREVIEW || previewOptedIn,
+            candidateChannelPermitted = candidate?.channel != UpdateChannel.BETA || previewOptedIn,
             candidateComplete = candidate?.partialCheck != true,
             alreadyDownloaded = downloaded,
             checking = checking,
