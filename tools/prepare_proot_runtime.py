@@ -17,11 +17,11 @@ REPOSITORY = "https://packages.termux.dev/apt/termux-main/"
 KEY_COMMIT = "cf263f833188fc7421eded4149fee617c0aad55b"
 KEY_NAMES = ("agnostic-apollo", "grimler", "kcubeterm", "landfillbaby", "mradityaalok",
              "2096779623", "thunder-coding", "termux-autobuilds")
-PACKAGES = {"proot": "5.1.107.104", "libtalloc": "2.5.0", "libandroid-shmem": "0.7"}
+PACKAGES = {"proot": "5.1.107.106", "libtalloc": "2.6.0", "libandroid-shmem": "0.7"}
 NOTICE_DIR = Path(__file__).resolve().parents[1] / "third_party/termux-runtime"
 NOTICE_HASHES = {
-    "proot-5.1.107.104.COPYING": "0ffa6454acbe7e410ac6f0007df83b9b3161fe55484c1f4b87487c0f2d228a6d",
-    "libtalloc-2.5.0.LICENSE": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
+    "proot-5.1.107.106.COPYING": "0ffa6454acbe7e410ac6f0007df83b9b3161fe55484c1f4b87487c0f2d228a6d",
+    "libtalloc-2.6.0.LICENSE": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768",
     "libtalloc-termux-GPL-3.0.txt": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "libandroid-shmem-0.7.LICENSE": "0dd43abe17196b0224cb0b159819af798cd508a82a21e5870126fff4e899a7eb",
 }

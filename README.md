@@ -174,8 +174,8 @@ GitHub Actions prepares the ARM64 runtime assets before building. It verifies th
 
 | Package | Version |
 |:--|:--|
-| `proot` | `5.1.107.101` |
-| `libtalloc` | `2.5.0` |
+| `proot` | `5.1.107.106` |
+| `libtalloc` | `2.6.0` |
 | `libandroid-shmem` | `0.7` |
 
 The runtime files are extracted into APK assets with a SHA-256 manifest. Klyro verifies that manifest again before copying the files into its own private storage. The CI workflow performs this preparation automatically; a plain local Gradle build needs the generated files under `app/src/main/assets/proot/`.

@@ -146,7 +146,7 @@ Only after this gate passes should the UI be redesigned around the Neon Obsidian
 ## Step 6 implementation — verified ARM64 proot runtime (2026-10-30)
 
 - GitHub Actions imports the official Termux repository signing keys from a pinned `termux-packages` commit and uses APT's signed stable repository metadata.
-- Runtime package versions are pinned: `proot 5.1.107.101`, `libtalloc 2.5.0`, and `libandroid-shmem 0.7`.
+- Runtime package versions are pinned: `proot 5.1.107.106`, `libtalloc 2.6.0`, and `libandroid-shmem 0.7`.
 - CI extracts the ARM64 executable, both shared-library dependencies, and the unbundled proot loader. It includes the package copyright files when present and generates a SHA-256 manifest.
 - CI confirms the executable is AArch64 and reports its dynamic dependencies: `libtalloc.so.2` and `libandroid-shmem.so`.
 - Added `ProotRuntimeInstaller`: verifies each packaged asset, stages it under Klyro's private storage, applies executable permissions, and activates the runtime with rollback.
