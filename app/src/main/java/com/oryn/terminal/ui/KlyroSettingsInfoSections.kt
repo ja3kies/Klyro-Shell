@@ -38,7 +38,9 @@ internal fun KlyroDiagnosticsSettingsSection(
     onRecheckEnvironment: () -> Unit,
     onCopyDiagnostic: () -> Unit,
     onShareDiagnostic: () -> Unit,
-    onOpenFreezeReports: () -> Unit
+    onOpenFreezeReports: () -> Unit,
+    automaticDiagnosticChecks: Boolean = false,
+    onAutomaticDiagnosticChecks: (Boolean) -> Unit = {}
 ) {
     val colors = LocalKlyroColors.current
     var showDiagnosticReport by rememberSaveable { mutableStateOf(false) }
@@ -50,6 +52,13 @@ internal fun KlyroDiagnosticsSettingsSection(
         Text(stringResource(if (healthPhase == KlyroHealthReport.Phase.CHECKING)
             R.string.health_checking else R.string.health_recheck))
     }
+    KlyroAnimatedSwitchRow(
+        title = "Automatic diagnostics",
+        subtitle = "Recheck health when opened and every 15 minutes; sharing stays manual.",
+        checked = automaticDiagnosticChecks,
+        motionEnabled = true,
+        onCheckedChange = onAutomaticDiagnosticChecks
+    )
     KlyroSectionHeading(stringResource(R.string.settings_reports_heading))
     SettingsRowLink("Freeze reports", "Inspect saved reports and stability checks",
         R.drawable.hugeicons_pulse_rectangle_01) { onOpenFreezeReports() }
