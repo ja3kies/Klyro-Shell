@@ -677,17 +677,8 @@ class MainActivity : ComponentActivity() {
             // One-time migration: legacy mono app themes become an app
             // light/dark mode plus the equivalent terminal pack extension.
             LaunchedEffect(Unit) {
-                val update = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching {
-                        val channel = com.oryn.terminal.updates.UpdateChannelPreferences(applicationContext).channel
-                        val installed = com.oryn.terminal.updates.KlyroVersion(
-                            com.oryn.terminal.BuildConfig.VERSION_CODE.toLong(),
-                            com.oryn.terminal.BuildConfig.VERSION_NAME
-                        )
-                        com.oryn.terminal.updates.KlyroUpdateRepository(applicationContext)
-                            .check(channel, installed)
-                    }.getOrNull()
-                }
+                val update = com.oryn.terminal.AppShellController(applicationContext)
+                    .checkForUpdate()
                 if (update is com.oryn.terminal.updates.UpdateLookup.Available) {
                     statusMessage = "Update available: ${update.candidate.version.name} — open Settings > Updates"
                 }

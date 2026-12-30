@@ -233,18 +233,15 @@ fun TerminalPane(
     val TerminalMuted = ui.muted
     val frameMotif by rememberTerminalFrameMotif()
     val inactiveTabSurface = ui.key
-    fun write(target: TerminalSession, value: String) {
-        TerminalActionPolicy.runIfCurrent(activeTabId, currentSessionId(), target.isRunning()) {
-            writeToRunningSession(target, value)
-            viewClient.releaseModifiers()
-        }
-    }
-    fun sendCodePointIfRunning(target: TerminalSession, codePoint: Int) {
-        TerminalActionPolicy.runIfCurrent(activeTabId, currentSessionId(), target.isRunning()) {
-            sendCodePointToRunningSession(target, codePoint)
-            viewClient.releaseModifiers()
-        }
-    }
+    val screenController = TerminalScreenController(
+        activeTabId = { activeTabId },
+        currentSessionId = currentSessionId,
+        viewClient = viewClient,
+        writeToRunningSession = ::writeToRunningSession,
+        sendCodePointToRunningSession = ::sendCodePointToRunningSession
+    )
+    fun write(target: TerminalSession, value: String) = screenController.write(target, value)
+    fun sendCodePointIfRunning(target: TerminalSession, codePoint: Int) = screenController.sendCodePointIfRunning(target, codePoint)
     var showToolsMenu by remember(session) { mutableStateOf(false) }
     var visibleTerminalLinks by remember(session) { mutableStateOf<List<String>?>(null) }
     var showWorkspaceSheet by remember(session) { mutableStateOf(false) }

@@ -76,7 +76,9 @@ internal fun KlyroUpdateCenter(
     betaOptedIn: Boolean = false,
     betaPreferenceEnabled: Boolean = true,
     onBetaOptIn: (Boolean) -> Unit = {},
-    awaitingInstaller: Boolean = false
+    awaitingInstaller: Boolean = false,
+    skipped: Boolean = false,
+    onSkip: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val colors = LocalKlyroColors.current
@@ -98,6 +100,7 @@ internal fun KlyroUpdateCenter(
                 KlyroUpdateHistory(effectiveChannel, releaseHistory.filter { it.channel == effectiveChannel },
                     historyLoading, historyFailed, onRetryHistory, ::openRelease, betaOptedIn)
             } else {
+                // Channel choice stays compact: beta is an explicit opt-in, not the default.
                 KlyroBetaOptInSwitch(betaOptedIn, betaPreferenceEnabled, onBetaOptIn)
                 if (betaOptedIn) {
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = channelLabel }) {
@@ -134,6 +137,8 @@ internal fun KlyroUpdateCenter(
                     installedVersion = installedVersion,
                     publishedVersion = published?.version?.name.takeIf { candidate == null || busy },
                     publishedSize = published?.artifactSize ?: 0,
+                    sourceBranch = candidate?.sourceBranch,
+                    commitSha = candidate?.commitSha,
                     busy = busy,
                     positive = !stale && (candidate != null && !candidate.partialCheck || scopedResult is UpdateLookup.Current),
                     progress = progress.takeIf { downloading && !verifying },
@@ -183,6 +188,15 @@ internal fun KlyroUpdateCenter(
                             Text(stringResource(R.string.updates_recheck_label), color = colors.foreground)
                         }
                     }
+                    if (candidate != null && !skipped) {
+                        TextButton(onClick = onSkip,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = KlyroUiMetrics.minTouch)) {
+                            Text(stringResource(R.string.updates_skip_version), color = colors.foreground)
+                        }
+                    }
+                    if (skipped) {
+                        UpdateHint(stringResource(R.string.updates_version_skipped))
+                    }
                 }
                 // An entry into history never interrupts a live download or verification.
                 if (!busy) {
@@ -225,6 +239,8 @@ private fun UpdateStatus(
     installedVersion: String,
     publishedVersion: String?,
     publishedSize: Long,
+    sourceBranch: String? = null,
+    commitSha: String? = null,
     busy: Boolean,
     positive: Boolean,
     progress: Float?,
@@ -234,26 +250,45 @@ private fun UpdateStatus(
     val context = LocalContext.current
     val colors = LocalKlyroColors.current
     // Technical values, not the surrounding copy, borrow the terminal's type.
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (busy) {
-            val detail = if (bytesReceived > 0) {
-                val received = Formatter.formatFileSize(context, bytesReceived)
-                if (bytesExpected > 0) stringResource(R.string.work_update_bytes, received, Formatter.formatFileSize(context, bytesExpected))
-                else stringResource(R.string.work_update_received, received)
-            } else null
-            KlyroWorkProgress(status, fraction = progress, detail = detail)
-        } else {
-            Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = if (positive) colors.readyInk else colors.foreground,
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    Surface(
+        color = colors.tile,
+        shape = RoundedCornerShape(KlyroUiMetrics.cardCorner),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            Modifier.padding(KlyroUiMetrics.cardPadding),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (busy) {
+                val detail = if (bytesReceived > 0) {
+                    val received = Formatter.formatFileSize(context, bytesReceived)
+                    if (bytesExpected > 0) stringResource(R.string.work_update_bytes, received, Formatter.formatFileSize(context, bytesExpected))
+                    else stringResource(R.string.work_update_received, received)
+                } else null
+                KlyroWorkProgress(status, fraction = progress, detail = detail)
+            } else {
+                Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = if (positive) colors.readyInk else colors.foreground,
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+            publishedVersion?.let {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.updates_installed_build, installedVersion),
+                        style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = colors.muted)
+                    Icon(painterResource(R.drawable.hugeicons_chevron_right), null,
+                        tint = colors.muted, modifier = Modifier.size(14.dp))
+                    Text(it, style = MaterialTheme.typography.titleSmall, fontFamily = FontFamily.Monospace, color = colors.foreground)
+                }
+            } ?: Text(stringResource(R.string.updates_installed_build, installedVersion),
+                style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = colors.muted)
+            if (!busy && (sourceBranch != null || commitSha != null)) {
+                val branch = sourceBranch ?: "main"
+                val sha = commitSha?.take(7) ?: ""
+                UpdateHint(stringResource(R.string.updates_source, branch, sha.ifBlank { "-" }))
+            }
+            if (!busy && publishedSize > 0) {
+                UpdateHint(stringResource(R.string.updates_signed_size, Formatter.formatFileSize(context, publishedSize)))
+            }
         }
-        publishedVersion?.let {
-            Text(it, style = MaterialTheme.typography.titleSmall, fontFamily = FontFamily.Monospace, color = colors.foreground)
-        }
-        if (!busy && publishedSize > 0) {
-            UpdateHint(stringResource(R.string.updates_signed_size, Formatter.formatFileSize(context, publishedSize)))
-        }
-        Text(stringResource(R.string.updates_installed_build, installedVersion),
-            style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = colors.muted)
     }
 }
 
@@ -322,23 +357,33 @@ private fun UpdateReleaseNotes(release: UpdateReleaseInfo, showTitle: Boolean = 
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (notes.isEmpty()) UpdateHint(stringResource(R.string.updates_notes_empty))
         for (note in if (expanded) notes else notes.take(3)) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(color = colors.tile, shape = RoundedCornerShape(10.dp)) {
-                    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                        val glyph = when (note.kind) {
-                            UpdateNoteKind.FEATURE -> R.drawable.hugeicons_terminal
-                            UpdateNoteKind.FIX -> R.drawable.hugeicons_settings_01
-                            UpdateNoteKind.SECURITY -> R.drawable.hugeicons_shield_01
-                            UpdateNoteKind.PERFORMANCE -> R.drawable.hugeicons_pulse_rectangle_01
-                            UpdateNoteKind.OTHER -> R.drawable.hugeicons_file_01
+            Surface(
+                color = colors.tile,
+                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(KlyroUiMetrics.cardPadding),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(color = colors.sheet, shape = RoundedCornerShape(10.dp)) {
+                        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                            val glyph = when (note.kind) {
+                                UpdateNoteKind.FEATURE -> R.drawable.hugeicons_terminal
+                                UpdateNoteKind.FIX -> R.drawable.hugeicons_settings_01
+                                UpdateNoteKind.SECURITY -> R.drawable.hugeicons_shield_01
+                                UpdateNoteKind.PERFORMANCE -> R.drawable.hugeicons_pulse_rectangle_01
+                                UpdateNoteKind.OTHER -> R.drawable.hugeicons_file_01
+                            }
+                            Icon(painterResource(glyph), null, tint = colors.foreground, modifier = Modifier.size(18.dp))
                         }
-                        Icon(painterResource(glyph), null, tint = colors.foreground, modifier = Modifier.size(18.dp))
                     }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(note.title, style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold, color = colors.foreground)
-                    note.description?.let { UpdateHint(it) }
+                    Column(Modifier.weight(1f)) {
+                        Text(note.title, style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold, color = colors.foreground)
+                        note.description?.let { UpdateHint(it) }
+                    }
                 }
             }
         }

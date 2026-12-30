@@ -41,5 +41,5 @@ class TerminalFrameMotionContract(unittest.TestCase):
 
     def test_appearance_picker_is_separate_from_accent_palette(self):
         sheet = (UI / "KlyroSettingsSheet.kt").read_text()
-        options = sheet.split('KlyroAppearanceGroup("Terminal controls")', 1)[1].split('KlyroAppearanceGroup("Terminal text")', 1)[0]
+        options = sheet.split('KlyroAppearanceGroup(stringResource(R.string.appearance_terminal_controls))', 1)[1].split('KlyroAppearanceGroup(stringResource(R.string.appearance_terminal_text))', 1)[0]
         self.assertIn("TerminalFrameMotifPicker()", options)
