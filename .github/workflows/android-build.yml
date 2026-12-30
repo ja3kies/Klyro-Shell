@@ -1,6 +1,8 @@
 name: Klyro build-only CI
 
 on:
+  push:
+    branches: [integration/senior-release-20261121]
   workflow_dispatch:
 
 permissions:
