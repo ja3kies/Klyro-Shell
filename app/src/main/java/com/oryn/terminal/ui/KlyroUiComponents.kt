@@ -6,6 +6,8 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
 import com.oryn.terminal.rememberHomeMotionEnabled
@@ -63,6 +65,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
@@ -92,6 +95,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import com.oryn.terminal.R
 
@@ -243,6 +248,10 @@ internal fun KlyroSectionHeading(title: String, subtitle: String? = null) {
     }
 }
 
+/** Display-only: offer line-break opportunities at path separators so a long
+ * token (path, identifier) wraps between segments instead of mid-word. */
+internal fun String.allowBreaksAtSeparators(): String = replace("/", "/\u200B")
+
 @Composable
 internal fun KlyroActionRow(
     label: String,
@@ -252,9 +261,16 @@ internal fun KlyroActionRow(
     destructive: Boolean = false,
     trailing: Boolean = false,
     iconWell: Boolean = false,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    expanded: Boolean? = null
 ) {
     val colors = LocalKlyroColors.current
+    val motionEnabled = rememberHomeMotionEnabled()
+    val chevronRotation by animateFloatAsState(
+        if (expanded == true) 90f else 0f,
+        if (motionEnabled) tween(180) else snap(),
+        label = "action-row-chevron"
+    )
     val ink = if (!enabled) colors.muted else if (destructive) colors.danger else colors.muted
     val pressSource = remember { MutableInteractionSource() }
     val pressed by pressSource.collectIsPressedAsState()
@@ -290,19 +306,22 @@ internal fun KlyroActionRow(
                 modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
         }
         Column(Modifier.weight(1f)) {
-            Text(label, color = if (!enabled) colors.muted else if (destructive)
+            Text(label.allowBreaksAtSeparators(), color = if (!enabled) colors.muted else if (destructive)
                 colors.danger else colors.foreground,
                 fontWeight = if (subtitle == null) FontWeight.Medium else FontWeight.SemiBold,
-                style = MaterialTheme.typography.bodyMedium)
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    lineBreak = LineBreak.Simple, hyphens = Hyphens.None))
             if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, color = colors.muted,
-                    style = MaterialTheme.typography.bodySmall)
+                Text(subtitle.allowBreaksAtSeparators(), color = colors.muted,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineBreak = LineBreak.Simple, hyphens = Hyphens.None))
             }
         }
-        if (trailing) {
+        if (trailing || expanded != null) {
             Icon(painterResource(R.drawable.hugeicons_chevron_right),
                 contentDescription = null, tint = colors.muted,
-                modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                    .rotate(if (expanded != null) chevronRotation else 0f))
         }
     }
 }
@@ -369,7 +388,7 @@ internal fun KlyroLicenseDialog(
             }
         },
         confirmButton = {
-            KlyroModalQuietButton(onClick = onDismissRequest) { Text("Close") }
+            KlyroModalQuietButton(onClick = onDismissRequest) { Text(stringResource(R.string.action_close)) }
         }
     )
 }
@@ -383,11 +402,12 @@ internal fun KlyroInlineNotice(message: String, isError: Boolean = false) {
         shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
     ) {
         Text(
-            message,
+            message.allowBreaksAtSeparators(),
             modifier = Modifier.fillMaxWidth().padding(KlyroUiMetrics.spaceMd)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             color = if (isError) colors.danger else colors.foreground,
-            style = MaterialTheme.typography.bodySmall
+            style = MaterialTheme.typography.bodySmall.copy(
+                lineBreak = LineBreak.Simple, hyphens = Hyphens.None)
         )
     }
 }

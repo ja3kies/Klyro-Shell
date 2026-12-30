@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KlyroUpdatePolicyTest {
-    private val valid = PreviewArtifact(
+    private val valid = BetaArtifact(
         name = "klyro-shell-debug", expired = false, sizeBytes = 10_000,
         branch = "feat/in-app-updates-20261118",
         workflowPath = ".github/workflows/android-build.yml",
@@ -16,7 +16,7 @@ class KlyroUpdatePolicyTest {
     @Test fun stableIsTheDefaultForMissingOrUnknownStoredValue() {
         assertEquals(UpdateChannel.STABLE, UpdateChannel.fromStorage(null))
         assertEquals(UpdateChannel.STABLE, UpdateChannel.fromStorage("nightly"))
-        assertEquals(UpdateChannel.PREVIEW, UpdateChannel.fromStorage("preview"))
+        assertEquals(UpdateChannel.BETA, UpdateChannel.fromStorage("preview"))
     }
 
     @Test fun previewBuildBranchIsKeptWhenSafe() {
@@ -44,18 +44,18 @@ class KlyroUpdatePolicyTest {
     }
 
     @Test fun acceptsOnlyUnexpiredSignedPreviewFromExpectedSuccessfulWorkflowAndBranch() {
-        assertTrue(KlyroUpdatePolicy.isEligiblePreview(valid, "feat/in-app-updates-20261118"))
-        assertFalse(KlyroUpdatePolicy.isEligiblePreview(valid.copy(name = "klyro-shell-debug-key"), valid.branch))
-        assertFalse(KlyroUpdatePolicy.isEligiblePreview(valid.copy(expired = true), valid.branch))
-        assertFalse(KlyroUpdatePolicy.isEligiblePreview(valid.copy(branch = "main"), valid.branch))
-        assertFalse(KlyroUpdatePolicy.isEligiblePreview(valid.copy(runConclusion = "failure"), valid.branch))
-        assertFalse(KlyroUpdatePolicy.isEligiblePreview(valid.copy(workflowPath = "other.yml"), valid.branch))
-        assertFalse(KlyroUpdatePolicy.isEligiblePreview(valid.copy(digest = null), valid.branch))
+        assertTrue(KlyroUpdatePolicy.isEligibleBeta(valid, "feat/in-app-updates-20261118"))
+        assertFalse(KlyroUpdatePolicy.isEligibleBeta(valid.copy(name = "klyro-shell-debug-key"), valid.branch))
+        assertFalse(KlyroUpdatePolicy.isEligibleBeta(valid.copy(expired = true), valid.branch))
+        assertFalse(KlyroUpdatePolicy.isEligibleBeta(valid.copy(branch = "main"), valid.branch))
+        assertFalse(KlyroUpdatePolicy.isEligibleBeta(valid.copy(runConclusion = "failure"), valid.branch))
+        assertFalse(KlyroUpdatePolicy.isEligibleBeta(valid.copy(workflowPath = "other.yml"), valid.branch))
+        assertFalse(KlyroUpdatePolicy.isEligibleBeta(valid.copy(digest = null), valid.branch))
     }
 
     @Test fun previewArtifactSizeIsBounded() {
-        assertFalse(KlyroUpdatePolicy.isEligiblePreview(valid.copy(sizeBytes = 0), valid.branch))
-        assertFalse(KlyroUpdatePolicy.isEligiblePreview(valid.copy(sizeBytes = Long.MAX_VALUE), valid.branch))
+        assertFalse(KlyroUpdatePolicy.isEligibleBeta(valid.copy(sizeBytes = 0), valid.branch))
+        assertFalse(KlyroUpdatePolicy.isEligibleBeta(valid.copy(sizeBytes = Long.MAX_VALUE), valid.branch))
     }
 
     @Test fun digestNormalizationAcceptsOnlySha256Hex() {

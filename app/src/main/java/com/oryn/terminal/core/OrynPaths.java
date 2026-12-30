@@ -104,6 +104,40 @@ public final class OrynPaths {
         }
     }
 
+    /**
+     * Creates a directory bind target for a host runtime mount without following
+     * links supplied by the bootstrap or user. A linked /sbin is not a safe
+     * destination for Magisk's legacy tmpfs bind.
+     */
+    public void ensureDirectoryBindTarget(String virtualPath) throws IOException {
+        if (virtualPath == null || !virtualPath.startsWith("/") || virtualPath.contains("..")) {
+            throw new IOException("Unsafe directory bind target: " + virtualPath);
+        }
+        Path rootPath = root.toPath().normalize();
+        Path target = rootPath.resolve(virtualPath.substring(1)).normalize();
+        if (!target.startsWith(rootPath) || target.equals(rootPath)) {
+            throw new IOException("Directory bind target escapes private rootfs.");
+        }
+        Path current = rootPath;
+        Path relative = rootPath.relativize(target);
+        for (Path segment : relative) {
+            current = current.resolve(segment);
+            if (Files.isSymbolicLink(current)) {
+                throw new IOException("Refusing a symbolic-link directory bind target: " + virtualPath);
+            }
+            if (Files.notExists(current, LinkOption.NOFOLLOW_LINKS)) {
+                try {
+                    Files.createDirectory(current);
+                } catch (java.nio.file.FileAlreadyExistsException createdByOtherSession) {
+                    // Another terminal session created the same safe target.
+                }
+            }
+            if (!Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Directory bind target is not a directory: " + virtualPath);
+            }
+        }
+    }
+
     private static boolean hasContent(File file) {
         return file.isFile() && file.length() > 0;
     }

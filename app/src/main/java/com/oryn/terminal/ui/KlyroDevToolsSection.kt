@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -238,7 +239,7 @@ internal fun KlyroDevToolsSection(
         if (showDeveloperTools) {
         item(key = "devtools:header") {
         Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-        Text("Developer Tools", color = colors.muted,
+        Text(stringResource(R.string.devtools_title), color = colors.muted,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
         if (readFailed || errorMessage != null) {
@@ -249,7 +250,7 @@ internal fun KlyroDevToolsSection(
                 TextButton(onClick = onRetry,
                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                         .testTag("devtool-retry")) {
-                    Text("Retry developer tools")
+                    Text(stringResource(R.string.devtools_retry))
                 }
             }
         }
@@ -266,11 +267,11 @@ internal fun KlyroDevToolsSection(
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = { importPicker.launch(arrayOf("application/json", "application/x-json", "text/plain", "*/*")) },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).weight(1f)) {
-                Icon(painterResource(R.drawable.hugeicons_download_01), null, modifier = Modifier.size(18.dp)); Text("Import")
+                Icon(painterResource(R.drawable.hugeicons_download_01), null, modifier = Modifier.size(18.dp)); Text(stringResource(R.string.action_import))
             }
             TextButton(onClick = { exportPicker.launch("klyro-devtools.json") },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch).weight(1f)) {
-                Icon(painterResource(R.drawable.hugeicons_upload_01), null, modifier = Modifier.size(18.dp)); Text("Export")
+                Icon(painterResource(R.drawable.hugeicons_upload_01), null, modifier = Modifier.size(18.dp)); Text(stringResource(R.string.action_export))
             }
         }
 
@@ -374,7 +375,7 @@ internal fun KlyroDevToolsSection(
                             ArgumentPicker(entry, argumentInput, { argumentInput = KlyroTextLimit.takeCodePoints(it, KlyroDevToolsCatalog.MAX_ARGUMENT_LENGTH) })
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 KlyroModalQuietButton(onClick = { selectedArgEntry = null; argumentInput = "" }) {
-                                    Text("Cancel")
+                                    Text(stringResource(R.string.action_cancel))
                                 }
                                 KlyroPrimaryButton(onClick = { confirmArgument(entry) }, enabled = canConfirmArgument(entry),
                                     modifier = Modifier.weight(1f)) {
@@ -401,7 +402,7 @@ internal fun KlyroDevToolsSection(
                 pendingConfirmationArgument = null
             },
             containerColor = colors.sheet,
-            title = { Text("Confirm ${pending.entry.label}") },
+            title = { Text(stringResource(R.string.devtools_confirm_title, pending.entry.label)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (pending.entry.stateChanging)
@@ -411,7 +412,7 @@ internal fun KlyroDevToolsSection(
                         Text(pending.entry.buildCommand(pending.argument).orEmpty(), fontFamily = FontFamily.Monospace,
                             color = colors.foreground, modifier = Modifier.fillMaxWidth().padding(12.dp))
                     }
-                    Text("Terminal output and shell exit status are authoritative; queueing is not successful execution.",
+                    Text(stringResource(R.string.devtools_confirm_body),
                         color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 }
             },
@@ -431,7 +432,7 @@ internal fun KlyroDevToolsSection(
                     pendingConfirmationArgument = null
                 },
                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    .testTag("devtool-confirm-cancel")) { Text("Cancel") } }
+                    .testTag("devtool-confirm-cancel")) { Text(stringResource(R.string.action_cancel)) } }
         )
     }
 }

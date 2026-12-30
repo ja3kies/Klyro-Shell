@@ -62,6 +62,11 @@ internal object KlyroUpdateInstaller {
         if (candidateInfo.packageName != KlyroUpdatePolicy.PACKAGE_NAME) {
             throw UpdateException("Downloaded APK belongs to a different app")
         }
+        if (candidate.channel == UpdateChannel.STABLE) {
+            val appInfo = candidateInfo.applicationInfo ?: throw UpdateException("Missing APK application metadata")
+            if ((appInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+                throw UpdateException("Stable updates must be release builds")
+        }
         val candidateCode = if (Build.VERSION.SDK_INT >= 28)
             candidateInfo.longVersionCode else candidateInfo.versionCode.toLong()
         if (candidateCode != candidate.version.code || candidateInfo.versionName != candidate.version.name) {
@@ -75,13 +80,24 @@ internal object KlyroUpdateInstaller {
             installed.signingInfo?.apkContentsSigners.orEmpty() else installed.signatures.orEmpty()
         val candidateSigners = if (Build.VERSION.SDK_INT >= 28)
             candidateInfo.signingInfo?.apkContentsSigners.orEmpty() else candidateInfo.signatures.orEmpty()
-        if (installedSigners.isEmpty() || candidateSigners.isEmpty() ||
-            installedSigners.map { sha256(it.toByteArray()) }.toSet() !=
-            candidateSigners.map { sha256(it.toByteArray()) }.toSet()) {
+        val sameSigners = installedSigners.isNotEmpty() && candidateSigners.isNotEmpty() &&
+            installedSigners.toSet() == candidateSigners.toSet()
+        // Only a forward rotation in the candidate's verified single-signer lineage.
+        // Android's package installer enforces signing capabilities during installation.
+        val forwardRotation = Build.VERSION.SDK_INT >= 28 && installedSigners.size == 1 &&
+            candidateSigners.size == 1 && candidateInfo.signingInfo?.signingCertificateHistory
+                ?.contains(installedSigners.single()) == true
+        if (!sameSigners && !forwardRotation) {
             throw UpdateException("APK signing certificate does not match this Klyro installation")
         }
     }
 
-    private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
-        .digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(32 * 1024)
+            while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 }

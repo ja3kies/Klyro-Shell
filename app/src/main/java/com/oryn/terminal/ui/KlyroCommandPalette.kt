@@ -39,6 +39,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -82,6 +83,7 @@ import java.io.File
 @Composable
 internal fun KlyroCommandPalette(
     installedPrefix: File?,
+    homeDir: File? = null,
     pluginCommands: List<KlyroPluginCommand>,
     onInsert: (String) -> Boolean,
     onDismiss: () -> Unit,
@@ -97,7 +99,7 @@ internal fun KlyroCommandPalette(
     devToolWorkspaceFavoriteIds: Set<String> = emptySet(),
     devToolWorkspaceId: String? = null,
     devToolWorkspaceName: String = "Workspace",
-    onToggleDevToolFavorite: (String, com.oryn.terminal.plugins.KlyroDevToolFavoriteScope) -> Unit = { _, _ -> },
+    onToggleDevToolFavorite: (String, com.oryn.terminal.plugins.KlyroDevToolFavoriteScope) -> Boolean = { _, _ -> true },
     onDevToolUnavailableFeedback: (KlyroDevToolEntry) -> Unit = {},
     onImportDevTools: (android.net.Uri) -> Unit = {},
     onExportDevTools: (android.net.Uri) -> Unit = {},
@@ -174,6 +176,22 @@ internal fun KlyroCommandPalette(
         info = null
         unsafeFeedback = false
     }
+    val userScripts = remember(homeDir) {
+        discoverUserScripts(homeDir)
+    }
+    val scriptMatches = remember(query, userScripts, pinnedOnly, availableOnly, pinnedIds) {
+        if (availableOnly) emptyList()
+        else {
+            val base = if (pinnedOnly) {
+                userScripts.filter { script -> "script:" + script.path in pinnedIds }
+            } else {
+                userScripts
+            }
+            base.filter { script ->
+                KlyroCommandSearch.matches(query, script.label, script.path)
+            }
+        }
+    }
     val matches = remember(query, pinnedIds, recentIds, pinnedOnly, availableOnly, installedPrefix) {
         val ranked = KlyroCommandQuickAccess.rank(
             KlyroCommandCatalog.search(query), pinnedIds, recentIds, query
@@ -208,7 +226,7 @@ internal fun KlyroCommandPalette(
         searchFocus.requestFocus()
         keyboard?.show()
     }
-    val resultCount = matches.size + pluginMatches.size + filteredDevTools.size
+    val resultCount = matches.size + pluginMatches.size + filteredDevTools.size + scriptMatches.size
 
     KlyroModalTheme {
         KlyroSheet(onDismissRequest = onDismiss,
@@ -248,7 +266,7 @@ internal fun KlyroCommandPalette(
                     // One in-sheet help page; scroll independently on small phones.
                     Column(Modifier.fillMaxWidth().heightIn(max = KlyroUiMetrics.paletteListMax)
                         .verticalScroll(rememberScrollState())) {
-                        Text("Built-ins insert without Enter; press Enter to run. Developer Tools can run after explicit confirmation. Recent items are not Bash history.",
+                        Text(stringResource(R.string.palette_tip),
                             color = colors.muted, style = MaterialTheme.typography.bodySmall)
                         KlyroInlineNotice(KlyroFirstCommandPolicy.SAFE_STARTER_HINT)
                         Text(KlyroWelcomeGuide.MESSAGE,
@@ -262,7 +280,7 @@ internal fun KlyroCommandPalette(
                         keyboard?.hide()
                         managingCommandPacks = true
                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text("Manage command packs")
+                        Text(stringResource(R.string.palette_manage_packs))
                     }
                     OutlinedTextField(
                         shape = KlyroUiMetrics.inputFieldShape,
@@ -275,9 +293,9 @@ internal fun KlyroCommandPalette(
                         modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                        label = { Text("Find a shell command") },
+                        label = { Text(stringResource(R.string.palette_find_command)) },
                         leadingIcon = { Icon(painterResource(R.drawable.hugeicons_search_01), null) },
-                        placeholder = { Text("pwd, pkg search, exit…") },
+                        placeholder = { Text(stringResource(R.string.palette_search_placeholder)) },
                         singleLine = true,
                         trailingIcon = {
                             if (query.isNotEmpty()) {
@@ -316,7 +334,7 @@ internal fun KlyroCommandPalette(
                             modifier = Modifier.weight(1f)
                                 .heightIn(min = KlyroUiMetrics.minTouch),
                             label = {
-                                Text("Quick access ${pinnedIds.size}/8")
+                                Text(stringResource(R.string.palette_quick_access, pinnedIds.size))
                             },
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                             colors = FilterChipDefaults.filterChipColors(
@@ -336,7 +354,7 @@ internal fun KlyroCommandPalette(
                             modifier = Modifier.weight(1f)
                                 .heightIn(min = KlyroUiMetrics.minTouch),
                             label = {
-                                Text("Available only")
+                                Text(stringResource(R.string.palette_available_only))
                             },
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner),
                             colors = FilterChipDefaults.filterChipColors(
@@ -350,7 +368,7 @@ internal fun KlyroCommandPalette(
                     }
                     if (availableOnly) {
                         KlyroInlineNotice(
-                            "Available filters verified built-in commands. Plugin suggestions " +
+                            "Available filters verified built-in commands. Plugin suggestions and personal scripts " +
                                 "are hidden because their dependencies cannot be verified."
                         )
                     }
@@ -366,7 +384,7 @@ internal fun KlyroCommandPalette(
                         Row(modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically) {
-                            Text("Recently inserted · ${recentIds.size}",
+                            Text(stringResource(R.string.palette_recently_inserted, recentIds.size),
                                 color = colors.muted, style = MaterialTheme.typography.labelSmall)
                             TextButton(onClick = {
                                 val cleared = prefs.edit().remove("recent_inserts").commit()
@@ -378,13 +396,13 @@ internal fun KlyroCommandPalette(
                                 colors = ButtonDefaults.textButtonColors(
                                     contentColor = colors.foreground
                                 ), modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                Text("Clear recent")
+                                Text(stringResource(R.string.palette_clear_recent))
                             }
                         }
                     }
                     if (!pinnedOnly && !availableOnly && pluginRegistryNotice != null) {
                         KlyroInlineNotice(pluginRegistryNotice, isError = pluginRegistryFailed)
-                        if (pluginRegistryFailed) TextButton(onClick = onRetryPlugins) { Text("Retry plugins") }
+                        if (pluginRegistryFailed) TextButton(onClick = onRetryPlugins) { Text(stringResource(R.string.palette_retry_plugins)) }
                     }
                     info?.let { KlyroInlineNotice(it, isError = unsafeFeedback) }
                     KlyroDevToolsSection(
@@ -394,7 +412,14 @@ internal fun KlyroCommandPalette(
                         workspaceFavoriteIds = devToolWorkspaceFavoriteIds,
                         workspaceId = devToolWorkspaceId,
                         workspaceName = devToolWorkspaceName,
-                        onToggleFavorite = onToggleDevToolFavorite,
+                        onToggleFavorite = { id, scope ->
+                            val ok = onToggleDevToolFavorite(id, scope)
+                            if (!ok) {
+                                unsafeFeedback = true
+                                info = "Could not save favorite. Try again."
+                            }
+                            ok
+                        },
                         onInsertCommand = onInsertDevTool,
                         onRunCommand = onRunDevTool,
                         onUnavailableFeedback = onDevToolUnavailableFeedback,
@@ -412,7 +437,7 @@ internal fun KlyroCommandPalette(
                             .weight(1f, fill = false)
                             .heightIn(max = KlyroUiMetrics.paletteListMax),
                         prefix = {
-                        if (matches.isEmpty() && pluginMatches.isEmpty() && filteredDevTools.isEmpty()) {
+                        if (matches.isEmpty() && pluginMatches.isEmpty() && filteredDevTools.isEmpty() && scriptMatches.isEmpty()) {
                             item {
                                 Column(Modifier.fillMaxWidth().padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
@@ -423,27 +448,27 @@ internal fun KlyroCommandPalette(
                                         color = colors.muted
                                     )
                                     if (pinnedOnly && pinnedIds.isEmpty()) {
-                                        Text("Use the pin on any command to add it here.",
+                                        Text(stringResource(R.string.palette_pin_hint),
                                             style = MaterialTheme.typography.bodySmall, color = colors.muted)
                                     }
                                     if (query.isNotBlank() && (pinnedOnly || availableOnly)) {
                                         TextButton(onClick = ::clearSearch,
                                             modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                            Text("Clear search only")
+                                            Text(stringResource(R.string.palette_clear_search_only))
                                         }
                                     }
                                     TextButton(onClick = {
                                         pinnedOnly = false; availableOnly = false
                                         clearSearch()
                                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                        Text("Show all commands")
+                                        Text(stringResource(R.string.palette_show_all))
                                     }
                                 }
                             }
                         }
                         if (pluginMatches.isNotEmpty()) {
                             item {
-                                Text("Installed plugins", color = colors.muted,
+                                Text(stringResource(R.string.palette_installed_plugins), color = colors.muted,
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
                             }
@@ -498,9 +523,93 @@ internal fun KlyroCommandPalette(
                                 }
                             }
                         }
-                        if (pluginMatches.isNotEmpty() && matches.isNotEmpty()) {
+                        if (scriptMatches.isNotEmpty()) {
                             item {
-                                Text("Built-in commands", color = colors.muted,
+                                Text(stringResource(R.string.palette_my_scripts), color = colors.muted,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
+                            }
+                        }
+                        items(scriptMatches, key = { "script:" + it.path }) { script ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Insert " + script.label,
+                                    onClick = {
+                                        if (onInsert(script.insert)) {
+                                            keyboard?.hide()
+                                            onDismiss()
+                                        } else {
+                                            unsafeFeedback = true
+                                            info = "Terminal unavailable for insertion. Retry at the Bash prompt."
+                                        }
+                                    }
+                                ),
+                                color = colors.tile,
+                                shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().heightIn(
+                                        min = KlyroUiMetrics.minTouch
+                                    ).padding(KlyroUiMetrics.spaceMd),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceMd)
+                                ) {
+                                    Icon(painterResource(R.drawable.hugeicons_terminal),
+                                        contentDescription = null, tint = colors.muted,
+                                        modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(script.label, fontWeight = FontWeight.SemiBold,
+                                            color = colors.foreground)
+                                        Text(
+                                            if (script.executable) script.path
+                                            else script.path + " · not executable (chmod +x first)",
+                                            color = if (script.executable) colors.muted else colors.warningInk,
+                                            fontFamily = FontFamily.Monospace,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                if (onInsert(script.insert + "\n")) {
+                                                    keyboard?.hide()
+                                                    onDismiss()
+                                                } else {
+                                                    unsafeFeedback = true
+                                                    info = "Terminal unavailable. Retry at the Bash prompt."
+                                                }
+                                            },
+                                            enabled = script.executable,
+                                            modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                                        ) { Text(stringResource(R.string.action_run)) }
+                                        val scriptPinned = "script:" + script.path in pinnedIds
+                                        IconToggleButton(
+                                            checked = scriptPinned,
+                                            onCheckedChange = { togglePin("script:" + script.path) },
+                                            modifier = Modifier.semantics {
+                                                contentDescription = if (scriptPinned)
+                                                    "Remove ${script.label} script from quick access"
+                                                    else "Add ${script.label} script to quick access"
+                                            }
+                                        ) {
+                                            Icon(
+                                                painterResource(R.drawable.hugeicons_tick_01),
+                                                contentDescription = null,
+                                                tint = if (scriptPinned) colors.accent else colors.muted,
+                                                modifier = Modifier.size(KlyroUiMetrics.glyphSmall)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if ((pluginMatches.isNotEmpty() || scriptMatches.isNotEmpty()) && matches.isNotEmpty()) {
+                            item {
+                                Text(stringResource(R.string.palette_built_in_commands), color = colors.muted,
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
                             }
@@ -626,11 +735,10 @@ internal fun KlyroCommandPalette(
                     pendingCautionId = null
                 },
                 containerColor = colors.sheet,
-                title = { Text("Review command") },
+                title = { Text(stringResource(R.string.palette_review_command)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("This command may change installed packages or files. " +
-                            "It will be inserted into the terminal, not run automatically.",
+                        Text(stringResource(R.string.palette_review_body),
                             color = colors.foreground)
                         Surface(color = colors.key,
                             shape = RoundedCornerShape(KlyroUiMetrics.controlCorner)) {
@@ -656,17 +764,62 @@ internal fun KlyroCommandPalette(
                             }
                         },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text("Insert command") }
+                    ) { Text(stringResource(R.string.palette_insert_command)) }
                 },
                 dismissButton = {
                     KlyroModalQuietButton(onClick = {
                         pendingCautionCommand = null
                         pendingCautionId = null
                     }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             )
         }
     }
 }
+
+private data class KlyroUserScript(
+    val label: String,
+    val path: String,
+    val insert: String,
+    val executable: Boolean
+)
+
+private fun discoverUserScripts(homeDir: File?): List<KlyroUserScript> {
+    if (homeDir == null || !homeDir.isDirectory) return emptyList()
+    val roots = listOf(
+        File(homeDir, "bin"),
+        File(homeDir, ".local/bin"),
+        File(homeDir, "scripts"),
+        File(homeDir, ".shortcuts"),
+        File(homeDir, ".termux/tasker"),
+    )
+    val seen = LinkedHashSet<String>()
+    val out = mutableListOf<KlyroUserScript>()
+    fun add(file: File) {
+        if (!file.isFile) return
+        val name = file.name
+        if (name.startsWith(".")) return
+        val key = file.absolutePath
+        if (!seen.add(key)) return
+        val executable = file.canExecute() || hasScriptShebang(file) || name.endsWith(".sh") || name.endsWith(".py")
+        if (!executable) return
+        val displayPath = file.absolutePath.replaceFirst(homeDir.absolutePath, "~")
+        val quoted = shellQuote(file.absolutePath)
+        out += KlyroUserScript(label = name, path = displayPath, insert = quoted, executable = file.canExecute())
+    }
+    roots.filter { it.isDirectory }.forEach { dir ->
+        dir.listFiles()?.sortedBy { it.name.lowercase() }?.forEach { add(it) }
+    }
+    homeDir.listFiles()?.sortedBy { it.name.lowercase() }?.forEach { f ->
+        if (f.isFile && (f.canExecute() || hasScriptShebang(f) || f.name.endsWith(".sh") || f.name.endsWith(".py"))) add(f)
+    }
+    return out.take(60)
+}
+
+private fun hasScriptShebang(file: File): Boolean = runCatching {
+    file.inputStream().bufferedReader().use { it.readLine()?.startsWith("#!") == true }
+}.getOrDefault(false)
+
+private fun shellQuote(path: String): String = "'" + path.replace("'", "'\"'\"'") + "'"

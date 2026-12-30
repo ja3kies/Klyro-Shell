@@ -102,6 +102,17 @@ internal object KlyroTerminalPacks {
                 "#303030", "#8A0027", "#185524", "#634100", "#183A83", "#611D71", "#095257", "#444444",
                 "#202020", "#6B001C", "#063E13", "#4E2F00", "#0B2866", "#490553", "#033E43", "#111111"
             )))
+,
+        themePack("mono-black", "Mono Black", "Pure black terminal canvas with white monochrome ink.",
+            TerminalThemeFamily.OLED, TerminalColorPreset("#000000", "#FFFFFF", "#FFFFFF", listOf(
+                "#000000", "#FFFFFF", "#FFFFFF", "#BFBFBF", "#BFBFBF", "#FFFFFF", "#BFBFBF", "#FFFFFF",
+                "#BFBFBF", "#FFFFFF", "#FFFFFF", "#BFBFBF", "#BFBFBF", "#FFFFFF", "#BFBFBF", "#FFFFFF"
+            ))),
+        themePack("mono-paper", "Mono Paper", "Pure white terminal canvas with black monochrome ink.",
+            TerminalThemeFamily.LIGHT, TerminalColorPreset("#FFFFFF", "#101010", "#101010", listOf(
+                "#FFFFFF", "#101010", "#101010", "#555555", "#555555", "#101010", "#555555", "#101010",
+                "#555555", "#101010", "#101010", "#555555", "#555555", "#101010", "#555555", "#101010"
+            )))
     ).associateBy { it.entry.id }
 
     val entries = themePacks.values.map { it.entry } + listOf(

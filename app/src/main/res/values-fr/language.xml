@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_title">Langue</string>
+    <string name="language_system">Système par défaut</string>
+    <string name="language_close">Fermer</string>
+</resources>

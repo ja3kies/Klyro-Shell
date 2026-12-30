@@ -1,5 +1,6 @@
 """Android launcher alias switching contracts for Klyro."""
 from pathlib import Path
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,7 +11,7 @@ class LauncherAliasHardening(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source = (UI / "KlyroBrandChoice.kt").read_text()
-        cls.settings = (UI / "KlyroSettingsSheet.kt").read_text()
+        cls.settings = read_settings_sources(UI)
         cls.manifest = MANIFEST.read_text()
 
     def test_default_launcher_remains_explicit(self):
@@ -64,7 +65,7 @@ class LauncherAliasHardening(unittest.TestCase):
         gallery = (UI / "KlyroLauncherIconGallery.kt").read_text()
         self.assertIn("val size = 68.dp", gallery)
         self.assertIn("heightIn(min = KlyroUiMetrics.minTouch)", gallery)
-        about = self.settings.split('"about" -> {', 1)[1]
+        about = self.settings.split('internal fun KlyroAboutSettingsSection(', 1)[1]
         self.assertNotIn('contentDescription = "Klyro Shell logo"', about)
         self.assertNotIn("ic_klyro_brand_a", about)
 

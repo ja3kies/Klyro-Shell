@@ -80,16 +80,16 @@ class KlyroDesignTest {
         assertEquals(KlyroColors.accents.toSet().size, KlyroColors.accents.size)
     }
 
-    @Test fun allFourPrimaryAndExtendedPresetsAreDistinct() {
-        assertEquals(4, KlyroColors.primary.size)
+    @Test fun allPrimaryAndExtendedPresetsAreDistinct() {
+        assertEquals(5, KlyroColors.primary.size)
         assertEquals(3, KlyroColors.extended.size)
-        assertEquals(listOf("lime", "cyan", "coral", "orchid"),
+        assertEquals(listOf("lime", "cyan", "coral", "orchid", "black"),
             KlyroColors.primary.map { it.id })
-        assertEquals(listOf("#8690FF", "#00F0FF", "#F57C41", "#CA5DEC"),
+        assertEquals(listOf("#8690FF", "#00F0FF", "#F57C41", "#CA5DEC", "#FFFFFF"),
             KlyroColors.primary.map { it.darkHex })
         assertEquals(listOf("#8D0826", "#EBEF7E", "#DB0A71"),
             KlyroColors.extended.map { it.sourceHex })
-        assertEquals(listOf("#0007FF", "#006779", "#A33C11", "#77349B"),
+        assertEquals(listOf("#0007FF", "#006779", "#A33C11", "#77349B", "#000000"),
             KlyroColors.primary.map { it.lightHex })
     }
 

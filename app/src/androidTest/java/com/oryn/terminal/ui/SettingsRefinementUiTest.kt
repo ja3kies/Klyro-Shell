@@ -58,17 +58,14 @@ class SettingsRefinementUiTest {
         onRecheckEnvironment: () -> Unit = {},
         onDismiss: () -> Unit = {},
         fromHome: Boolean = false,
-        onSharedStorage: (() -> Boolean)? = null,
         onChooseFolder: () -> Boolean = { true },
-        onImportFile: () -> Boolean = { true }
     ) {
         KlyroSettingsSheet(
             initialSection = initialSection, themeMode = themeMode, onThemeModeChange = onThemeModeChange,
             accentId = "cyan", onAccentIdChange = {}, fontSizeSp = fontSize,
             fontFamilyId = "system", onFontFamilyChange = {}, onFontChange = onFontChange,
             onResetFont = {}, onResetModifiers = {}, activeModifiers = emptySet(),
-            onSetupStorage = onChooseFolder, onSetupSharedStorage = onSharedStorage, onImportStorageFolder = { true }, onImportFile = onImportFile, onExportFile = { true },
-            diagnosticReport = report, healthPhase = healthPhase, lastEnvironmentCheck = lastEnvironmentCheck,
+            onSetupStorage = onChooseFolder, onImportStorageFolder = { true }, diagnosticReport = report, healthPhase = healthPhase, lastEnvironmentCheck = lastEnvironmentCheck,
             onRecheckEnvironment = onRecheckEnvironment, onCopyDiagnostic = {},
             onShareDiagnostic = {}, onDismiss = onDismiss, fromHome = fromHome
         )
@@ -85,36 +82,6 @@ class SettingsRefinementUiTest {
         ui.onNodeWithTag("klyro-settings-heading")
             .assertTextEquals(context.getString(R.string.settings_route_files))
         ui.runOnIdle { assertEquals(0, closes) }
-    }
-
-    @Test fun refusedStorageActionsKeepSettingsOpenAndAcceptedActionDismissesOnce() {
-        var imports = 0
-        var shared = 0
-        var closes = 0
-        val visible = mutableStateOf(true)
-        ui.setContent { MaterialTheme {
-            if (visible.value) Fixture(
-                "files",
-                onImportFile = { ++imports == 2 },
-                onSharedStorage = { shared++; false },
-                onDismiss = { closes++; visible.value = false }
-            )
-        } }
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val direct = context.getString(com.oryn.terminal.R.string.shared_storage_title)
-        val file = context.getString(com.oryn.terminal.R.string.klyro_import_label)
-        ui.onNodeWithText(direct).performScrollTo().assertIsDisplayed().performClick()
-        ui.onNodeWithText(file).performScrollTo().assertIsDisplayed().performClick()
-        ui.runOnIdle {
-            assertEquals(1, shared)
-            assertEquals(1, imports)
-            assertEquals(0, closes)
-        }
-        ui.onNodeWithText(file).assertIsDisplayed().performClick()
-        ui.runOnIdle {
-            assertEquals(2, imports)
-            assertEquals(1, closes)
-        }
     }
 
     @Test fun largeTextThemeChoicesStackAndRemainClickable() {
@@ -140,27 +107,6 @@ class SettingsRefinementUiTest {
         ui.onNodeWithTag("theme-preview-dark").assertIsDisplayed().performClick()
         ui.runOnIdle { assertEquals("dark", chosen) }
         assertEquals(0, ui.onAllNodesWithText("› _").fetchSemanticsNodes().size)
-    }
-
-    @Test fun scopedAndDirectStorageActionsStaySeparate() {
-        var scoped = 0
-        var direct = 0
-        ui.setContent { MaterialTheme {
-            Fixture("files", onSharedStorage = { direct++; true }, onChooseFolder = { scoped++; true })
-        } }
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            val intent = com.oryn.terminal.termux.KlyroSharedStorage.manageAccessIntent(context)
-            assertEquals(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, intent.action)
-            assertEquals("package", intent.data?.scheme)
-            assertEquals(context.packageName, intent.data?.schemeSpecificPart)
-        }
-        ui.onNodeWithText(context.getString(com.oryn.terminal.R.string.shared_storage_title))
-            .performScrollTo().assertIsDisplayed().performClick()
-        ui.runOnIdle {
-            assertEquals(1, direct)
-            assertEquals(0, scoped)
-        }
     }
 
     @Test fun longSettingsPageExpandsAndCollapsesInPlace() {
@@ -248,22 +194,16 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Check and install Klyro updates").assertIsDisplayed()
     }
 
-    @Test fun foldedMonochromeChoicesKeepExistingThemesAndCurrentValue() {
-        val mode = mutableStateOf("light")
-        ui.setContent {
-            MaterialTheme {
-                Fixture("appearance", themeMode = mode.value, onThemeModeChange = { mode.value = it })
-            }
-        }
+    @Test fun appearanceModesExcludeMonochromeTerminalPacks() {
+        ui.setContent { MaterialTheme { Fixture("appearance") } }
+        // Monochrome schemes live in Plugins as terminal packs, not app themes.
         ui.onNodeWithTag("theme-preview-mono-black").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Monochrome themes").performScrollTo().performClick()
-        ui.onNodeWithTag("theme-preview-mono-black").performScrollTo().performClick()
-        ui.onNodeWithTag("theme-preview-mono-black").assertIsSelected()
-        ui.runOnIdle { assertEquals("mono-black", mode.value) }
-        ui.onNodeWithContentDescription("Monochrome themes").performScrollTo().performClick()
-        ui.onNodeWithTag("theme-preview-mono-black").assertDoesNotExist()
-        ui.onNodeWithText("Monochrome · OLED").assertIsDisplayed()
-        ui.onNodeWithContentDescription("Choose custom accent").assertDoesNotExist()
+        ui.onNodeWithTag("theme-preview-mono-paper").assertDoesNotExist()
+        ui.onNodeWithTag("theme-preview-mono-contrast").assertDoesNotExist()
+        ui.onNodeWithTag("theme-preview-system").assertIsDisplayed()
+        ui.onNodeWithTag("theme-preview-light").assertIsDisplayed()
+        ui.onNodeWithTag("theme-preview-dark").assertIsDisplayed()
+        ui.onNodeWithText("Terminal theme").assertIsDisplayed()
     }
 
     @Test fun accentTargetsKeepTheirSizeInNarrowAppearance() {
@@ -368,8 +308,8 @@ class SettingsRefinementUiTest {
     @Test fun launcherIconAppliesOnceAndReportsOnlyVerifiedSuccess() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val before = KlyroBrandChoice.confirmedSelection(context) ?: KlyroBrandChoice.DEFAULT
-        val ribbonMono = KlyroBrandChoice.monochrome(KlyroBrandChoice.RIBBON)
-        val choice = if (before == ribbonMono) KlyroBrandChoice.monochrome(KlyroBrandChoice.ALTERNATIVE) else ribbonMono
+        val ribbonMono = KlyroBrandChoice.tinted(KlyroBrandChoice.RIBBON, KlyroBrandChoice.TINT_MONO)
+        val choice = if (before == ribbonMono) KlyroBrandChoice.tinted(KlyroBrandChoice.DEFAULT, KlyroBrandChoice.TINT_PINK) else ribbonMono
         val selected = ui.onNodeWithTag("launcher-choice-$choice")
         val status = ui.onNodeWithText(context.getString(R.string.launcher_icon_changed))
         try {
@@ -534,5 +474,22 @@ class SettingsRefinementUiTest {
         ui.onNodeWithText("Check for updates").assertDoesNotExist()
         ui.onNodeWithText("Recheck available version").assertDoesNotExist()
         ui.runOnIdle { assertEquals(1, calls) }
+    }
+
+    @Test fun keyboardSettingsKeepModifierAndAdaptiveLayoutControls() {
+        ui.setContent { MaterialTheme { Fixture("keyboard") } }
+        ui.onNodeWithText("All modifiers released").assertIsDisplayed()
+        ui.onNodeWithText("Adaptive header").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Adaptive toolbar").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Session drawer").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun aboutSectionKeepsBuildAndLicenseEntriesVisible() {
+        ui.setContent { MaterialTheme { Fixture("about") } }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        ui.onNodeWithText(context.getString(R.string.app_name)).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Termux TerminalView / TerminalSession").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("JetBrains Mono licence").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Hugeicons licence").performScrollTo().assertIsDisplayed()
     }
 }

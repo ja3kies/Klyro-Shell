@@ -99,6 +99,8 @@ import com.oryn.terminal.ui.KlyroWorkspaceSheet
 import com.oryn.terminal.ui.KlyroTerminalFonts
 import com.oryn.terminal.ui.KlyroHomeLayoutPolicy
 import com.oryn.terminal.ui.KlyroHomeRecentSessionCard
+import com.oryn.terminal.ui.KlyroTerminalTrackerWidget
+import com.oryn.terminal.ui.TerminalTrackerItem
 import com.oryn.terminal.ui.KlyroHomeDestinations
 import com.oryn.terminal.ui.KlyroLearningPage
 import com.oryn.terminal.ui.LocalKlyroColors
@@ -115,6 +117,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.oryn.terminal.R
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -177,7 +180,6 @@ class MainActivity : ComponentActivity() {
     }
     private var pendingStorageRequestToken: String? = null
     private var pendingStorageRequestShared = false
-    private var showSharedStorageSetup by mutableStateOf(false)
     private var sharedStorageRequestActive = false
     private var sharedStorageFinishing = false
     private var storageBridgePollInFlight = false
@@ -199,7 +201,7 @@ class MainActivity : ComponentActivity() {
         }
         deferredStorageFolderPicker = false
         try {
-            if (pendingStorageRequestShared) showSharedStorageSetup = true
+            if (pendingStorageRequestShared) requestSharedStorageAccess()
             else if (!chooseStorageFolder()) completeStorageRequest("DENIED")
         } catch (_: Exception) {
             completeStorageRequest("DENIED")
@@ -211,7 +213,7 @@ class MainActivity : ComponentActivity() {
     private val storageBridgePoller = object : Runnable {
         override fun run() {
             if (!isFinishing && !isDestroyed && pendingStorageRequestToken == null &&
-                !storageBridgePollInFlight && !showSharedStorageSetup && !sharedStorageRequestActive && !sharedStorageFinishing
+                !storageBridgePollInFlight && !sharedStorageRequestActive && !sharedStorageFinishing
             ) {
                 storageBridgePollInFlight = true
                 // Canonical paths and Files.readAllBytes can block on slow
@@ -285,13 +287,7 @@ class MainActivity : ComponentActivity() {
     private val legacySharedStorageLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { finishSharedStorageAccess() }
 
-    private fun cancelSharedStorageSetup() {
-        showSharedStorageSetup = false
-        if (pendingStorageRequestShared) completeStorageRequest("CANCELLED")
-    }
-
     private fun requestSharedStorageAccess() {
-        showSharedStorageSetup = false
         if (sharedStorageRequestActive) return
         sharedStorageRequestActive = true
         try {
@@ -575,15 +571,34 @@ class MainActivity : ComponentActivity() {
     private var installer: TermuxBootstrapInstaller? = null
     private var runtimeInstaller: ProotRuntimeInstaller? = null
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        // Pre-Android-13 manual locale; on 33+ the framework per-app locale
+        // (set in applyAppLanguage) drives string resources instead.
+        val tag = if (android.os.Build.VERSION.SDK_INT < 33) {
+            newBase.getSharedPreferences("klyro_ui_theme", MODE_PRIVATE)
+                .getString("app_language", "") ?: ""
+        } else {
+            ""
+        }
+        val wrapped = if (tag.isNotEmpty()) {
+            val config = android.content.res.Configuration(newBase.resources.configuration)
+            config.setLocale(java.util.Locale.forLanguageTag(tag))
+            newBase.createConfigurationContext(config)
+        } else {
+            newBase
+        }
+        super.attachBaseContext(wrapped)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.oryn.terminal.ui.KlyroAccentRotationController.start(applicationContext)
+        com.oryn.terminal.root.KopaRootBridge.init(applicationContext)
         pendingStorageRequestToken =
             savedInstanceState?.getString("klyro_pending_storage_request")
         deferredStorageFolderPicker = savedInstanceState
             ?.getBoolean("klyro_deferred_storage_picker", false) ?: false
         pendingStorageRequestShared = savedInstanceState?.getBoolean("klyro_pending_shared_storage") ?: false
-        showSharedStorageSetup = savedInstanceState?.getBoolean("klyro_show_shared_storage") ?: false
         sharedStorageRequestActive = savedInstanceState?.getBoolean("klyro_shared_storage_active") ?: false
         if (savedInstanceState?.getBoolean("klyro_shared_storage_finishing") == true) {
             finishSharedStorageAccess()
@@ -659,11 +674,34 @@ class MainActivity : ComponentActivity() {
                 themePreferences.registerOnSharedPreferenceChangeListener(listener)
                 onDispose { themePreferences.unregisterOnSharedPreferenceChangeListener(listener) }
             }
+            // One-time migration: legacy mono app themes become an app
+            // light/dark mode plus the equivalent terminal pack extension.
+            LaunchedEffect(Unit) {
+                val update = com.oryn.terminal.AppShellController(applicationContext)
+                    .checkForUpdate()
+                if (update is com.oryn.terminal.updates.UpdateLookup.Available) {
+                    statusMessage = "Update available: ${update.candidate.version.name} — open Settings > Updates"
+                }
+            }
+            LaunchedEffect(Unit) {
+                val storedMode = themePreferences.getString("theme_mode", null)
+                if (storedMode?.startsWith("mono-") == true) {
+                    val packId = if (storedMode == "mono-paper") "mono-paper" else "mono-black"
+                    val appMode = if (storedMode == "mono-paper") "light" else "dark"
+                    themePreferences.edit().putString("theme_mode", appMode).commit()
+                    runCatching {
+                        com.oryn.terminal.ui.KlyroTerminalPackPreferences(applicationContext)
+                            .update { it.install(packId).apply(packId) }
+                    }
+                    themeMode = appMode
+                }
+            }
             val darkTheme = themeMode == "dark" || themeMode == "mono-black" ||
+                themeMode == "mono-contrast" ||
                 (themeMode == "system" && isSystemInDarkTheme())
+            val systemDark = isSystemInDarkTheme()
             val palette = remember(darkTheme, accentId, themeMode) {
-                if (themeMode.startsWith("mono-")) KlyroColors.monochrome(themeMode)
-                else KlyroColors.create(darkTheme, accentId)
+                KlyroColors.resolve(themeMode, accentId, systemDark)
             }
             // SideEffect runs after EVERY recomposition, including every
             // output-revision tick emitted by pkg/apt. Binder/window insets
@@ -692,12 +730,8 @@ class MainActivity : ComponentActivity() {
             // their final values, avoiding per-frame native and Binder updates.
             val motionEnabled = rememberHomeMotionEnabled()
             val visualPalette = com.oryn.terminal.ui.rememberAnimatedKlyroPalette(palette, motionEnabled)
-            val migrationAccess = remember(themePreferences) {
-                com.oryn.terminal.ui.KopaMigrationAccess(workspaceStore, themePreferences)
-            }
             CompositionLocalProvider(LocalKlyroColors provides visualPalette,
-                LocalKlyroMotionEnabled provides motionEnabled,
-                com.oryn.terminal.ui.LocalKopaMigration provides migrationAccess) {
+                LocalKlyroMotionEnabled provides motionEnabled) {
                 MaterialTheme(
                     colorScheme = if (darkTheme) darkColorScheme(
                         surface = visualPalette.chrome,
@@ -770,12 +804,12 @@ class MainActivity : ComponentActivity() {
                             val copied = runCatching {
                                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
                                     ?: error("Clipboard service unavailable")
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Klyro technical details", details))
+                                clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.diagnostic_clipboard_label), details))
                                 true
                             }.getOrDefault(false)
                             Toast.makeText(
                                 this,
-                                if (copied) "Technical details copied" else "Clipboard unavailable",
+                                if (copied) getString(R.string.toast_technical_details_copied) else getString(R.string.toast_clipboard_unavailable),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -838,20 +872,7 @@ class MainActivity : ComponentActivity() {
                     onNewTab = ::launchBash,
                     onLaunchSsh = { launchSession(it) },
                     onReturnHome = { showWelcomeScreen = true },
-                    onImportFile = ::chooseFileToImport,
-                    onExportFile = ::chooseFileToExport,
                     onSetupStorage = ::chooseStorageFolder,
-                    onSetupSharedStorage = {
-                        if (!showSharedStorageSetup && !sharedStorageRequestActive && !sharedStorageFinishing &&
-                            pendingStorageRequestToken == null
-                        ) {
-                            showSharedStorageSetup = true
-                            true
-                        } else {
-                            Toast.makeText(this, R.string.settings_shared_storage_busy, Toast.LENGTH_SHORT).show()
-                            false
-                        }
-                    },
                     onImportStorageFolder = ::importFromAuthorizedFolder,
                     terminalTitle = terminalState.terminalTitle,
                     sessionClient = terminalState.sessionClient,
@@ -890,31 +911,6 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
-                if (showSharedStorageSetup) {
-                    KlyroModalTheme {
-                        KlyroDialog(
-                            onDismissRequest = ::cancelSharedStorageSetup,
-                            containerColor = visualPalette.sheet,
-                            title = { Text(stringResource(R.string.shared_storage_title)) },
-                            text = { Text(stringResource(if (KlyroSharedStorage.supported())
-                                R.string.shared_storage_explanation else R.string.shared_storage_unsupported)) },
-                            confirmButton = {
-                                if (KlyroSharedStorage.supported()) {
-                                    KlyroModalPrimaryButton(onClick = ::requestSharedStorageAccess,
-                                        modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                        Text(stringResource(R.string.shared_storage_approve))
-                                    }
-                                }
-                            },
-                            dismissButton = {
-                                KlyroModalQuietButton(onClick = ::cancelSharedStorageSetup,
-                                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                    Text(stringResource(android.R.string.cancel))
-                                }
-                            }
-                        )
-                    }
-                }
                 if (showExportPathDialog) {
                     KlyroModalTheme {
                         KlyroDialog(
@@ -923,7 +919,7 @@ class MainActivity : ComponentActivity() {
                                 exportPathError = null
                             },
                             containerColor = visualPalette.sheet,
-                            title = { Text("Export a private file") },
+                            title = { Text(stringResource(R.string.export_private_file_title)) },
                             text = {
                                 OutlinedTextField(
                                     shape = KlyroUiMetrics.inputFieldShape,
@@ -932,7 +928,7 @@ class MainActivity : ComponentActivity() {
                                         exportRelativePath = KlyroTextLimit.takeCodePoints(it, 512)
                                         exportPathError = null
                                     },
-                                    label = { Text("Path relative to HOME") },
+                                    label = { Text(stringResource(R.string.export_private_file_path_label)) },
                                     singleLine = true,
                                     isError = exportPathError != null,
                                     supportingText = {
@@ -961,7 +957,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }, enabled = exportRelativePath.isNotBlank(),
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                    Text("Choose destination")
+                                    Text(stringResource(R.string.export_private_file_choose))
                                 }
                             },
                             dismissButton = {
@@ -969,7 +965,7 @@ class MainActivity : ComponentActivity() {
                                     showExportPathDialog = false
                                     exportPathError = null
                                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                    Text("Cancel")
+                                    Text(stringResource(R.string.action_cancel))
                                 }
                             }
                         )
@@ -1071,7 +1067,6 @@ class MainActivity : ComponentActivity() {
         outState.putString("klyro_pending_storage_request", pendingStorageRequestToken)
         outState.putBoolean("klyro_deferred_storage_picker", deferredStorageFolderPicker)
         outState.putBoolean("klyro_pending_shared_storage", pendingStorageRequestShared)
-        outState.putBoolean("klyro_show_shared_storage", showSharedStorageSetup)
         outState.putBoolean("klyro_shared_storage_active", sharedStorageRequestActive)
         outState.putBoolean("klyro_shared_storage_finishing", sharedStorageFinishing)
         outState.putString("klyro_export_path", exportRelativePath)
@@ -1582,10 +1577,7 @@ private fun OrynTerminalApp(
     onNewTab: () -> Unit,
     onLaunchSsh: ((com.oryn.terminal.ssh.KopaSshProfile) -> Unit)? = null,
     onReturnHome: () -> Unit,
-    onImportFile: () -> Boolean,
-    onExportFile: () -> Boolean,
     onSetupStorage: () -> Boolean,
-    onSetupSharedStorage: () -> Boolean,
     onImportStorageFolder: () -> Boolean,
     terminalTitle: String,
     sessionClient: OrynTerminalSessionClient?,
@@ -1606,6 +1598,7 @@ private fun OrynTerminalApp(
     val homeStatus = KlyroHomeStatusPolicy.resolve(status, sessionFailureMessage)
     // Preserve the plugin route across rotation; navigating back never stops a PTY.
     var showPlugins by rememberSaveable { mutableStateOf(false) }
+    val languageContext = androidx.compose.ui.platform.LocalContext.current
     var showLearning by rememberSaveable { mutableStateOf(false) }
     var showHomeSettings by rememberSaveable { mutableStateOf(false) }
     var showHistoryFromHome by rememberSaveable { mutableStateOf(false) }
@@ -1812,10 +1805,8 @@ private fun OrynTerminalApp(
                 onLaunchSsh = onLaunchSsh,
                 onReturnHome = onReturnHome,
                 onOpenPlugins = { showPlugins = true },
-                onImportFile = onImportFile,
-                onExportFile = onExportFile,
+                onLanguageChange = { applyAppLanguage(languageContext, it) },
                 onSetupStorage = onSetupStorage,
-                onSetupSharedStorage = onSetupSharedStorage,
                 onImportStorageFolder = onImportStorageFolder,
                 sessionClient = sessionClient,
                 viewClient = viewClient,
@@ -1937,6 +1928,23 @@ private fun OrynTerminalApp(
                         }
                     }
 
+                    KlyroTerminalTrackerWidget(
+                        items = tabs.map { (id, title) ->
+                            val wsId = tabWorkspaces[id] ?: KlyroWorkspaceCatalog.GENERAL
+                            TerminalTrackerItem(
+                                id = id,
+                                title = title,
+                                workspace = workspaces.firstOrNull { it.id == wsId }?.displayName ?: "General",
+                                running = id !in finishedTabIds,
+                                active = id == activeTabId
+                            )
+                        },
+                        runningCount = tabs.count { (id, _) -> id !in finishedTabIds },
+                        endedCount = tabs.count { (id, _) -> id in finishedTabIds },
+                        workspaceName = homeWorkspaceName,
+                        onOpenSession = { resumeHomeTab(it) }
+                    )
+
                     KlyroHomeDestinations(
                         workspaceName = homeWorkspaceName,
                         onWorkspaces = { showHomeWorkspaces = true },
@@ -2053,7 +2061,7 @@ private fun OrynTerminalApp(
                                         modifier = Modifier.padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Text("TERMINAL SESSION",
+                                        Text(stringResource(R.string.terminal_session_label),
                                             color = ui.danger,
                                             style = MaterialTheme.typography.labelSmall)
                                         Text(failure,
@@ -2114,7 +2122,7 @@ private fun OrynTerminalApp(
                                                 .semantics { contentDescription = "Copy technical details" },
                                             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)
                                         ) {
-                                            Text("Copy", color = ui.accent, fontSize = 13.sp)
+                                            Text(stringResource(R.string.action_copy), color = ui.accent, fontSize = 13.sp)
                                         }
                                     }
                                 }
@@ -2148,7 +2156,7 @@ private fun OrynTerminalApp(
                                 TextButton(
                                     onClick = { showRepairConfirmation = true },
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                ) { Text("Repair private bootstrap", color = ui.warningInk) }
+                                ) { Text(stringResource(R.string.repair_bootstrap_action), color = ui.warningInk) }
                             }
                         }
                     }
@@ -2212,10 +2220,7 @@ private fun OrynTerminalApp(
             onResetModifiers = { viewClient?.releaseModifiers() },
             activeModifiers = homeModifiers,
             onSetupStorage = onSetupStorage,
-            onSetupSharedStorage = onSetupSharedStorage,
             onImportStorageFolder = onImportStorageFolder,
-            onImportFile = onImportFile,
-            onExportFile = onExportFile,
             diagnosticReport = diagnosticReport,
             onRecheckEnvironment = onRecheck,
             healthPhase = healthPhase,
@@ -2252,15 +2257,12 @@ private fun OrynTerminalApp(
             KlyroDialog(
                 onDismissRequest = { showRepairConfirmation = false },
                 containerColor = ui.sheet,
-                title = { Text("Repair private bootstrap?") },
+                title = { Text(stringResource(R.string.repair_bootstrap_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(KlyroUiMetrics.spaceSm)) {
-                        Text(
-                            "Installs a clean environment. Your current packages and files move to /usr.previous; " +
-                                "HOME stays unchanged. Check the backup before repairing again."
-                        )
+                        Text(stringResource(R.string.repair_bootstrap_body_short))
                         if (hasLiveSessions) {
-                            Text("Close all running sessions before repairing.",
+                            Text(stringResource(R.string.repair_bootstrap_close_sessions_danger),
                                 color = ui.danger, fontWeight = FontWeight.SemiBold)
                         }
                     }
@@ -2273,15 +2275,32 @@ private fun OrynTerminalApp(
                             onRepair()
                         },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text("Replace private bootstrap", fontWeight = FontWeight.SemiBold) }
+                    ) { Text(stringResource(R.string.repair_replace_bootstrap), fontWeight = FontWeight.SemiBold) }
                 },
                 dismissButton = {
                     KlyroModalQuietButton(
                         onClick = { showRepairConfirmation = false },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text("Cancel") }
+                    ) { Text(stringResource(R.string.action_cancel)) }
                 }
             )
         }
+    }
+}
+
+internal fun applyAppLanguage(context: android.content.Context, tag: String) {
+    val appContext = context.applicationContext
+    appContext.getSharedPreferences("klyro_ui_theme", android.content.Context.MODE_PRIVATE)
+        .edit().putString("app_language", tag).apply()
+    if (android.os.Build.VERSION.SDK_INT >= 33) {
+        val localeManager = appContext.getSystemService(android.app.LocaleManager::class.java)
+        localeManager?.applicationLocales = if (tag.isEmpty()) {
+            android.os.LocaleList.getEmptyLocaleList()
+        } else {
+            android.os.LocaleList.forLanguageTags(tag)
+        }
+        // The framework recreates activities with the new locales.
+    } else {
+        (context as? android.app.Activity)?.recreate()
     }
 }

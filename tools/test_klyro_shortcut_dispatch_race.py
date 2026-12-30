@@ -2,6 +2,7 @@
 from pathlib import Path
 import unittest
 S=(Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal/ui/TerminalPane.kt").read_text()
+C=(Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal/ui/TerminalScreenController.kt").read_text()
 class RaceSafeShortcutDispatch(unittest.TestCase):
  def test_arrow_and_end_guarded_at_dispatch(self):
   f=S.split("private fun writeToRunningSession(session: TerminalSession, value: String)",1)[1]
@@ -17,5 +18,5 @@ class RaceSafeShortcutDispatch(unittest.TestCase):
   self.assertIn("if (!canSendKeys) viewClient.releaseModifiers()",S)
  def test_dock_keys_release_only_after_current_session_dispatch(self):
   for call in ("writeToRunningSession(target, value)", "sendCodePointToRunningSession(target, codePoint)"):
-   self.assertIn(f"{call}\n            viewClient.releaseModifiers()",S)
+   self.assertIn(f"{call}\n            viewClient.releaseModifiers()",C)
 if __name__=="__main__":unittest.main()

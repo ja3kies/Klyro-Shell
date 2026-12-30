@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="updates_preview_opt_in">Receive Preview builds</string>
-    <string name="updates_preview_opt_in_details">Preview builds may have regressions. Turning this off returns to Stable without downgrading.</string>
+    <string name="updates_beta_opt_in">Receive Beta builds</string>
+    <string name="updates_beta_opt_in_details">Beta builds may have regressions. Turning this off returns to Stable without downgrading.</string>
     <string name="updates_title">App updates</string>
     <string name="updates_channel_a11y">Release channel</string>
     <string name="updates_stable_hint">Public, approved releases.</string>
-    <string name="updates_preview_hint">Latest cumulative test build. Regressions are possible.</string>
+    <string name="updates_beta_hint">Latest cumulative test build. Regressions are possible.</string>
     <string name="updates_installed_build">Installed · %1$s</string>
     <string name="updates_signed_size">%1$s · Signed APK</string>
     <string name="updates_available">Update available</string>
@@ -27,8 +27,8 @@
     <string name="updates_recheck_label">Recheck published version</string>
     <string name="updates_checked_at">Last complete check · %1$s</string>
     <string name="updates_no_date">Not checked in this session</string>
-    <string name="updates_switch_preview">This update switches to the cumulative Preview and may not contain all installed features.</string>
-    <string name="updates_partial_preview">One Preview source could not be checked. Recheck before downloading.</string>
+    <string name="updates_switch_beta">This update switches to the cumulative Beta and may not contain all installed features.</string>
+    <string name="updates_partial_beta">One Beta source could not be checked. Recheck before downloading.</string>
     <string name="updates_whats_new">What’s new in %1$s</string>
     <string name="updates_show_changes">All changes (%1$d)</string>
     <string name="updates_show_less">Show fewer changes</string>
@@ -37,7 +37,7 @@
     <string name="updates_notes_recent">Recent changes; the previous publication could not be confirmed.</string>
     <string name="updates_notes_legacy">Published notes. The exact change range is unavailable.</string>
     <string name="updates_history">Past updates</string>
-    <string name="updates_history_preview">Preview releases seen on this device. The public Preview is replaced with each publication.</string>
+    <string name="updates_history_beta">Beta releases seen on this device. The public Beta is replaced with each publication.</string>
     <string name="updates_history_stable">Recent published Stable releases and versions seen on this device.</string>
     <string name="updates_history_empty">No versions to show on this channel yet.</string>
     <string name="updates_history_error">Could not load published Stable history. Showing only on-device records.</string>

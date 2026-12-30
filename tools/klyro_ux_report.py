@@ -12,6 +12,8 @@ MAIN = ROOT + "MainActivity.kt"
 HOME_DESTINATIONS = ROOT + "ui/KlyroHomeDestinations.kt"
 PLUGINS = ROOT + "ui/KlyroPluginsPage.kt"
 SETTINGS = ROOT + "ui/KlyroSettingsSheet.kt"
+SETTINGS_COMPONENTS = ROOT + "ui/KlyroSettingsComponents.kt"
+SETTINGS_INFO = ROOT + "ui/KlyroSettingsInfoSections.kt"
 # The bootstrap resolves one immutable revision so source excerpts remain
 # traceable even when this development branch receives further commits.
 SOURCE_REV = os.environ.get("KLYRO_QA_SOURCE_COMMIT", "p1/ux-cross-screen-final-pass-20261110")
@@ -30,12 +32,12 @@ SOURCE_ANCHORS = {
     "Close settings": (SETTINGS, 'Text(stringResource(R.string.settings_sheet_close))'),
     "Plugin tab switch": (PLUGINS, 'onClickLabel = if (selected) "Scroll to top" else "Show $label"'),
     "Plugin tab restoration": (PLUGINS, 'onClickLabel = if (selected) "Scroll to top" else "Show $label"'),
-    "Impl: SettingsRowLink": (SETTINGS, "private fun SettingsRowLink("),
+    "Impl: SettingsRowLink": (SETTINGS_COMPONENTS, "internal fun SettingsRowLink("),
     "Impl: KlyroSheet": (ROOT + "ui/KlyroUiComponents.kt", "internal fun KlyroSheet("),
     "Impl: KlyroActionRow": (ROOT + "ui/KlyroUiComponents.kt", "internal fun KlyroActionRow("),
     "Impl: KlyroHomeDestinations": (HOME_DESTINATIONS, "internal fun KlyroHomeDestinations("),
-    "Diagnostics: Recheck environment": (SETTINGS, "onClick = onRecheckEnvironment"),
-    "Custom accent (+)": (SETTINGS, 'contentDescription = stringResource(R.string.appearance_custom_accent)'),
+    "Diagnostics: Recheck environment": (SETTINGS_INFO, "KlyroSecondaryButton(onClick = onRecheckEnvironment"),
+    "Custom accent (+)": (ROOT + "ui/KlyroAppearanceThemeSection.kt", 'contentDescription = stringResource(R.string.appearance_custom_accent)'),
 }
 SUGGESTIONS = {
     "Initial Home": "Tester aussi le premier démarrage, le runtime absent et la reprise d'une session.",

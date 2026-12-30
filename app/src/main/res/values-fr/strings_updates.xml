@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="updates_preview_opt_in">Recevoir les Previews</string>
-    <string name="updates_preview_opt_in_details">Les Previews peuvent présenter des régressions. Désactiver cette option rétablit le canal Stable sans revenir à une version antérieure.</string>
+    <string name="updates_beta_opt_in">Recevoir les versions bêta</string>
+    <string name="updates_beta_opt_in_details">Les versions bêta peuvent présenter des régressions. Désactiver cette option rétablit le canal Stable sans revenir à une version antérieure.</string>
     <string name="updates_title">Mises à jour</string>
     <string name="updates_channel_a11y">Canal de mise à jour</string>
     <string name="updates_stable_hint">Versions publiques validées.</string>
-    <string name="updates_preview_hint">Dernier build de test cumulatif. Des régressions sont possibles.</string>
+    <string name="updates_beta_hint">Dernier build de test cumulatif. Des régressions sont possibles.</string>
     <string name="updates_installed_build">Installée · %1$s</string>
     <string name="updates_signed_size">%1$s · APK signé</string>
     <string name="updates_available">Mise à jour disponible</string>
@@ -27,8 +27,8 @@
     <string name="updates_recheck_label">Revérifier la version publiée</string>
     <string name="updates_checked_at">Dernière vérification complète · %1$s</string>
     <string name="updates_no_date">Pas encore vérifié pendant cette session</string>
-    <string name="updates_switch_preview">Cette mise à jour bascule vers la Preview cumulative, qui peut ne pas inclure toutes tes fonctionnalités actuelles.</string>
-    <string name="updates_partial_preview">Une source Preview n’a pas pu être vérifiée. Revérifie avant de télécharger.</string>
+    <string name="updates_switch_beta">Cette mise à jour bascule vers la bêta cumulative, qui peut ne pas inclure toutes tes fonctionnalités actuelles.</string>
+    <string name="updates_partial_beta">Une source bêta n’a pas pu être vérifiée. Revérifie avant de télécharger.</string>
     <string name="updates_whats_new">Nouveautés de la version %1$s</string>
     <string name="updates_show_changes">Tous les changements (%1$d)</string>
     <string name="updates_show_less">Afficher moins de changements</string>
@@ -37,7 +37,7 @@
     <string name="updates_notes_recent">Changements récents ; la publication précédente n’a pas pu être confirmée.</string>
     <string name="updates_notes_legacy">Notes publiées. La période exacte des changements est inconnue.</string>
     <string name="updates_history">Versions précédentes</string>
-    <string name="updates_history_preview">Versions Preview vues sur cet appareil. La Preview publique est remplacée à chaque publication.</string>
+    <string name="updates_history_beta">Versions bêta vues sur cet appareil. La bêta publique est remplacée à chaque publication.</string>
     <string name="updates_history_stable">Versions Stable publiées récemment et versions vues sur cet appareil.</string>
     <string name="updates_history_empty">Aucune version à afficher sur ce canal pour le moment.</string>
     <string name="updates_history_error">Impossible de charger l’historique Stable publié. Seul l’historique de cet appareil est affiché.</string>

@@ -61,7 +61,7 @@ class ModalLifecycleUiTest {
             accentId = "sage", onAccentIdChange = {}, fontSizeSp = 13.5f, fontFamilyId = "default",
             onFontFamilyChange = {}, onFontChange = {}, onResetFont = {}, onResetModifiers = {},
             activeModifiers = emptySet(), onSetupStorage = { true }, onImportStorageFolder = { true },
-            onImportFile = { true }, onExportFile = { true }, diagnosticReport = "Fixture report",
+            diagnosticReport = "Fixture report",
             onRecheckEnvironment = {}, onCopyDiagnostic = {}, onShareDiagnostic = {}, onDismiss = close)
     }
 

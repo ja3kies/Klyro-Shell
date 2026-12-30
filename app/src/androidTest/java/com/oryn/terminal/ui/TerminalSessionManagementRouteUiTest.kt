@@ -231,8 +231,7 @@ class TerminalSessionManagementRouteUiTest {
                         onRenameWorkspace = { _, _ -> true }, onDeleteWorkspace = { true },
                         onAssignWorkspace = { _, _ -> false }, diagnosticReport = "Fixture", onRecheck = {},
                         currentSessionId = { activeId }, onSelectTab = {}, onRenameTab = { _, _ -> },
-                        onCloseTab = {}, onNewTab = {}, onReturnHome = {}, onOpenPlugins = onOpenPlugins, onImportFile = { true },
-                        onExportFile = { true }, onSetupStorage = { true }, onImportStorageFolder = { true },
+                        onCloseTab = {}, onNewTab = {}, onReturnHome = {}, onOpenPlugins = onOpenPlugins, onSetupStorage = { true }, onImportStorageFolder = { true },
                         sessionClient = client, viewClient = viewClient, sessionFailureMessage = null,
                         nativePasteRequest = null, onNativePasteConsumed = {}, onClose = {}
                     )

@@ -21,4 +21,15 @@
         <item quantity="one">%d saved output</item>
         <item quantity="other">%d saved outputs</item>
     </plurals>
+    <string name="home_terminal_tracker_title">Terminal tracker</string>
+    <string name="home_terminal_tracker_live">Live session activity</string>
+    <string name="home_terminal_tracker_idle">No active session right now</string>
+    <string name="home_terminal_tracker_running_count">%1$d active</string>
+    <string name="home_terminal_tracker_total_count">%1$d tracked</string>
+    <string name="home_terminal_tracker_metric_running">Active</string>
+    <string name="home_terminal_tracker_metric_ended">Ended</string>
+    <string name="home_terminal_tracker_metric_workspace">Workspace</string>
+    <string name="home_terminal_tracker_empty">No terminal to track yet. Start a session and its status will show up here.</string>
+    <string name="home_terminal_tracker_state_live">Live</string>
+    <string name="home_terminal_tracker_state_ended">Saved</string>
 </resources>

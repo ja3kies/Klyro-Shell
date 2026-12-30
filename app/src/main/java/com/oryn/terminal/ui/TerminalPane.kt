@@ -76,6 +76,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.oryn.terminal.R
 import com.oryn.terminal.core.KlyroHealthReport
 import androidx.compose.material3.OutlinedTextField
@@ -202,10 +203,7 @@ fun TerminalPane(
     onCloseTab: (Long) -> Unit,
     onNewTab: () -> Unit,
     onReturnHome: () -> Unit,
-    onImportFile: () -> Boolean,
-    onExportFile: () -> Boolean,
     onSetupStorage: () -> Boolean,
-    onSetupSharedStorage: (() -> Boolean)? = null,
     onImportStorageFolder: () -> Boolean,
     sessionClient: OrynTerminalSessionClient,
     viewClient: OrynTerminalViewClient,
@@ -220,6 +218,7 @@ fun TerminalPane(
     onReorderWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
     onCloseWorkspaceSessions: (String, List<Long>) -> Boolean = { _, _ -> false },
     onOpenPlugins: (() -> Unit)? = null,
+    onLanguageChange: (String) -> Unit = {},
     onLaunchSsh: ((com.oryn.terminal.ssh.KopaSshProfile) -> Unit)? = null
 ) {
     val ui = LocalKlyroColors.current
@@ -234,18 +233,15 @@ fun TerminalPane(
     val TerminalMuted = ui.muted
     val frameMotif by rememberTerminalFrameMotif()
     val inactiveTabSurface = ui.key
-    fun write(target: TerminalSession, value: String) {
-        TerminalActionPolicy.runIfCurrent(activeTabId, currentSessionId(), target.isRunning()) {
-            writeToRunningSession(target, value)
-            viewClient.releaseModifiers()
-        }
-    }
-    fun sendCodePointIfRunning(target: TerminalSession, codePoint: Int) {
-        TerminalActionPolicy.runIfCurrent(activeTabId, currentSessionId(), target.isRunning()) {
-            sendCodePointToRunningSession(target, codePoint)
-            viewClient.releaseModifiers()
-        }
-    }
+    val screenController = TerminalScreenController(
+        activeTabId = { activeTabId },
+        currentSessionId = currentSessionId,
+        viewClient = viewClient,
+        writeToRunningSession = ::writeToRunningSession,
+        sendCodePointToRunningSession = ::sendCodePointToRunningSession
+    )
+    fun write(target: TerminalSession, value: String) = screenController.write(target, value)
+    fun sendCodePointIfRunning(target: TerminalSession, codePoint: Int) = screenController.sendCodePointIfRunning(target, codePoint)
     var showToolsMenu by remember(session) { mutableStateOf(false) }
     var visibleTerminalLinks by remember(session) { mutableStateOf<List<String>?>(null) }
     var showWorkspaceSheet by remember(session) { mutableStateOf(false) }
@@ -272,7 +268,6 @@ fun TerminalPane(
     var selectedOutput by remember(session) { mutableStateOf<String?>(null) }
     var selectedOutputTruncated by remember(session) { mutableStateOf(false) }
     var selectedOutputPage by remember(session) { mutableStateOf(0) }
-    val transcriptExport = remember { KlyroTranscriptExportState() }
     val context = LocalContext.current
     LaunchedEffect(activeTabId) {
         com.oryn.terminal.diagnostics.FreezeRecorder.event(com.oryn.terminal.diagnostics.FreezeEvents.Code.TERMINAL, activeTabId ?: 0)
@@ -611,13 +606,13 @@ fun TerminalPane(
         activeTabId, activeTerminalView, sessionSheetId, renameDialogId,
         showWorkspaceSheet, showCommandPalette, showToolsMenu,
         showTerminalSettings, showTranscriptSearch, showEndSessionConfirmation,
-        selectedOutput, pendingMultilinePaste, transcriptExport.active
+        selectedOutput, pendingMultilinePaste
     ) {
         if (sessionSheetId == null && renameDialogId == null &&
             !showWorkspaceSheet &&
             !showCommandPalette && !showToolsMenu && !showTerminalSettings &&
             !showTranscriptSearch && !showEndSessionConfirmation &&
-            selectedOutput == null && pendingMultilinePaste == null && !transcriptExport.active
+            selectedOutput == null && pendingMultilinePaste == null
         ) {
             activeTerminalView?.takeIf { it.isAttachedToWindow && it.getCurrentSession() === session && currentSessionId() == activeTabId }?.let { view ->
                 view.isFocusableInTouchMode = true
@@ -630,7 +625,7 @@ fun TerminalPane(
         enabled = !showEndSessionConfirmation && !showToolsMenu &&
             !showTerminalSettings && !showTranscriptSearch &&
             !showWorkspaceSheet && !showCommandPalette &&
-            pendingMultilinePaste == null && selectedOutput == null && !transcriptExport.active &&
+            pendingMultilinePaste == null && selectedOutput == null &&
             sessionSheetId == null && renameDialogId == null
     ) {
         onReturnHome()
@@ -732,32 +727,10 @@ fun TerminalPane(
                     showToolsMenu = false
                     visibleTerminalLinks = viewClient.visibleWebLinks(session)
                 }
-                if (!showReturnToLive) {
-                    KlyroMenuItem(stringResource(R.string.terminal_latest_output), R.drawable.hugeicons_arrow_down_02,
-                        enabled = session.emulator != null) {
-                        showToolsMenu = false
-                        if (!viewClient.jumpToLatestOutput(session)) {
-                            Toast.makeText(context, R.string.terminal_latest_unavailable, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-                KlyroMenuItem(stringResource(R.string.transcript_export_action), R.drawable.hugeicons_download_01,
-                    enabled = session.emulator != null && !transcriptExport.active) {
-                    showToolsMenu = false
-                    val snapshot = session.emulator?.screen
-                        ?.getTranscriptTail(KlyroTranscriptExportPolicy.MAX_UTF16_UNITS)
-                    if (!transcriptExport.offer(snapshot)) {
-                        Toast.makeText(context, R.string.transcript_export_empty, Toast.LENGTH_SHORT).show()
-                    }
-                }
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = KlyroUiMetrics.spaceXs, horizontal = KlyroUiMetrics.spaceLg),
                     color = ui.muted.copy(alpha = .24f)
                 )
-                KlyroMenuItem("Workspaces", R.drawable.hugeicons_grid2x2) {
-                    showToolsMenu = false
-                    showWorkspaceSheet = true
-                }
                 onOpenPlugins?.let { openPlugins ->
                     KlyroMenuItem(stringResource(R.string.plugin_catalog_title), R.drawable.hugeicons_puzzle) {
                         showToolsMenu = false
@@ -864,7 +837,7 @@ fun TerminalPane(
                             contentDescription = null,
                             modifier = Modifier.size(KlyroUiMetrics.glyphSmall))
                     } else {
-                        Text("8/8", fontSize = 10.sp, color = TerminalMuted,
+                        Text("8/8", fontSize = 11.sp, color = TerminalMuted,
                             fontWeight = FontWeight.Medium)
                     }
                 }
@@ -883,7 +856,7 @@ fun TerminalPane(
                     .clickable(role = Role.Button, onClickLabel = "Open session drawer") { showSessionDrawer = true }
                     .semantics { contentDescription = "Open session drawer" },
                 contentAlignment = Alignment.Center
-            ) { Icon(painterResource(R.drawable.hugeicons_terminal), null, modifier = Modifier.size(20.dp)) }
+            ) { Icon(painterResource(R.drawable.hugeicons_sidebar_left_01), null, modifier = Modifier.size(20.dp)) }
         }
     }
     Column(
@@ -1031,13 +1004,13 @@ fun TerminalPane(
                         onClick = onReturnHome,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) {
-                        Text("Home", color = TerminalText, fontSize = 12.sp)
+                        Text(stringResource(R.string.terminal_home), color = TerminalText, fontSize = 12.sp)
                     }
                     TextButton(
                         onClick = { endSessionTargetId = activeTabId },
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
                     ) {
-                        Text("Close tab", color = TerminalText, fontSize = 12.sp)
+                        Text(stringResource(R.string.terminal_close_tab), color = TerminalText, fontSize = 12.sp)
                     }
                     }
                 }
@@ -1263,6 +1236,12 @@ fun TerminalPane(
                 findDockOutput()
             }
         }
+        val lfKey: @Composable RowScope.() -> Unit = {
+            TerminalExtraKey("LF", description = "Insert line feed (new line without executing)",
+                modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys) {
+                sendCodePointIfRunning(session, 10)
+            }
+        }
         val clearKey: @Composable RowScope.() -> Unit = {
             TerminalExtraKey("CLEAR", description = "Clear terminal screen at shell; otherwise clear scrollback", glyph = R.drawable.hugeicons_eraser,
                 cautionOnPress = true, modifier = Modifier.weight(1f), darkChrome = darkChrome, enabled = canSendKeys && session.emulator?.isAlternateBufferActive != true &&
@@ -1345,9 +1324,9 @@ fun TerminalPane(
                     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.Top) {
-                        Text("Extra keys", color = ui.muted, style = MaterialTheme.typography.labelSmall,
+                        Text(stringResource(R.string.terminal_extra_keys), color = ui.muted, style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
-                        Text("Pinned commands", color = ui.muted, style = MaterialTheme.typography.labelSmall,
+                        Text(stringResource(R.string.terminal_pinned_commands), color = ui.muted, style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.weight(1f).padding(horizontal = 2.dp))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1355,6 +1334,7 @@ fun TerminalPane(
                     Column(Modifier.weight(1f)) {
                         KlyroTerminalKeyRow(keyCount = 2) { pageUpKey(); pageDownKey() }
                         KlyroTerminalKeyRow(keyCount = 2) { findKey(); pasteKey() }
+                        KlyroTerminalKeyRow(keyCount = 1) { lfKey() }
                     }
                     Column(Modifier.weight(1f)) {
                 KlyroPinnedCommandBar(
@@ -1376,17 +1356,10 @@ fun TerminalPane(
                             Toast.makeText(context, "Return to the current Bash prompt first.", Toast.LENGTH_SHORT).show()
                             return@execute
                         }
-                        val accepted = if (item.runImmediately)
-                            TerminalActionPolicy.runCommandIfCurrent(expected, currentSessionId(),
-                                currentSessionId() == expected && session.isRunning(),
-                                item.command) { emulator.submitPasteWithResult(it) }
-                        else emulator.insertPinnedCommandWithResult(item.command)
-                        if (!accepted) {
-                            Toast.makeText(context, if (item.runImmediately) "Command could not be queued. Try again."
-                                else "Not inserted. Multiline or tabbed commands need bracketed paste; check your Bash prompt.",
-                                Toast.LENGTH_SHORT).show()
-                        } else if (!item.runImmediately) {
-                            Toast.makeText(context, "Command inserted; press Enter to run", Toast.LENGTH_SHORT).show()
+                        if (emulator.insertPinnedCommandWithResult(item.command)) {
+                            Toast.makeText(context, "Command inserted; review the prompt and press Enter to run", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Insertion failed. Check the prompt and bracketed paste mode.", Toast.LENGTH_SHORT).show()
                         }
                     }
                 )
@@ -1426,7 +1399,6 @@ fun TerminalPane(
 
     }
 
-    KlyroTranscriptExportDialog(transcriptExport)
     visibleTerminalLinks?.let { links ->
         KlyroTerminalLinksDialog(links, onDismiss = { visibleTerminalLinks = null }) { url ->
             visibleTerminalLinks = null
@@ -1474,7 +1446,7 @@ fun TerminalPane(
 
             containerColor = ui.sheet,
             onDismissRequest = { closeSelection() },
-            title = { Text("Select terminal output") },
+            title = { Text(stringResource(R.string.terminal_select_output)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (truncated) {
@@ -1490,17 +1462,17 @@ fun TerminalPane(
                         )
                     }
                     if (visibleOutput.isEmpty()) {
-                        Text("No output available to select.")
+                        Text(stringResource(R.string.terminal_no_output))
                     } else {
                         if (pages.size > 1) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { goToPage(selectionPageIndex + 1) },
-                                    enabled = selectionPageIndex < pages.lastIndex) { Text("Older") }
+                                    enabled = selectionPageIndex < pages.lastIndex) { Text(stringResource(R.string.terminal_older)) }
                                 Text("${selectionPageIndex + 1} / ${pages.size}",
                                     modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     style = MaterialTheme.typography.labelMedium)
                                 TextButton(onClick = { goToPage(selectionPageIndex - 1) },
-                                    enabled = selectionPageIndex > 0) { Text("Newer") }
+                                    enabled = selectionPageIndex > 0) { Text(stringResource(R.string.terminal_newer)) }
                             }
                         }
                         key(selectionPageIndex) {
@@ -1565,10 +1537,8 @@ fun TerminalPane(
                 if (fnActive) add("Fn")
             },
             onSetupStorage = onSetupStorage,
-            onSetupSharedStorage = onSetupSharedStorage,
+            onLanguageChange = onLanguageChange,
             onImportStorageFolder = onImportStorageFolder,
-            onImportFile = onImportFile,
-            onExportFile = onExportFile,
             diagnosticReport = diagnosticReport,
             onRecheckEnvironment = onRecheck,
             healthPhase = healthPhase,
@@ -1601,56 +1571,19 @@ fun TerminalPane(
     }
 
     pendingMultilinePaste?.let { review ->
-        KlyroModalTheme {
-        KlyroDialog(
-
-            containerColor = ui.sheet,
-            onDismissRequest = { pendingMultilinePaste = null },
-            title = { Text("Review terminal paste") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Pasting multiple lines may execute commands in the terminal.")
-                    Text("${review.lineCount} lines • ${review.utf8ByteCount} UTF-8 bytes",
-                        style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        review.preview,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)
-                            .verticalScroll(rememberScrollState()),
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    if (review.isPreviewTruncated) {
-                        Text(
-                            "Only the first ${review.preview.length} of ${review.text.length} characters are shown. The entire script will be pasted.",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    } else {
-                        Text("Complete clipboard text shown above.",
-                            style = MaterialTheme.typography.labelSmall)
-                    }
+        TerminalPasteDialog(review, onDismiss = {
+            if (pendingMultilinePaste === review) pendingMultilinePaste = null
+        }) {
+            if (pendingMultilinePaste === review) {
+                pendingMultilinePaste = null
+                val emulator = session.emulator
+                if (emulator == null || !review.sendIfCurrent(activeTabId, currentSessionId(), session.isRunning()) {
+                        emulator.pasteWithResult(it)
+                    }) {
+                    Toast.makeText(context, "Paste not sent — session changed or input busy",
+                        Toast.LENGTH_SHORT).show()
                 }
-            },
-            confirmButton = {
-                KlyroModalPrimaryButton(onClick = {
-                    val requested = pendingMultilinePaste
-                    pendingMultilinePaste = null
-                    val emulator = session.emulator
-                    if (!session.isRunning() || emulator == null) {
-                        Toast.makeText(context, "Terminal unavailable; paste cancelled",
-                            Toast.LENGTH_SHORT).show()
-                    } else if (requested == null || !requested.sendIfCurrent(activeTabId, currentSessionId(), session.isRunning()) {
-                            emulator.pasteWithResult(it)
-                        }) {
-                        Toast.makeText(context, "Paste not sent — session changed or input busy",
-                            Toast.LENGTH_SHORT).show()
-                    }
-                }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Paste all ${review.lineCount} lines") }
-            },
-            dismissButton = {
-                KlyroModalQuietButton(onClick = { pendingMultilinePaste = null },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
             }
-        )
         }
     }
 
@@ -1717,6 +1650,7 @@ fun TerminalPane(
             else snapshot?.newest.orEmpty()
         val position = if (matches.isEmpty()) 0 else searchIndex.coerceIn(0, matches.lastIndex)
         val selectedMatch = matches.getOrNull(position)
+        var moreSearchActions by remember(session) { mutableStateOf(false) }
         fun goToMatch(index: Int) {
             if (currentSessionId() != activeTabId) return
             val match = matches.getOrNull(index) ?: return
@@ -1733,7 +1667,7 @@ fun TerminalPane(
 
             containerColor = ui.sheet,
             onDismissRequest = { showTranscriptSearch = false },
-            title = { Text("Find in terminal", style = MaterialTheme.typography.titleLarge) },
+            title = { Text(stringResource(R.string.search_title), style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = findContentMax)
@@ -1749,7 +1683,7 @@ fun TerminalPane(
                             searchPage = 0
                             searchSnapshot = null
                         },
-                        label = { Text("Find text") },
+                        label = { Text(stringResource(R.string.search_query)) },
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
@@ -1762,7 +1696,7 @@ fun TerminalPane(
                                     searchPage = 0
                                     searchSnapshot = null
                                 }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) {
-                                    Text("Clear")
+                                    Text(stringResource(R.string.search_clear))
                                 }
                             }
                         }
@@ -1779,7 +1713,7 @@ fun TerminalPane(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(checked = findMatchCase, onCheckedChange = null)
-                        Text("Match case", fontSize = 13.sp, color = ui.foreground)
+                        Text(stringResource(R.string.search_case), fontSize = 13.sp, color = ui.foreground)
                     }
                     Text(
                         when {
@@ -1846,7 +1780,7 @@ fun TerminalPane(
                                             Toast.LENGTH_SHORT).show()
                                     },
                                     modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                                ) { Text("Copy excerpt") }
+                                ) { Text(stringResource(R.string.terminal_copy_excerpt)) }
                             }
                         }
                     }
@@ -1862,14 +1796,21 @@ fun TerminalPane(
                                     searchIndex = TranscriptSearch.nextIndex(position, -1, matches.size)
                                     goToMatch(searchIndex)
                                 }
-                            ) { Text("Previous") }
+                            ) { Text(stringResource(R.string.search_previous)) }
                             TextButton(
                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                                 onClick = {
                                     searchIndex = TranscriptSearch.nextIndex(position, 1, matches.size)
                                     goToMatch(searchIndex)
                                 }
-                            ) { Text("Next") }
+                            ) { Text(stringResource(R.string.search_next)) }
+                            TextButton(onClick = { moreSearchActions = !moreSearchActions }) {
+                                Text(stringResource(if (moreSearchActions) R.string.search_less else R.string.search_more))
+                            }
+                        }
+                    }
+                    if (matches.isNotEmpty() && moreSearchActions) {
+                        Row {
                             TextButton(
                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
                                 onClick = {
@@ -1882,10 +1823,10 @@ fun TerminalPane(
                                         goToMatch(searchIndex)
                                     }
                                 }
-                            ) { Text("Latest") }
+                            ) { Text(stringResource(R.string.search_latest)) }
                         }
                     }
-                    if (snapshot != null && snapshot.pageCount > 1 &&
+                    if (moreSearchActions && snapshot != null && snapshot.pageCount > 1 &&
                         !searchingTranscript) {
                         Row(modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1897,7 +1838,7 @@ fun TerminalPane(
                                     searchIndex = 0
                                     searchSnapshot = null
                                 }
-                            ) { Text("Older matches") }
+                            ) { Text(stringResource(R.string.search_older)) }
                             TextButton(
                                 enabled = searchPage > 0,
                                 modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch),
@@ -1906,18 +1847,11 @@ fun TerminalPane(
                                     searchIndex = 0
                                     searchSnapshot = null
                                 }
-                            ) { Text("Newer matches") }
+                            ) { Text(stringResource(R.string.search_newer)) }
                         }
                     }
-                    if (transcriptQuery.isNotBlank() && !searchingTranscript &&
-                        snapshot?.totalCount == 0) {
-                        TextButton(onClick = {
-                            transcriptQuery = ""; searchIndex = 0
-                            searchPage = 0; searchSnapshot = null
-                        }, modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Clear search") }
-                    }
                     if (com.oryn.terminal.core.KlyroTextLimit.codePointCount(transcriptQuery) >= 128) {
-                        Text("Search text limit reached (128 characters)",
+                        Text(stringResource(R.string.terminal_search_limit),
                             color = ui.muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -1935,12 +1869,13 @@ fun TerminalPane(
                         keyboard?.hide()
                         showTranscriptSearch = false
                     },
-                    enabled = selectedMatch != null && !searchingTranscript
-                ) { Text("Go to line") }
+                    enabled = selectedMatch != null && !searchingTranscript,
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
+                ) { Text(stringResource(R.string.search_jump)) }
             },
             dismissButton = {
                 KlyroModalQuietButton(onClick = { showTranscriptSearch = false },
-                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text("Cancel") }
+                    modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)) { Text(stringResource(R.string.action_cancel)) }
             }
         )
         }
@@ -2033,6 +1968,7 @@ fun TerminalPane(
         }
         KlyroCommandPalette(
             installedPrefix = privatePrefix,
+            homeDir = privateHome,
             pluginCommands = activePluginCommands,
             pluginRegistryNotice = pluginRegistryNotice,
             pluginRegistryFailed = pluginRegistryFailed,
@@ -2045,8 +1981,7 @@ isPluginCommandActive = pluginManager::isActiveCommand,
             devToolWorkspaceId = pinnedWorkspaceId,
             devToolWorkspaceName = pinnedWorkspaceName,
             onToggleDevToolFavorite = { id, scope ->
-                val ok = devToolFavoritesStore.toggle(id, scope, pinnedWorkspaceId)
-                if (!ok) Toast.makeText(context, "Could not save developer-tool favorite.", Toast.LENGTH_SHORT).show()
+                devToolFavoritesStore.toggle(id, scope, pinnedWorkspaceId)
             },
             onDevToolUnavailableFeedback = { entry ->
                 Toast.makeText(context,
@@ -2206,7 +2141,7 @@ internal fun KlyroTerminalRuntimeWarningBanner(
                     TextButton(
                         onClick = onDismiss,
                         modifier = Modifier.heightIn(min = KlyroUiMetrics.minTouch)
-                    ) { Text("Dismiss", color = ui.foreground) }
+                    ) { Text(stringResource(R.string.action_dismiss), color = ui.foreground) }
                     KlyroTerminalDiagnosticsButton(
                         onClick = onReviewDiagnostics
                     )
@@ -2258,7 +2193,7 @@ private fun KlyroTerminalWarningActions(
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth().heightIn(min = KlyroUiMetrics.minTouch)
-            ) { Text("Dismiss") }
+            ) { Text(stringResource(R.string.action_dismiss)) }
         }
     } else {
         Row(
@@ -2282,7 +2217,7 @@ private fun KlyroTerminalDiagnosticsButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    KlyroPrimaryButton(onClick = onClick, modifier = modifier) { Text("Review diagnostics") }
+    KlyroPrimaryButton(onClick = onClick, modifier = modifier) { Text(stringResource(R.string.terminal_review_diagnostics)) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -2304,6 +2239,12 @@ internal fun TerminalExtraKey(
     onClick: () -> Unit
 ) {
     val colors = LocalKlyroColors.current
+    val context = LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val hapticEnabled = remember(context) {
+        context.getSharedPreferences(KlyroTerminalUiPreferences.FILE, android.content.Context.MODE_PRIVATE)
+            .getBoolean("haptic_feedback", true)
+    }
     val tooltipOffset = with(LocalDensity.current) { (-60).dp.roundToPx() }
     val interaction = remember { MutableInteractionSource() }
     val held by interaction.collectIsPressedAsState()
@@ -2388,7 +2329,7 @@ internal fun TerminalExtraKey(
                     tint = stateInk
                 )
                 if (iconCaption != null) {
-                    Text(iconCaption, fontSize = 9.sp,
+                    Text(iconCaption, fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1, color = stateInk)
                 }
@@ -2416,6 +2357,9 @@ internal fun TerminalExtraKey(
                         // A quick tap must be perceptible even when the press arrives and ends
                         // before the next rendered frame. This is acknowledgment, not success.
                         if (enabled) {
+                            if (hapticEnabled) {
+                                view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                            }
                             recentPress = true
                             activation++
                             onClick()

@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
  */
 internal object KlyroTerminalFonts {
     const val DEFAULT_SIZE = 14f
-    const val MIN_SIZE = 9
+    const val MIN_SIZE = 10
     const val MAX_SIZE = 24
 
     fun normalizeSize(size: Float): Float = if (size.isFinite()) {

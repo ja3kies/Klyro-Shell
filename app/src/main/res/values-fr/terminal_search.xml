@@ -1,0 +1,14 @@
+<resources>
+    <string name="search_previous">Précédent</string>
+    <string name="search_next">Suivant</string>
+    <string name="search_latest">Dernier résultat</string>
+    <string name="search_clear">Effacer</string>
+    <string name="search_older">Résultats plus anciens</string>
+    <string name="search_newer">Résultats plus récents</string>
+    <string name="search_title">Rechercher dans le terminal</string>
+    <string name="search_jump">Afficher la ligne</string>
+    <string name="search_case">Respecter la casse</string>
+    <string name="search_query">Texte à rechercher</string>
+    <string name="search_more">Plus</string>
+    <string name="search_less">Moins</string>
+</resources>

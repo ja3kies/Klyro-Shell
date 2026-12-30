@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import com.oryn.terminal.R
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,8 +61,7 @@ class KlyroOpenTextActivity : ComponentActivity() {
         val mode = KlyroColors.normalizedThemeMode(preferences.getString("theme_mode", "system"))
         val accent = KlyroColors.normalizedAccent(preferences.getString("accent_id", null))
         setContent {
-            val dark = mode == "dark" || mode == "mono-black" || (mode == "system" && isSystemInDarkTheme())
-            val colors = if (mode.startsWith("mono-")) KlyroColors.monochrome(mode) else KlyroColors.create(dark, accent)
+            val colors = KlyroColors.resolve(mode, accent, isSystemInDarkTheme())
             MaterialTheme(colorScheme = if (colors.dark) darkColorScheme(
                 primary = colors.accent, onPrimary = colors.onAccent, surface = colors.chrome,
                 background = colors.background, onBackground = colors.foreground, onSurface = colors.foreground

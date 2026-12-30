@@ -1,9 +1,10 @@
 """Shared UX contracts: accessible controls, recoverable errors and consistent Settings back."""
 from pathlib import Path
+from tools.klyro_settings_test_sources import read_settings_sources
 import unittest
 ROOT=Path(__file__).resolve().parents[1]/"app/src/main/java/com/oryn/terminal"
 C=(ROOT/"ui/KlyroUiComponents.kt").read_text()
-S=(ROOT/"ui/KlyroSettingsSheet.kt").read_text()
+S=read_settings_sources(ROOT/"ui")
 M=(ROOT/"MainActivity.kt").read_text()
 class SharedUXClosure(unittest.TestCase):
  def test_large_text_sheet_title_does_not_force_single_line(self):
@@ -24,7 +25,8 @@ class SharedUXClosure(unittest.TestCase):
  def test_privacy_permissions_error_is_actionable(self):
   self.assertIn('KlyroInlineNotice(',S)
   self.assertIn('stringResource(R.string.settings_privacy_android_unavailable)',S)
-  self.assertIn('onClick = { cannotOpenPermissions = false }',S)
+  self.assertIn('onDismissPermissionsNotice()',S)
+  self.assertIn('onDismissPermissionsNotice = { cannotOpenPermissions = false }',S)
  def test_home_avoids_nonessential_privacy_slogan(self):
   self.assertNotIn('Private shell · Local workspace · No cloud account required',M)
   self.assertNotIn('Your own space.',M)

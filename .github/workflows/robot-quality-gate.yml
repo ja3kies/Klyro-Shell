@@ -50,6 +50,12 @@ jobs:
           bash -n scripts/klyro-qa.sh
           bash -n scripts/klyro-qa-bootstrap.sh
 
+      - name: Hyperagent contracts (font floor, dead symbols, duplicates)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/hyperagent.py --strict
+
       - name: Run robot, UX and source contract regressions
         shell: bash
         run: |

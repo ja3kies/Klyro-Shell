@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.oryn.terminal.R
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -198,8 +199,7 @@ internal fun HomeSessionSurface(
             if (mascotEnabled) {
                 val palette = remember(ui.accentId, ui.accent, hasError) {
                     // Use the dark variant of the selected accent against the dark portrait.
-                    val accent = if (ui.accentId.startsWith("mono-")) ui.accent
-                    else KlyroColors.create(dark = true, accentId = ui.accentId).accent
+                    val accent = KlyroColors.create(dark = true, accentId = ui.accentId).accent
                     KlyroMascotPalette(accent, hasError = hasError)
                 }
                 val tap = if (enabled && !running) {

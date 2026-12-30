@@ -50,13 +50,13 @@ class FreezeReportsUiTest {
         assertTrue(store.list().contains(id))
     }
     @Test fun cancelDeletionPreservesReport() {
-        ui.onNodeWithTag("freeze-actions-$id").performClick()
+        ui.onNodeWithTag("freeze-details-$id").performScrollTo().performClick()
         ui.onNodeWithText("Delete report").performClick()
         ui.onNodeWithText("Keep report").performClick()
         assertTrue(store.list().contains(id))
     }
     @Test fun confirmDeletionRemovesOnlySelectedReport() {
-        ui.onNodeWithTag("freeze-actions-$id").performClick()
+        ui.onNodeWithTag("freeze-details-$id").performScrollTo().performClick()
         ui.onNodeWithText("Delete report").performClick()
         ui.onNode(hasText("Delete report") and hasAnyAncestor(isDialog())).performClick()
         ui.waitUntil(5000) { !store.list().contains(id) }

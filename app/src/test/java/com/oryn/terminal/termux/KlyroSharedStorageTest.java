@@ -23,6 +23,8 @@ public class KlyroSharedStorageTest {
         assertFalse(KlyroSharedStorage.createHomeLinks(home));
         assertEquals("/mnt/klyro-shared/Download", Files.readSymbolicLink(storage.resolve("downloads")).toString());
         assertEquals("/mnt/klyro-shared", Files.readSymbolicLink(storage.resolve("shared")).toString());
+        assertEquals("/mnt/klyro-shared/Android/Downloads",
+                Files.readSymbolicLink(storage.resolve("android-downloads")).toString());
         assertEquals("/original/pictures", Files.readSymbolicLink(storage.resolve("pictures")).toString());
         assertArrayEquals(new byte[]{9}, Files.readAllBytes(existing));
         assertFalse(KlyroSharedStorage.createHomeLinks(home));

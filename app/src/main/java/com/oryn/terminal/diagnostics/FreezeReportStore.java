@@ -76,7 +76,7 @@ public final class FreezeReportStore {
             int stateEnd=text.indexOf('\n',stateStart+1);
             summary=text.substring(stateStart+1,stateEnd<0?text.length():stateEnd);
         }
-        return "summary_"+summary+"\n"+text.substring(0,end)+"\n[PREVIEW TRUNCATED — export ZIP for full report]";
+        return "summary_"+summary+"\n"+text.substring(0,end)+"\n[PREVIEW TRUNCATED — remaining details stay on device]";
     }
     public synchronized void delete(String id) throws IOException { Files.deleteIfExists(path(id)); }
     public void exportZip(OutputStream output) throws IOException {
