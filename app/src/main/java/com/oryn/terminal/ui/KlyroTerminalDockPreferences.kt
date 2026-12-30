@@ -16,9 +16,16 @@ internal class KlyroTerminalDockPreferences(private val prefs: SharedPreferences
         prefs.edit().putBoolean("glass_dock", enabled).apply()
     }
 
+    val compactEnabled: Boolean
+        get() = runCatching { prefs.getBoolean("compact_dock", true) }.getOrDefault(true)
+
+    fun setCompactEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("compact_dock", enabled).apply()
+    }
+
     fun observe(onChanged: () -> Unit): () -> Unit {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "glass_dock" || key == null) onChanged()
+            if (key == "glass_dock" || key == "compact_dock" || key == null) onChanged()
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -27,6 +34,9 @@ internal class KlyroTerminalDockPreferences(private val prefs: SharedPreferences
 
 @Composable
 internal fun rememberTerminalDockGlass(): Boolean = rememberTerminalDockOption { glassEnabled }
+
+@Composable
+internal fun rememberTerminalDockCompact(): Boolean = rememberTerminalDockOption { compactEnabled }
 
 @Composable
 private fun rememberTerminalDockOption(read: KlyroTerminalDockPreferences.() -> Boolean): Boolean {

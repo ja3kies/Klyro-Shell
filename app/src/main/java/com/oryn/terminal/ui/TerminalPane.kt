@@ -286,6 +286,7 @@ fun TerminalPane(
     val keyboardMotionEnabled = com.oryn.terminal.rememberHomeMotionEnabled()
     var keyboardDockExpanded by rememberSaveable { mutableStateOf(true) }
     val keyboardDockGlass = rememberTerminalDockGlass()
+    val compactDock = rememberTerminalDockCompact()
     fun selectDockPage(page: Int) {
         keyboardDockExpanded = true
         keyboardPagerScope.launch {
@@ -1304,7 +1305,7 @@ fun TerminalPane(
             onSelectPage = ::selectDockPage,
             glassEnabled = keyboardDockGlass,
             frameScene = frameScene,
-            compact = true,
+            compact = compactDock,
             wideRow = singleKeyRow,
             pageProgress = { keyboardPager.currentPage + keyboardPager.currentPageOffsetFraction }
         ) {
