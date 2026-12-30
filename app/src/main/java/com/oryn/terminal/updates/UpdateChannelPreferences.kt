@@ -35,10 +35,6 @@ internal class UpdateChannelPreferences(context: Context) {
         if (code > 0) store.edit().putLong("skipped_update_code", code).apply()
     }
 
-    fun clearSkippedVersion() {
-        store.edit().remove("skipped_update_code").apply()
-    }
-
     fun select(channel: UpdateChannel) {
         if (permits(channel)) store.edit().putString("channel", channel.storageValue).apply()
     }
