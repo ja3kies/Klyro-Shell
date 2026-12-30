@@ -10,7 +10,7 @@ if (providers.gradleProperty("klyroHotSwan").orNull == "true" && System.getenv("
 
 // A semantic base changes only when the release scope changes. CI builds get
 // globally increasing numbers from this one workflow, including reruns.
-val baseKlyroVersionCode = 32
+val baseKlyroVersionCode = 31
 val baseKlyroVersionName = "0.5.0-beta.2"
 val ciBuild = if (System.getenv("GITHUB_ACTIONS") == "true") {
     val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()

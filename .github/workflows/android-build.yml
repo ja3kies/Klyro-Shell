@@ -199,7 +199,7 @@ jobs:
           [[ "$retry" == "$((base_code + 10002))|${base_name}+build.100.2" ]]
           [[ "$next" == "$((base_code + 10101))|${base_name}+build.101.1" ]]
           # Klyro beta manifest keeps the milestone; the build suffix is not the beta counter.
-          [[ "$base_name" == 0.5.0-beta.1 ]]
+          [[ "$base_name" == 0.5.0-beta.2 ]]
           if [[ "$GITHUB_REF_TYPE" != tag ]]; then
             stable_probe="$(KLYRO_RELEASE_VERSION_NAME=0.5.0 GITHUB_RUN_NUMBER=102 GITHUB_RUN_ATTEMPT=1 gradle -q :app:printKlyroVersion)"
             [[ "$stable_probe" == "$((base_code + 10201))|0.5.0" ]]

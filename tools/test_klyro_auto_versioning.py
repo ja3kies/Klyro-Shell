@@ -13,7 +13,7 @@ class KlyroAutomaticVersioning(unittest.TestCase):
         from klyro_version_contract import assert_supported_klyro_version
         assert_supported_klyro_version(self, GRADLE)
         self.assertIn('val baseKlyroVersionCode = 31', GRADLE)
-        self.assertIn('val baseKlyroVersionName = "0.5.0-beta.1"', GRADLE)
+        self.assertIn('val baseKlyroVersionName = "0.5.0-beta.2"', GRADLE)
 
     def test_github_run_and_attempt_are_both_monotonic_inputs(self):
         self.assertIn('GITHUB_ACTIONS', GRADLE)
