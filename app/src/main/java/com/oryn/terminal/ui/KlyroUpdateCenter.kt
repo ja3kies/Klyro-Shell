@@ -78,6 +78,8 @@ internal fun KlyroUpdateCenter(
     previewPreferenceEnabled: Boolean = true,
     onPreviewOptIn: (Boolean) -> Unit = {},
     awaitingInstaller: Boolean = false,
+    skipped: Boolean = false,
+    onSkip: () -> Unit = {},
     automaticChecks: Boolean = true,
     automaticDownload: Boolean = false,
     onAutomaticChecks: (Boolean) -> Unit = {},
@@ -173,6 +175,8 @@ internal fun KlyroUpdateCenter(
                     installedVersion = installedVersion,
                     publishedVersion = published?.version?.name.takeIf { candidate == null || busy },
                     publishedSize = published?.artifactSize ?: 0,
+                    sourceBranch = candidate?.sourceBranch,
+                    commitSha = candidate?.commitSha,
                     busy = busy,
                     positive = !stale && (candidate != null && !candidate.partialCheck || scopedResult is UpdateLookup.Current),
                     progress = progress.takeIf { downloading && !verifying },
@@ -222,6 +226,15 @@ internal fun KlyroUpdateCenter(
                             Text(stringResource(R.string.updates_recheck_label), color = colors.foreground)
                         }
                     }
+                    if (candidate != null && !skipped) {
+                        TextButton(onClick = onSkip,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = KlyroUiMetrics.minTouch)) {
+                            Text(stringResource(R.string.updates_skip_version), color = colors.foreground)
+                        }
+                    }
+                    if (skipped) {
+                        UpdateHint(stringResource(R.string.updates_version_skipped))
+                    }
                 }
                 // An entry into history never interrupts a live download or verification.
                 if (!busy) {
@@ -264,6 +277,8 @@ private fun UpdateStatus(
     installedVersion: String,
     publishedVersion: String?,
     publishedSize: Long,
+    sourceBranch: String? = null,
+    commitSha: String? = null,
     busy: Boolean,
     positive: Boolean,
     progress: Float?,
@@ -287,6 +302,11 @@ private fun UpdateStatus(
         }
         publishedVersion?.let {
             Text(it, style = MaterialTheme.typography.titleSmall, fontFamily = FontFamily.Monospace, color = colors.foreground)
+        }
+        if (!busy && (sourceBranch != null || commitSha != null)) {
+            val branch = sourceBranch ?: "main"
+            val sha = commitSha?.take(7) ?: ""
+            UpdateHint(stringResource(R.string.updates_source, branch, sha.ifBlank { "-" }))
         }
         if (!busy && publishedSize > 0) {
             UpdateHint(stringResource(R.string.updates_signed_size, Formatter.formatFileSize(context, publishedSize)))

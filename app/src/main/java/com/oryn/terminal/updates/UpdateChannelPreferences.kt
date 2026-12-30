@@ -29,6 +29,16 @@ internal class UpdateChannelPreferences(context: Context) {
         store.edit().putBoolean("preview_opt_in", enabled).putString("channel", selected.storageValue).apply()
     }
 
+    val skippedVersionCode: Long get() = store.getLong("skipped_update_code", 0L)
+
+    fun skipVersion(code: Long) {
+        if (code > 0) store.edit().putLong("skipped_update_code", code).apply()
+    }
+
+    fun clearSkippedVersion() {
+        store.edit().remove("skipped_update_code").apply()
+    }
+
     fun select(channel: UpdateChannel) {
         if (permits(channel)) store.edit().putString("channel", channel.storageValue).apply()
     }

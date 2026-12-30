@@ -57,5 +57,8 @@
     <string name="updates_error_check">Impossible de vérifier les mises à jour. Réessaie.</string>
     <string name="updates_installer_unconfirmed">Android n’a pas confirmé l’installation. Tu peux réessayer.</string>
     <string name="updates_history_expanded">Notes dépliées</string>
+    <string name="updates_skip_version">Ignorer cette version</string>
+    <string name="updates_version_skipped">Cette version est ignorée. Revérifie pour la revoir.</string>
+    <string name="updates_source">Source · %1$s · %2$s</string>
     <string name="updates_history_collapsed">Notes repliées</string>
 </resources>

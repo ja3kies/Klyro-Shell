@@ -57,5 +57,8 @@
     <string name="updates_error_check">Could not check for updates. Try again.</string>
     <string name="updates_installer_unconfirmed">Android has not confirmed installation. You can try installing again.</string>
     <string name="updates_history_expanded">Notes expanded</string>
+    <string name="updates_skip_version">Skip this version</string>
+    <string name="updates_version_skipped">This version is skipped. Recheck to see it again.</string>
+    <string name="updates_source">Source · %1$s · %2$s</string>
     <string name="updates_history_collapsed">Notes collapsed</string>
 </resources>

@@ -1303,6 +1303,15 @@ internal fun KlyroSettingsSheet(
                             },
                             onRefresh = ::checkForUpdates,
                             onCancel = { updateDownloadJob?.cancel() },
+                            skipped = updatePreferences.skippedVersionCode ==
+                                ((updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate?.version?.code ?: 0L),
+                            onSkip = {
+                                val candidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate
+                                if (candidate != null) {
+                                    updatePreferences.skipVersion(candidate.version.code)
+                                    checkForUpdates()
+                                }
+                            },
                             onAction = action@{
                                 val candidate = (updateResult as? com.oryn.terminal.updates.UpdateLookup.Available)?.candidate
                                     ?: return@action
